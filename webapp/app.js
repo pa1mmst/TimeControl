@@ -2361,9 +2361,12 @@
                     : '') + '</span>'
             ).join('');
             const action = entered
-                ? '<button class="btn btn--ghost btn--block card__enter today-done" data-action="fix-hours" data-id="' + tk.id + '">' +
-                  '✓ ' + escapeHtml(t('todayEntered', { n: fmtHours(tk.my_hours_today) })) +
-                  ' · ' + escapeHtml(t('editTask')) + '</button>'
+                ? (isManager()
+                    ? '<button class="btn btn--ghost btn--block card__enter today-done" data-action="fix-hours" data-id="' + tk.id + '">' +
+                      '✓ ' + escapeHtml(t('todayEntered', { n: fmtHours(tk.my_hours_today) })) +
+                      ' · ' + escapeHtml(t('editTask')) + '</button>'
+                    : '<div class="card__enter today-done">✓ ' +
+                      escapeHtml(t('todayEntered', { n: fmtHours(tk.my_hours_today) })) + '</div>')
                 : '<button class="btn btn--primary btn--block card__enter" data-action="enter-hours" data-id="' + tk.id + '">' +
                   escapeHtml(t('todayEnterHours')) + '</button>';
             return '<div class="card">' +
