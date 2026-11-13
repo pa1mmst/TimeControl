@@ -39,6 +39,7 @@
         clients: null,
         users: null,
         inventory: null,
+        myInventory: null,
         reportsTab: 'summary',
         detailTask: null,   // задание в открытом листе
         sheetTaskId: null,
@@ -198,6 +199,7 @@
             'allHistory': 'Вся история',
             'myMoney': 'Мне причитается',
             'myInventory': 'Мой инвентарь',
+            'myInventoryEmpty': 'У вас пока нет закреплённых предметов',
             'language': 'Язык',
             'hoursSheetTitle': 'Сколько часов сегодня?',
             'hoursSheetFixTitle': 'Исправить часы',
@@ -393,6 +395,7 @@
             'allHistory': 'Вся історія',
             'myMoney': 'Мені належить',
             'myInventory': 'Мій інвентар',
+            'myInventoryEmpty': 'У вас поки немає закріплених предметів',
             'language': 'Мова',
             'hoursSheetTitle': 'Скільки годин сьогодні?',
             'hoursSheetFixTitle': 'Виправити години',
@@ -588,6 +591,7 @@
             'allHistory': 'Todo el historial',
             'myMoney': 'Me deben',
             'myInventory': 'Mi inventario',
+            'myInventoryEmpty': 'Aún no tiene artículos asignados',
             'language': 'Idioma',
             'hoursSheetTitle': '¿Cuántas horas hoy?',
             'hoursSheetFixTitle': 'Corregir horas',
@@ -2209,20 +2213,32 @@
     /* ========================================================
      * 17. ИНВЕНТАРЬ: сегмент внутри экрана «Сотрудники»
      * ======================================================== */
-    // v5: «Мой инвентарь» из меню ☰ работника — фильтр по держателю=я
-    // (API: /inventory?holder_id=..., app/routers/inventory.py:47).
+    // 0.8: «Мой инвентарь» — отдельный экран работника с кнопкой «Назад».
+    // Данные уже есть: /me/money несёт inventory: [{id, name}]
+    // (app/routers/aggregates.py:264); manager-only /inventory дал бы 403.
     async function loadInventoryMine() {
-        showScreen('team');
-        setTeamTab('inventory');
-        const list = $('#inventoryList');
-        if (list) list.innerHTML = '<div class="skeleton skeleton--card"></div>';
+        showScreen('my-inventory');
+        setList('myInventoryList', '<div class="skeleton skeleton--card"></div>');
         try {
-            state.inventory = await api.request(
-                '/inventory?holder_id=' + entry_id(state.user.id));
-            renderInventory();
+            const m = await api.meMoney();
+            state.myInventory = m.inventory || [];
+            renderMyInventory();
         } catch (err) {
-            setList('inventoryList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
+            setList('myInventoryList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
         }
+    }
+
+    function renderMyInventory() {
+        const items = state.myInventory || [];
+        if (!items.length) {
+            setList('myInventoryList', '<div class="empty"><div class="empty__text">' +
+                escapeHtml(t('myInventoryEmpty')) + '</div></div>');
+            return;
+        }
+        setList('myInventoryList', items.map((i) =>
+            '<div class="card"><div class="card-title">' +
+            escapeHtml(i.name) + '</div></div>'
+        ).join(''));
     }
 
     async function loadInventory() {
@@ -2885,6 +2901,9 @@
             if (state.matrixTaskId) openMatrix(state.matrixTaskId);
             else loadManagerDash();
         });
+        // 0.8: назад из «Мой инвентарь» — на «Сегодня» (работнику)
+        const backMyInv = $('#btnBackMyInventory');
+        if (backMyInv) backMyInv.addEventListener('click', goBackHome);
 
         // Чипы формы нового задания
         document.addEventListener('click', (ev) => {
