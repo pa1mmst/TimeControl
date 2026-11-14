@@ -50,11 +50,18 @@
                 <p class="screen-message" data-i18n="loading">Загрузка...</p>
             </section>
 
-            <!-- Экран: авторизация / вход -->
+            <!-- Экран: авторизации / вход -->
             <section class="screen" id="screenLogin" data-screen-name="login" hidden>
                 <h2 data-i18n="loginTitle">Вход</h2>
                 <p data-i18n="loginSubtitle">Проверка данных пользователя...</p>
                 <button class="btn btn--primary" id="btnOpenBot" data-i18n="open_bot_btn" hidden>Открыть бота</button>
+            </section>
+
+            <!-- Экран: ошибка сети/сервера (0.9) -->
+            <section class="screen" id="screenError" data-screen-name="error" hidden>
+                <h2 data-i18n="errorTitle">Ошибка</h2>
+                <p class="screen-message" data-error-message></p>
+                <button class="btn btn--primary btn--block" id="btnRetry" data-i18n="btnRetry">Повторить</button>
             </section>
 
             <!-- Экран: список заданий -->

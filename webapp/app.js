@@ -64,6 +64,8 @@
             'loginTitle': 'Вход',
             'loginSubtitle': 'Проверка данных пользователя...',
             'network.error': 'Ошибка сети. Проверьте подключение.',
+            'errorTitle': 'Ошибка',
+            'btnRetry': 'Повторить',
             'headerOrg': 'AgroManager',
             'headerMetaRole': '{role} · {date}',
             'role.manager': 'Руководитель', 'role.worker': 'Сотрудник',
@@ -272,6 +274,8 @@
             'loginTitle': 'Вхід',
             'loginSubtitle': 'Перевірка даних користувача...',
             'network.error': 'Помилка мережі. Перевірте з\'єднання.',
+            'errorTitle': 'Помилка',
+            'btnRetry': 'Повторити',
             'headerOrg': 'AgroManager',
             'headerMetaRole': '{role} · {date}',
             'role.manager': 'Керівник', 'role.worker': 'Працівник',
@@ -470,6 +474,8 @@
             'loginTitle': 'Entrar',
             'loginSubtitle': 'Comprobando datos del usuario...',
             'network.error': 'Error de red. Compruebe la conexión.',
+            'errorTitle': 'Error',
+            'btnRetry': 'Reintentar',
             'headerOrg': 'AgroManager',
             'headerMetaRole': '{role} · {date}',
             'role.manager': 'Gerente', 'role.worker': 'Trabajador',
@@ -2898,6 +2904,12 @@
             });
         }
 
+        // 0.9: «Повторить» на экране ошибки сети
+        const btnRetry = $('#btnRetry');
+        if (btnRetry) {
+            btnRetry.addEventListener('click', () => { startApp(); });
+        }
+
         // Делегированные клики по data-action
         document.addEventListener('click', (ev) => {
             const btn = ev.target.closest('[data-action]');
@@ -3224,12 +3236,23 @@
 
     function renderError(message, code) {
         $('#screenLoading').hidden = true;
-        const login = $('#screenLogin');
-        login.hidden = false;
-        login.querySelector('[data-i18n="loginSubtitle"]').textContent = message;
-        // Кнопка «Открыть бота» — только для незарегистрированных (заявка через бота)
-        const btn = $('#btnOpenBot');
-        if (btn) btn.hidden = code !== 'not_registered';
+        // Ошибки входа (вне Telegram, не зарегистрирован, деактивирован) — экран «Вход»
+        if (code === 'not_registered' || code === 'deactivated' || code === 'no_init_data') {
+            const errScreen = $('#screenError');
+            if (errScreen) errScreen.hidden = true;
+            const login = $('#screenLogin');
+            login.hidden = false;
+            login.querySelector('[data-i18n="loginSubtitle"]').textContent = message;
+            // Кнопка «Открыть бота» — только для незарегистрированных (заявка через бота)
+            const btn = $('#btnOpenBot');
+            if (btn) btn.hidden = code !== 'not_registered';
+            return;
+        }
+        // Ошибка сети/сервера — отдельный экран с «Повторить» (0.9)
+        $('#screenLogin').hidden = true;
+        const box = document.querySelector('#screenError [data-error-message]');
+        if (box) box.textContent = message;
+        showScreen('error');
     }
 
     /* ========================================================
@@ -3244,10 +3267,16 @@
         showScreen('loading');
 
         if (!tg || !tg.initData) {
-            renderError('Откройте приложение через меню бота в Telegram.');
+            renderError('Откройте приложение через меню бота в Telegram.', 'no_init_data');
             return;
         }
 
+        await startApp();
+    }
+
+    // 0.9: повторная загрузка по кнопке «Повторить» (экран ошибки)
+    async function startApp() {
+        showScreen('loading');
         try {
             state.user = await api.getMe();
         } catch (err) {
