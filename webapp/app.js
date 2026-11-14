@@ -251,6 +251,7 @@
             'moneyOpenReports': 'Отчёты',
             'moneyAddAdvance': '+ Аванс',
             'moneyClosePeriod': 'Закрыть период',
+            'advTitle': 'Выдать аванс', 'advSum': 'Сумма, €',
             'webapp_not_registered': 'Вы ещё не в системе. Откройте бота и отправьте свой номер — после одобрения руководителем появится доступ.',
             'webapp_deactivated': 'Доступ отключён. Обратитесь к руководителю.',
             'open_bot_btn': 'Открыть бота',
@@ -448,6 +449,7 @@
             'moneyOpenReports': 'Звіти',
             'moneyAddAdvance': '+ Аванс',
             'moneyClosePeriod': 'Закрити період',
+            'advTitle': 'Видати аванс', 'advSum': 'Сума, €',
             'webapp_not_registered': 'Вас ще немає в системі. Відкрийте бота та надішліть свій номер — після схвалення керівником з\'явиться доступ.',
             'webapp_deactivated': 'Доступ вимкнено. Зверніться до керівника.',
             'open_bot_btn': 'Відкрити бота',
@@ -645,6 +647,7 @@
             'moneyOpenReports': 'Informes',
             'moneyAddAdvance': '+ Adelanto',
             'moneyClosePeriod': 'Cerrar período',
+            'advTitle': 'Dar adelanto', 'advSum': 'Importe, €',
             'webapp_not_registered': 'Aún no está en el sistema. Abra el bot y envíe su número — cuando el responsable lo apruebe, tendrá acceso.',
             'webapp_deactivated': 'Acceso desactivado. Contacte al responsable.',
             'open_bot_btn': 'Abrir el bot',
@@ -1904,9 +1907,13 @@
     }
 
     async function refreshPayPreview() {
-        const start = $('#repStart').value;
-        const end = $('#repEnd').value;
+        const rsEl = $('#repStart');
+        const reEl = $('#repEnd');
         const box = $('#payData');
+        // Этап 0.5: экран отчётов не открыт (шит аванса живёт на «Деньги») — обновлять нечего
+        if (!rsEl || !reEl || !box) return;
+        const start = rsEl.value;
+        const end = reEl.value;
         box.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
             const rows = await api.payPreview(start, end);
@@ -1989,6 +1996,42 @@
             '<input type="number" id="advAmount" min="0" step="0.01" placeholder="0.00">' +
             '</div>' +
             '<button class="btn btn--ghost btn--block" data-action="pay-advance">' + escapeHtml(t('payAdvance')) + '</button>';
+    }
+
+    /* Этап 0.5: «+ Аванс» открывает форму (Кому · Сумма · Дата), а не экран отчётов */
+    function openAdvanceForm() {
+        const users = (state.users || []).filter((u) => u.is_active);
+        if (!users.length) { toast(t('empty'), 'error'); return; }
+        openSheet(
+            '<h3 class="sheet__h3">' + escapeHtml(t('advTitle')) + '</h3>' +
+            '<div class="form-row"><select id="advUserS">' +
+            users.map((u) => '<option value="' + u.id + '">' + escapeHtml(u.name) + '</option>').join('') +
+            '</select></div>' +
+            '<div class="form-row"><input type="number" id="advAmountS" min="0" step="0.01" placeholder="' + escapeHtml(t('advSum')) + '"></div>' +
+            '<div class="form-row"><input type="date" id="advDateS" value="' + todayIso() + '"></div>' +
+            '<div class="sheet__actions">' +
+            '<button class="btn btn--primary btn--block" data-action="pay-advance-save">' + escapeHtml(t('advTitle')) + '</button>' +
+            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) + '</button>' +
+            '</div>');
+    }
+
+    async function saveAdvanceFromSheet() {
+        const userId = parseInt($('#advUserS').value, 10);
+        const amount = parseFloat($('#advAmountS').value);
+        const dateStr = $('#advDateS') ? $('#advDateS').value : '';
+        if (!userId || !(amount > 0)) return;
+        try {
+            await api.createAdvance({
+                user_id: userId, amount: amount.toFixed(2),
+                date: dateStr || todayIso(), created_by: state.user.id
+            });
+            toast(t('saved'), 'success');
+            closeSheet();
+            await refreshPayPreview();
+            await renderMoneyManager($('#moneyBody')); // аванс сразу виден в «Деньги»
+        } catch (err) {
+            toast(err.message, 'error');
+        }
     }
 
     async function createAdvance() {
@@ -2861,7 +2904,7 @@
                 else if (action === 'open-team') { closeSheet(); loadTeam(); }
                 else if (action === 'open-clients') { closeSheet(); loadClients(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
-                else if (action === 'pay-advance-open') { closeSheet(); loadReports(); }
+                else if (action === 'pay-advance-open') { closeSheet(); openAdvanceForm(); }
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
@@ -2870,6 +2913,7 @@
                 else if (action === 'pay-close') closePayroll();
                 else if (action === 'pay-close-yes') closePayrollYes();
                 else if (action === 'pay-advance') createAdvance();
+                else if (action === 'pay-advance-save') saveAdvanceFromSheet();
                 else if (action === 'assign-item') openAssignSheet(parseInt(id, 10));
                 else if (action === 'assign-to') {
                     assignTo(parseInt(btn.getAttribute('data-item'), 10),
