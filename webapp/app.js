@@ -153,6 +153,7 @@
             'colGross': 'Начислено', 'colAdvances': 'Аванс', 'colNet': 'К выплате',
             'payStart': 'Начало', 'payEnd': 'Конец',
             'payCloseConfirm': 'Закрыть период {start} — {end}? После закрытия часы этого периода править нельзя',
+            'payCloseInfo': '{n} чел · к выплате {sum} €',
             // --- команда ---
             'teamTitle': 'Сотрудники', 'teamAdd': 'Добавить сотрудника',
             'workerName': 'Имя', 'workerPhone': 'Телефон',
@@ -353,6 +354,7 @@
             'colGross': 'Нараховано', 'colAdvances': 'Аванс', 'colNet': 'До виплати',
             'payStart': 'Початок', 'payEnd': 'Кінець',
             'payCloseConfirm': 'Закрити період {start} — {end}? Після закриття години цього періоду виправляти не можна',
+            'payCloseInfo': '{n} осіб · до виплати {sum} €',
             'teamTitle': 'Працівники', 'teamAdd': 'Додати працівника',
             'workerName': 'Ім\'я', 'workerPhone': 'Телефон',
             'workerRate': 'Ставка/год',
@@ -549,6 +551,7 @@
             'colGross': 'Acumulado', 'colAdvances': 'Adelantos', 'colNet': 'A pagar',
             'payStart': 'Inicio', 'payEnd': 'Fin',
             'payCloseConfirm': '¿Cerrar el período {start} — {end}? Después no se podrán corregir las horas de este período',
+            'payCloseInfo': '{n} personas · a pagar {sum} €',
             'teamTitle': 'Empleados', 'teamAdd': 'Añadir empleado',
             'workerName': 'Nombre', 'workerPhone': 'Teléfono',
             'workerRate': 'Tarifa/hora',
@@ -1923,13 +1926,33 @@
         }
     }
 
+    function payrollPeriodFromScreen() {
+        // Этап 0.4: период берём с экрана «Деньги» (state.payPeriod);
+        // на экране отчётов — из #repStart/#repEnd (пока экраны не объединены).
+        if (state.payPeriod && state.payPeriod[0] && state.payPeriod[1]) {
+            return [state.payPeriod[0], state.payPeriod[1]];
+        }
+        const rs = $('#repStart') ? $('#repStart').value : '';
+        const re = $('#repEnd') ? $('#repEnd').value : '';
+        return (rs && re) ? [rs, re] : null;
+    }
+
     async function closePayroll() {
-        const start = $('#repStart').value;
-        const end = $('#repEnd').value;
-        if (!start || !end) return;
+        const period = payrollPeriodFromScreen();
+        if (!period) return;
+        const start = period[0];
+        const end = period[1];
+        // Этап 0.4: в подтверждении — даты, число людей и сумма из предпросмотра
+        const rows = state.payRows || [];
+        const people = rows.length;
+        const sum = rows.reduce((s, x) => s + num(x.net), 0);
+        const info = people
+            ? '<p class="screen-message" style="margin-top:4px">' +
+              escapeHtml(t('payCloseInfo', { n: people, sum: sum.toFixed(2) })) + '</p>'
+            : '';
         const sheet = openSheet(
             '<p class="screen-message">' + escapeHtml(
-                t('payCloseConfirm', { start: start, end: end })) + '</p>' +
+                t('payCloseConfirm', { start: start, end: end })) + '</p>' + info +
             '<div class="sheet__actions">' +
             '<button class="btn btn--primary btn--block" data-action="pay-close-yes">' + escapeHtml(t('payClose')) + '</button>' +
             '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) + '</button>' +
@@ -1937,15 +1960,18 @@
     }
 
     async function closePayrollYes() {
-        const start = $('#repStart').value;
-        const end = $('#repEnd').value;
+        const period = payrollPeriodFromScreen();
+        if (!period) return;
         try {
             const payouts = await api.payClose({
-                period_start: start, period_end: end, created_by: state.user.id
+                period_start: period[0], period_end: period[1], created_by: state.user.id
             });
             toast(t('payrollClosed') + ' (' + (payouts ? payouts.length : 0) + ')', 'success');
             closeSheet();
+            state.payPeriod = null;
+            state.payRows = null;
             await refreshPayPreview();
+            await renderMoneyManager($('#moneyBody'));
         } catch (err) {
             closeSheet();
             toast(err.message, 'error');
