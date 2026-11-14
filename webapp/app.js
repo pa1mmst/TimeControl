@@ -719,6 +719,14 @@
         return (n % 1 === 0) ? String(n) : n.toFixed(2).replace(/0$/, '');
     }
 
+    // 0.7: деньги всегда с разделителем и валютой: «1 234,50 €»
+    function fmtMoney(v) {
+        const n = num(v);
+        const parts = n.toFixed(2).split('.');
+        const int = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        return int + ',' + parts[1] + ' €';
+    }
+
     function todayIso() {
         const d = new Date();
         return d.getFullYear() + '-' +
@@ -1227,7 +1235,7 @@
                 '<div class="row-line"><span>' + escapeHtml(t('totalHours')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtHours(totalHours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>' +
                 '<div class="row-line"><span>' + escapeHtml(t('totalEarned')) + '</span>' +
-                '<span class="row-line__meta">' + escapeHtml(totalEarned.toFixed(2)) + '</span></div>' +
+                '<span class="row-line__meta">' + escapeHtml(fmtMoney(totalEarned)) + '</span></div>' +
                 '</div>' +
                 '<div class="sheet__actions">' +
                 (canEnter
@@ -1863,10 +1871,11 @@
                 statCell(t('repTasksTotal'), total, 0) +
                 statCell(t('repTasksActive'), active, 0) +
                 statCell(t('repTasksDone'), done, 0) +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(hours)) + '</span>' +
+                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(hours)) + ' ' +
+                escapeHtml(t('hoursUnit')) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('repHoursTotal')) + '</span></div>' +
                 '</div>' +
-                '<div class="stat"><span class="stat__value">' + payroll.toFixed(2) + '</span>' +
+                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(payroll)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('repPayroll')) + '</span></div>' +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByWorker')) + '</h3>' +
                 (Object.keys(byUser).length
@@ -1927,8 +1936,8 @@
                 '<div class="row-line"><span>' + escapeHtml(r.name) + '</span>' +
                 '<span class="row-line__meta">' +
                 escapeHtml(fmtHours(r.hours)) + ' ' + escapeHtml(t('hoursUnit')) + ' · ' +
-                num(r.gross).toFixed(2) + ' − ' + num(r.advances_total).toFixed(2) +
-                ' = <strong>' + num(r.net).toFixed(2) + '</strong></span></div>'
+                escapeHtml(fmtMoney(r.gross)) + ' − ' + escapeHtml(fmtMoney(r.advances_total)) +
+                ' = <strong>' + escapeHtml(fmtMoney(r.net)) + '</strong></span></div>'
             ).join('');
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
@@ -1957,7 +1966,7 @@
         const sum = rows.reduce((s, x) => s + num(x.net), 0);
         const info = people
             ? '<p class="screen-message" style="margin-top:4px">' +
-              escapeHtml(t('payCloseInfo', { n: people, sum: sum.toFixed(2) })) + '</p>'
+              escapeHtml(t('payCloseInfo', { n: people, sum: fmtMoney(sum) })) + '</p>'
             : '';
         const sheet = openSheet(
             '<p class="screen-message">' + escapeHtml(
@@ -2511,10 +2520,10 @@
             '<div class="card card--tap" data-action="open-money" role="button" tabindex="0">' +
             '<div class="card-sub"><span>' +
             escapeHtml(t('payCardTitle', { m: monthLabel })) + '</span></div>' +
-            '<div class="stat__value">' + escapeHtml(num(m.to_pay).toFixed(2)) + '</div>' +
+            '<div class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</div>' +
             '<div class="card-sub"><span class="muted">' +
             escapeHtml(t('payCardEarnedAdv', {
-                e: num(m.earned).toFixed(2), a: num(m.advances).toFixed(2)
+                e: fmtMoney(m.earned), a: fmtMoney(m.advances)
             })) + '</span></div>' +
             '</div>';
     }
@@ -2626,24 +2635,25 @@
         body.innerHTML =
             '<p class="muted my-hours">' + escapeHtml(t('moneyPeriod', { d: fmtDateHuman(m.period_start) })) + '</p>' +
             '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(m.hours)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(m.hours)) + ' ' +
+            escapeHtml(t('hoursUnit')) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(num(m.earned).toFixed(2)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.earned)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
             '</div>' +
             '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(num(m.advances).toFixed(2)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.advances)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyAdvances')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(num(m.to_pay).toFixed(2)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyToPay')) + '</span></div>' +
             '</div>' +
             '<div class="card">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(num(m.rate).toFixed(2)) + '</span></div>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.rate)) + '</span></div>' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyLastPayout')) + '</span>' +
             (lp
                 ? '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(lp.date)) + ' · ' +
-                  escapeHtml(num(lp.amount).toFixed(2)) + ' · ' +
+                  escapeHtml(fmtMoney(lp.amount)) + ' · ' +
                   escapeHtml(t('payout.' + lp.status)) + '</span>'
                 : '<span class="row-line__meta muted">' + escapeHtml(t('moneyNoPayout')) + '</span>') +
             '</div></div>' +
@@ -2682,11 +2692,11 @@
             body.innerHTML =
                 '<div class="card">' +
                 '<div class="card-sub"><span>' + escapeHtml(t('moneyTotalToPay')) + '</span></div>' +
-                '<div class="stat__value">' + totalNet.toFixed(2) + '</div>' +
+                '<div class="stat__value">' + escapeHtml(fmtMoney(totalNet)) + '</div>' +
                 '<div class="card-sub"><span class="muted">' +
                 escapeHtml(t('moneyEarnedAdv', {
-                    e: totalGross.toFixed(2),
-                    a: totalAdv.toFixed(2)
+                    e: fmtMoney(totalGross),
+                    a: fmtMoney(totalAdv)
                 })) + '</span></div>' +
                 '</div>' +
                 '<h3 class="sheet__h3">' + escapeHtml(t('moneyWorkers')) + '</h3>' +
@@ -2759,7 +2769,8 @@
             '<div class="stat-row stat-row--3">' +
             '<div class="stat"><span class="stat__value">' + d.workers_count + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('dashOnWork')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(d.hours_today)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(d.hours_today)) + ' ' +
+            escapeHtml(t('hoursUnit')) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('dashHours')) + '</span></div>' +
             '<div class="stat"><span class="stat__value' + (noHoursUsers.length ? ' dash-warn' : '') + '">' +
             noHoursUsers.length + '</span>' +
@@ -2826,14 +2837,15 @@
                 '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
                 '<p class="muted my-hours">' + escapeHtml(t('sumPeriod', { d: fmtDateHuman(s.period_start) })) + '</p>' +
                 '<div class="stat-row stat-row--2">' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(s.hours_period)) + '</span>' +
+                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(s.hours_period)) + ' ' +
+                escapeHtml(t('hoursUnit')) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(num(s.earned_period).toFixed(2)) + '</span>' +
+                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
                 '</div>' +
                 '<div class="card">' +
                 '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-                '<span class="row-line__meta">' + escapeHtml(num(s.rate).toFixed(2)) + '</span></div>' +
+                '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate)) + '</span></div>' +
                 '<div class="row-line"><span>' + escapeHtml(t('profile.role')) + '</span>' +
                 '<span class="row-line__meta">' +
                 escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
