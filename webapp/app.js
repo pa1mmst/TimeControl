@@ -2588,39 +2588,38 @@
     async function renderMoneyManager(body) {
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
-            const [users, entries] = await Promise.all([
-                state.users || api.getUsers(),
-                api.getEntries('date_from=' + monthRange()[0] + '&date_to=' + monthRange()[1])
-            ]);
+            // Этап 0.3: цифры из /payroll/preview — «к выплате» = заработано − авансы,
+            // авансы в деньгах (раньше в подстроке «авансы» стояли часы).
+            const period = monthRange();
+            const rows = (await api.payPreview(period[0], period[1])) || [];
+            state.payPeriod = period;
+            state.payRows = rows;
+            const users = state.users || await api.getUsers();
             state.users = users;
-            const byUser = {};
-            entries.forEach((e) => {
-                byUser[e.user_id] = (byUser[e.user_id] || 0) + num(e.hours);
-            });
-            const rows = users.filter((u) => u.is_active).map((u) => {
-                const h = byUser[u.id] || 0;
+            const byId = {};
+            rows.forEach((x) => { byId[x.user_id] = x; });
+            const list = users.filter((u) => u.is_active).map((u) => {
+                const p = byId[u.id];
                 return '<button class="row-line row-line--btn" data-action="open-user-summary" data-user="' + u.id + '">' +
                     '<span>' + escapeHtml(u.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(fmtHours(h)) + ' ' +
+                    '<span class="row-line__meta">' + escapeHtml(fmtHours(p ? p.hours : 0)) + ' ' +
                     escapeHtml(t('hoursUnit')) + '</span></button>';
             }).join('');
-            // Итог по данным /api/me/money руководителя (его собственная сводка
-            // не показательна для команды) — считаем начисленное из записей.
-            const totalHours = entries.reduce((s, e) => s + num(e.hours), 0);
-            const totalGross = entries.reduce(
-                (s, e) => s + num(e.hours) * num(e.rate_snapshot), 0);
+            const totalGross = rows.reduce((s, x) => s + num(x.gross), 0);
+            const totalAdv = rows.reduce((s, x) => s + num(x.advances_total), 0);
+            const totalNet = rows.reduce((s, x) => s + num(x.net), 0);
             body.innerHTML =
                 '<div class="card">' +
                 '<div class="card-sub"><span>' + escapeHtml(t('moneyTotalToPay')) + '</span></div>' +
-                '<div class="stat__value">' + totalGross.toFixed(2) + '</div>' +
+                '<div class="stat__value">' + totalNet.toFixed(2) + '</div>' +
                 '<div class="card-sub"><span class="muted">' +
                 escapeHtml(t('moneyEarnedAdv', {
                     e: totalGross.toFixed(2),
-                    a: escapeHtml(fmtHours(totalHours)) + ' ' + escapeHtml(t('hoursUnit'))
+                    a: totalAdv.toFixed(2)
                 })) + '</span></div>' +
                 '</div>' +
                 '<h3 class="sheet__h3">' + escapeHtml(t('moneyWorkers')) + '</h3>' +
-                (rows || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
+                (list || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
                 '<button class="row-line row-line--btn" data-action="pay-advance-open">' +
                 '<span>' + escapeHtml(t('moneyAddAdvance')) + '</span></button>' +
                 '<button class="row-line row-line--btn" data-action="open-reports">' +
