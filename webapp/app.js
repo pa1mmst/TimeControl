@@ -1020,7 +1020,7 @@
         });
         // v5: ☰ руководителя виден на его трёх вкладках
         const mgrMenu = isManager() &&
-            ['manager-dash', 'tasks', 'money'].indexOf(name) !== -1;
+            ['manager-dash', 'tasks', 'money', 'reports'].indexOf(name) !== -1;
         ['#btnManagerMenu', '#btnManagerMenu2', '#btnManagerMenu3'].forEach((sel) => {
             const btn = $(sel);
             if (btn) btn.hidden = !mgrMenu;
@@ -1634,6 +1634,8 @@
             escapeHtml(t('menuPeople')) + ' ›</button>' +
             '<button class="btn btn--ghost btn--block" data-action="open-clients">' +
             escapeHtml(t('menuClients')) + ' ›</button>' +
+            '<button class="btn btn--ghost btn--block" data-action="open-reports">' +
+            escapeHtml(t('moneyOpenReports')) + ' ›</button>' +
             '<div class="form-field"><span class="form-label">' +
             escapeHtml(t('language')) + '</span>' +
             '<select id="menuLang" class="lang-select">' +
@@ -2691,8 +2693,6 @@
                 (list || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
                 '<button class="row-line row-line--btn" data-action="pay-advance-open">' +
                 '<span>' + escapeHtml(t('moneyAddAdvance')) + '</span></button>' +
-                '<button class="row-line row-line--btn" data-action="open-reports">' +
-                '<span>' + escapeHtml(t('moneyOpenReports')) + ' ›</span></button>' +
                 '<button class="btn btn--danger btn--block" data-action="pay-close" style="margin-top:12px">' +
                 escapeHtml(t('moneyClosePeriod')) + '</button>';
         } catch (err) {
