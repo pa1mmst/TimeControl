@@ -27,12 +27,9 @@
                     <div id="headerMeta" class="app-header__meta"></div>
                 </div>
             </div>
+            <!-- §4.2: язык и роль убраны в меню ☰; ☰ — одна кнопка на всех экранах -->
             <div class="header-right">
-                <select id="langSelect" class="lang-select" title="Язык / Language">
-                    <option value="ru" selected>РУ</option>
-                    <option value="uk">УК</option>
-                    <option value="es">ES</option>
-                </select>
+                <button class="icon-btn" id="btnMainMenu" aria-label="Меню" hidden>☰</button>
             </div>
         </header>
 
@@ -50,10 +47,15 @@
                 <p class="screen-message" data-i18n="loading">Загрузка...</p>
             </section>
 
-            <!-- Экран: авторизации / вход -->
+            <!-- Экран: авторизации / вход (§4.2: три пронумерованных шага) -->
             <section class="screen" id="screenLogin" data-screen-name="login" hidden>
                 <h2 data-i18n="loginTitle">Вход</h2>
-                <p data-i18n="loginSubtitle">Проверка данных пользователя...</p>
+                <ol class="login-steps">
+                    <li data-i18n="loginStep1">1. Откройте @имя_бота</li>
+                    <li data-i18n="loginStep2">2. Нажмите «Отправить номер»</li>
+                    <li data-i18n="loginStep3">3. Дождитесь одобрения руководителя</li>
+                </ol>
+                <p class="screen-message" data-i18n="loginSubtitle">Проверка данных пользователя...</p>
                 <button class="btn btn--primary" id="btnOpenBot" data-i18n="open_bot_btn" hidden>Открыть бота</button>
             </section>
 
@@ -64,7 +66,7 @@
                 <button class="btn btn--primary btn--block" id="btnRetry" data-i18n="btnRetry">Повторить</button>
             </section>
 
-            <!-- Экран: список заданий -->
+            <!-- Экран: список заданий (§4.2: «+ Новое задание» живёт здесь) -->
             <section class="screen" id="screenTasks" data-screen-name="tasks" hidden>
                 <div class="screen-header">
                     <h2 data-i18n="tasksTitle">Задания</h2>
@@ -74,6 +76,7 @@
                     <button class="segment__btn is-active" data-tasks-seg="active" data-i18n="segActive">Активные</button>
                     <button class="segment__btn" data-tasks-seg="done" data-i18n="segDone">Завершённые</button>
                 </div>
+                <button class="btn btn--primary btn--block" id="btnNewTask" data-i18n="tasksNew" hidden>Новое задание</button>
                 <div class="list" id="tasksList">
                     <!-- Карточки заданий будет добавлять app.js -->
                 </div>
@@ -133,6 +136,7 @@
                     <h2 data-i18n="tabReports">Отчёты</h2>
                     <button class="icon-btn" id="btnManagerMenu2" aria-label="Меню" hidden>☰</button>
                 </div>
+                <!-- §4.2: «Отчёты» — вкладка в меню ☰, отдельного нижнего входа нет. -->
                 <div class="segment" id="reportsSegment">
                     <button class="segment__btn is-active" data-reports-tab="payouts" data-i18n="tabPayouts">Выплаты</button>
                     <button class="segment__btn" data-reports-tab="summary" data-i18n="tabReports">Отчёты</button>
@@ -244,9 +248,12 @@
                 <div class="list" id="historyList"></div>
             </section>
 
-            <!-- Экран: деньги (v4) -->
+            <!-- Экран: деньги (v4; §4.2: один экран «Деньги», ☰ в шапке экрана) -->
             <section class="screen" id="screenMoney" data-screen-name="money" hidden>
-                <h2 data-i18n="moneyTitle">Деньги</h2>
+                <div class="screen-header">
+                    <h2 data-i18n="moneyTitle">Деньги</h2>
+                    <button class="icon-btn" id="btnManagerMenu4" aria-label="Меню" hidden>☰</button>
+                </div>
                 <div id="moneyBody"></div>
             </section>
 

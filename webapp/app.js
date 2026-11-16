@@ -47,7 +47,8 @@
         histRange: null,    // [from, to] для экрана История
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // сотрудник открытой карточки
-        teamTab: 'people'   // активный сегмент экрана «Люди»
+        teamTab: 'people',  // активный сегмент экрана «Люди»
+        screenStack: []     // §4.2: стек экранов для BackButton Telegram
     };
 
     /* ========================================================
@@ -194,6 +195,15 @@
             'todayEnterHours': 'Записать часы',
             'todayEntered': 'Записано: {n} ч',
             'todayNotEntered': 'Часы ещё не записаны',
+            // --- §4.2: экраны ---
+            'todayWithYou': 'С вами:',
+            'payCardNegative': 'Аванс больше заработка на {n}',
+            'dashSummaryLine': 'Назначено {assigned} · Отметились {marked} · Часов {hours}',
+            'dashEnterFor': 'Записать за него',
+            'tasksNew': 'Новое задание',
+            'loginStep1': '1. Откройте @agrofirmbot',
+            'loginStep2': '2. Нажмите «Отправить номер»',
+            'loginStep3': '3. Дождитесь одобрения руководителя',
             // --- v5: работник, один экран ---
             'menu': 'Меню',
             'payCardTitle': 'К выплате за {m}',
@@ -1026,22 +1036,29 @@
     }
 
     function showScreen(name) {
+        // §4.2: единый стек экранов для BackButton Telegram
+        if (name !== state.view) state.screenStack.push(state.view);
+        if (state.screenStack.length > 20) state.screenStack.shift();
         document.querySelectorAll('.screen').forEach((s) => {
             s.hidden = s.getAttribute('data-screen-name') !== name;
         });
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === name);
         });
-        // v5: ☰ руководителя виден на его трёх вкладках
-        const mgrMenu = isManager() &&
-            ['manager-dash', 'tasks', 'money', 'reports'].indexOf(name) !== -1;
-        ['#btnManagerMenu', '#btnManagerMenu2', '#btnManagerMenu3'].forEach((sel) => {
+        // §4.2: ☰ — одна кнопка в шапке на всех экранах (после входа);
+        // язык и роль убраны в меню ☰
+        const mainMenu = $('#btnMainMenu');
+        if (mainMenu) mainMenu.hidden = !state.user;
+        // отдельные кнопки ☰ в заголовках экранов больше не нужны
+        ['#btnManagerMenu', '#btnManagerMenu2', '#btnManagerMenu3', '#btnManagerMenu4',
+            '#btnWorkerMenu'].forEach((sel) => {
             const btn = $(sel);
-            if (btn) btn.hidden = !mgrMenu;
+            if (btn) btn.hidden = true;
         });
         closeSheet();
         state.view = name;
         window.scrollTo(0, 0);
+        bindBackButton();
     }
 
     function applyI18n() {
@@ -1062,11 +1079,9 @@
             const loc = state.lang === 'uk' ? 'uk-UA'
                 : state.lang === 'es' ? 'es-ES' : 'ru-RU';
             const dateStr = new Date().toLocaleDateString(loc, {
-                day: 'numeric', month: 'long'
+                day: 'numeric', month: 'long', weekday: 'long'
             });
-            meta.textContent = t('headerMetaRole', {
-                role: roleLabel(state.user), date: dateStr
-            });
+            meta.textContent = dateStr;
         }
     }
 
@@ -1139,6 +1154,48 @@
     function goBackHome() {
         if (isManager()) loadManagerDash();
         else loadToday();
+    }
+
+    /* §4.2: назад по стеку экранов (кнопки «Назад» и BackButton Telegram) */
+    function goBack() {
+        const prev = state.screenStack.length ? state.screenStack.pop() : null;
+        if (!prev || prev === 'loading' || prev === 'login' || prev === state.view) {
+            goBackHome();
+            return;
+        }
+        // перезагружаем данные экрана, на который возвращаемся
+        if (prev === 'tasks') loadTasks();
+        else if (prev === 'money') loadMoney();
+        else if (prev === 'team') loadTeam();
+        else if (prev === 'clients') loadClients();
+        else if (prev === 'reports') loadReports();
+        else if (prev === 'history') loadHistory('week');
+        else if (prev === 'matrix') {
+            if (state.matrixTaskId) openMatrix(state.matrixTaskId); else goBackHome();
+        }
+        else if (prev === 'user-summary') {
+            if (state.summaryUserId) openUserSummary(state.summaryUserId); else goBackHome();
+        }
+        else if (prev === 'my-inventory') loadInventoryMine();
+        else if (prev === 'manager-dash') loadManagerDash();
+        else if (prev === 'today') loadToday();
+        else if (prev === 'new-task') showScreen('new-task');
+        else if (prev === 'hours-entry') showScreen('hours-entry');
+        else showScreen(prev);
+    }
+
+    function bindBackButton() {
+        if (!tg || !tg.BackButton) return;
+        tg.BackButton.offClick(goBack);
+        tg.BackButton.onClick(goBack);
+        // BackButton показываем не на «домашних» экранах
+        const home = isManager() ? 'manager-dash' : 'today';
+        if (state.view !== home && state.view !== 'loading' &&
+            state.view !== 'login' && state.view !== 'error') {
+            tg.BackButton.show();
+        } else {
+            tg.BackButton.hide();
+        }
     }
 
     function statCell(label, tasks, hours, isHours) {
@@ -1620,6 +1677,8 @@
     function openWorkerMenu() {
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(t('menu')) + '</h3>' +
+            // §4.2: подпись роли — в меню ☰ (была в шапке)
+            '<p class="screen-message">' + escapeHtml(roleLabel(state.user)) + '</p>' +
             '<button class="btn btn--ghost btn--block" data-action="open-history">' +
             escapeHtml(t('allHistory')) + ' ›</button>' +
             '<button class="btn btn--ghost btn--block" data-action="open-money">' +
@@ -1644,6 +1703,8 @@
     function openManagerMenu() {
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(t('menu')) + '</h3>' +
+            // §4.2: подпись роли — в меню ☰ (была в шапке)
+            '<p class="screen-message">' + escapeHtml(roleLabel(state.user)) + '</p>' +
             '<button class="btn btn--ghost btn--block" data-action="open-team">' +
             escapeHtml(t('menuPeople')) + ' ›</button>' +
             '<button class="btn btn--ghost btn--block" data-action="open-clients">' +
@@ -2459,12 +2520,14 @@
         // --- карточки заданий на сегодня ---
         const cards = data.tasks.map((tk) => {
             const entered = num(tk.my_hours_today) > 0;
-            const workers = (tk.workers || []).map((w) =>
-                '<span class="chip chip--static">' + escapeHtml(w.name) +
-                (w.hours_today !== null && w.hours_today !== undefined
-                    ? ' ' + escapeHtml(fmtHours(w.hours_today)) + escapeHtml(t('hoursUnit'))
-                    : '') + '</span>'
-            ).join('');
+            // §4.2: коллеги — простой текст «С вами: Пётр, Олег», не кнопки
+            const others = (tk.workers || []).filter((w) => w.user_id !== (state.user && state.user.id));
+            const workersLine = others.length
+                ? '<div class="card-sub"><span class="muted">' +
+                  escapeHtml(t('todayWithYou')) + ' ' +
+                  escapeHtml(others.map((w) => w.name).join(', ')) +
+                  '</span></div>'
+                : '';
             const action = entered
                 ? (isManager()
                     ? '<button class="btn btn--ghost btn--block card__enter today-done" data-action="fix-hours" data-id="' + tk.id + '">' +
@@ -2479,7 +2542,7 @@
                 '<div class="card-sub"><span>' +
                 [tk.client_name, (tk.location_names || []).join(', ')]
                     .filter(Boolean).map(escapeHtml).join(' · ') + '</span></div>' +
-                (workers ? '<div class="chip-row">' + workers + '</div>' : '') +
+                workersLine +
                 action +
                 '</div>';
         }).join('');
@@ -2522,15 +2585,28 @@
             : today.toLocaleDateString(
                 state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU',
                 { month: 'long' });
+        // §4.2: три строки «Заработано · Авансы · К выплате»; при минусе —
+        // текстовое пояснение, сумма обычным цветом
+        const neg = num(m.to_pay) < 0;
+        const rows =
+            '<div class="row-line"><span>' + escapeHtml(t('moneyEarned')) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.earned)) + '</span></div>' +
+            '<div class="row-line"><span>' + escapeHtml(t('moneyAdvances')) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.advances)) + '</span></div>' +
+            '<div class="row-line"><span>' + escapeHtml(t('moneyToPay')) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.to_pay)) + '</span></div>';
         slot.innerHTML =
             '<div class="card card--tap" data-action="open-money" role="button" tabindex="0">' +
             '<div class="card-sub"><span>' +
             escapeHtml(t('payCardTitle', { m: monthLabel })) + '</span></div>' +
             '<div class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</div>' +
-            '<div class="card-sub"><span class="muted">' +
-            escapeHtml(t('payCardEarnedAdv', {
-                e: fmtMoney(m.earned), a: fmtMoney(m.advances)
-            })) + '</span></div>' +
+            rows +
+            (neg
+                ? '<div class="card-sub"><span class="muted">' +
+                  escapeHtml(t('payCardNegative', {
+                      n: fmtMoney(Math.abs(num(m.to_pay)))
+                  })) + '</span></div>'
+                : '') +
             '</div>';
     }
 
@@ -2547,9 +2623,11 @@
                 return;
             }
             box.innerHTML = recent.map((r) =>
+                // §4.2: одна строка — дата · задание · локация · часы
                 '<div class="row-line"><span>' +
                 escapeHtml(fmtDateHuman(r.date)) + ' · ' +
-                escapeHtml(r.location || r.task_title || '—') +
+                escapeHtml(r.task_title || '—') +
+                (r.location ? ' · ' + escapeHtml(r.location) : '') +
                 (r.corrected
                     ? ' <span class="badge badge--warn" title="' +
                       escapeHtml(r.corrected_reason || '') + '">' +
@@ -2732,64 +2810,45 @@
         const d = state.dash;
         const body = $('#managerDashBody');
         if (!d) { showScreen('manager-dash'); return; }
-        // v5 §3.2: «без часов» — люди, у которых нет записи за сегодня
+        // §4.2: «не отметился» — человек без записи часов за сегодня
         const noHoursUsers = [];
+        let marked = 0;
         (d.tasks || []).forEach((tk) => (tk.workers || []).forEach((w) => {
             const has = w.hours_today !== null && w.hours_today !== undefined && num(w.hours_today) > 0;
-            if (!has && !noHoursUsers.some((u) => u.id === w.user_id)) {
-                noHoursUsers.push({ id: w.user_id, name: w.name });
+            if (has) { marked += 1; return; }
+            if (!noHoursUsers.some((u) => u.id === w.user_id)) {
+                noHoursUsers.push({ id: w.user_id, name: w.name, taskId: tk.id });
             }
         }));
-        const noHoursTasks = d.tasks_no_hours || [];
-        const attItems = [];
-        noHoursUsers.forEach((u) => {
-            attItems.push('<button class="row-line row-line--btn" data-action="open-user-summary" data-user="' + u.id + '">' +
-                '<span><span class="dash-no-hours">●</span> ' +
-                escapeHtml(t('attNoHoursUser', { name: u.name })) + '</span></button>');
-        });
-        noHoursTasks.forEach((tid) => {
-            const tk = (d.tasks || []).find((x) => x.id === tid);
-            if (tk) {
-                attItems.push('<button class="row-line row-line--btn" data-action="open-matrix" data-id="' + tk.id + '">' +
-                    '<span><span class="dash-no-hours">●</span> ' +
-                    escapeHtml(t('attNoHoursTask', { title: tk.title })) + '</span></button>');
-            }
-        });
-        // v5 §3.2: активные задания — карточки с chips (зелёный «Имя 8», красный «Имя —»)
-        const cards = (d.tasks || []).map((tk) => {
-            const chips = (tk.workers || []).map((w) => {
-                const has = w.hours_today !== null && w.hours_today !== undefined && num(w.hours_today) > 0;
-                return '<span class="chip chip--static' + (has ? ' chip--ok' : ' chip--miss') + '" data-dash-user="' + w.user_id + '">' +
-                    escapeHtml(w.name) + ' ' +
-                    (has ? escapeHtml(fmtHours(w.hours_today)) : '—') + '</span>';
-            }).join('');
-            return '<div class="card card--tap" data-task-id="' + tk.id + '" role="button" tabindex="0">' +
-                '<div class="card-title">' + escapeHtml(tk.title) + '</div>' +
-                '<div class="card-sub"><span>' +
-                [tk.client_name, (tk.location_names || []).join(', ')]
-                    .filter(Boolean).map(escapeHtml).join(' · ') + '</span></div>' +
-                (chips ? '<div class="chip-row">' + chips + '</div>' : '') +
-                '</div>';
-        }).join('');
+        const assigned = marked + noHoursUsers.length;
+        // §4.2: один список «Не отметились» с кнопкой «Записать за него»
+        const attItems = noHoursUsers.map((u) =>
+            '<div class="row-line"><span><span class="dash-no-hours">●</span> ' +
+            escapeHtml(u.name) + '</span>' +
+            '<button class="btn btn--ghost" data-action="enter-for-user" data-id="' + u.taskId +
+            '" data-user="' + u.id + '">' + escapeHtml(t('dashEnterFor')) + '</button></div>');
+        // §4.2: карточки заданий без дублирования списка «Не отметились»
+        const cards = (d.tasks || []).map((tk) =>
+            '<div class="card card--tap" data-task-id="' + tk.id + '" role="button" tabindex="0">' +
+            '<div class="card-title">' + escapeHtml(tk.title) + '</div>' +
+            '<div class="card-sub"><span>' +
+            [tk.client_name, (tk.location_names || []).join(', ')]
+                .filter(Boolean).map(escapeHtml).join(' · ') + '</span></div>' +
+            '</div>').join('');
+        // §4.2: одна строка-итог вместо трёх плиток
         body.innerHTML =
-            '<div class="stat-row stat-row--3">' +
-            '<div class="stat"><span class="stat__value">' + d.workers_count + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('dashOnWork')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHours(d.hours_today)) + ' ' +
-            escapeHtml(t('hoursUnit')) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('dashHours')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value' + (noHoursUsers.length ? ' dash-warn' : '') + '">' +
-            noHoursUsers.length + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('dashWithoutHours')) + '</span></div>' +
-            '</div>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('attTitle')) + '</h3>' +
+            '<p class="screen-message">' +
+            escapeHtml(t('dashSummaryLine', {
+                assigned: assigned, marked: marked,
+                hours: fmtHours(d.hours_today) + ' ' + t('hoursUnit')
+            })) + '</p>' +
+            '<h3 class="sheet__h3">' + escapeHtml(t('dashWithoutHours')) + '</h3>' +
             (attItems.length
                 ? '<div class="card">' + attItems.join('') + '</div>'
                 : '<p class="screen-message">' + escapeHtml(t('attOk')) + '</p>') +
             '<h3 class="sheet__h3">' + escapeHtml(t('dashActiveTasks')) + '</h3>' +
             '<div class="list">' + (cards || '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('dashNoTasksToday')) + '</div></div>') + '</div>' +
-            '<button class="fab" data-action="new-task" aria-label="' + escapeHtml(t('dashNewTask')) + '">+</button>';
+                escapeHtml(t('dashNoTasksToday')) + '</div></div>') + '</div>';
         showScreen('manager-dash');
     }
 
@@ -3015,11 +3074,15 @@
             }
         });
 
-        // v5: меню ☰ работника
+        // §4.2: единая кнопка ☰ в шапке — меню зависит от роли
+        const mainMenuBtn = $('#btnMainMenu');
+        if (mainMenuBtn) mainMenuBtn.addEventListener('click', () => {
+            if (isManager()) openManagerMenu(); else openWorkerMenu();
+        });
+        // отдельные ☰ в заголовках экранов (скрыты, оставлены для совместимости)
         const workerMenuBtn = $('#btnWorkerMenu');
         if (workerMenuBtn) workerMenuBtn.addEventListener('click', openWorkerMenu);
-        // v5: меню ☰ руководителя (на трёх его экранах)
-        ['#btnManagerMenu', '#btnManagerMenu2', '#btnManagerMenu3'].forEach((sel) => {
+        ['#btnManagerMenu', '#btnManagerMenu2', '#btnManagerMenu3', '#btnManagerMenu4'].forEach((sel) => {
             const btn = $(sel);
             if (btn) btn.addEventListener('click', openManagerMenu);
         });
@@ -3141,18 +3204,7 @@
         const invForm = $('#invAddForm');
         if (invForm) invForm.addEventListener('submit', submitItemAdd);
 
-        const lang = $('#langSelect');
-        if (lang) lang.addEventListener('change', () => {
-            state.lang = normalizeLang(lang.value);
-            applyI18n();
-            if (state.view === 'tasks') renderTasks();
-            else if (state.view === 'team') renderTeam();
-            else if (state.view === 'clients') renderClients();
-            else if (state.view === 'today') renderToday();
-            else if (state.view === 'money') renderMoney();
-            else if (state.view === 'manager-dash') renderManagerDash();
-            else if (state.view === 'reports') renderReportsBody();
-        });
+        // §4.2: языка в шапке больше нет — переключение живёт в меню ☰ (menuLang)
     }
 
     async function doFinishTask(taskId) {
@@ -3294,8 +3346,7 @@
             if (state.user.lang) {
                 state.lang = normalizeLang(state.user.lang);
                 applyI18n();
-                const lang = $('#langSelect');
-                if (lang) lang.value = state.lang;
+                // §4.2: селекта языка в шапке нет; язык применяется к текущему экрану
             }
             renderNav();
             await (isManager() ? loadManagerDash() : loadToday());

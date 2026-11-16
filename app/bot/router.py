@@ -5,15 +5,16 @@ Webhook бота: привязка аккаунта по номеру телеф
   - человек пишет боту число: "8" или "7.5" — часы за СЕГОДНЯ;
   - если у него ровно один вариант (одна группа, где он учётчик, или одно
     активное задание) — запись создаётся сразу;
-  - если вариантов несколько — бот присылает список команд вида
-    "8 /g5" (за группу) и "8 /t12" (за себя), человек копирует нужную.
+  - если вариантов несколько — бот присылает inline-кнопки с названиями
+    заданий (ТЗ, п.4.5); нажатие приходит как callback_query
+    h:g:<id>:<hours> (за группу) и h:t:<id>:<hours> (за себя).
 Вся бизнес-логика — сервисы модуля 5, здесь только разбор сообщений.
 """
 import hmac
 import html
 import re
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from sqlalchemy import select
@@ -86,10 +87,10 @@ def _save_self(db: Session, user: User, task: Task, hours: Decimal) -> str:
 def _handle_hours(db: Session, user: User, text: str) -> str:
     m = HOURS_RE.match(text)
     if not m:
-        return t(user.lang, "hours_help")
+        return t(user.lang, "hours_help"), None
     hours = Decimal(m.group(1).replace(",", "."))
     if not (0 < hours <= 24):
-        return t(user.lang, "hours_bad_value")
+        return t(user.lang, "hours_bad_value"), None
     kind, target_id = m.group(2), m.group(3)
 
     groups = _reporter_groups(db, user)
@@ -101,35 +102,39 @@ def _handle_hours(db: Session, user: User, text: str) -> str:
         if kind == "g":  # явная цель: группа
             group = next((g for g in groups if g.id == int(target_id)), None)
             if group is None:
-                return t(user.lang, "target_not_found")
-            return _save_group(db, user, group, hours)
+                return t(user.lang, "target_not_found"), None
+            return _save_group(db, user, group, hours), None
         if kind == "t":  # явная цель: за себя
             task = next((tk for tk in own if tk.id == int(target_id)), None)
             if task is None:
-                return t(user.lang, "target_not_found")
-            return _save_self(db, user, task, hours)
+                return t(user.lang, "target_not_found"), None
+            return _save_self(db, user, task, hours), None
 
         # цель не указана — определяем автоматически
         targets = len(groups) + len(own)
         if targets == 0:
-            return t(user.lang, "no_active_work")
+            return t(user.lang, "no_active_work"), None
         if targets == 1:
             if groups:
-                return _save_group(db, user, groups[0], hours)
-            return _save_self(db, user, own[0], hours)
+                return _save_group(db, user, groups[0], hours), None
+            return _save_self(db, user, own[0], hours), None
 
-        # неоднозначно — показываем список команд
-        lines = [t(user.lang, "choose_target", hours=hours)]
+        # неоднозначно — inline-кнопки с названиями заданий (ТЗ, п.4.5)
+        kb: list[list[dict]] = []
         for g in groups:
             task = db.get(Task, g.task_id)
-            lines.append(t(user.lang, "target_group_line", hours=hours,
-                           id=g.id, members=len(g.members), task=task.title))
+            label = t(user.lang, "target_group_line",
+                      members=len(g.members), task=task.title)
+            kb.append([{"text": label[:64],
+                        "callback_data": f"h:g:{g.id}:{hours}"}])
         for tk in own:
-            lines.append(t(user.lang, "target_self_line", hours=hours,
-                           id=tk.id, task=tk.title))
-        return "\n".join(lines)
+            label = t(user.lang, "target_self_line", task=tk.title)
+            kb.append([{"text": label[:64],
+                        "callback_data": f"h:t:{tk.id}:{hours}"}])
+        return t(user.lang, "choose_target", hours=hours), \
+            {"inline_keyboard": kb}
     except WorkEntryError as e:
-        return t(user.lang, "entry_error", detail=e.detail)
+        return t(user.lang, "entry_error", detail=e.detail), None
 
 
 # ---------- привязка аккаунта по телефону ----------
@@ -209,12 +214,58 @@ def _contact_keyboard(lang) -> dict:
     }
 
 
+def _handle_hours_callback(db: Session, cbq: dict, parts: list[str]) -> None:
+    """Inline-кнопка выбора задания: h:g:<group_id>:<hours> / h:t:<task_id>:<hours>."""
+    if len(parts) != 4 or parts[1] not in ("g", "t") or not parts[2].isdigit():
+        return
+    kind, target_id = parts[1], parts[2]
+    try:
+        hours = Decimal(parts[3].replace(",", "."))
+    except InvalidOperation:
+        return
+    if not (0 < hours <= 24):
+        return
+
+    from_tg = cbq["from"]["id"]
+    user = db.execute(
+        select(User).where(User.tg_id == from_tg, User.is_active.is_(True))
+    ).scalar_one_or_none()
+    if user is None:
+        return
+
+    groups = _reporter_groups(db, user)
+    group_task_ids = {g.task_id for g in groups}
+    own = [tk for tk in _own_tasks(db, user) if tk.id not in group_task_ids]
+    try:
+        if kind == "g":
+            group = next((g for g in groups if g.id == int(target_id)), None)
+            if group is None:
+                _answer_callback(cbq, "❌ " + t(user.lang, "target_not_found"))
+                return
+            text = _save_group(db, user, group, hours)
+        else:
+            task = next((tk for tk in own if tk.id == int(target_id)), None)
+            if task is None:
+                _answer_callback(cbq, "❌ " + t(user.lang, "target_not_found"))
+                return
+            text = _save_self(db, user, task, hours)
+    except WorkEntryError as e:
+        _answer_callback(
+            cbq, "❌ " + t(user.lang, "entry_error", detail=e.detail))
+        return
+    _answer_callback(cbq, "✅")
+    send_message(from_tg, text)
+
+
 # ---------- заявки на доступ: решение руководителя ----------
 
 def _handle_callback(db: Session, cbq: dict) -> None:
     """Inline-кнопки «Одобрить/Отклонить» у заявки (callback_data acc:approve:<id>)."""
     data = cbq.get("data") or ""
     parts = data.split(":")
+    if parts and parts[0] == "h":
+        _handle_hours_callback(db, cbq, parts)
+        return
     if len(parts) != 3 or parts[0] != "acc":
         return
     action, req_id = parts[1], parts[2]
@@ -325,5 +376,6 @@ def telegram_webhook(
     if text.startswith("/start"):
         send_message(chat_id, t(user.lang, "already_linked", name=user.name))
     else:
-        send_message(chat_id, _handle_hours(db, user, text))
+        reply, kb = _handle_hours(db, user, text)
+        send_message(chat_id, reply, reply_markup=kb)
     return {"ok": True}
