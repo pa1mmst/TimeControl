@@ -11,8 +11,8 @@
   ],
   "prConcurrentLimit": 3,
   "platformAutomerge": false,
-  "automergeType": "pr",
   "vulnerabilityAlerts": {
+    "description": "Security fixes automerge on green CI, including majors (intended: they then auto-deploy).",
     "enabled": true,
     "automerge": true
   },
@@ -45,6 +45,18 @@
       "addLabels": [
         "major"
       ]
+    },
+    {
+      "description": "Runtime versions in workflow inputs (setup-python python-version, setup-node node-version) change what CI tests against: own PR, never automerged.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "uses-with"
+      ],
+      "groupName": "CI runtime versions",
+      "groupSlug": "ci-runtime-versions",
+      "automerge": false
     }
   ]
 }
