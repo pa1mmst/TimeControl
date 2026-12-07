@@ -1,5 +1,5 @@
 fastapi==0.165.2
-uvicorn[standard]==0.52.4
+uvicorn[standard]==0.55.0
 sqlalchemy==2.1.10
 httpx==0.29.0
 python-dotenv==1.2.4
