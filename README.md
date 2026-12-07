@@ -35,7 +35,7 @@ Telegram-бот и Telegram Mini App.
 ## Запуск локально (Windows)
 ```
 python -m venv venv
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\python -m pip install -r requirements.txt
 copy .env.example .env          (и заполнить переменные)
 venv\Scripts\python -m alembic upgrade head
 venv\Scripts\uvicorn app.main:app --reload
