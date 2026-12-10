@@ -30,12 +30,9 @@
         $('#btnAddItem').hidden = tab !== 'inventory';
         // Подгружаем список при первом переходе на сегмент
         // (prev-гард не даёт loadInventory/loadClients -> setTeamTab зациклиться).
-        // Заказчики могли прийти в state из формы задания — тогда только рисуем.
+        // Заказчиков всегда перечитываем: кэш мог прийти из формы задания давно.
         if (tab === 'inventory' && prev !== 'inventory' && !state.inventory) loadInventory();
-        if (tab === 'clients' && prev !== 'clients') {
-            if (state.clients) renderClients();
-            else loadClients();
-        }
+        if (tab === 'clients' && prev !== 'clients') loadClients();
     }
 
     function renderTeam() {

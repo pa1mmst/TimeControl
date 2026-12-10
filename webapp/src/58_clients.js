@@ -66,7 +66,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -83,7 +83,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }

@@ -1232,7 +1232,6 @@
             case 'money': return loadMoney();
             case 'history': return loadHistory(state.histPreset || 'week');
             case 'team': return loadTeam();
-            case 'clients': return loadClients();
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
             case 'user-summary': return openUserSummary(state.summaryUserId);
@@ -2187,12 +2186,9 @@
         $('#btnAddItem').hidden = tab !== 'inventory';
         // Подгружаем список при первом переходе на сегмент
         // (prev-гард не даёт loadInventory/loadClients -> setTeamTab зациклиться).
-        // Заказчики могли прийти в state из формы задания — тогда только рисуем.
+        // Заказчиков всегда перечитываем: кэш мог прийти из формы задания давно.
         if (tab === 'inventory' && prev !== 'inventory' && !state.inventory) loadInventory();
-        if (tab === 'clients' && prev !== 'clients') {
-            if (state.clients) renderClients();
-            else loadClients();
-        }
+        if (tab === 'clients' && prev !== 'clients') loadClients();
     }
 
     function renderTeam() {
@@ -2345,7 +2341,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -2362,7 +2358,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
