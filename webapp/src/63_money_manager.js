@@ -1,15 +1,10 @@
-    /* --- ТЗ 11.11 этап 0: «Деньги» руководителя: период, таблица, аванс, закрытие --- */
+    /* --- Доска #11, шаг 2: «Деньги» руководителя — список людей, «должны сейчас» --- */
+    // Период: 'since' — сколько должны сейчас (счёт с поправками задним числом,
+    // /api/payroll/owed); 'month' и 'custom' — отчёт за даты (/api/payroll/preview).
     function payPeriodBounds(kind) {
-        const d = new Date();
-        if (kind === 'prev') {
-            return [isoOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)),
-                isoOf(new Date(d.getFullYear(), d.getMonth(), 0))];
-        }
-        if (kind === 'since-close' && state.payLastEnd) {
-            const e = new Date(state.payLastEnd + 'T00:00:00');
-            const start = isoOf(new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1));
-            const today = todayIso();
-            return [start, start > today ? start : today];
+        if (kind === 'custom') {
+            const c = state.payCustom || [monthRange()[0], todayIso()];
+            return c[0] <= c[1] ? c : [c[1], c[0]];
         }
         return monthRange();
     }
@@ -26,42 +21,23 @@
         } catch (e) { return a + ' – ' + b; }
     }
 
+    function signedMoney(v) {
+        return (num(v) > 0 ? '+' : '') + fmtMoney(v);
+    }
+
     async function renderMoneyManager(body) {
-        if (!state.payPeriod) state.payPeriod = 'month';
-        body.innerHTML = '<div class="skeleton skeleton--card"></div>';
-        try {
-            const [users, payouts] = await Promise.all([
-                state.users || api.getUsers(),
-                api.getPayouts()
-            ]);
-            state.users = users;
-            let lastEnd = '';
-            (payouts || []).forEach((p) => {
-                if (p.period_end && p.period_end > lastEnd) lastEnd = p.period_end;
-            });
-            state.payLastEnd = lastEnd;
-            if (state.payPeriod === 'since-close' && !lastEnd) state.payPeriod = 'month';
-        } catch (err) {
-            body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
-            showScreen('money');
-            return;
-        }
-        const kinds = [['month', t('moneyPeriodMonth')], ['prev', t('moneyPeriodPrev')]];
-        if (state.payLastEnd) kinds.push(['since-close', t('moneyPeriodSince')]);
+        if (['since', 'month', 'custom'].indexOf(state.payPeriod) === -1) state.payPeriod = 'since';
+        const kinds = [['since', t('moneyPeriodSinceClose')], ['month', t('moneyPeriodMonth')],
+            ['custom', t('moneyPeriodCustom')]];
         body.innerHTML =
             '<div class="segment money-period">' +
             kinds.map((k) =>
                 '<button class="segment__btn' + (state.payPeriod === k[0] ? ' is-active' : '') +
                 '" data-period="' + k[0] + '">' + escapeHtml(k[1]) + '</button>').join('') +
             '</div>' +
+            '<div id="payCustom"></div>' +
             '<div class="money-period__dates muted" data-testid="pay-period"></div>' +
-            '<div id="payTable"></div>' +
-            '<div class="money-actions">' +
-            '<button class="btn btn--primary btn--block" data-action="pay-advance-open">' +
-            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
-            '<button class="btn btn--danger btn--block" data-action="pay-close">' +
-            escapeHtml(t('moneyCloseBtn')) + '</button>' +
-            '</div>';
+            '<div id="payTable"></div>';
         body.querySelectorAll('[data-period]').forEach((b) => {
             b.addEventListener('click', () => {
                 state.payPeriod = b.getAttribute('data-period');
@@ -72,57 +48,179 @@
             });
         });
         showScreen('money');
+        if (!state.users) {
+            api.getUsers().then((u) => { state.users = u; }).catch(() => {});
+        }
         await refreshMoneyTable();
     }
 
-    async function refreshMoneyTable() {
+    function renderPayCustom() {
+        const box = $('#payCustom');
+        if (!box) return;
+        if (state.payPeriod !== 'custom') { box.innerHTML = ''; return; }
+        const [a, b] = payPeriodBounds('custom');
+        box.innerHTML =
+            '<div class="form-row">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payStart')) + '</span>' +
+            '<input type="date" id="payFrom" value="' + a + '"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payEnd')) + '</span>' +
+            '<input type="date" id="payTo" value="' + b + '"></label>' +
+            '</div>';
+        box.querySelectorAll('input').forEach((inp) => {
+            inp.addEventListener('change', () => {
+                const from = $('#payFrom').value;
+                const to = $('#payTo').value;
+                if (!from || !to) return;
+                state.payCustom = [from, to];
+                refreshMoneyTable({ keepCustom: true });
+            });
+        });
+    }
+
+    // Строка человека: «4 ч · 50,00 € − 20,00 €» и справа сколько должны.
+    function payRowHtml(r) {
+        let sub = fmtHoursUnit(r.hours) + ' · ' + fmtMoney(r.gross);
+        if (num(r.advances_total)) sub += ' − ' + fmtMoney(r.advances_total);
+        if (num(r.carried)) sub += ' · ' + t('moneyCarried', { sum: signedMoney(r.carried) });
+        return '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
+            ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
+            '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
+            '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span></span>' +
+            '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>';
+    }
+
+    async function refreshMoneyTable(opts) {
         const box = $('#payTable');
         if (!box) return;
-        const [start, end] = payPeriodBounds(state.payPeriod);
+        const kind = state.payPeriod;
+        if (!(opts && opts.keepCustom)) renderPayCustom();
         const label = $('#screenMoney [data-testid="pay-period"]');
-        if (label) label.textContent = fmtPayPeriod(start, end);
+        const token = {};
+        state.payToken = token;
         state.payRows = null;
-        state.payRange = [start, end];
+        state.payOwed = null;
         box.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
-            const rows = await api.payPreview(start, end);
-            // за время запроса могли переключить период
-            if (!state.payRange || state.payRange[0] !== start || state.payRange[1] !== end) return;
-            state.payRows = rows || [];
-            if (!state.payRows.length) {
-                box.innerHTML = '<p class="screen-message">' + escapeHtml(t('moneyEmptyPeriod')) + '</p>';
-                return;
+            let rows, totals, head, extra = '', range = null;
+            if (kind === 'since') {
+                const o = await api.payOwed();
+                if (state.payToken !== token) return;
+                state.payOwed = o;
+                rows = o.rows || [];
+                totals = o.totals;
+                range = [o.period_start, o.today];
+                // Сразу после закрытия открытый период начинается завтра: «…: с 11 дек.».
+                if (label) label.textContent = !o.period_start ? t('periodAll')
+                    : o.period_start <= o.today ? fmtPayPeriod(o.period_start, o.today)
+                        : t('periodSince', { d: fmtDateHuman(o.period_start) });
+                head = t('moneyOwedAll');
+                if (o.last_close) {
+                    extra = '<div class="pay-summary__closed" data-testid="pay-closed">' +
+                        escapeHtml(t('moneyLastClose', {
+                            d: fmtDateHuman(o.last_close.date), sum: fmtMoney(o.last_close.net)
+                        })) + '</div>';
+                }
+            } else {
+                range = payPeriodBounds(kind);
+                if (label) label.textContent = fmtPayPeriod(range[0], range[1]);
+                rows = await api.payPreview(range[0], range[1]) || [];
+                if (state.payToken !== token) return;
+                // Итога за период /payroll/preview не отдаёт — складываем готовые суммы по людям.
+                totals = { hours: 0, gross: 0, advances_total: 0, net: 0 };
+                rows.forEach((r) => {
+                    totals.hours += num(r.hours); totals.gross += num(r.gross);
+                    totals.advances_total += num(r.advances_total); totals.net += num(r.net);
+                });
+                head = t('moneyForPeriod');
             }
-            // Суммы по людям посчитал бэкенд; итога за период API не отдаёт — складываем.
-            let h = 0, g = 0, a = 0, n = 0;
-            state.payRows.forEach((r) => {
-                h += num(r.hours); g += num(r.gross); a += num(r.advances_total); n += num(r.net);
-            });
-            box.innerHTML =
-                '<div class="pay-table-wrap"><table class="pay-table" data-testid="pay-table">' +
-                '<thead><tr><th>' + escapeHtml(t('moneyColPerson')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColHours')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColEarned')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColAdv')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColNet')) + '</th></tr></thead><tbody>' +
-                state.payRows.map((r) =>
-                    '<tr data-testid="pay-row" data-user="' + escapeHtml(r.user_id) +
-                    '" data-action="open-user-summary">' +
-                    '<td>' + escapeHtml(r.name) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtHoursUnit(r.hours)) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtMoney(r.gross)) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtMoney(r.advances_total)) + '</td>' +
-                    '<td class="num"><strong>' + escapeHtml(fmtMoney(r.net)) + '</strong></td></tr>'
-                ).join('') +
-                '</tbody><tfoot><tr data-testid="pay-total">' +
-                '<td>' + escapeHtml(t('moneyTotalRow')) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtHoursUnit(h)) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtMoney(g)) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtMoney(a)) + '</td>' +
-                '<td class="num"><strong>' + escapeHtml(fmtMoney(n)) + '</strong></td></tr></tfoot>' +
-                '</table></div>';
+            state.payRows = rows;
+            state.payRange = range;
+            const active = rows.filter((r) => r.open === undefined || r.open || num(r.net));
+            const rest = rows.filter((r) => active.indexOf(r) === -1);
+            let html =
+                '<div class="pay-summary" data-testid="pay-total">' +
+                '<div class="pay-summary__label">' + escapeHtml(head) + '</div>' +
+                '<div class="pay-summary__big">' + escapeHtml(fmtMoney(totals.net)) + '</div>' +
+                '<div class="pay-summary__sub muted">' + escapeHtml(t('moneyTotalsLine', {
+                    h: fmtHoursUnit(totals.hours), g: fmtMoney(totals.gross), a: fmtMoney(totals.advances_total)
+                })) + '</div>' +
+                (num(totals.carried)
+                    ? '<div class="pay-summary__sub muted" data-testid="pay-carried">' +
+                      escapeHtml(t('moneyCarriedNote', { sum: signedMoney(totals.carried) })) + '</div>'
+                    : '') +
+                extra + '</div>';
+            if (active.length) {
+                html += '<div class="list pay-list" data-testid="pay-list">' +
+                    active.map(payRowHtml).join('') + '</div>';
+            } else {
+                html += '<p class="screen-message">' + escapeHtml(
+                    kind === 'since' ? t('moneyNothingOwed') : t('moneyEmptyPeriod')) + '</p>';
+            }
+            if (rest.length) {
+                html += '<details class="pay-rest"><summary>' +
+                    escapeHtml(t('moneyRest', { n: rest.length })) + '</summary>' +
+                    '<div class="list pay-list">' + rest.map(payRowHtml).join('') + '</div></details>';
+            }
+            html += '<div class="money-actions">';
+            if (kind === 'since' && active.some((r) => r.open)) {
+                html += '<button class="btn btn--danger btn--block" data-action="pay-close">' +
+                    escapeHtml(t('moneyCloseFor', { sum: fmtMoney(totals.net) })) + '</button>';
+            }
+            html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
+                escapeHtml(t('moneyGiveAdvance')) + '</button></div>';
+            box.innerHTML = html;
         } catch (err) {
+            if (state.payToken !== token) return;
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+        }
+    }
+
+    // Карточка человека на «Деньгах»: сколько должны сейчас + аванс ему же.
+    async function openPayPerson(userId) {
+        const fromRows = (state.payRows || []).find((r) => r.user_id === userId) || {};
+        const u = (state.users || []).find((x) => x.id === userId) || {};
+        const name = fromRows.name || u.name || '#' + userId;
+        const sheet = openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(name) + '</h3>' +
+            '<p class="muted" data-testid="person-rate"></p>' +
+            '<div class="pay-row" data-testid="person-owed"><span class="pay-row__label">' +
+            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">…</span></div>' +
+            '<p class="pay-note muted" data-testid="person-carried" hidden></p>' +
+            '<div class="form">' +
+            '<input type="hidden" id="advUser" value="' + escapeHtml(userId) + '">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
+            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<p class="form-error" id="advError" hidden></p>' +
+            '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
+            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+            '<button class="btn btn--ghost btn--block" data-action="pay-person-card" data-user="' +
+            escapeHtml(userId) + '">' + escapeHtml(t('personMore')) + ' ›</button>' +
+            '</div>');
+        const amount = sheet.querySelector('#advAmount');
+        const btn = sheet.querySelector('[data-action="pay-advance"]');
+        amount.addEventListener('input', () => {
+            const v = parseFloat(amount.value);
+            btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoney(v) }) : t('moneyGiveAdvance');
+        });
+        try {
+            // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
+            const s = await api.userSummary(userId);
+            if (!document.body.contains(sheet)) return;
+            sheet.querySelector('[data-testid="person-rate"]').textContent =
+                fmtMoney(s.rate) + '/' + t('hoursUnit') +
+                ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
+                    s.inventory.map((i) => i.name).join(', ') : '');
+            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
+                fmtMoney(s.to_pay_period);
+            if (num(s.carried)) {
+                const c = sheet.querySelector('[data-testid="person-carried"]');
+                c.textContent = t('moneyCarriedNote', { sum: signedMoney(s.carried) });
+                c.hidden = false;
+            }
+        } catch (err) {
+            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
         }
     }
 
@@ -166,33 +264,28 @@
             });
             closeSheet();
             toast(t('advSaved'), 'success');
-            await refreshMoneyTable();
+            await refreshMoneyTable({ keepCustom: true });
         } catch (err) {
             btn.disabled = false;
             showErr(err.message);
         }
     }
 
+    // Закрыть расчёт: всё, что должны по сегодня (с поправками задним числом).
     function closePayroll() {
-        const rows = state.payRows || [];
-        if (!rows.length || !state.payRange) { toast(t('moneyCloseEmpty'), 'error'); return; }
-        // Будущие дни не закрываем: иначе часы, записанные после закрытия, но до конца
-        // выбранного периода, попали бы в уже закрытый расчёт и не вошли бы ни в одну выплату.
-        const today = todayIso();
-        const range = [state.payRange[0],
-            state.payRange[1] > today ? today : state.payRange[1]];
-        // Итог к выплате = сумма готовых net по людям из /payroll/preview.
-        const total = rows.reduce((s, r) => s + num(r.net), 0);
+        const o = state.payOwed;
+        const rows = o ? (o.rows || []).filter((r) => r.open) : [];
+        if (!rows.length) { toast(t('moneyCloseEmpty'), 'error'); return; }
+        const today = o.today || todayIso();
         const msg = t('moneyCloseConfirm', {
-            period: fmtPayPeriod(range[0], range[1]), n: rows.length, sum: fmtMoney(total)
+            d: fmtDateHuman(today), n: rows.length, sum: fmtMoney(o.totals.net)
         });
         const run = async (ok) => {
             if (!ok) return;
             try {
-                await api.payClose({
-                    period_start: range[0], period_end: range[1], created_by: state.user.id
-                });
+                await api.payClose({ period_end: today, created_by: state.user.id });
                 toast(t('moneyClosed'), 'success');
+                state.payPeriod = 'since';
                 await renderMoneyManager($('#moneyBody'));
             } catch (err) {
                 toast(err.message, 'error');
@@ -201,4 +294,3 @@
         if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
         else run(window.confirm(msg));
     }
-

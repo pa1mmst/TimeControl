@@ -965,3 +965,47 @@ body.no-nav .app-content {
     line-height: 1.4;
 }
 .hints .btn { align-self: stretch; }
+
+/* Доска #11, шаг 2: «Деньги» руководителя — итог сверху и список людей */
+.pay-summary {
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+    padding: 14px var(--pad);
+    margin-bottom: 12px;
+    text-align: center;
+}
+.pay-summary__label { font-size: 14px; color: var(--muted); }
+.pay-summary__big {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.pay-summary__sub { font-size: 14px; margin-top: 2px; }
+.pay-summary__closed { font-size: 14px; margin-top: 8px; font-weight: 600; color: var(--text); }
+.pay-list { margin-bottom: 12px; }
+.pay-person { text-align: left; }
+.pay-person__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.pay-person__sub { font-size: 14px; overflow-wrap: anywhere; }
+.pay-person__net {
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+.pay-rest { margin-bottom: 12px; }
+.pay-rest > summary {
+    cursor: pointer;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 14px;
+    list-style: none;
+}
+.pay-rest > summary::-webkit-details-marker { display: none; }
+.pay-rest > summary::after { content: '›'; font-size: 18px; transition: transform .15s; }
+.pay-rest[open] > summary::after { transform: rotate(90deg); }

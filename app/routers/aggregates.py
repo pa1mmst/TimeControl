@@ -20,7 +20,6 @@ from app.db import get_db
 from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
 from app.models import (
-    Advance,
     AuditLog,
     InventoryItem,
     Lang,
@@ -32,6 +31,7 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.services import payroll as payroll_service
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -55,46 +55,31 @@ def _active_today_filter(q, today: date):
     )
 
 
-def _open_period_start(db: Session, user_id: int) -> date:
-    """Начало открытого периода: день после последнего закрытого периода."""
-    last = (
-        db.query(Payout)
-        .filter(Payout.user_id == user_id)
-        .order_by(Payout.period_end.desc())
-        .first()
-    )
-    return last.period_end + timedelta(days=1) if last else EPOCH
+def _open_period_start(db: Session) -> date:
+    """Начало открытого периода: день после последнего расчёта (без расчётов — EPOCH)."""
+    return payroll_service.open_period_start(db) or EPOCH
 
 
 def _money_for(db: Session, user: User, start: date) -> dict:
-    """Заработок/авансы/к выплате за открытый период — логика preview_period."""
-    row = (
-        db.query(
-            func.coalesce(func.sum(WorkEntry.hours), 0).label("hours"),
-            func.coalesce(func.sum(WorkEntry.hours * WorkEntry.rate_snapshot), 0)
-            .label("gross"),
-        )
-        .filter(WorkEntry.user_id == user.id, WorkEntry.work_date >= start)
-        .first()
-    )
-    gross = Decimal(row.gross or 0).quantize(Decimal("0.01"))
-    adv = Decimal(
-        db.query(func.coalesce(func.sum(Advance.amount), 0))
-        .filter(Advance.user_id == user.id, Advance.date >= start)
-        .scalar()
-    ).quantize(Decimal("0.01"))
+    """Сколько должны человеку сейчас — тот же счёт, что «Деньги» руководителя.
+
+    earned/advances/to_pay включают поправки задним числом внутри закрытых
+    расчётов (carried — их доля в to_pay); hours — часы открытого периода.
+    """
+    owed = payroll_service.owed_for_user(db, user.id)
     last_payout = (
         db.query(Payout)
         .filter(Payout.user_id == user.id)
-        .order_by(Payout.period_end.desc())
+        .order_by(Payout.period_end.desc(), Payout.id.desc())
         .first()
     )
     return {
         "period_start": start,
-        "hours": Decimal(row.hours or 0).quantize(Decimal("0.01")),
-        "earned": gross,
-        "advances": adv,
-        "to_pay": (gross - adv).quantize(Decimal("0.01")),
+        "hours": owed["hours"],
+        "earned": owed["gross"],
+        "advances": owed["advances_total"],
+        "to_pay": owed["net"],
+        "carried": owed["carried"],
         "rate": Decimal(user.hourly_rate).quantize(Decimal("0.01")),
         "last_payout": (
             {
@@ -262,7 +247,7 @@ def me_money(
     db: Session = Depends(get_db),
     me: User = Depends(require_actor),
 ):
-    start = _open_period_start(db, me.id)
+    start = _open_period_start(db)
     money = _money_for(db, me, start)
     money["inventory"] = _inventory(db, me.id)
     return money
@@ -431,7 +416,7 @@ def user_summary(
     if not user:
         raise AppError(404, "err_worker_not_found")
 
-    start = _open_period_start(db, user.id)
+    start = _open_period_start(db)
     money = _money_for(db, user, start)
 
     last_entries = (
@@ -457,6 +442,7 @@ def user_summary(
         "earned_period": money["earned"],
         "advances_period": money["advances"],
         "to_pay_period": money["to_pay"],
+        "carried": money["carried"],
         "inventory": _inventory(db, user.id),
         "last_entries": [
             {

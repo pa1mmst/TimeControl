@@ -30,6 +30,11 @@
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyToPay')) + '</span></div>' +
             '</div>' +
+            (num(m.carried)
+                ? '<p class="muted my-hours" data-testid="pay-carried">' +
+                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
+                  '</p>'
+                : '') +
             '<div class="card">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.rate) + '/' + t('hoursUnit')) + '</span></div>' +

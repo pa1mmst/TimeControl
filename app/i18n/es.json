@@ -121,6 +121,7 @@
   "err_own_entries_only": "Solo están disponibles los registros propios",
   "err_task_summary_manager_only": "El resumen de la tarea solo está disponible para el responsable",
   "err_period_overlap": "El período se solapa con un cálculo ya cerrado: {names}",
+  "err_nothing_to_close": "No hay nada que cerrar: todo ya está liquidado",
   "cb_manager_only": "❌ Solo el responsable puede resolver las solicitudes",
   "cb_already_processed": "La solicitud ya fue procesada",
   "cb_approved": "✅ Aprobada",

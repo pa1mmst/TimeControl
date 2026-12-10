@@ -1,14 +1,18 @@
 """
-Расчёт зарплаты за период (SPEC п.17).
+Расчёт зарплаты (SPEC п.17).
 Правила:
 - начислено = сумма hours * rate_snapshot из work_entries —
   история ставок не плывёт при смене ставки (SPEC п.16);
 - все деньги — Decimal, никакого float;
-- закрытие периода ФИКСИРУЕТ числа в payouts: правки часов задним числом
-  не меняют уже созданную выплату (осознанное решение из models.py);
-- у одного человека не может быть двух пересекающихся периодов выплат.
+- закрытие расчёта ФИКСИРУЕТ числа в payouts: строки payouts не меняются;
+- «должны сейчас» — счёт (ledger), а не окно дат: все начисления − все авансы −
+  то, что уже закрыли прошлые расчёты. Поэтому часы и авансы, записанные или
+  исправленные задним числом внутри уже закрытого расчёта, попадают в следующий
+  расчёт (решение владельца 10.12.2026, доска #11, разбор п. 9). Схема не меняется.
+- «нижняя граница» счёта — начало самого первого закрытого расчёта: записи до неё
+  в счёт не входят, как и раньше (их никогда не рассчитывали).
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -23,8 +27,10 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.tz import today_local
 
 CENT = Decimal("0.01")
+ZERO = Decimal("0.00")
 
 
 def _q(x) -> Decimal:
@@ -33,7 +39,7 @@ def _q(x) -> Decimal:
 
 
 def preview_period(db: Session, start: date, end: date) -> list[dict]:
-    """Таблица расчёта БЕЗ сохранения — руководитель сверяет глазами."""
+    """Отчёт за даты [start, end] БЕЗ сохранения: часы, начислено, авансы в эти даты."""
     work = (
         db.query(
             WorkEntry.user_id,
@@ -72,29 +78,200 @@ def preview_period(db: Session, start: date, end: date) -> list[dict]:
     return rows
 
 
-def close_period(db: Session, start: date, end: date) -> list[Payout]:
-    """Создаёт payout каждому, у кого в периоде есть часы или авансы."""
-    # Защита от двойного закрытия / пересечения периодов
-    overlapping = (
-        db.query(Payout)
-        .filter(Payout.period_start <= end, Payout.period_end >= start)
-        .all()
+# ---------- Счёт «должны сейчас» ----------
+
+def last_close_end(db: Session) -> date | None:
+    """Конец последнего закрытого расчёта (по всем людям)."""
+    return db.query(func.max(Payout.period_end)).scalar()
+
+
+def ledger_floor(db: Session) -> date | None:
+    """Начало самого первого закрытого расчёта: раньше этой даты счёт не ведётся."""
+    return db.query(func.min(Payout.period_start)).scalar()
+
+
+def open_period_start(db: Session) -> date | None:
+    """Первый день открытого периода: день после последнего расчёта (None — расчётов не было)."""
+    last = last_close_end(db)
+    return last + timedelta(days=1) if last else None
+
+
+def owed_by_user(
+    db: Session, through: date, user_ids: list[int] | None = None
+) -> dict[int, dict]:
+    """Сколько должны каждому по дату through включительно.
+
+    gross/advances_total/net — всё, что ещё не закрыто ни одним расчётом,
+    в том числе поправки задним числом внутри закрытых расчётов;
+    hours — часы открытого периода (после последнего расчёта);
+    carried — часть net, которая пришла из уже закрытых расчётов (поправки).
+    """
+    floor = ledger_floor(db)
+    open_start = open_period_start(db)
+
+    def scoped(q, col_user, col_date):
+        q = q.filter(col_date <= through)
+        if floor is not None:
+            q = q.filter(col_date >= floor)
+        if user_ids is not None:
+            q = q.filter(col_user.in_(user_ids))
+        return q
+
+    gross_all = dict(
+        scoped(db.query(
+            WorkEntry.user_id, func.sum(WorkEntry.hours * WorkEntry.rate_snapshot)),
+            WorkEntry.user_id, WorkEntry.work_date)
+        .group_by(WorkEntry.user_id).all()
     )
+    adv_all = dict(
+        scoped(db.query(Advance.user_id, func.sum(Advance.amount)),
+               Advance.user_id, Advance.date)
+        .group_by(Advance.user_id).all()
+    )
+    # Открытый период: только даты после последнего расчёта.
+    oq = db.query(
+        WorkEntry.user_id,
+        func.sum(WorkEntry.hours).label("hours"),
+        func.sum(WorkEntry.hours * WorkEntry.rate_snapshot).label("gross"),
+    )
+    oq = scoped(oq, WorkEntry.user_id, WorkEntry.work_date)
+    aq = scoped(db.query(Advance.user_id, func.sum(Advance.amount)),
+                Advance.user_id, Advance.date)
+    if open_start is not None:
+        oq = oq.filter(WorkEntry.work_date >= open_start)
+        aq = aq.filter(Advance.date >= open_start)
+    open_work = {r.user_id: r for r in oq.group_by(WorkEntry.user_id).all()}
+    open_adv = dict(aq.group_by(Advance.user_id).all())
+
+    pq = db.query(
+        Payout.user_id,
+        func.sum(Payout.gross).label("gross"),
+        func.sum(Payout.advances_total).label("adv"),
+    )
+    if user_ids is not None:
+        pq = pq.filter(Payout.user_id.in_(user_ids))
+    paid = {r.user_id: r for r in pq.group_by(Payout.user_id).all()}
+
+    result = {}
+    for uid in set(gross_all) | set(adv_all) | set(paid):
+        p = paid.get(uid)
+        gross = _q(gross_all.get(uid)) - _q(p.gross if p else 0)
+        adv = _q(adv_all.get(uid)) - _q(p.adv if p else 0)
+        ow = open_work.get(uid)
+        open_net = _q(ow.gross if ow else 0) - _q(open_adv.get(uid))
+        net = gross - adv
+        result[uid] = {
+            "hours": _q(ow.hours if ow else 0),
+            "gross": _q(gross),
+            "advances_total": _q(adv),
+            "net": _q(net),
+            "carried": _q(net - open_net),
+            "has_hours": bool(ow and ow.hours),
+        }
+    return result
+
+
+def _empty_owed() -> dict:
+    return {"hours": ZERO, "gross": ZERO, "advances_total": ZERO, "net": ZERO,
+            "carried": ZERO, "has_hours": False}
+
+
+def owed_for_user(db: Session, user_id: int, through: date | None = None) -> dict:
+    through = through or today_local()
+    return owed_by_user(db, through, [user_id]).get(user_id, _empty_owed())
+
+
+def _is_open(row: dict) -> bool:
+    """Есть что закрывать: деньги или часы (часы при ставке 0 тоже закрываются)."""
+    return bool(row["gross"] or row["advances_total"] or row["has_hours"])
+
+
+def owed_overview(db: Session) -> dict:
+    """Экран «Деньги» руководителя: кому сколько должны сейчас + последний расчёт."""
+    today = today_local()
+    owed = owed_by_user(db, today)
+    # Активные люди — всегда в списке (аванс можно выдать и без часов);
+    # неактивные — только если им что-то должны.
+    users = db.query(User).order_by(User.name).all()
+    rows = []
+    for u in users:
+        r = owed.get(u.id)
+        if r is None and not u.is_active:
+            continue
+        r = r or _empty_owed()
+        if not u.is_active and not _is_open(r) and not r["net"]:
+            continue
+        rows.append({
+            "user_id": u.id,
+            "name": u.name,
+            "is_active": u.is_active,
+            "rate": _q(u.hourly_rate),
+            **{k: r[k] for k in ("hours", "gross", "advances_total", "net", "carried")},
+            "open": _is_open(r),
+        })
+    totals = {
+        k: _q(sum((r[k] for r in rows), ZERO))
+        for k in ("hours", "gross", "advances_total", "net", "carried")
+    }
+    last_end = last_close_end(db)
+    last_close = None
+    if last_end is not None:
+        cnt, net = (
+            db.query(func.count(Payout.id), func.coalesce(func.sum(Payout.net), 0))
+            .filter(Payout.period_end == last_end)
+            .one()
+        )
+        last_close = {"date": last_end, "count": cnt, "net": _q(net)}
+    return {
+        "period_start": open_period_start(db),
+        "today": today,
+        "rows": rows,
+        "totals": totals,
+        "last_close": last_close,
+    }
+
+
+def close_period(
+    db: Session, start: date | None, end: date
+) -> list[Payout]:
+    """Закрывает расчёт по дату end: каждому, у кого что-то не закрыто, — payout.
+
+    В payout попадает всё, что должны по end включительно, в том числе поправки
+    задним числом внутри прошлых расчётов. end позже сегодняшнего дня обрезается
+    до сегодня: будущие дни не закрываем.
+    """
+    end = min(end, today_local())
+    if start is not None and start > end:
+        raise AppError(400, "err_date_end_before_start")
+
+    # Защита от двойного закрытия: явный период не должен пересекаться
+    # с закрытыми, а конец — быть раньше уже закрытого расчёта.
+    flt = Payout.period_end > end
+    if start is not None:
+        flt = flt | ((Payout.period_start <= end) & (Payout.period_end >= start))
+    overlapping = db.query(Payout).filter(flt).all()
     if overlapping:
         busy = sorted({p.user_id for p in overlapping})
         names = [u.name for u in
                  db.query(User).filter(User.id.in_(busy)).order_by(User.name)]
         raise AppError(400, "err_period_overlap", names=", ".join(names))
 
+    owed = {uid: r for uid, r in owed_by_user(db, end).items() if _is_open(r)}
+    if not owed:
+        raise AppError(400, "err_nothing_to_close")
+
+    open_start = open_period_start(db)
     payouts = []
-    for row in preview_period(db, start, end):
+    for uid in sorted(owed):
+        r = owed[uid]
+        p_start = start or open_start or _first_date(db, uid, end)
         p = Payout(
-            user_id=row["user_id"],
-            period_start=start,
+            user_id=uid,
+            period_start=min(p_start, end),
             period_end=end,
-            gross=row["gross"],
-            advances_total=row["advances_total"],
-            net=row["net"],
+            gross=r["gross"],
+            advances_total=r["advances_total"],
+            net=r["net"],
             status=PayoutStatus.accrued,
         )
         db.add(p)
@@ -103,6 +280,15 @@ def close_period(db: Session, start: date, end: date) -> list[Payout]:
     for p in payouts:
         db.refresh(p)
     return payouts
+
+
+def _first_date(db: Session, user_id: int, end: date) -> date:
+    """Первая дата часов или аванса человека — начало его первого расчёта."""
+    w = (db.query(func.min(WorkEntry.work_date))
+         .filter(WorkEntry.user_id == user_id).scalar())
+    a = db.query(func.min(Advance.date)).filter(Advance.user_id == user_id).scalar()
+    dates = [d for d in (w, a) if d is not None]
+    return min(dates) if dates else end
 
 
 def set_payout_status(
