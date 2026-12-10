@@ -37,7 +37,10 @@
             '</div>' +
             '<div id="payCustom"></div>' +
             '<div class="money-period__dates muted" data-testid="pay-period"></div>' +
-            '<div id="payTable"></div>';
+            '<div id="payTable"></div>' +
+            // Отчёты раньше жили в ☰; теперь — отсюда, вкладка «Деньги» остаётся подсвеченной
+            '<button class="btn btn--ghost btn--block money-reports" data-action="open-reports">' +
+            escapeHtml(t('moneyOpenReports')) + ' ›</button>';
         body.querySelectorAll('[data-period]').forEach((b) => {
             b.addEventListener('click', () => {
                 state.payPeriod = b.getAttribute('data-period');

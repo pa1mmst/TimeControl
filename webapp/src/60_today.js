@@ -19,7 +19,9 @@
         const body = $('#todayBody');
         if (!data || !data.tasks || !data.tasks.length) {
             body.innerHTML = '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('todayNoTasks')) + '</div></div>';
+                escapeHtml(t('todayNoTasks')) + '</div></div>' +
+                '<button class="btn btn--ghost btn--block" data-action="open-history">' +
+                escapeHtml(t('allHistory')) + ' ›</button>';
             showScreen('today');
             return;
         }

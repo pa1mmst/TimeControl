@@ -57,54 +57,37 @@ h3 { font-size: 16px; }
 }
 
 /* ============================================================
-   ШАПКА: лого-марка + название фирмы + роль/дата
+   БЕЗ ШАПКИ (доска #11, шаг 6): дата — под заголовком «Сегодня»
    ============================================================ */
-.app-header {
+.screen-date {
+    font-size: 14px;
+    color: var(--muted);
+    margin: -4px 0 8px;
+}
+.screen-date:first-letter { text-transform: uppercase; }
+
+/* Язык: строка «Язык  [РУ ▾]» внизу экрана (раньше — в меню ☰) */
+.form-field.lang-field {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px var(--pad) 10px;
-    background: var(--bg);
+    margin-top: 20px;
 }
+.lang-field .form-label { margin: 0; }
+.form-field.lang-field select { width: auto; min-width: 104px; }
 
-.header-left {
+/* Работник: «Мои деньги», «Мой инвентарь», язык — под заданиями */
+.worker-more {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
 }
+.money-reports { margin-top: 12px; }
 
-.logo-mark {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 700;
-    font-size: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.header-titles { min-width: 0; }
-
-.app-header__org {
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.app-header__meta {
-    font-size: 14px;
-    color: var(--muted);
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
+/* Внутри Telegram «назад» — только его BackButton */
+body.tg-back .btn-back { display: none; }
 
 .lang-select {
     background: var(--surface-2);

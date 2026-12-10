@@ -1,5 +1,5 @@
     /* ========================================================
-     * 15. ЛЮДИ: сегменты Люди · Инвентарь (только руководитель)
+     * 15. ЛЮДИ: вкладка руководителя, сегменты Люди · Заказчики · Инвентарь
      * ======================================================== */
     async function loadTeam() {
         showScreen('team');
@@ -20,14 +20,19 @@
             b.classList.toggle('is-active', b.getAttribute('data-team-tab') === tab);
         });
         const peopleBlock = $('#teamPeopleBlock');
+        const clientsBlock = $('#teamClientsBlock');
         const invBlock = $('#teamInvBlock');
         if (peopleBlock) peopleBlock.hidden = tab !== 'people';
+        if (clientsBlock) clientsBlock.hidden = tab !== 'clients';
         if (invBlock) invBlock.hidden = tab !== 'inventory';
         $('#btnAddWorker').hidden = tab !== 'people';
+        $('#btnAddClient').hidden = tab !== 'clients';
         $('#btnAddItem').hidden = tab !== 'inventory';
-        // Подгружаем инвентарь при первом переходе на вкладку
-        // (prev-гард не даёт loadInventory -> setTeamTab зациклиться)
+        // Подгружаем список при первом переходе на сегмент
+        // (prev-гард не даёт loadInventory/loadClients -> setTeamTab зациклиться).
+        // Заказчиков всегда перечитываем: кэш мог прийти из формы задания давно.
         if (tab === 'inventory' && prev !== 'inventory' && !state.inventory) loadInventory();
+        if (tab === 'clients' && prev !== 'clients') loadClients();
     }
 
     function renderTeam() {

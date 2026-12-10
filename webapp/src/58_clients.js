@@ -1,9 +1,10 @@
     /* ========================================================
-     * 16. ЗАКАЗЧИКИ (руководитель): строка тапается -> лист с локациями
+     * 16. ЗАКАЗЧИКИ (руководитель): сегмент вкладки «Люди»;
+     *     строка тапается -> лист с локациями
      * ======================================================== */
     async function loadClients() {
-        showScreen('clients');
-        $('#btnAddClient').hidden = false;
+        showScreen('team');
+        setTeamTab('clients');
         try {
             state.clients = await api.getClients();
             renderClients();
@@ -65,7 +66,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -82,7 +83,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }

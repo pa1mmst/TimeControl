@@ -10,24 +10,13 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=17">
+    <link rel="stylesheet" href="/app/static/styles.css?v=18">
 </head>
 <body>
 
     <div id="app">
 
-        <!-- ============================================= -->
-        <!-- ШАПКА: лого-марка + название фирмы + дата -->
-        <!-- ============================================= -->
-        <header class="app-header">
-            <div class="header-left">
-                <div class="logo-mark" aria-hidden="true">A</div>
-                <div class="header-titles">
-                    <div id="headerOrg" class="app-header__org"></div>
-                    <div id="headerMeta" class="app-header__meta"></div>
-                </div>
-            </div>
-        </header>
+        <!-- Шапки нет (доска #11, шаг 6): дата — в заголовке «Сегодня». -->
 
         <!-- ============================================= -->
         <!-- ОСНОВНОЕ СОДЕРЖИМОЕ                          -->
@@ -66,7 +55,6 @@
             <section class="screen" id="screenTasks" data-screen-name="tasks" hidden>
                 <div class="screen-header">
                     <h2 data-i18n="tasksTitle">Задания</h2>
-                    <button class="icon-btn" id="btnManagerMenu" aria-label="Меню" hidden>☰</button>
                 </div>
                 <div class="segment" id="tasksSegment">
                     <button class="segment__btn is-active" data-tasks-seg="active" data-i18n="segActive">Активные</button>
@@ -133,14 +121,17 @@
                 <div id="reportsBody"></div>
             </section>
 
-            <!-- Экран: сотрудники (для руководителя; сегменты Люди · Инвентарь) -->
+            <!-- Экран: вкладка «Люди» руководителя (сегменты Люди · Заказчики · Инвентарь, язык) -->
             <section class="screen" id="screenTeam" data-screen-name="team" hidden>
                 <div class="screen-header">
                     <h2 data-i18n="teamTitle">Люди</h2>
                     <button class="btn btn--primary" id="btnAddWorker" hidden data-i18n="teamAdd">Добавить</button>
+                    <button class="btn btn--primary" id="btnAddClient" hidden data-i18n="clientsAdd">Добавить</button>
+                    <button class="btn btn--primary" id="btnAddItem" hidden data-i18n="itemAdd">Добавить</button>
                 </div>
                 <div class="segment" id="teamSegment">
                     <button class="segment__btn is-active" data-team-tab="people" data-i18n="teamTabPeople">Люди</button>
+                    <button class="segment__btn" data-team-tab="clients" data-i18n="clientsTitle">Заказчики</button>
                     <button class="segment__btn" data-team-tab="inventory" data-i18n="teamTabInventory">Инвентарь</button>
                 </div>
                 <div id="teamPeopleBlock">
@@ -164,10 +155,24 @@
                         <!-- Карточки сотрудников -->
                     </div>
                 </div>
-                <div id="teamInvBlock" hidden>
-                    <div class="screen-header">
-                        <button class="btn btn--primary" id="btnAddItem" hidden data-i18n="teamAdd">Добавить</button>
+                <div id="teamClientsBlock" hidden>
+                    <form id="clientAddForm" class="form" hidden>
+                        <label class="form-field">
+                            <span class="form-label" data-i18n="clientName">Название</span>
+                            <input type="text" id="clName" required>
+                        </label>
+                        <label class="form-field">
+                            <span class="form-label" data-i18n="clientNotes">Заметки</span>
+                            <textarea id="clNotes" rows="2"></textarea>
+                        </label>
+                        <p class="form-error" id="clError" hidden></p>
+                        <button type="submit" class="btn btn--primary btn--block" id="clSubmit" data-i18n="save">Создать</button>
+                    </form>
+                    <div class="list" id="clientsList">
+                        <!-- Карточки заказчиков -->
                     </div>
+                </div>
+                <div id="teamInvBlock" hidden>
                     <form id="invAddForm" class="form" hidden>
                         <label class="form-field">
                             <span class="form-label" data-i18n="itemName">Предмет</span>
@@ -184,28 +189,12 @@
                         <!-- Записи инвентаря -->
                     </div>
                 </div>
-            </section>
-
-            <!-- Экран: заказчики и локации (для руководителя) -->
-            <section class="screen" id="screenClients" data-screen-name="clients" hidden>
-                <div class="screen-header">
-                    <h2 data-i18n="clientsTitle">Заказчики</h2>
-                    <button class="btn btn--primary" id="btnAddClient" hidden data-i18n="clientsAdd">Добавить</button>
-                </div>
-                <form id="clientAddForm" class="form" hidden>
-                    <label class="form-field">
-                        <span class="form-label" data-i18n="clientName">Название</span>
-                        <input type="text" id="clName" required>
-                    </label>
-                    <label class="form-field">
-                        <span class="form-label" data-i18n="clientNotes">Заметки</span>
-                        <textarea id="clNotes" rows="2"></textarea>
-                    </label>
-                    <p class="form-error" id="clError" hidden></p>
-                    <button type="submit" class="btn btn--primary btn--block" id="clSubmit" data-i18n="save">Создать</button>
-                </form>
-                <div class="list" id="clientsList">
-                    <!-- Карточки заказчиков -->
+                <!-- Язык (раньше был в меню ☰) -->
+                <div class="form-field lang-field">
+                    <span class="form-label" data-i18n="language">Язык</span>
+                    <select class="lang-select" id="langManager" data-lang-select>
+                        <option value="ru">РУ</option><option value="uk">УК</option><option value="es">ES</option>
+                    </select>
                 </div>
             </section>
 
@@ -213,10 +202,23 @@
             <!-- Экран: работник — единственный главный экран (v5, §3.1) -->
             <section class="screen" id="screenToday" data-screen-name="today" hidden>
                 <div class="screen-header">
-                    <h2 data-i18n="todayTitle">Сегодня</h2>
-                    <button class="icon-btn" id="btnWorkerMenu" aria-label="Меню">☰</button>
+                    <div>
+                        <h2 data-i18n="todayTitle">Сегодня</h2>
+                        <div class="screen-date" data-screen-date></div>
+                    </div>
                 </div>
                 <div id="todayBody"></div>
+                <!-- Бывшее меню ☰ работника: деньги, инвентарь, язык — прямо на экране -->
+                <div class="worker-more" id="workerMore">
+                    <button class="btn btn--ghost btn--block" data-action="open-money"><span data-i18n="myMoney">Мои деньги</span> ›</button>
+                    <button class="btn btn--ghost btn--block" data-action="open-inventory"><span data-i18n="myInventory">Мой инвентарь</span> ›</button>
+                    <div class="form-field lang-field">
+                        <span class="form-label" data-i18n="language">Язык</span>
+                        <select class="lang-select" id="langWorker" data-lang-select>
+                            <option value="ru">РУ</option><option value="uk">УК</option><option value="es">ES</option>
+                        </select>
+                    </div>
+                </div>
             </section>
 
             <!-- Экран: история (v4) -->
@@ -241,7 +243,6 @@
             <section class="screen" id="screenMoney" data-screen-name="money" hidden>
                 <div class="screen-header">
                     <h2 data-i18n="moneyTitle">Деньги</h2>
-                    <button class="icon-btn" id="btnManagerMenu4" aria-label="Меню" hidden>☰</button>
                 </div>
                 <div id="moneyBody"></div>
             </section>
@@ -249,8 +250,10 @@
             <!-- Экран: дашборд руководителя (v4) -->
             <section class="screen" id="screenManagerDash" data-screen-name="manager-dash" hidden>
                 <div class="screen-header">
-                    <h2 data-i18n="dashTitle">Сегодня</h2>
-                    <button class="icon-btn" id="btnManagerMenu3" aria-label="Меню" hidden>☰</button>
+                    <div>
+                        <h2 data-i18n="dashTitle">Сегодня</h2>
+                        <div class="screen-date" data-screen-date></div>
+                    </div>
                 </div>
                 <div id="managerDashBody"></div>
             </section>
@@ -305,9 +308,9 @@
         </main>
 
         <!-- ============================================= -->
-        <!-- НИЖНЯЯ НАВИГАЦИЯ (v5): только руководитель.    -->
-        <!-- Сегодня · Задания · Деньги. Работник — без     -->
-        <!-- вкладок (renderNav() скрывает навигацию).      -->
+        <!-- НИЖНЯЯ НАВИГАЦИЯ: только руководитель.         -->
+        <!-- Сегодня · Задания · Деньги · Люди. Работник —  -->
+        <!-- без вкладок (renderNav() скрывает навигацию).  -->
         <!-- ============================================= -->
         <nav class="bottom-nav" id="bottomNav">
             <button class="bottom-nav__item" data-nav-target="manager-dash" hidden>
@@ -321,6 +324,10 @@
             <button class="bottom-nav__item" data-nav-target="money" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/></svg>
                 <span class="nav-label" data-i18n="navMoney">Деньги</span>
+            </button>
+            <button class="bottom-nav__item" data-nav-target="team" hidden>
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>
+                <span class="nav-label" data-i18n="teamTitle">Люди</span>
             </button>
         </nav>
 
@@ -345,8 +352,8 @@
         })();
     </script>
 
-    <!-- Логика приложения (v=10: v5 — руководитель: 3 вкладки, Сегодня/Задания/Деньги, ☰) -->
-    <script src="/app/static/app.js?v=17"></script>
+    <!-- Логика приложения (v=18: доска #11 шаг 6 — без шапки и ☰, 4 вкладки руководителя) -->
+    <script src="/app/static/app.js?v=18"></script>
 
 </body>
 </html>

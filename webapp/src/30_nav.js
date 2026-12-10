@@ -1,10 +1,19 @@
     /* ========================================================
      * 8. Роутер: showScreen + renderNav по роли
      * ======================================================== */
+    // Внутри Telegram «назад» — только его BackButton (доска #11, шаг 6):
+    // зелёные ссылки «← Назад» прячутся. Вне Telegram (или в старом клиенте
+    // без BackButton) ссылки остаются.
+    function hasTgBack() {
+        return !!(tg && tg.initData && tg.BackButton &&
+            (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast('6.1')));
+    }
+
     function renderNav() {
         const manager = isManager();
-        // v5: работник — без вкладок (один экран, всё через ☰).
-        // Руководитель: Сегодня / Задания / Деньги.
+        // Работник — без вкладок (один экран). Руководитель: Сегодня · Задания ·
+        // Деньги · Люди (доска #11, шаг 6: без ☰).
+        document.body.classList.toggle('tg-back', hasTgBack());
         const nav = $('#bottomNav');
         if (nav) nav.hidden = !manager;
         document.body.classList.toggle('no-nav', !manager);
@@ -14,9 +23,11 @@
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
+    const MANAGER_TABS = ['manager-dash', 'tasks', 'money', 'team'];
+
     function isRootScreen(name) {
         return isManager()
-            ? ['manager-dash', 'tasks', 'money'].indexOf(name) !== -1
+            ? MANAGER_TABS.indexOf(name) !== -1
             : name === 'today';
     }
 
@@ -49,7 +60,6 @@
             case 'money': return loadMoney();
             case 'history': return loadHistory(state.histPreset || 'week');
             case 'team': return loadTeam();
-            case 'clients': return loadClients();
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
             case 'user-summary': return openUserSummary(state.summaryUserId);
@@ -80,15 +90,11 @@
         document.querySelectorAll('.screen').forEach((s) => {
             s.hidden = s.getAttribute('data-screen-name') !== name;
         });
+        // Подсвечена вкладка, с которой пришли: экран задания — «Задания»,
+        // отчёты — «Деньги», карточка человека — откуда открыта.
+        const tab = state.navStack[0] || name;
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
-            b.classList.toggle('is-active', b.getAttribute('data-nav-target') === name);
-        });
-        // v5: ☰ руководителя виден на его трёх вкладках
-        const mgrMenu = isManager() &&
-            ['manager-dash', 'tasks', 'money'].indexOf(name) !== -1;
-        ['#btnManagerMenu', '#btnManagerMenu3', '#btnManagerMenu4'].forEach((sel) => {
-            const btn = $(sel);
-            if (btn) btn.hidden = !mgrMenu;
+            b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
         state.view = name;
@@ -102,22 +108,26 @@
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
         });
-        renderHeader();
+        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
+            sel.value = state.lang;
+        });
+        renderScreenDates();
+        renderLoginSteps();
     }
 
-    function renderHeader() {
-        const org = $('#headerOrg');
-        if (org) org.textContent = t('headerOrg');
-        const meta = $('#headerMeta');
-        if (meta) {
-            const loc = state.lang === 'uk' ? 'uk-UA'
-                : state.lang === 'es' ? 'es-ES' : 'ru-RU';
-            const dateStr = new Date().toLocaleDateString(loc, {
-                day: 'numeric', month: 'long'
+    // Шапки нет: дата («четверг, 10 декабря») — под заголовком «Сегодня»
+    function renderScreenDates() {
+        const loc = state.lang === 'uk' ? 'uk-UA'
+            : state.lang === 'es' ? 'es-ES' : 'ru-RU';
+        let dateStr = '';
+        try {
+            dateStr = new Date().toLocaleDateString(loc, {
+                weekday: 'long', day: 'numeric', month: 'long'
             });
-            meta.textContent = dateStr;
-        }
-        renderLoginSteps();
+        } catch (e) { dateStr = todayIso(); }
+        document.querySelectorAll('[data-screen-date]').forEach((el) => {
+            el.textContent = dateStr;
+        });
     }
 
     function renderLoginSteps() {

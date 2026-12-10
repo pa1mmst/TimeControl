@@ -83,25 +83,41 @@ let SEED_REF = null;
 module.exports = (SEED) => (SEED_REF = SEED, {
   /* ---------- 4.2 Шапка + 4.4 читаемость ---------- */
 
-  // Шапка: в ней нет выбора языка и подписи роли; ☰ на каждом главном экране; язык — в меню ☰.
+  // Доска #11, шаг 6: шапки нет, ☰ нет ни на одном главном экране; дата — под «Сегодня»,
+  // без подписи роли; у руководителя внизу 4 вкладки; язык — на «Сегодня» работника
+  // и на вкладке «Люди» руководителя; ширина 390 px без горизонтальной прокрутки.
   async header_clean(data) {
+    const noMenu = (page) => page.evaluate(() => ({
+      header: document.querySelectorAll('.app-header').length,
+      burger: Array.from(document.querySelectorAll('button')).filter((b) =>
+        b.offsetParent !== null && b.innerText.includes('☰')).length,
+      wide: document.documentElement.scrollWidth > window.innerWidth,
+    }));
     for (const who of ['worker', 'manager']) {
       const { page } = await openApp(SEED[who].tg_id);
-      expect(!(await page.isVisible('#langSelect')), who + ': выбор языка виден в шапке');
-      const meta = await text(page, '.app-header');
-      data[who + '_header'] = meta;
-      expect(!ROLE_WORDS.test(meta), who + ': в шапке подпись роли: ' + meta);
+      const first = who === 'worker' ? 'screenToday' : 'screenManagerDash';
+      const date = await text(page, '#' + first + ' [data-screen-date]');
+      data[who + '_date'] = date;
+      expect(/\d/.test(date) && !ROLE_WORDS.test(date), who + ': под «Сегодня» нет даты: ' + date);
       const screens = who === 'worker'
         ? [[null, 'screenToday']]
-        : [[null, 'screenManagerDash'], ['tasks', 'screenTasks'], ['money', 'screenMoney']];
+        : [[null, 'screenManagerDash'], ['tasks', 'screenTasks'], ['money', 'screenMoney'], ['team', 'screenTeam']];
       for (const [tab, screen] of screens) {
         if (tab) await gotoTab(page, tab);
-        const n = await page.locator('#' + screen + ' .screen-header .icon-btn:visible').count();
-        expect(n >= 1, who + ': нет ☰ на ' + screen);
+        const r = await noMenu(page);
+        expect(!r.header, who + ': на ' + screen + ' есть шапка');
+        expect(!r.burger, who + ': на ' + screen + ' есть ☰');
+        expect(!r.wide, who + ': на ' + screen + ' горизонтальная прокрутка');
       }
-      await page.locator('.screen:not([hidden]) .screen-header .icon-btn:visible').first().click();
-      await page.waitForTimeout(400);
-      expect(await page.locator('.sheet #menuLang, #menuLang').count() >= 1, who + ': в меню ☰ нет выбора языка');
+      if (who === 'manager') {
+        const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
+        data.tabs = tabs;
+        expect(tabs.join('|') === 'Сегодня|Задания|Деньги|Люди', 'вкладки: ' + tabs);
+        expect(await page.isVisible('#screenTeam #langManager'), 'на «Люди» нет выбора языка');
+      } else {
+        expect(!(await page.isVisible('#bottomNav')), 'у работника видны вкладки');
+        expect(await page.isVisible('#screenToday #langWorker'), 'на «Сегодня» работника нет выбора языка');
+      }
     }
   },
 
@@ -272,7 +288,8 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await waitVisible(page, '#screenHoursEntry #hePeople .he-row');
     const heRows = await page.locator('#hePeople .he-row').count();
     expect(heRows === 1, 'на экране часов ' + heRows + ' человек, ждём только Ивана');
-    await page.click('#btnBackHoursEntry');
+    expect(!(await page.isVisible('#btnBackHoursEntry')), 'в Telegram видна вторая кнопка «Назад»');
+    await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForSelector('#screenManagerDash:not([hidden]) ' + '[data-testid="dash-rest"]', { timeout: 6000 });
     await page.waitForTimeout(400);
     expect(await page.locator('.sheet').count() === 0, 'после «Назад» открылась шторка задания');
@@ -354,29 +371,35 @@ module.exports = (SEED) => (SEED_REF = SEED, {
 
   /* ---------- 4.2 Навигация и вход ---------- */
 
-  // Экран из ☰ («Люди») — вложенный: Telegram BackButton показан и возвращает на «Сегодня».
+  // Вложенный экран (задание из «Задания»): Telegram BackButton показан, зелёной «← Назад» нет,
+  // вкладка «Задания» подсвечена; BackButton возвращает на «Задания» и прячется.
+  // «Люди» — теперь вкладка, на ней BackButton не нужен.
   async nav_back_manager(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     const backVisible = () => page.evaluate(() => window.Telegram.WebApp.BackButton.isVisible);
     expect(!(await backVisible()), 'BackButton виден на корневом экране');
-    await page.click('#btnManagerMenu3');
-    await page.click('#sheetRoot [data-action="open-team"]');
-    await page.waitForTimeout(800);
+    await gotoTab(page, 'team');
+    expect((await visibleScreens(page)).includes('screenTeam'), 'вкладка «Люди» не открылась');
+    expect(!(await backVisible()), 'BackButton на вкладке «Люди»');
+    await gotoTab(page, 'tasks');
+    await page.click('#screenTasks [data-task-id]');
+    await waitVisible(page, '#screenMatrix');
     data.opened = await visibleScreens(page);
-    expect(data.opened.includes('screenTeam'), 'из ☰ не открылись «Люди»: ' + data.opened);
-    expect(await backVisible(), 'на «Людях» нет BackButton');
+    expect(await backVisible(), 'на экране задания нет BackButton');
+    expect(!(await page.isVisible('#btnBackMatrix')), 'на экране задания вторая «← Назад»');
+    const active = await page.getAttribute('.bottom-nav__item.is-active', 'data-nav-target');
+    expect(active === 'tasks', 'на экране задания подсвечена вкладка ' + active);
     await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForTimeout(700);
     const screens = await visibleScreens(page);
     data.after = screens;
-    expect(screens.includes('screenManagerDash'), 'BackButton не вернул на «Сегодня»: ' + screens);
+    expect(screens.includes('screenTasks'), 'BackButton не вернул на «Задания»: ' + screens);
     expect(!(await backVisible()), 'BackButton остался на корневом экране');
   },
 
   async nav_back_worker(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#btnWorkerMenu');
-    await page.click('#sheetRoot [data-action="open-history"]');
+    await page.click('#screenToday [data-action="open-history"]');
     await page.waitForTimeout(800);
     expect((await visibleScreens(page)).includes('screenHistory'), 'не открылась история');
     expect(await page.evaluate(() => window.Telegram.WebApp.BackButton.isVisible), 'на истории нет BackButton');
@@ -398,11 +421,11 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     expect(await page.isVisible('#btnOpenBot'), 'нет кнопки «Открыть бота»');
   },
 
-  // 4.3: язык хранится на сервере — выбор в ☰ переживает перезапуск, даже если Telegram говорит «ru».
+  // 4.3: язык хранится на сервере — выбор на «Сегодня» переживает перезапуск, даже если
+  // Telegram говорит «ru».
   async worker_lang_persist(data) {
     let { page, browser } = await openApp(SEED.worker.tg_id);
-    await page.click('#btnWorkerMenu');
-    await page.selectOption('#menuLang', 'es');
+    await page.selectOption('#langWorker', 'es');
     await page.waitForTimeout(1200);
     await browser.close();
     ({ page } = await openApp(SEED.worker.tg_id, { lang: 'ru' }));

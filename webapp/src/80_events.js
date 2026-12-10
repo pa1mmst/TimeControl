@@ -3,14 +3,19 @@
      * ======================================================== */
     function bindEvents() {
         if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
-        // Нижние вкладки руководителя: Сегодня · Задания · Деньги
+        // Нижние вкладки руководителя: Сегодня · Задания · Деньги · Люди
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
                 else if (target === 'money') loadMoney();
                 else if (target === 'manager-dash') loadManagerDash();
+                else if (target === 'team') loadTeam();
             });
+        });
+        // Выбор языка (на «Сегодня» работника и на вкладке «Люди»)
+        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
+            sel.addEventListener('change', () => changeLang(sel.value));
         });
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)
@@ -54,8 +59,6 @@
                 else if (action === 'open-history') { closeSheet(); loadHistory('week'); }
                 else if (action === 'open-money') { closeSheet(); loadMoney(); }
                 else if (action === 'open-inventory') { closeSheet(); loadInventoryMine(); }
-                else if (action === 'open-team') { closeSheet(); loadTeam(); }
-                else if (action === 'open-clients') { closeSheet(); loadClients(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
                 else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
@@ -135,14 +138,6 @@
             chip.classList.toggle('chip--on');
         });
 
-        // v5: меню ☰ работника
-        const workerMenuBtn = $('#btnWorkerMenu');
-        if (workerMenuBtn) workerMenuBtn.addEventListener('click', openWorkerMenu);
-        // v5: меню ☰ руководителя (на трёх его экранах)
-        ['#btnManagerMenu', '#btnManagerMenu3', '#btnManagerMenu4'].forEach((sel) => {
-            const btn = $(sel);
-            if (btn) btn.addEventListener('click', openManagerMenu);
-        });
         // v5: сегменты «Активные | Завершённые» на «Заданиях»
         document.querySelectorAll('#tasksSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => {
@@ -224,7 +219,7 @@
             }
         });
 
-        // v4: сегменты «Люди · Инвентарь» на экране «Люди»
+        // Сегменты «Люди · Заказчики · Инвентарь» на вкладке «Люди»
         document.querySelectorAll('#teamSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => setTeamTab(b.getAttribute('data-team-tab')));
         });

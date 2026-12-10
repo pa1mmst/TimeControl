@@ -69,7 +69,6 @@
             "loginStep3": "Дождитесь одобрения руководителя",
             "loginSubtitle": "Проверка данных пользователя...",
             "network.error": "Ошибка сети. Проверьте подключение.",
-            "headerOrg": "AgroManager",
             "role.manager": "Руководитель",
             "role.worker": "Работник",
             "role.unknown": "Пользователь",
@@ -149,6 +148,8 @@
             "payEnd": "Конец",
             "teamTitle": "Люди",
             "teamAdd": "Добавить человека",
+            "clientsAdd": "Добавить заказчика",
+            "itemAdd": "Добавить предмет",
             "workerName": "Имя",
             "workerPhone": "Телефон",
             "workerRate": "Ставка/час",
@@ -157,7 +158,6 @@
             "profile.inactive": "Не активен",
             "rateSaved": "Ставка обновлена",
             "clientsTitle": "Заказчики",
-            "clientsAdd": "Добавить заказчика",
             "clientName": "Название",
             "clientNotes": "Заметки",
             "addLocation": "Добавить локацию",
@@ -180,7 +180,6 @@
             "todayNoTasks": "На сегодня заданий нет",
             "todayEnterHours": "Записать часы",
             "todayEntered": "Записано: {n} ч",
-            "menu": "Меню",
             "hint.dismiss": "Понятно",
             "hint.w1": "Нажмите «Записать часы», когда закончили работу.",
             "hint.m1": "Нажмите на человека, чтобы записать или поправить его часы.",
@@ -239,8 +238,6 @@
             "dashOpenWorker": "Карточка работника",
             "segActive": "Активные",
             "segDone": "Завершённые",
-            "menuPeople": "Люди",
-            "menuClients": "Заказчики и локации",
             "moneyOpenReports": "Отчёты",
             "webapp_not_registered": "Вы ещё не в системе. Откройте бота и отправьте свой номер — после одобрения руководителем появится доступ.",
             "webapp_deactivated": "Доступ отключён. Обратитесь к руководителю.",
@@ -294,7 +291,6 @@
             "loginStep3": "Дочекайтеся схвалення керівника",
             "loginSubtitle": "Перевірка даних користувача...",
             "network.error": "Помилка мережі. Перевірте з'єднання.",
-            "headerOrg": "AgroManager",
             "role.manager": "Керівник",
             "role.worker": "Працівник",
             "role.unknown": "Користувач",
@@ -374,6 +370,8 @@
             "payEnd": "Кінець",
             "teamTitle": "Люди",
             "teamAdd": "Додати людину",
+            "clientsAdd": "Додати замовника",
+            "itemAdd": "Додати предмет",
             "workerName": "Ім'я",
             "workerPhone": "Телефон",
             "workerRate": "Ставка/год",
@@ -382,7 +380,6 @@
             "profile.inactive": "Не активний",
             "rateSaved": "Ставку оновлено",
             "clientsTitle": "Замовники",
-            "clientsAdd": "Додати замовника",
             "clientName": "Назва",
             "clientNotes": "Нотатки",
             "addLocation": "Додати локацію",
@@ -405,7 +402,6 @@
             "todayNoTasks": "На сьогодні завдань немає",
             "todayEnterHours": "Записати години",
             "todayEntered": "Записано: {n} год",
-            "menu": "Меню",
             "hint.dismiss": "Зрозуміло",
             "hint.w1": "Натисніть «Записати години», коли закінчили роботу.",
             "hint.m1": "Натисніть на людину, щоб записати або виправити її години.",
@@ -464,8 +460,6 @@
             "dashOpenWorker": "Картка працівника",
             "segActive": "Активні",
             "segDone": "Завершені",
-            "menuPeople": "Люди",
-            "menuClients": "Замовники та локації",
             "moneyOpenReports": "Звіти",
             "webapp_not_registered": "Вас ще немає в системі. Відкрийте бота та надішліть свій номер — після схвалення керівником з'явиться доступ.",
             "webapp_deactivated": "Доступ вимкнено. Зверніться до керівника.",
@@ -519,7 +513,6 @@
             "loginStep3": "Espere la aprobación del responsable",
             "loginSubtitle": "Comprobando datos del usuario...",
             "network.error": "Error de red. Compruebe la conexión.",
-            "headerOrg": "AgroManager",
             "role.manager": "Gerente",
             "role.worker": "Trabajador",
             "role.unknown": "Usuario",
@@ -599,6 +592,8 @@
             "payEnd": "Fin",
             "teamTitle": "Personas",
             "teamAdd": "Añadir persona",
+            "clientsAdd": "Añadir cliente",
+            "itemAdd": "Añadir objeto",
             "workerName": "Nombre",
             "workerPhone": "Teléfono",
             "workerRate": "Tarifa/hora",
@@ -607,7 +602,6 @@
             "profile.inactive": "Inactivo",
             "rateSaved": "Tarifa actualizada",
             "clientsTitle": "Clientes",
-            "clientsAdd": "Añadir cliente",
             "clientName": "Nombre",
             "clientNotes": "Notas",
             "addLocation": "Añadir ubicación",
@@ -630,7 +624,6 @@
             "todayNoTasks": "No hay tareas para hoy",
             "todayEnterHours": "Registrar horas",
             "todayEntered": "Registrado: {n} h",
-            "menu": "Menú",
             "hint.dismiss": "Entendido",
             "hint.w1": "Pulse «Registrar horas» cuando termine el trabajo.",
             "hint.m1": "Toque a una persona para registrar o corregir sus horas.",
@@ -689,8 +682,6 @@
             "dashOpenWorker": "Ficha del trabajador",
             "segActive": "Activas",
             "segDone": "Terminadas",
-            "menuPeople": "Personas",
-            "menuClients": "Clientes y ubicaciones",
             "moneyOpenReports": "Informes",
             "webapp_not_registered": "Aún no está en el sistema. Abra el bot y envíe su número — cuando el responsable lo apruebe, tendrá acceso.",
             "webapp_deactivated": "Acceso desactivado. Contacte al responsable.",
@@ -1182,10 +1173,19 @@
     /* ========================================================
      * 8. Роутер: showScreen + renderNav по роли
      * ======================================================== */
+    // Внутри Telegram «назад» — только его BackButton (доска #11, шаг 6):
+    // зелёные ссылки «← Назад» прячутся. Вне Telegram (или в старом клиенте
+    // без BackButton) ссылки остаются.
+    function hasTgBack() {
+        return !!(tg && tg.initData && tg.BackButton &&
+            (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast('6.1')));
+    }
+
     function renderNav() {
         const manager = isManager();
-        // v5: работник — без вкладок (один экран, всё через ☰).
-        // Руководитель: Сегодня / Задания / Деньги.
+        // Работник — без вкладок (один экран). Руководитель: Сегодня · Задания ·
+        // Деньги · Люди (доска #11, шаг 6: без ☰).
+        document.body.classList.toggle('tg-back', hasTgBack());
         const nav = $('#bottomNav');
         if (nav) nav.hidden = !manager;
         document.body.classList.toggle('no-nav', !manager);
@@ -1195,9 +1195,11 @@
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
+    const MANAGER_TABS = ['manager-dash', 'tasks', 'money', 'team'];
+
     function isRootScreen(name) {
         return isManager()
-            ? ['manager-dash', 'tasks', 'money'].indexOf(name) !== -1
+            ? MANAGER_TABS.indexOf(name) !== -1
             : name === 'today';
     }
 
@@ -1230,7 +1232,6 @@
             case 'money': return loadMoney();
             case 'history': return loadHistory(state.histPreset || 'week');
             case 'team': return loadTeam();
-            case 'clients': return loadClients();
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
             case 'user-summary': return openUserSummary(state.summaryUserId);
@@ -1261,15 +1262,11 @@
         document.querySelectorAll('.screen').forEach((s) => {
             s.hidden = s.getAttribute('data-screen-name') !== name;
         });
+        // Подсвечена вкладка, с которой пришли: экран задания — «Задания»,
+        // отчёты — «Деньги», карточка человека — откуда открыта.
+        const tab = state.navStack[0] || name;
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
-            b.classList.toggle('is-active', b.getAttribute('data-nav-target') === name);
-        });
-        // v5: ☰ руководителя виден на его трёх вкладках
-        const mgrMenu = isManager() &&
-            ['manager-dash', 'tasks', 'money'].indexOf(name) !== -1;
-        ['#btnManagerMenu', '#btnManagerMenu3', '#btnManagerMenu4'].forEach((sel) => {
-            const btn = $(sel);
-            if (btn) btn.hidden = !mgrMenu;
+            b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
         state.view = name;
@@ -1283,22 +1280,26 @@
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
         });
-        renderHeader();
+        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
+            sel.value = state.lang;
+        });
+        renderScreenDates();
+        renderLoginSteps();
     }
 
-    function renderHeader() {
-        const org = $('#headerOrg');
-        if (org) org.textContent = t('headerOrg');
-        const meta = $('#headerMeta');
-        if (meta) {
-            const loc = state.lang === 'uk' ? 'uk-UA'
-                : state.lang === 'es' ? 'es-ES' : 'ru-RU';
-            const dateStr = new Date().toLocaleDateString(loc, {
-                day: 'numeric', month: 'long'
+    // Шапки нет: дата («четверг, 10 декабря») — под заголовком «Сегодня»
+    function renderScreenDates() {
+        const loc = state.lang === 'uk' ? 'uk-UA'
+            : state.lang === 'es' ? 'es-ES' : 'ru-RU';
+        let dateStr = '';
+        try {
+            dateStr = new Date().toLocaleDateString(loc, {
+                weekday: 'long', day: 'numeric', month: 'long'
             });
-            meta.textContent = dateStr;
-        }
-        renderLoginSteps();
+        } catch (e) { dateStr = todayIso(); }
+        document.querySelectorAll('[data-screen-date]').forEach((el) => {
+            el.textContent = dateStr;
+        });
     }
 
     function renderLoginSteps() {
@@ -1866,7 +1867,8 @@
     }
 
     /* ========================================================
-     * 13c. v5: меню ☰ работника (§3.3)
+     * 13c. Язык. Меню ☰ больше нет (доска #11, шаг 6): выбор языка стоит
+     *      на «Сегодня» работника и на вкладке «Люди» руководителя.
      * ======================================================== */
     // Смена языка: сохраняем на сервере, затем применяем и перерисовываем экран
     async function changeLang(value) {
@@ -1880,54 +1882,17 @@
         applyI18n();
         const v = state.view;
         if (v === 'tasks') renderTasks();
-        else if (v === 'team') renderTeam();
-        else if (v === 'clients') renderClients();
+        else if (v === 'team') {
+            if (state.users) renderTeam();
+            if (state.clients) renderClients();
+            if (state.inventory) renderInventory();
+        }
         else if (v === 'today') renderToday();
         else if (v === 'money') renderMoney();
         else if (v === 'manager-dash') { closeSheet(); renderManagerDash(); }
         else if (v === 'reports') renderReportsBody();
         else rerenderScreen(v);
     }
-
-    function openWorkerMenu() {
-        const sheet = openSheet(
-            '<h3 class="sheet__title">' + escapeHtml(t('menu')) + '</h3>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-history">' +
-            escapeHtml(t('allHistory')) + ' ›</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-money">' +
-            escapeHtml(t('myMoney')) + ' ›</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-inventory">' +
-            escapeHtml(t('myInventory')) + ' ›</button>' +
-            '<div class="form-field"><span class="form-label">' +
-            escapeHtml(t('language')) + '</span>' +
-            '<select id="menuLang" class="lang-select">' +
-            '<option value="ru">РУ</option><option value="uk">УК</option>' +
-            '<option value="es">ES</option></select></div>');
-        const sel = sheet.querySelector('#menuLang');
-        sel.value = state.lang;
-        sel.addEventListener('change', () => changeLang(sel.value));
-    }
-
-    /* --- v5 §3.3: меню ☰ руководителя (sheet снизу) --- */
-    function openManagerMenu() {
-        const sheet = openSheet(
-            '<h3 class="sheet__title">' + escapeHtml(t('menu')) + '</h3>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-team">' +
-            escapeHtml(t('menuPeople')) + ' ›</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-clients">' +
-            escapeHtml(t('menuClients')) + ' ›</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-reports">' +
-            escapeHtml(t('moneyOpenReports')) + ' ›</button>' +
-            '<div class="form-field"><span class="form-label">' +
-            escapeHtml(t('language')) + '</span>' +
-            '<select id="menuLang" class="lang-select">' +
-            '<option value="ru">РУ</option><option value="uk">УК</option>' +
-            '<option value="es">ES</option></select></div>');
-        const sel = sheet.querySelector('#menuLang');
-        sel.value = state.lang;
-        sel.addEventListener('change', () => changeLang(sel.value));
-    }
-
     /* ========================================================
      * 13. Форма «Новое задание»
      * ======================================================== */
@@ -2190,7 +2155,7 @@
     }
 
     /* ========================================================
-     * 15. ЛЮДИ: сегменты Люди · Инвентарь (только руководитель)
+     * 15. ЛЮДИ: вкладка руководителя, сегменты Люди · Заказчики · Инвентарь
      * ======================================================== */
     async function loadTeam() {
         showScreen('team');
@@ -2211,14 +2176,19 @@
             b.classList.toggle('is-active', b.getAttribute('data-team-tab') === tab);
         });
         const peopleBlock = $('#teamPeopleBlock');
+        const clientsBlock = $('#teamClientsBlock');
         const invBlock = $('#teamInvBlock');
         if (peopleBlock) peopleBlock.hidden = tab !== 'people';
+        if (clientsBlock) clientsBlock.hidden = tab !== 'clients';
         if (invBlock) invBlock.hidden = tab !== 'inventory';
         $('#btnAddWorker').hidden = tab !== 'people';
+        $('#btnAddClient').hidden = tab !== 'clients';
         $('#btnAddItem').hidden = tab !== 'inventory';
-        // Подгружаем инвентарь при первом переходе на вкладку
-        // (prev-гард не даёт loadInventory -> setTeamTab зациклиться)
+        // Подгружаем список при первом переходе на сегмент
+        // (prev-гард не даёт loadInventory/loadClients -> setTeamTab зациклиться).
+        // Заказчиков всегда перечитываем: кэш мог прийти из формы задания давно.
         if (tab === 'inventory' && prev !== 'inventory' && !state.inventory) loadInventory();
+        if (tab === 'clients' && prev !== 'clients') loadClients();
     }
 
     function renderTeam() {
@@ -2304,11 +2274,12 @@
     }
 
     /* ========================================================
-     * 16. ЗАКАЗЧИКИ (руководитель): строка тапается -> лист с локациями
+     * 16. ЗАКАЗЧИКИ (руководитель): сегмент вкладки «Люди»;
+     *     строка тапается -> лист с локациями
      * ======================================================== */
     async function loadClients() {
-        showScreen('clients');
-        $('#btnAddClient').hidden = false;
+        showScreen('team');
+        setTeamTab('clients');
         try {
             state.clients = await api.getClients();
             renderClients();
@@ -2370,7 +2341,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -2387,7 +2358,7 @@
                 const locs = await api.request('/clients/' + c.id + '/locations');
                 c.locations = locs;
                 renderLocs(locs);
-                state.clients = null;
+                renderClients(); // c — объект из state.clients, список под шторкой обновится
             } catch (err) {
                 toast(err.message, 'error');
             }
@@ -2440,7 +2411,7 @@
      * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель)
      *     и лист «Мой инвентарь» (работник)
      * ======================================================== */
-    // v5: «Мой инвентарь» из меню ☰ работника — лист снизу. /inventory доступен
+    // «Мой инвентарь» с экрана «Сегодня» работника — лист снизу. /inventory доступен
     // только руководителю, поэтому свой список берётся из /me/money.
     async function loadInventoryMine() {
         const sheet = openSheet('<div data-testid="my-inventory"><p class="screen-message">' +
@@ -2587,7 +2558,9 @@
         const body = $('#todayBody');
         if (!data || !data.tasks || !data.tasks.length) {
             body.innerHTML = '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('todayNoTasks')) + '</div></div>';
+                escapeHtml(t('todayNoTasks')) + '</div></div>' +
+                '<button class="btn btn--ghost btn--block" data-action="open-history">' +
+                escapeHtml(t('allHistory')) + ' ›</button>';
             showScreen('today');
             return;
         }
@@ -2827,7 +2800,10 @@
             '</div>' +
             '<div id="payCustom"></div>' +
             '<div class="money-period__dates muted" data-testid="pay-period"></div>' +
-            '<div id="payTable"></div>';
+            '<div id="payTable"></div>' +
+            // Отчёты раньше жили в ☰; теперь — отсюда, вкладка «Деньги» остаётся подсвеченной
+            '<button class="btn btn--ghost btn--block money-reports" data-action="open-reports">' +
+            escapeHtml(t('moneyOpenReports')) + ' ›</button>';
         body.querySelectorAll('[data-period]').forEach((b) => {
             b.addEventListener('click', () => {
                 state.payPeriod = b.getAttribute('data-period');
@@ -3501,14 +3477,19 @@
      * ======================================================== */
     function bindEvents() {
         if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
-        // Нижние вкладки руководителя: Сегодня · Задания · Деньги
+        // Нижние вкладки руководителя: Сегодня · Задания · Деньги · Люди
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
                 else if (target === 'money') loadMoney();
                 else if (target === 'manager-dash') loadManagerDash();
+                else if (target === 'team') loadTeam();
             });
+        });
+        // Выбор языка (на «Сегодня» работника и на вкладке «Люди»)
+        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
+            sel.addEventListener('change', () => changeLang(sel.value));
         });
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)
@@ -3552,8 +3533,6 @@
                 else if (action === 'open-history') { closeSheet(); loadHistory('week'); }
                 else if (action === 'open-money') { closeSheet(); loadMoney(); }
                 else if (action === 'open-inventory') { closeSheet(); loadInventoryMine(); }
-                else if (action === 'open-team') { closeSheet(); loadTeam(); }
-                else if (action === 'open-clients') { closeSheet(); loadClients(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
                 else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
@@ -3633,14 +3612,6 @@
             chip.classList.toggle('chip--on');
         });
 
-        // v5: меню ☰ работника
-        const workerMenuBtn = $('#btnWorkerMenu');
-        if (workerMenuBtn) workerMenuBtn.addEventListener('click', openWorkerMenu);
-        // v5: меню ☰ руководителя (на трёх его экранах)
-        ['#btnManagerMenu', '#btnManagerMenu3', '#btnManagerMenu4'].forEach((sel) => {
-            const btn = $(sel);
-            if (btn) btn.addEventListener('click', openManagerMenu);
-        });
         // v5: сегменты «Активные | Завершённые» на «Заданиях»
         document.querySelectorAll('#tasksSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => {
@@ -3722,7 +3693,7 @@
             }
         });
 
-        // v4: сегменты «Люди · Инвентарь» на экране «Люди»
+        // Сегменты «Люди · Заказчики · Инвентарь» на вкладке «Люди»
         document.querySelectorAll('#teamSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => setTeamTab(b.getAttribute('data-team-tab')));
         });
