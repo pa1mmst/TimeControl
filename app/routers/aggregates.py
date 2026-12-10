@@ -315,6 +315,10 @@ def dashboard_today(
         task_has_hours = False
         for a in t.assignments:
             h = hours_map.get((t.id, a.user_id))
+            # Деактивированный человек остаётся назначенным, но часы ему не пишут:
+            # на «Сегодня» его показываем, только если часы за сегодня уже есть.
+            if a.user is not None and not a.user.is_active and not (h and h > 0):
+                continue
             if h is not None and h > 0:
                 task_has_hours = True
                 workers_with_hours.add(a.user_id)

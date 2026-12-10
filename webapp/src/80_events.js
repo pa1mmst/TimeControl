@@ -95,7 +95,7 @@
             }
             // Тап по карточке задания (кроме кнопки внутри; карточки — только у руководителя)
             const taskCard = ev.target.closest('[data-task-id]');
-            if (taskCard && !ev.target.closest('[data-action]')) {
+            if (taskCard && !ev.target.closest('[data-action]') && !dashJustRested()) {
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
@@ -108,11 +108,6 @@
             if (clientCard && !ev.target.closest('[data-action]')) {
                 openClientSheet(parseInt(clientCard.getAttribute('data-client-id'), 10));
                 return;
-            }
-            // v4: тап по работнику в дашборде руководителя -> карточка
-            const dashWorker = ev.target.closest('[data-dash-user]');
-            if (dashWorker && !ev.target.closest('[data-action]')) {
-                openUserSummary(parseInt(dashWorker.getAttribute('data-dash-user'), 10));
             }
         });
 

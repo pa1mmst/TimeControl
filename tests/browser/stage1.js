@@ -206,14 +206,14 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     expect(await page.locator('#screenManagerDash .fab, #screenManagerDash [data-action="new-task"]').count() === 0,
       'кнопка нового задания всё ещё на «Сегодня»');
     // «Полив»: оба с часами — одна строка «2 из 2 · 10 ч», без списка людей и без кнопки.
-    const water = page.locator('#screenManagerDash [data-testid="dash-task"][data-task-id="' + SEED.task_water + '"]');
+    const water = page.locator('#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_water + '"]');
     const waterText = norm(await water.innerText());
     data.water = waterText;
     expect(waterText.includes('2 из 2') && waterText.includes('10 ч') && waterText.includes('✓'), 'Полив: ' + waterText);
     expect(await water.locator('[data-testid="dash-row"], [data-testid="dash-rest"]').count() === 0,
       'у отмеченного задания остались строки людей или кнопка');
     // «Сбор урожая»: Пётр и Олег с часами на «Поливе», Иван без часов.
-    const harvest = page.locator('#screenManagerDash [data-testid="dash-task"][data-task-id="' + SEED.task_harvest + '"]');
+    const harvest = page.locator('#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]');
     const rows = await harvest.locator('[data-testid="dash-row"]').evaluateAll((els) =>
       els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
     data.rows = rows;
@@ -231,7 +231,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // pytest проверяет запись.
   async manager_enter_for(data) {
     const { page } = await openApp(SEED.manager.tg_id);
-    const harvest = '#screenManagerDash [data-testid="dash-task"][data-task-id="' + SEED.task_harvest + '"]';
+    const harvest = '#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]';
     await page.click(harvest + ' [data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
     await waitVisible(page, '#whQuick');
     const title = norm(await text(page, '.sheet'));
@@ -255,7 +255,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   async manager_dash_rest(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await dismissHintsIfAny(page);
-    const harvest = '#screenManagerDash [data-testid="dash-task"][data-task-id="' + SEED.task_harvest + '"]';
+    const harvest = '#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]';
     const checked = norm(await text(page, '#screenManagerDash [data-testid="dash-checked"]'));
     const hours = norm(await text(page, '#screenManagerDash [data-testid="dash-hours"]'));
     Object.assign(data, { checked, hours });

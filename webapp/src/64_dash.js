@@ -9,11 +9,6 @@
         } catch (err) { renderError(err.message); }
     }
 
-    // Часы для строки-итога: «10», «7,5» (разделитель по языку интерфейса).
-    function fmtHoursPlain(v) {
-        return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 });
-    }
-
     function sortTasksByTitle(tasks) {
         return (tasks || []).slice().sort((x, y) =>
             String(x.title).localeCompare(String(y.title), 'ru'));
@@ -68,8 +63,8 @@
             const count = escapeHtml(t('dashOfTotal', { b: onTask.length, a: workers.length }));
             // Все с часами (здесь или на другом задании): одна строка, нажатие — экран задания.
             if (workers.length && !missing.length) {
-                return '<div class="card card--tap dash-task dash-task--done" data-testid="dash-task" data-task-id="' +
-                    tk.id + '" role="button" tabindex="0">' +
+                return '<div class="card card--tap dash-task dash-task--done" data-testid="dash-task" data-dash-task="' +
+                    tk.id + '" data-task-id="' + tk.id + '" role="button" tabindex="0">' +
                     '<div class="dash-task__head"><div class="card-title">' + escapeHtml(tk.title) + '</div>' +
                     '<span class="dash-task__ok" aria-hidden="true">✓</span></div>' +
                     '<div class="card-sub"><span>' + count + ' · ' +
@@ -102,11 +97,12 @@
                   'data-action="dash-rest" data-task="' + tk.id + '">' +
                   escapeHtml(t('dashRest', { h: fmtHoursUnit(DASH_REST_HOURS) })) + '</button>'
                 : '';
-            return '<div class="card card--tap dash-task" data-testid="dash-task" data-task-id="' + tk.id +
-                '" role="button" tabindex="0">' +
+            // Экран задания открывает заголовок, а не вся карточка: внутри неё свои кнопки.
+            return '<div class="card dash-task" data-testid="dash-task" data-dash-task="' + tk.id + '">' +
+                '<div class="dash-task__open" data-task-id="' + tk.id + '" role="button" tabindex="0">' +
                 '<div class="dash-task__head"><div class="card-title">' + escapeHtml(tk.title) + '</div>' +
                 '<span class="dash-task__count">' + count + '</span></div>' +
-                (where ? '<div class="card-sub"><span>' + where + '</span></div>' : '') +
+                (where ? '<div class="card-sub"><span>' + where + '</span></div>' : '') + '</div>' +
                 (workers.length
                     ? '<div class="dash-rows">' + rows + more + '</div>'
                     : '<p class="muted dash-nobody">' + escapeHtml(t('dashNobody')) + '</p>') +
@@ -116,7 +112,9 @@
         body.innerHTML = hintsHtml() + tiles +
             '<div class="list">' + (cards || '<div class="empty"><div class="empty__text">' +
                 escapeHtml(t('dashNoTasksToday')) + '</div></div>') + '</div>';
-        showScreen('manager-dash');
+        // Перерисовка на том же экране («Ещё N», конец «Остальным») не прокручивает
+        // наверх и не закрывает открытую шторку.
+        if (state.view !== 'manager-dash') showScreen('manager-dash');
     }
 
     // Нажатие на человека в задании: без часов на этом задании — шторка «Записать часы»
@@ -136,12 +134,16 @@
     // Чужие записи не трогаем: 409 «уже есть запись» пропускаем.
     // Кнопку не делаем disabled: нажатие по выключенной кнопке Chrome отдаёт карточке
     // под ней, и второе нажатие двойного тапа открыло бы экран задания.
+    // Ошибка по одному человеку (409 «запись уже есть», человек снят с задания или
+    // деактивирован) не останавливает запись остальным; сеть или сервер — останавливает.
     let dashRestBusy = false;
+    let dashRestEndedAt = 0;
     async function dashRest(taskId, btn) {
         if (dashRestBusy) return;
         dashRestBusy = true;
-        if (btn) btn.setAttribute('aria-busy', 'true');
+        document.querySelectorAll('[data-action="dash-rest"]').forEach((b) => b.setAttribute('aria-busy', 'true'));
         let written = 0;
+        let skipped = null;
         let failed = null;
         try {
             const fresh = await api.dashboardToday();
@@ -154,19 +156,27 @@
                     });
                     written += 1;
                 } catch (err) {
-                    if (err.status !== 409) { failed = err; break; }
+                    if (err.status >= 400 && err.status < 500) skipped = err;
+                    else { failed = err; break; }
                 }
             }
         } catch (err) { failed = err; }
         try { state.dash = await api.dashboardToday(); } catch (e) { /* покажем то, что есть */ }
         state.tasks = null;
         dashRestBusy = false;
+        dashRestEndedAt = Date.now();
         if (state.view === 'manager-dash') renderManagerDash();
-        if (failed) toast(failed.message || t('error'), 'error');
-        else if (written) {
-            toast(t('dashRestDone', { h: fmtHoursUnit(DASH_REST_HOURS), n: written }), 'success');
-        } else toast(t('dashRestNobody'));
+        const done = written
+            ? t('dashRestDone', { h: fmtHoursUnit(DASH_REST_HOURS), n: written }) : '';
+        const bad = failed || (!written && skipped);
+        if (bad) toast((done ? done + '. ' : '') + (bad.message || t('error')), 'error');
+        else if (written) toast(done, 'success');
+        else toast(t('dashRestNobody'));
     }
+
+    // Второе нажатие двойного тапа сразу после «Остальным» не должно открыть экран
+    // задания (карточка к этому моменту уже свёрнута в одну строку).
+    function dashJustRested() { return Date.now() - dashRestEndedAt < 700; }
 
     // «Записать часы» за человека: часы сегодня на выбранное задание.
     function openEnterForSheet(userId, onlyTaskId) {
