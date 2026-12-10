@@ -1,0 +1,216 @@
+"""Демо-данные (tools/demo_data.py, доска #12): seed / status / remove.
+
+Главное: remove удаляет только демо-записи, реальные строки остаются байт-в-байт,
+а при привязке реальных данных к демо не удаляется ничего.
+"""
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import select
+
+import app.models as m
+from app.db import Base, SessionLocal
+from app.services.payroll import close_period
+from app.tz import today_local
+from tests.conftest import make_init_data
+from tools import demo_data
+
+TG_BOSS = 777000001
+
+
+def _snapshot(db) -> dict[str, list[tuple]]:
+    """Все строки всех таблиц (кроме демо, если их отфильтровать заранее нельзя)."""
+    out = {}
+    for table in Base.metadata.sorted_tables:
+        rows = db.execute(select(table)).all()
+        out[table.name] = sorted((tuple(r) for r in rows), key=repr)
+    return out
+
+
+@pytest.fixture(scope="module")
+def real():
+    """Реальные данные, которые демо не должно тронуть."""
+    db = SessionLocal()
+    boss = m.User(name="Босс", tg_id=TG_BOSS, is_manager=True)
+    worker = m.User(name="Пётр Реальный", tg_id=777000002, hourly_rate=Decimal("10.00"))
+    db.add_all([boss, worker])
+    db.flush()
+    client = m.Client(name="Реальная ферма")
+    db.add(client)
+    db.flush()
+    loc = m.Location(client_id=client.id, name="Поле 1")
+    db.add(loc)
+    db.flush()
+    task = m.Task(title="Реальное задание", client_id=client.id, status=m.TaskStatus.done,
+                  created_by=boss.id, date_start=date(2026, 11, 2), date_end=date(2026, 11, 3))
+    db.add(task)
+    db.flush()
+    db.add_all([
+        m.TaskLocation(task_id=task.id, location_id=loc.id),
+        m.TaskAssignment(task_id=task.id, user_id=worker.id),
+        m.WorkEntry(user_id=worker.id, task_id=task.id, location_id=loc.id,
+                    work_date=date(2026, 11, 2), hours=Decimal(8),
+                    rate_snapshot=Decimal("10.00"), entered_by=worker.id),
+        m.Advance(user_id=worker.id, amount=Decimal(30), date=date(2026, 11, 2),
+                  created_by=boss.id),
+        m.InventoryItem(name="Тачка", holder_id=worker.id),
+        m.AuditLog(actor_id=boss.id, entity="users", entity_id=worker.id,
+                   field="hourly_rate", old_value="9", new_value="10"),
+    ])
+    db.commit()
+    ids = {"boss": boss.id, "worker": worker.id, "task": task.id, "client": client.id}
+    db.close()
+    return ids
+
+
+def test_seed_status_remove_keeps_real_data(real, client):
+    db = SessionLocal()
+    before = _snapshot(db)
+    today = today_local()
+
+    counts = demo_data.seed(db, today)
+    assert counts["задания"] == 8 and counts["люди"] == 6
+    assert counts["записи часов"] > 30 and counts["авансы"] == 3
+
+    s = demo_data.collect(db)
+    assert not s.conflicts and not s.skipped
+    assert len(s.users) == 6 and len(s.tasks) == 8 and len(s.work_entries) == counts[
+        "записи часов"]
+
+    # Все демо-имена помечены, реальные строки не изменились
+    demo_tasks = db.query(m.Task).filter(m.Task.id.in_(s.tasks)).all()
+    assert all(t.title.startswith("Демо: ") for t in demo_tasks)
+    assert all(u.name.startswith("Демо: ") and u.tg_id is None
+               for u in db.query(m.User).filter(m.User.id.in_(s.users)))
+    assert {t.status for t in demo_tasks} == {
+        m.TaskStatus.done, m.TaskStatus.active, m.TaskStatus.draft, m.TaskStatus.cancelled}
+    assert any(t.date_end and t.date_end < today - timedelta(days=7) for t in demo_tasks)
+    assert any(t.date_start > today for t in demo_tasks)
+    # Демо ссылается только на демо: автор заданий и авансов, кто вносил часы
+    assert {t.created_by for t in demo_tasks} <= set(s.users)
+    assert {e.entered_by for e in db.query(m.WorkEntry).filter(
+        m.WorkEntry.id.in_(s.work_entries))} <= set(s.users)
+    assert {a.created_by for a in db.query(m.Advance).filter(
+        m.Advance.id.in_(s.advances))} <= set(s.users)
+    # Часы не в будущем и не на задания без часов
+    entries = db.query(m.WorkEntry).filter(m.WorkEntry.id.in_(s.work_entries)).all()
+    assert max(e.work_date for e in entries) == today
+    for t in demo_tasks:
+        if t.status in (m.TaskStatus.draft, m.TaskStatus.cancelled) or t.date_start > today:
+            assert not [e for e in entries if e.task_id == t.id]
+    after_seed = _snapshot(db)
+    for name, rows in before.items():
+        assert set(rows) <= set(after_seed[name]), name
+
+    # Экран «Сегодня» руководителя заполнен: часы есть, есть кто не отметился
+    h = {"X-Telegram-Init-Data": make_init_data(TG_BOSS)}
+    dash = client.get("/api/dashboard/today", headers=h).json()
+    titles = {t["title"] for t in dash["tasks"]}
+    assert "Демо: Сбор мандаринов" in titles
+    assert Decimal(str(dash["hours_today"])) > 0
+    assert dash["tasks_no_hours"]
+    preview = client.get("/api/payroll/preview", headers=h,
+                         params={"start": (today - timedelta(days=60)).isoformat(),
+                                 "end": today.isoformat()}).json()
+    assert any(r["name"].startswith("Демо: ") and Decimal(str(r["advances_total"])) > 0
+               for r in preview)
+
+    # Повторный seed отказывается
+    with pytest.raises(SystemExit):
+        demo_data.seed(db, today)
+
+    # dry-run ничего не удаляет
+    demo_data.remove(db, dry_run=True)
+    assert _snapshot(db) == after_seed
+
+    demo_data.remove(db)
+    assert demo_data.collect(db).empty()
+    assert _snapshot(db) == before
+    db.close()
+
+
+def test_remove_refuses_when_real_data_is_linked(real):
+    db = SessionLocal()
+    today = today_local()
+    demo_data.seed(db, today)
+    s = demo_data.collect(db)
+    demo_task = db.query(m.Task).filter(m.Task.id.in_(s.tasks),
+                                        m.Task.status == m.TaskStatus.active).first()
+    # Реальный работник записал часы на демо-задание
+    entry = m.WorkEntry(user_id=real["worker"], task_id=demo_task.id, work_date=today,
+                        hours=Decimal(5), rate_snapshot=Decimal(10),
+                        entered_by=real["worker"])
+    db.add(entry)
+    db.commit()
+    before = _snapshot(db)
+    with pytest.raises(SystemExit) as exc:
+        demo_data.remove(db)
+    assert "Ничего не удалено" in str(exc.value)
+    assert _snapshot(db) == before
+
+    # Демо-работник назначен на реальное задание — тоже отказ
+    db.delete(entry)
+    db.add(m.TaskAssignment(task_id=real["task"], user_id=s.users[0]))
+    db.commit()
+    with pytest.raises(SystemExit):
+        demo_data.remove(db)
+
+    db.query(m.TaskAssignment).filter_by(task_id=real["task"], user_id=s.users[0]).delete()
+    db.commit()
+    demo_data.remove(db)
+    assert demo_data.collect(db).empty()
+    db.close()
+
+
+def test_remove_cleans_demo_payouts_and_audit_but_keeps_real_ones(real):
+    """Руководитель закрыл расчёт, пока демо было в базе: демо-выплаты уходят, реальные — нет."""
+    db = SessionLocal()
+    today = today_local()
+    demo_data.seed(db, today)
+    s = demo_data.collect(db)
+    payouts = close_period(db, date(2026, 11, 1), today)
+    real_payouts = [p.id for p in payouts if p.user_id not in s.users]
+    assert real_payouts and len(payouts) > len(real_payouts)
+    # Руководитель поправил демо-аванс через приложение — запись журнала о демо
+    adv_id = s.advances[0]
+    db.add(m.AuditLog(actor_id=real["boss"], entity="advances", entity_id=adv_id,
+                      field="amount", old_value="150", new_value="160"))
+    db.commit()
+
+    demo_data.remove(db)
+    assert demo_data.collect(db).empty()
+    left = [p.id for p in db.query(m.Payout).all()]
+    assert left == real_payouts
+    assert not db.query(m.AuditLog).filter_by(entity="advances", entity_id=adv_id).count()
+    assert db.query(m.AuditLog).filter_by(entity="users", entity_id=real["worker"]).count()
+    db.query(m.Payout).delete()
+    db.commit()
+    db.close()
+
+
+def test_demo_named_real_account_is_not_touched(real):
+    db = SessionLocal()
+    imposter = m.User(name="Демо: настоящий человек", tg_id=777000099)
+    db.add(imposter)
+    db.commit()
+    s = demo_data.collect(db)
+    assert imposter.id not in s.users and s.skipped
+    demo_data.remove(db)
+    assert db.get(m.User, imposter.id) is not None
+    db.delete(imposter)
+    db.commit()
+    db.close()
+
+
+def test_cli_status_seed_remove(real, capsys):
+    assert demo_data.main(["status"]) == 0
+    assert "Демо-данных нет" in capsys.readouterr().out
+    assert demo_data.main(["seed"]) == 0
+    assert "Создано" in capsys.readouterr().out
+    assert demo_data.main(["remove", "--dry-run"]) == 0
+    assert "Будет удалено" in capsys.readouterr().out
+    assert demo_data.main(["remove"]) == 0
+    assert "Удалено" in capsys.readouterr().out
+    assert demo_data.main(["status"]) == 0
+    assert "Демо-данных нет" in capsys.readouterr().out
