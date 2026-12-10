@@ -344,3 +344,30 @@ def test_cli_reseed(real, capsys):
     out = capsys.readouterr().out
     assert "Удалено старое демо" in out and out.count("Создано") == 2
     assert demo_data.main(["remove"]) == 0
+
+
+def test_old_audit_of_deleted_real_row_survives_id_reuse(real):
+    """Реальный предмет списан (его id освободился), seed занял тот же id: журнал о нём цел."""
+    from datetime import datetime
+
+    db = SessionLocal()
+    item = m.InventoryItem(name="Старая тачка")
+    db.add(item)
+    db.commit()
+    old_id = item.id
+    audit = m.AuditLog(actor_id=real["boss"], entity="inventory", entity_id=old_id,
+                       field="deleted", old_value="Старая тачка",
+                       created_at=datetime(2026, 11, 1, 9, 0))
+    db.add(audit)
+    db.delete(item)
+    db.commit()
+
+    demo_data.seed(db, today_local())
+    s = demo_data.collect(db)
+    assert old_id in s.inventory  # SQLite действительно отдал тот же id демо-предмету
+    assert audit.id not in s.audit
+    demo_data.remove(db)
+    assert db.get(m.AuditLog, audit.id) is not None
+    db.delete(db.get(m.AuditLog, audit.id))
+    db.commit()
+    db.close()

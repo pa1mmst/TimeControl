@@ -22,7 +22,7 @@ Telegram-бот и Telegram Mini App.
 - `tools/` — служебные скрипты: `build_webapp.py` (сборка `webapp/app.js`),
   `audit_probe_authz.py` (проба авторизации, запускается
   и напрямую, и из `test_authz.py` как subprocess), `backup_db.py` (бэкап SQLite),
-  `demo_data.py` (демо-данные «Демо: …»: `seed` / `status` / `remove [--dry-run]`;
+  `demo_data.py` (демо-данные «Демо: …»: `seed` / `reseed` / `status` / `remove [--dry-run]`;
   remove удаляет только демо и ничего не трогает, если к демо привязаны реальные данные),
   браузерные сценарии живут в `tests/browser/` (запуск: `BROWSER_TESTS=1 pytest tests/test_browser.py`).
 - `docs/` — `screenshots/` (скриншоты интерфейса), `design/` (макет v5 и референсы).

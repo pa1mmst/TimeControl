@@ -320,8 +320,14 @@ def collect(db) -> DemoSet:
         "work_entries": set(s.work_entries), "advances": set(s.advances),
         "payouts": set(s.payouts), "tasks": tasks,
     }
+    # Записи журнала о демо-строках — только сделанные после seed: SQLite отдаёт id
+    # удалённых строк заново, и старая запись о реальном (уже удалённом) предмете или
+    # месте может совпасть по id с демо. Такие старые записи не трогаем.
+    since = min((u.created_at for u in db.query(User).filter(User.id.in_(users))),
+                default=None)
     for row in db.query(AuditLog).all():
-        if row.entity_id in by_entity.get(row.entity, ()):
+        if (since is not None and row.created_at >= since
+                and row.entity_id in by_entity.get(row.entity, ())):
             s.audit.append(row.id)
         elif row.actor_id in users:
             s.conflicts.append(f"запись журнала #{row.id} сделана демо-человеком")
