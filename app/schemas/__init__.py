@@ -5,8 +5,9 @@ Pydantic-схемы: формат данных, которые API приним�
 """
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models import Lang, PayoutStatus, TaskStatus
 
@@ -244,10 +245,51 @@ class PayrollRow(BaseModel):
     net: Decimal
 
 
+class OwedRow(BaseModel):
+    """«Деньги»: сколько должны человеку сейчас (доска #11)."""
+    user_id: int
+    name: str
+    is_active: bool
+    rate: Decimal
+    hours: Decimal            # часы открытого периода
+    gross: Decimal            # начислено и ещё не рассчитано (с поправками)
+    advances_total: Decimal   # авансы, ещё не учтённые в расчёте
+    net: Decimal              # должны сейчас
+    carried: Decimal          # из net: поправки задним числом к закрытым расчётам
+    open: bool                # есть что закрывать
+
+
+class OwedTotals(BaseModel):
+    hours: Decimal
+    gross: Decimal
+    advances_total: Decimal
+    net: Decimal
+    carried: Decimal
+
+
+class LastClose(BaseModel):
+    date: date
+    count: int
+    net: Decimal
+
+
+class OwedOut(BaseModel):
+    period_start: date | None  # день после последнего расчёта; None — расчётов не было
+    today: date
+    rows: list[OwedRow]
+    totals: OwedTotals
+    last_close: LastClose | None
+
+
 class PayrollClose(BaseModel):
-    period_start: date
+    # period_start необязателен: расчёт закрывает всё, что должны по period_end
+    # (поправки задним числом тоже). Если передан — проверяется пересечение.
+    period_start: date | None = None
     period_end: date
-    created_by: int
+    created_by: int | None = None
+    # Что руководитель видел и подтвердил: {user_id: «должны сейчас»} по каждому,
+    # кого закрываем. Если суммы или люди изменились — 409 err_close_stale.
+    expected: dict[int, Annotated[Decimal, Field(max_digits=12, decimal_places=2)]] | None = None
 
 
 class PayoutOut(BaseModel):

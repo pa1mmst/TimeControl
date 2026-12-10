@@ -214,7 +214,7 @@ module.exports = (SEED) => {
     await managerTab(page, 'tasks');
     // Деньги
     await managerTab(page, 'money');
-    await waitVisible(page, '#screenMoney [data-testid="pay-table"]');
+    await waitVisible(page, '#screenMoney [data-testid="pay-total"]');
     await checkLang(page, lang, 'Деньги', data);
     await page.click('[data-action="pay-advance-open"]');
     await waitVisible(page, '#advUser');
@@ -573,52 +573,70 @@ module.exports = (SEED) => {
     async manager_money_periods(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'money');
-      await waitVisible(page, '#screenMoney [data-testid="pay-table"]');
-      const monthLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
-      expect(await page.locator('#screenMoney [data-period="since-close"]').count() === 0,
-        'до первого закрытия есть кнопка «С последнего закрытия»');
-      await page.click('#screenMoney [data-period="prev"]');
-      await page.waitForFunction(() => {
-        const b = document.querySelector('#screenMoney [data-period="prev"]');
-        return b && b.classList.contains('is-active') && !document.querySelector('#payTable .skeleton');
-      }, null, { timeout: 5000 });
-      const prevLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
-      data.labels = [monthLabel, prevLabel];
-      expect(prevLabel && prevLabel !== monthLabel, 'период не сменился: ' + prevLabel);
-      const prevBody = await text(page, '#payTable');
-      expect(prevBody.includes('нет часов') && !prevBody.includes('Пётр'),
-        'за прошлый месяц ждали «нет часов и авансов»: ' + prevBody);
-      await page.click('#screenMoney [data-period="month"]');
-      await waitVisible(page, '#screenMoney [data-testid="pay-table"]');
-      expect(await text(page, '#screenMoney [data-testid="pay-period"]') === monthLabel,
-        'после возврата на «Этот месяц» период не вернулся');
-      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог не 90,00 €');
-    },
-
-    // После «Закрыть расчёт» появляется «С последнего закрытия», он открывается и рисует период.
-    async manager_money_since_close(data) {
-      const { page } = await openApp(SEED.manager.tg_id);
-      await managerTab(page, 'money');
-      await waitVisible(page, '#screenMoney [data-testid="pay-table"]');
-      await page.click('[data-action="pay-close"]');
-      await waitVisible(page, '#screenMoney [data-period="since-close"]');
-      const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').length);
-      expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
-      const active = (k) => page.waitForFunction((p) => {
+      await waitVisible(page, '#screenMoney [data-testid="pay-row"]');
+      const ready = (k) => page.waitForFunction((p) => {
         const b = document.querySelector('#screenMoney [data-period="' + p + '"]');
         return b && b.classList.contains('is-active') && !document.querySelector('#payTable .skeleton');
       }, k, { timeout: 5000 });
-      await page.click('#screenMoney [data-period="since-close"]');
-      await active('since-close');
+      const sinceLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
+      // «Этот месяц» — отчёт за даты: те же люди и суммы, но закрывать расчёт отсюда нельзя.
+      await page.click('#screenMoney [data-period="month"]');
+      await ready('month');
+      const monthLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
+      data.labels = [sinceLabel, monthLabel];
+      expect(monthLabel && monthLabel !== sinceLabel, 'период не сменился: ' + monthLabel);
+      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог месяца не 90,00 €');
+      expect(await page.locator('#screenMoney [data-action="pay-close"]').count() === 0,
+        'в отчёте за месяц есть «Закрыть расчёт»');
+      // «Свой»: даты выбираются; вчерашний день пуст, сегодня — Пётр.
+      await page.click('#screenMoney [data-period="custom"]');
+      await ready('custom');
+      await waitVisible(page, '#payFrom');
+      const y = new Date(SEED.today + 'T00:00:00');
+      y.setDate(y.getDate() - 1);
+      const yIso = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' +
+        String(y.getDate()).padStart(2, '0');
+      await page.fill('#payFrom', yIso);
+      await page.fill('#payTo', yIso);
+      await page.dispatchEvent('#payTo', 'change');
+      await page.waitForFunction(() => /нет часов/.test(document.getElementById('payTable').innerText),
+        null, { timeout: 5000 });
+      await page.fill('#payTo', SEED.today);
+      await page.dispatchEvent('#payTo', 'change');
+      await page.waitForFunction(() => /Пётр/.test(document.getElementById('payTable').innerText),
+        null, { timeout: 5000 });
+      await page.click('#screenMoney [data-period="since"]');
+      await ready('since');
+      expect(await text(page, '#screenMoney [data-testid="pay-period"]') === sinceLabel,
+        'после возврата на «С последнего расчёта» период не вернулся');
+      expect(await page.locator('#payFrom').count() === 0, 'поля «Свой» остались');
+    },
+
+    // После «Закрыть расчёт»: «С последнего расчёта» — 0 и строка о расчёте,
+    // а отчёт «Этот месяц» по-прежнему показывает заработанное за месяц.
+    async manager_money_since_close(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await managerTab(page, 'money');
+      await waitVisible(page, '#screenMoney [data-action="pay-close"]');
+      await page.click('[data-action="pay-close"]');
+      await waitVisible(page, '#screenMoney [data-testid="pay-closed"]');
+      const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').length);
+      expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
       const label = await text(page, '#screenMoney [data-testid="pay-period"]');
       data.label = label;
-      expect(label.length > 0, 'у периода «С последнего закрытия» нет дат');
+      expect(/\d/.test(label), 'у периода «С последнего расчёта» нет дат: ' + label);
       const body = await text(page, '#payTable');
-      expect(body.length > 0, 'период «С последнего закрытия» ничего не нарисовал');
-      expect(!body.includes('90,00 €'), 'после закрытия в «С последнего закрытия» остались старые деньги: ' + body);
-      for (const p of ['prev', 'month', 'since-close']) {
+      expect(!body.includes('90,00 € ·') && body.includes('Расчёт закрыт'), 'после закрытия: ' + body);
+      await page.click('#screenMoney [data-period="month"]');
+      await page.waitForFunction(() => /90,00/.test(
+        (document.querySelector('#screenMoney [data-testid="pay-total"]') || {}).textContent || ''),
+        null, { timeout: 5000 });
+      for (const p of ['custom', 'since', 'month']) {
         await page.click('#screenMoney [data-period="' + p + '"]');
-        await active(p);
+        await page.waitForFunction((k) => {
+          const b = document.querySelector('#screenMoney [data-period="' + k + '"]');
+          return b && b.classList.contains('is-active') && !document.querySelector('#payTable .skeleton');
+        }, p, { timeout: 5000 });
       }
     },
 

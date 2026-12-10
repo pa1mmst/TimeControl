@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, visibleScreens, text, norm, monthBounds, expect, run } = require('./harness');
+const { openApp, visibleScreens, text, norm, expect, run } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -121,70 +121,105 @@ const scenarios = {
     expect(!screens.includes('screenError'), 'после «Повторить» остался screenError');
   },
 
-  /* ---------- Этап 0, срез «Деньги руководителя» (ТЗ п. 3, 4, 5, 6) ---------- */
+  /* ---------- «Деньги руководителя»: список людей, должны сейчас (доска #11, шаг 2) ---------- */
 
-  // П. 3: таблица из /api/payroll/preview: Человек · Часы · Заработано · Авансы · К выплате + итог.
-  // Сид: Пётр 4 ч, 50,00 €, аванс 20,00 €, к выплате 30,00 €; Олег 6 ч, 60,00 €, 0,00 €, 60,00 €.
+  // Сид: Пётр 4 ч, 50,00 €, аванс 20,00 €, должны 30,00 €; Олег 6 ч, 60,00 €, должны 60,00 €.
+  // По умолчанию «С последнего расчёта» (расчётов не было — за всё время), итог 90,00 €.
   async manager_money_table(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
-    await page.waitForSelector('#screenMoney [data-testid="pay-table"]', { timeout: 5000 });
+    await page.waitForSelector('#screenMoney [data-testid="pay-row"]', { timeout: 5000 });
     const p = await text(page, '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]');
     const o = await text(page, '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker2.id + '"]');
-    const total = await text(page, '#screenMoney [data-testid="pay-total"]');
+    const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     const period = await text(page, '#screenMoney [data-testid="pay-period"]');
     Object.assign(data, { p, o, total, period });
     for (const s of ['Пётр Сидоров', '4 ч', '50,00 €', '20,00 €', '30,00 €']) {
       expect(p.includes(s), 'строка Петра без «' + s + '»: ' + p);
     }
-    for (const s of ['Олег Иванов', '6 ч', '60,00 €', '0,00 €']) {
+    for (const s of ['Олег Иванов', '6 ч', '60,00 €']) {
       expect(o.includes(s), 'строка Олега без «' + s + '»: ' + o);
     }
-    expect(total.includes('90,00 €'), 'итог без «90,00 €»: ' + total);
-    expect(period.length > 0, 'не показан период [data-testid="pay-period"]');
-    for (const sel of ['[data-period="month"]', '[data-period="prev"]']) {
+    expect(total.includes('К выплате всем') && total.includes('90,00 €'), 'итог: ' + total);
+    expect(total.includes('10 ч') && total.includes('110,00 €') && total.includes('20,00 €'),
+      'под итогом нет часов, заработка и авансов: ' + total);
+    expect(period.includes('Расчётов ещё не было'), 'период до первого расчёта: ' + period);
+    expect(await page.locator('#screenMoney [data-period="since"].is-active').count() === 1,
+      'по умолчанию не «С последнего расчёта»');
+    for (const sel of ['[data-period="month"]', '[data-period="custom"]']) {
       expect(await page.locator('#screenMoney ' + sel).count() === 1, 'нет кнопки периода ' + sel);
     }
-    // П. 6: отчёты не на этом экране, ☰ на экране есть.
+    // Без часов и долга (Иван, сама Анна) — свёрнуты в «Остальные».
+    const rest = norm(await text(page, '#screenMoney .pay-rest summary'));
+    data.rest = rest;
+    expect(rest === 'Остальные: 2', 'свёрнутый список: ' + rest);
+    const closeBtn = norm(await text(page, '#screenMoney [data-action="pay-close"]'));
+    expect(closeBtn.includes('90,00 €'), 'кнопка закрытия без суммы: ' + closeBtn);
+    // Ширина телефона: ни имя, ни суммы не вылезают за экран.
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow <= 0, 'горизонтальная прокрутка на 390 px: ' + overflow);
     expect(await page.locator('#screenMoney [data-action="open-reports"]').count() === 0,
       '«Отчёты» всё ещё на экране «Деньги»');
     expect(await page.locator('#screenMoney .screen-header .icon-btn:visible').count() >= 1,
       'на экране «Деньги» нет кнопки ☰');
   },
 
-  // П. 5: «Выдать аванс» — форма Кому · Сумма · Дата; после сохранения таблица обновилась.
+  // Аванс из карточки человека: человек уже выбран, видно «Должны сейчас», кнопка с суммой.
   async manager_advance(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
-    await page.waitForSelector('#screenMoney [data-testid="pay-table"]', { timeout: 5000 });
-    await page.click('[data-action="pay-advance-open"]');
-    await page.selectOption('#advUser', String(SEED.worker.id));
+    const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]';
+    await page.waitForSelector(row, { timeout: 5000 });
+    await page.click(row);
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.sheet [data-testid="person-owed"]');
+      return el && /30,00/.test(el.textContent);
+    }, null, { timeout: 5000 });
+    const sheet = norm(await text(page, '.sheet'));
+    data.sheet = sheet;
+    expect(sheet.includes('Пётр Сидоров') && sheet.includes('Должны сейчас'), 'карточка: ' + sheet);
+    expect(sheet.includes('12,50 €/ч'), 'в карточке нет ставки: ' + sheet);
     await page.fill('#advAmount', '15');
     const date = await page.inputValue('#advDate');
     expect(date === SEED.today, 'дата аванса по умолчанию не сегодня: ' + date);
-    await page.click('[data-action="pay-advance"]');
-    await page.waitForTimeout(1200);
-    const p = await text(page, '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]');
+    const btn = norm(await text(page, '.sheet [data-action="pay-advance"]'));
+    expect(btn === 'Выдать аванс 15,00 €', 'кнопка аванса: ' + btn);
+    await page.click('.sheet [data-action="pay-advance"]');
+    await page.waitForFunction((sel) => {
+      const el = document.querySelector(sel);
+      return el && /35,00/.test(el.textContent);
+    }, row, { timeout: 5000 });
+    const p = await text(page, row);
     data.p = p;
     expect(p.includes('35,00 €'), 'после аванса у Петра авансы не 35,00 €: ' + p);
-    expect(p.includes('15,00 €'), 'после аванса у Петра к выплате не 15,00 €: ' + p);
+    expect(p.includes('15,00 €'), 'после аванса Петру должны не 15,00 €: ' + p);
   },
 
-  // П. 4: «Закрыть расчёт» — подтверждение Telegram с датами, числом людей и суммой; закрытие периода месяца.
+  // «Закрыть расчёт на 90,00 €…»: подтверждение с датой, числом людей и суммой;
+  // после закрытия 0 и строка «Расчёт закрыт … · 90,00 €», кнопки закрытия нет.
   async manager_close(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
-    await page.waitForSelector('#screenMoney [data-testid="pay-table"]', { timeout: 5000 });
+    await page.waitForSelector('#screenMoney [data-action="pay-close"]', { timeout: 5000 });
     await page.click('[data-action="pay-close"]');
-    await page.waitForTimeout(1500);
+    await page.waitForSelector('#screenMoney [data-testid="pay-closed"]', { timeout: 5000 });
     const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
     data.calls = calls;
     expect(calls.length === 1, 'не было ровно одного showConfirm: ' + JSON.stringify(calls));
     const msg = norm(calls[0].args[0]);
     expect(msg.includes('90,00 €'), 'в подтверждении нет суммы 90,00 €: ' + msg);
     expect(/\b2\b/.test(msg), 'в подтверждении нет числа людей 2: ' + msg);
-    expect(/\d/.test(msg.replace(/90,00|\b2\b/g, '')), 'в подтверждении нет дат: ' + msg);
-    data.month = monthBounds();
+    expect(msg.includes('следующий расчёт'), 'в подтверждении не сказано про задним числом: ' + msg);
+    const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
+    data.total = total;
+    const big = norm(await text(page, '#screenMoney .pay-summary__big'));
+    expect(big === '0,00 €', 'итог после закрытия: ' + big);
+    expect(total.includes('Расчёт закрыт') && total.includes('90,00 €'), 'нет строки о закрытии: ' + total);
+    expect(await page.locator('#screenMoney [data-action="pay-close"]').count() === 0,
+      'после закрытия осталась кнопка «Закрыть расчёт»');
+    const body = norm(await text(page, '#payTable'));
+    expect(body.includes('Сейчас никому ничего не должны'), 'после закрытия: ' + body);
   },
 
   // П. 6: «Отчёты» открываются из ☰ руководителя, экран называется не «Деньги».
@@ -208,6 +243,8 @@ Object.assign(scenarios, require('./stage1')(SEED));
 Object.assign(scenarios, require('./sweep')(SEED));
 // Доска #10, шаг 1 «Починка»: поломки из разбора docs/ui-review-2026-12.
 Object.assign(scenarios, require('./fixes')(SEED));
+// Доска #11, шаг 2 «Деньги»: поправки задним числом.
+Object.assign(scenarios, require('./money')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

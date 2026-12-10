@@ -162,12 +162,11 @@ def test_manager_advance(app):
 
 
 def test_manager_close(app):
-    result = app.run("manager_close")
-    start, _month_end = result["data"]["month"]
+    app.run("manager_close")
     rows = app.query("SELECT user_id, period_start, period_end, net FROM payouts ORDER BY user_id")
     assert len(rows) == 2, rows
-    # «Этот месяц» закрывается по сегодня, не по конец месяца: будущие дни не закрываются.
-    assert {(r[1], r[2]) for r in rows} == {(start, app.seed["today"])}, rows
+    # Закрывается всё по сегодня (будущие дни — нет); первый расчёт начинается с первой записи.
+    assert {(r[1], r[2]) for r in rows} == {(app.seed["today"], app.seed["today"])}, rows
     assert sum(float(r[3]) for r in rows) == 90.0, rows
 
 
@@ -384,3 +383,35 @@ def test_fix_same_for_all_one_person(app):
         s["worker"]["id"], s["task_harvest"], s["today"], s["manager"]["id"],
     )
     app.run("fix_same_for_all_one_person")
+
+
+# ---------- Доска #11, шаг 2 «Деньги»: поправки задним числом (tests/browser/money.js) ----------
+
+def _close_yesterday_and_add_late_hours(app):
+    """Расчёт по вчера уже закрыт; потом Олегу задним числом записали 3 ч позавчера."""
+    s = app.seed
+    for uid in (s["worker"]["id"], s["worker2"]["id"]):
+        app.execute(
+            "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net,"
+            " status) VALUES (?, date(?, '-30 day'), date(?, '-1 day'), '0', '0', '0', 'accrued')",
+            uid, s["today"], s["today"],
+        )
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, date(?, '-2 day'), '3.00', '10.00', 'hourly', ?)",
+        s["worker2"]["id"], s["task_harvest"], s["today"], s["manager"]["id"],
+    )
+
+
+def test_money_late_hours_go_to_next_payroll(app):
+    _close_yesterday_and_add_late_hours(app)
+    app.run("money_late_hours")
+    rows = app.query(
+        "SELECT user_id, net FROM payouts WHERE period_end=? ORDER BY user_id", app.seed["today"])
+    assert [(r[0], float(r[1])) for r in rows] == [
+        (app.seed["worker"]["id"], 30.0), (app.seed["worker2"]["id"], 90.0)], rows
+
+
+def test_money_late_hours_worker_sees_correction(app):
+    _close_yesterday_and_add_late_hours(app)
+    app.run("money_late_hours_worker")
