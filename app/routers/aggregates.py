@@ -73,6 +73,14 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         .order_by(Payout.period_end.desc(), Payout.id.desc())
         .first()
     )
+    # Два расчёта в один день (второй — поправки) показываем одной суммой.
+    last_amount = (
+        db.query(func.coalesce(func.sum(Payout.net), 0))
+        .filter(Payout.user_id == user.id, Payout.period_end == last_payout.period_end)
+        .scalar()
+        if last_payout
+        else 0
+    )
     return {
         "period_start": start,
         "hours": owed["hours"],
@@ -84,7 +92,7 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         "last_payout": (
             {
                 "date": last_payout.period_end,
-                "amount": Decimal(last_payout.net).quantize(Decimal("0.01")),
+                "amount": Decimal(last_amount).quantize(Decimal("0.01")),
                 "status": last_payout.status,
             }
             if last_payout

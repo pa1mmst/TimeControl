@@ -224,7 +224,10 @@
         }
     }
 
-    function openAdvanceSheet() {
+    async function openAdvanceSheet() {
+        if (!state.users) {
+            try { state.users = await api.getUsers(); } catch (err) { toast(err.message, 'error'); return; }
+        }
         const users = (state.users || []).filter((u) => u.is_active);
         // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.
         const sheet = openSheet(
@@ -272,7 +275,9 @@
     }
 
     // Закрыть расчёт: всё, что должны по сегодня (с поправками задним числом).
+    // Сервер сверяет expected_net: если суммы успели измениться — 409, экран обновляем.
     function closePayroll() {
+        if (state.payClosing) return;
         const o = state.payOwed;
         const rows = o ? (o.rows || []).filter((r) => r.open) : [];
         if (!rows.length) { toast(t('moneyCloseEmpty'), 'error'); return; }
@@ -280,15 +285,26 @@
         const msg = t('moneyCloseConfirm', {
             d: fmtDateHuman(today), n: rows.length, sum: fmtMoney(o.totals.net)
         });
+        const btn = $('#screenMoney [data-action="pay-close"]');
+        const setBusy = (busy) => {
+            state.payClosing = busy;
+            if (btn) btn.disabled = busy;
+        };
+        setBusy(true);
         const run = async (ok) => {
-            if (!ok) return;
+            if (!ok) { setBusy(false); return; }
             try {
-                await api.payClose({ period_end: today, created_by: state.user.id });
+                await api.payClose({
+                    period_end: today, expected_net: o.totals.net, created_by: state.user.id
+                });
                 toast(t('moneyClosed'), 'success');
                 state.payPeriod = 'since';
+                setBusy(false);
                 await renderMoneyManager($('#moneyBody'));
             } catch (err) {
+                setBusy(false);
                 toast(err.message, 'error');
+                if (err.status === 409) await refreshMoneyTable({ keepCustom: true });
             }
         };
         if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);

@@ -134,7 +134,9 @@ def close_period(
     """Закрыть расчёт по period_end: payout каждому, кому что-то должны."""
     if data.period_start is not None and data.period_end < data.period_start:
         raise AppError(400, "err_date_end_before_start")
-    return payroll_service.close_period(db, data.period_start, data.period_end)
+    return payroll_service.close_period(
+        db, data.period_start, data.period_end, data.expected_net
+    )
 
 
 # ---------- Выплаты ----------

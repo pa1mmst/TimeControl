@@ -286,6 +286,9 @@ class PayrollClose(BaseModel):
     period_start: date | None = None
     period_end: date
     created_by: int | None = None
+    # Итог «К выплате всем», который руководитель подтвердил: если суммы
+    # изменились — 409 err_close_stale вместо другого расчёта.
+    expected_net: Decimal | None = None
 
 
 class PayoutOut(BaseModel):

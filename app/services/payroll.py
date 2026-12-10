@@ -12,6 +12,7 @@
 - «нижняя граница» счёта — начало самого первого закрытого расчёта: записи до неё
   в счёт не входят, как и раньше (их никогда не рассчитывали).
 """
+import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -231,15 +232,31 @@ def owed_overview(db: Session) -> dict:
     }
 
 
+# Закрытие расчёта — одно за раз: проверка «что закрывать» и запись payouts
+# не должны перемежаться с другим закрытием (двойное нажатие, два телефона).
+_CLOSE_LOCK = threading.Lock()
+
+
 def close_period(
-    db: Session, start: date | None, end: date
+    db: Session, start: date | None, end: date, expected_net: Decimal | None = None
 ) -> list[Payout]:
     """Закрывает расчёт по дату end: каждому, у кого что-то не закрыто, — payout.
 
     В payout попадает всё, что должны по end включительно, в том числе поправки
     задним числом внутри прошлых расчётов. end позже сегодняшнего дня обрезается
     до сегодня: будущие дни не закрываем.
+
+    expected_net — итог, который руководитель видел и подтвердил. Если суммы
+    успели измениться (записали часы, пришла офлайн-очередь), — 409, а не
+    молча другой расчёт.
     """
+    with _CLOSE_LOCK:
+        return _close_period_locked(db, start, end, expected_net)
+
+
+def _close_period_locked(
+    db: Session, start: date | None, end: date, expected_net: Decimal | None
+) -> list[Payout]:
     end = min(end, today_local())
     if start is not None and start > end:
         raise AppError(400, "err_date_end_before_start")
@@ -256,9 +273,21 @@ def close_period(
                  db.query(User).filter(User.id.in_(busy)).order_by(User.name)]
         raise AppError(400, "err_period_overlap", names=", ".join(names))
 
+    # Явный period_start (так закрывал прежний экран «Деньги»): закрыть можно, только
+    # если раньше него ничего не осталось открытым. Иначе расчёт забрал бы и то,
+    # чего руководитель на экране не видел.
+    if start is not None and any(
+        _is_open(r) for r in owed_by_user(db, start - timedelta(days=1)).values()
+    ):
+        raise AppError(409, "err_close_stale")
+
     owed = {uid: r for uid, r in owed_by_user(db, end).items() if _is_open(r)}
     if not owed:
         raise AppError(400, "err_nothing_to_close")
+    if expected_net is not None and _q(expected_net) != _q(
+        sum((r["net"] for r in owed.values()), ZERO)
+    ):
+        raise AppError(409, "err_close_stale")
 
     open_start = open_period_start(db)
     payouts = []

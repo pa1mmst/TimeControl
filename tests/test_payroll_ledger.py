@@ -191,3 +191,4 @@ def test_future_end_is_clamped_to_today(client, world):
 def test_owed_is_manager_only(client, world):
     r = client.get("/api/payroll/owed", headers=init_for(world["a"]))
     assert r.status_code == 403
+

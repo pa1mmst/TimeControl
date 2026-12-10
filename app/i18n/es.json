@@ -122,6 +122,7 @@
   "err_task_summary_manager_only": "El resumen de la tarea solo está disponible para el responsable",
   "err_period_overlap": "El período se solapa con un cálculo ya cerrado: {names}",
   "err_nothing_to_close": "No hay nada que cerrar: todo ya está liquidado",
+  "err_close_stale": "Los importes han cambiado mientras la pantalla estaba abierta. Actualice «Dinero» y revise la liquidación otra vez.",
   "cb_manager_only": "❌ Solo el responsable puede resolver las solicitudes",
   "cb_already_processed": "La solicitud ya fue procesada",
   "cb_approved": "✅ Aprobada",
