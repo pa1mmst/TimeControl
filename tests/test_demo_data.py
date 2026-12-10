@@ -214,3 +214,133 @@ def test_cli_status_seed_remove(real, capsys):
     assert "Удалено" in capsys.readouterr().out
     assert demo_data.main(["status"]) == 0
     assert "Демо-данных нет" in capsys.readouterr().out
+
+
+def _first_demo(db, s, model, ids):
+    return db.query(model).filter(model.id.in_(ids)).order_by(model.id).first()
+
+
+def _link_real_task_under_demo_client(db, s, real):
+    c = _first_demo(db, s, m.Client, s.clients)
+    return [m.Task(title="Настоящая работа", client_id=c.id, created_by=real["boss"])]
+
+
+def _link_real_location_under_demo_client(db, s, real):
+    c = _first_demo(db, s, m.Client, s.clients)
+    return [m.Location(client_id=c.id, name="Настоящее поле")]
+
+
+def _link_real_worker_assigned_to_demo_task(db, s, real):
+    return [m.TaskAssignment(task_id=s.tasks[-1], user_id=real["worker"])]
+
+
+def _link_real_reporter_in_demo_task(db, s, real):
+    return [m.TaskGroup(task_id=s.tasks[0], reporter_id=real["worker"])]
+
+
+def _link_real_task_created_by_demo(db, s, real):
+    return [m.Task(title="Реальное 2", client_id=real["client"], created_by=s.users[0])]
+
+
+def _link_real_advance_by_demo(db, s, real):
+    return [m.Advance(user_id=real["worker"], amount=Decimal(5), date=date(2026, 11, 5),
+                      created_by=s.users[0])]
+
+
+def _link_real_inventory_held_by_demo(db, s, real):
+    return [m.InventoryItem(name="Реальный секатор", holder_id=s.users[0])]
+
+
+def _link_demo_location_in_real_task(db, s, real):
+    return [m.TaskLocation(task_id=real["task"], location_id=s.locations[0])]
+
+
+def _link_demo_hours_on_real_task(db, s, real):
+    return [m.WorkEntry(user_id=s.users[0], task_id=real["task"], work_date=date(2026, 11, 3),
+                        hours=Decimal(8), rate_snapshot=Decimal(10), entered_by=s.users[0])]
+
+
+def _link_audit_by_demo_actor(db, s, real):
+    return [m.AuditLog(actor_id=s.users[0], entity="users", entity_id=real["worker"],
+                       field="name", old_value="a", new_value="b")]
+
+
+@pytest.mark.parametrize("link", [
+    _link_real_task_under_demo_client,
+    _link_real_location_under_demo_client,
+    _link_real_worker_assigned_to_demo_task,
+    _link_real_reporter_in_demo_task,
+    _link_real_task_created_by_demo,
+    _link_real_advance_by_demo,
+    _link_real_inventory_held_by_demo,
+    _link_demo_location_in_real_task,
+    _link_demo_hours_on_real_task,
+    _link_audit_by_demo_actor,
+])
+def test_every_link_to_real_data_blocks_remove(real, link):
+    db = SessionLocal()
+    demo_data.seed(db, today_local())
+    s = demo_data.collect(db)
+    added = link(db, s, real)
+    db.add_all(added)
+    db.commit()
+    assert demo_data.collect(db).conflicts
+    before = _snapshot(db)
+    with pytest.raises(SystemExit):
+        demo_data.remove(db)
+    with pytest.raises(SystemExit):
+        demo_data.remove(db, dry_run=True)
+    assert _snapshot(db) == before
+    for obj in reversed(added):
+        db.delete(obj)
+    db.commit()
+    demo_data.remove(db)
+    assert demo_data.collect(db).empty()
+    db.close()
+
+
+def test_remove_rolls_back_on_fk_error(real, monkeypatch):
+    """Страховка за списком конфликтов: если связь появилась после проверки, база цела."""
+    from sqlalchemy.exc import IntegrityError
+
+    db = SessionLocal()
+    demo_data.seed(db, today_local())
+    stale = demo_data.collect(db)
+    t = m.Task(title="Реальное 3", client_id=real["client"], created_by=stale.users[0])
+    db.add(t)
+    db.commit()
+    before = _snapshot(db)
+    monkeypatch.setattr(demo_data, "collect", lambda _db: stale)
+    with pytest.raises(IntegrityError):
+        demo_data.remove(db)
+    assert _snapshot(db) == before
+    monkeypatch.undo()
+    db.delete(t)
+    db.commit()
+    demo_data.remove(db)
+    assert demo_data.collect(db).empty()
+    db.close()
+
+
+@pytest.mark.parametrize("today", [date(2026, 12, 7) + timedelta(days=i) for i in range(7)])
+def test_seed_is_plausible_on_every_weekday(real, today):
+    db = SessionLocal()
+    demo_data.seed(db, today)
+    s = demo_data.collect(db)
+    entries = db.query(m.WorkEntry).filter(m.WorkEntry.id.in_(s.work_entries)).all()
+    per_day: dict[tuple[int, date], Decimal] = {}
+    for e in entries:
+        per_day[(e.user_id, e.work_date)] = per_day.get((e.user_id, e.work_date), 0) + e.hours
+    assert max(per_day.values()) <= 12  # никто не работает по 15–17 часов
+    assert max(e.work_date for e in entries) == today  # «Сегодня» заполнено
+    assert all(e.work_date.weekday() != 6 or e.work_date == today for e in entries)
+    demo_data.remove(db)
+    db.close()
+
+
+def test_cli_reseed(real, capsys):
+    assert demo_data.main(["seed"]) == 0
+    assert demo_data.main(["reseed"]) == 0
+    out = capsys.readouterr().out
+    assert "Удалено старое демо" in out and out.count("Создано") == 2
+    assert demo_data.main(["remove"]) == 0

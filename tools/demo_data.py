@@ -9,8 +9,15 @@
 
     python tools/demo_data.py status            # что сейчас есть из демо
     python tools/demo_data.py seed              # создать демо-данные
+    python tools/demo_data.py reseed            # пересоздать на сегодня (remove + seed)
     python tools/demo_data.py remove --dry-run  # показать, что будет удалено
     python tools/demo_data.py remove            # удалить все демо-данные
+
+Даты считаются от дня запуска: «Сегодня» заполнено (часы сегодня, кто-то не отметился)
+только в день seed. Показывать в другой день — сначала reseed.
+
+Запускать от того же пользователя, под которым работает сервер (иначе файлы -wal/-shm
+базы могут достаться root и сервер не сможет писать).
 
 Правила безопасности:
 - каждое демо-имя начинается с «Демо: » (люди, заказчики, места, задания, инвентарь);
@@ -104,7 +111,7 @@ def plan_tasks(today: date) -> list[TaskPlan]:
                  description="Ручной сбор в сетки, оливки — в ящики на краю участка."),
         TaskPlan("peach", "Обрезка персиковых деревьев", "olive", ["olives"], "done",
                  mon - timedelta(weeks=3, days=-1), mon - timedelta(weeks=3, days=-3),
-                 ["dmitry", "igor"],
+                 ["natalia", "igor"],  # не те, кто на оливках в эти дни
                  hours_from=mon - timedelta(weeks=3, days=-1),
                  hours_to=mon - timedelta(weeks=3, days=-3)),
         TaskPlan("strawberry", "Посадка рассады клубники", "south", ["greenhouse"], "done",
@@ -229,10 +236,21 @@ def collect(db) -> DemoSet:
                 s.skipped.append(f"человек #{u.id} «{u.name}»: есть вход в Telegram — "
                                  "не демо, не трогаю")
     s.clients = [c.id for c in db.query(Client).all() if is_demo_name(c.name)]
-    s.locations = [loc.id for loc in db.query(Location).all() if loc.client_id in s.clients]
-    s.tasks = [t.id for t in db.query(Task).all() if t.client_id in s.clients]
+    # Места и задания демо-заказчика уходят вместе с ним. Если кто-то завёл у демо-
+    # заказчика своё (без «Демо: »), это может быть настоящая работа — не удаляем молча.
+    for loc in db.query(Location).all():
+        if loc.client_id in s.clients:
+            s.locations.append(loc.id)
+            if not is_demo_name(loc.name):
+                s.conflicts.append(f"место #{loc.id} «{loc.name}» у демо-заказчика без «Демо: »"
+                                   " — переименуйте или перенесите к реальному заказчику")
     for t in db.query(Task).all():
-        if is_demo_name(t.title) and t.client_id not in s.clients:
+        if t.client_id in s.clients:
+            s.tasks.append(t.id)
+            if not is_demo_name(t.title):
+                s.conflicts.append(f"задание #{t.id} «{t.title}» у демо-заказчика без «Демо: »"
+                                   " — переименуйте или перенесите к реальному заказчику")
+        elif is_demo_name(t.title):
             s.skipped.append(f"задание #{t.id} «{t.title}»: заказчик не демо — не трогаю")
     s.inventory = [i.id for i in db.query(InventoryItem).all() if is_demo_name(i.name)]
 
@@ -258,12 +276,18 @@ def collect(db) -> DemoSet:
     for a in db.query(TaskAssignment).all():
         if a.task_id in tasks:
             s.assignments.append(a.id)
+            if a.user_id not in users:
+                s.conflicts.append(f"реальный человек #{a.user_id} назначен на демо-задание "
+                                   f"#{a.task_id} — снимите его с задания")
         elif a.user_id in users:
             s.conflicts.append(f"демо-человек #{a.user_id} назначен на реальное "
                                f"задание #{a.task_id}")
     for g in db.query(TaskGroup).all():
         if g.task_id in tasks:
             s.groups.append(g.id)
+            if g.reporter_id not in users:
+                s.conflicts.append(f"реальный человек #{g.reporter_id} — учётчик в "
+                                   f"демо-задании #{g.task_id}")
         elif g.reporter_id in users:
             s.conflicts.append(f"демо-человек #{g.reporter_id} — учётчик в реальном "
                                f"задании #{g.task_id}")
@@ -452,6 +476,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="показать, какие демо-данные есть")
     sub.add_parser("seed", help="создать демо-данные (даты — от сегодняшнего дня)")
+    sub.add_parser("reseed", help="удалить демо-данные и создать заново на сегодня")
     rm = sub.add_parser("remove", help="удалить все демо-данные")
     rm.add_argument("--dry-run", action="store_true", help="только показать, что удалится")
     args = parser.parse_args(argv)
@@ -469,7 +494,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"База: {DATABASE_URL}")
     db = SessionLocal()
     try:
-        if args.cmd == "seed":
+        if args.cmd == "reseed":
+            s = remove(db)
+            if not s.empty():
+                _print_counts("Удалено старое демо:", s.counts())
+        if args.cmd in ("seed", "reseed"):
             today = today_local()
             counts = seed(db, today)
             _print_counts(f"Создано (сегодня {today:%d.%m.%Y}):", counts)
@@ -487,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
                 _print_counts("Демо-данные в базе:", s.counts())
             for c in s.conflicts:
                 print(f"  ! мешает удалению: {c}")
-        if args.cmd != "seed":
+        if args.cmd in ("status", "remove"):
             for msg in s.skipped:
                 print(f"  ~ {msg}")
     finally:
