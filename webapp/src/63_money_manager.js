@@ -275,7 +275,7 @@
     }
 
     // Закрыть расчёт: всё, что должны по сегодня (с поправками задним числом).
-    // Сервер сверяет expected_net: если суммы успели измениться — 409, экран обновляем.
+    // Сервер сверяет expected (кому сколько): если что-то изменилось — 409, экран обновляем.
     function closePayroll() {
         if (state.payClosing) return;
         const o = state.payOwed;
@@ -294,8 +294,10 @@
         const run = async (ok) => {
             if (!ok) { setBusy(false); return; }
             try {
+                const expected = {};
+                rows.forEach((r) => { expected[r.user_id] = r.net; });
                 await api.payClose({
-                    period_end: today, expected_net: o.totals.net, created_by: state.user.id
+                    period_end: today, expected: expected, created_by: state.user.id
                 });
                 toast(t('moneyClosed'), 'success');
                 state.payPeriod = 'since';
@@ -304,9 +306,15 @@
             } catch (err) {
                 setBusy(false);
                 toast(err.message, 'error');
-                if (err.status === 409) await refreshMoneyTable({ keepCustom: true });
+                // Суммы изменились или расчёт уже закрыли с другого телефона — показать свежие.
+                await refreshMoneyTable({ keepCustom: true });
             }
         };
-        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
-        else run(window.confirm(msg));
+        try {
+            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
+            else run(window.confirm(msg));
+        } catch (err) {
+            // старый клиент Telegram без showConfirm
+            run(window.confirm(msg));
+        }
     }

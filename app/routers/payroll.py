@@ -135,7 +135,7 @@ def close_period(
     if data.period_start is not None and data.period_end < data.period_start:
         raise AppError(400, "err_date_end_before_start")
     return payroll_service.close_period(
-        db, data.period_start, data.period_end, data.expected_net
+        db, data.period_start, data.period_end, data.expected
     )
 
 

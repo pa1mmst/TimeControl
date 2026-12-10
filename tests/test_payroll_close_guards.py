@@ -65,25 +65,56 @@ def test_first_close_with_explicit_start_and_older_hours_is_rejected(client, w):
     db.close()
 
 
-def test_stale_expected_net_is_rejected(client, w):
-    seen = owed(client, w)["totals"]["net"]
-    assert D(seen) == 200
+def expected_of(o):
+    """То, что экран отправляет при закрытии: кому сколько он показал."""
+    return {str(r["user_id"]): r["net"] for r in o["rows"] if r["open"]}
+
+
+def payout_count():
+    db = SessionLocal()
+    n = db.query(Payout).count()
+    db.close()
+    return n
+
+
+def test_stale_expected_is_rejected(client, w):
+    seen = expected_of(owed(client, w))
+    assert {k: D(v) for k, v in seen.items()} == {str(w["c"]["id"]): 200}
     # пока экран открыт, пришла офлайн-очередь
     add_entry(w["c"]["id"], w["t2"], TODAY, 2, 10, w["boss"]["id"])
     r = client.post("/api/payroll/close", json={
-        "period_end": TODAY.isoformat(), "expected_net": seen}, headers=boss_h(w))
+        "period_end": TODAY.isoformat(), "expected": seen}, headers=boss_h(w))
     assert r.status_code == 409, r.text
-    db = SessionLocal()
-    assert db.query(Payout).count() == 0
-    db.close()
+    assert payout_count() == 0
 
 
-def test_close_with_current_total_settles_from_first_entry(client, w):
+def test_same_total_but_different_people_is_rejected(client, w):
+    """Итог тот же, но поменялось, кому сколько (часы одному, аванс другому) — 409."""
+    seen = expected_of(owed(client, w))
+    fake = {str(w["c"]["id"]): str(D(seen[str(w["c"]["id"])]) - 20), str(w["gone"]): "20.00"}
+    r = client.post("/api/payroll/close", json={
+        "period_end": TODAY.isoformat(), "expected": fake}, headers=boss_h(w))
+    assert r.status_code == 409, r.text
+    assert payout_count() == 0
+
+
+def test_huge_or_bad_expected_is_a_validation_error(client, w):
+    r = client.post("/api/payroll/close", json={
+        "period_end": TODAY.isoformat(), "expected": {"1": "1e30"}}, headers=boss_h(w))
+    assert r.status_code == 422
+    r = client.post("/api/payroll/close", json={
+        "period_start": "0001-01-01", "period_end": TODAY.isoformat(), "expected": {}},
+        headers=boss_h(w))
+    assert r.status_code == 409, r.text
+    assert payout_count() == 0
+
+
+def test_close_with_current_amounts_settles_from_first_entry(client, w):
     add_entry(w["zero"], w["t1"], RECENT, 8, 0, w["boss"]["id"])
     o = owed(client, w)
     assert o["by"][w["zero"]]["open"] is True  # часы при ставке 0 тоже закрываются
     r = client.post("/api/payroll/close", json={
-        "period_end": TODAY.isoformat(), "expected_net": o["totals"]["net"]},
+        "period_end": TODAY.isoformat(), "expected": expected_of(o)},
         headers=boss_h(w))
     assert r.status_code == 200, r.text
     by = {p["user_id"]: p for p in r.json()}
@@ -105,12 +136,37 @@ def test_second_close_same_day_and_worker_last_payout(client, w):
     assert D(m["last_payout"]["amount"]) == 230, m["last_payout"]
 
 
+def test_closing_again_from_a_stale_screen_is_409(client, w):
+    """Второй телефон с тем же старым экраном: закрывать уже нечего — 409, экран обновится."""
+    r = client.post("/api/payroll/close", json={
+        "period_end": TODAY.isoformat(), "expected": {str(w["c"]["id"]): "10.00"}},
+        headers=boss_h(w))
+    assert r.status_code == 409, r.text
+
+
+def test_worker_last_payout_is_paid_only_when_all_same_day_are_paid(client, w):
+    db = SessionLocal()
+    ids = [p.id for p in db.query(Payout).filter(
+        Payout.user_id == w["c"]["id"], Payout.period_end == TODAY).order_by(Payout.id)]
+    db.close()
+    assert len(ids) == 2
+    r = client.patch(f"/api/payroll/payouts/{ids[0]}", json={"status": "paid", "actor_id": w["boss"]["id"]},
+                     headers=boss_h(w))
+    assert r.status_code == 200
+    m = client.get("/api/me/money", headers=init_for(w["c"])).json()
+    assert m["last_payout"]["status"] == "accrued"
+    client.patch(f"/api/payroll/payouts/{ids[1]}", json={"status": "paid", "actor_id": w["boss"]["id"]},
+                     headers=boss_h(w))
+    m = client.get("/api/me/money", headers=init_for(w["c"])).json()
+    assert m["last_payout"]["status"] == "paid"
+
+
 def test_inactive_person_with_balance_is_listed_and_closed(client, w):
     assert w["gone"] not in owed(client, w)["by"]
     add_advance(w["gone"], TODAY, 5, w["boss"]["id"])
     o = owed(client, w)
     assert D(o["by"][w["gone"]]["net"]) == -5 and o["by"][w["gone"]]["is_active"] is False
-    r = client.post("/api/payroll/close", json={"period_end": TODAY.isoformat()},
-                    headers=boss_h(w))
+    r = client.post("/api/payroll/close", json={"period_end": TODAY.isoformat(),
+                    "expected": expected_of(o)}, headers=boss_h(w))
     assert r.status_code == 200 and [p["user_id"] for p in r.json()] == [w["gone"]]
     assert w["gone"] not in owed(client, w)["by"]

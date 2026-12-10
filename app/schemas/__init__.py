@@ -5,8 +5,9 @@ Pydantic-схемы: формат данных, которые API приним�
 """
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models import Lang, PayoutStatus, TaskStatus
 
@@ -286,9 +287,9 @@ class PayrollClose(BaseModel):
     period_start: date | None = None
     period_end: date
     created_by: int | None = None
-    # Итог «К выплате всем», который руководитель подтвердил: если суммы
-    # изменились — 409 err_close_stale вместо другого расчёта.
-    expected_net: Decimal | None = None
+    # Что руководитель видел и подтвердил: {user_id: «должны сейчас»} по каждому,
+    # кого закрываем. Если суммы или люди изменились — 409 err_close_stale.
+    expected: dict[int, Annotated[Decimal, Field(max_digits=12, decimal_places=2)]] | None = None
 
 
 class PayoutOut(BaseModel):

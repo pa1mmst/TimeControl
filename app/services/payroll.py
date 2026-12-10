@@ -238,7 +238,8 @@ _CLOSE_LOCK = threading.Lock()
 
 
 def close_period(
-    db: Session, start: date | None, end: date, expected_net: Decimal | None = None
+    db: Session, start: date | None, end: date,
+    expected: dict[int, Decimal] | None = None,
 ) -> list[Payout]:
     """Закрывает расчёт по дату end: каждому, у кого что-то не закрыто, — payout.
 
@@ -246,16 +247,16 @@ def close_period(
     задним числом внутри прошлых расчётов. end позже сегодняшнего дня обрезается
     до сегодня: будущие дни не закрываем.
 
-    expected_net — итог, который руководитель видел и подтвердил. Если суммы
-    успели измениться (записали часы, пришла офлайн-очередь), — 409, а не
-    молча другой расчёт.
+    expected — {user_id: должны сейчас}, что руководитель видел и подтвердил.
+    Если суммы или люди успели измениться (записали часы, пришла офлайн-очередь,
+    закрыли с другого телефона), — 409, а не молча другой расчёт.
     """
     with _CLOSE_LOCK:
-        return _close_period_locked(db, start, end, expected_net)
+        return _close_period_locked(db, start, end, expected)
 
 
 def _close_period_locked(
-    db: Session, start: date | None, end: date, expected_net: Decimal | None
+    db: Session, start: date | None, end: date, expected: dict[int, Decimal] | None
 ) -> list[Payout]:
     end = min(end, today_local())
     if start is not None and start > end:
@@ -276,18 +277,19 @@ def _close_period_locked(
     # Явный period_start (так закрывал прежний экран «Деньги»): закрыть можно, только
     # если раньше него ничего не осталось открытым. Иначе расчёт забрал бы и то,
     # чего руководитель на экране не видел.
-    if start is not None and any(
+    if start is not None and start > date.min and any(
         _is_open(r) for r in owed_by_user(db, start - timedelta(days=1)).values()
     ):
         raise AppError(409, "err_close_stale")
 
     owed = {uid: r for uid, r in owed_by_user(db, end).items() if _is_open(r)}
-    if not owed:
-        raise AppError(400, "err_nothing_to_close")
-    if expected_net is not None and _q(expected_net) != _q(
-        sum((r["net"] for r in owed.values()), ZERO)
+    if expected is not None and (
+        {uid: _q(v) for uid, v in expected.items()}
+        != {uid: r["net"] for uid, r in owed.items()}
     ):
         raise AppError(409, "err_close_stale")
+    if not owed:
+        raise AppError(400, "err_nothing_to_close")
 
     open_start = open_period_start(db)
     payouts = []
