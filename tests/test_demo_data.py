@@ -78,10 +78,10 @@ def test_seed_status_remove_keeps_real_data(real, client):
     assert len(s.users) == 6 and len(s.tasks) == 8 and len(s.work_entries) == counts[
         "записи часов"]
 
-    # Все демо-имена помечены, реальные строки не изменились
+    # Имена обычные (без «Демо: »), люди без входа в Telegram
     demo_tasks = db.query(m.Task).filter(m.Task.id.in_(s.tasks)).all()
-    assert all(t.title.startswith("Демо: ") for t in demo_tasks)
-    assert all(u.name.startswith("Демо: ") and u.tg_id is None
+    assert all(t.title in demo_data.DEMO_NAMES and "Демо" not in t.title for t in demo_tasks)
+    assert all(u.name in demo_data.DEMO_NAMES and "Демо" not in u.name and u.tg_id is None
                for u in db.query(m.User).filter(m.User.id.in_(s.users)))
     assert {t.status for t in demo_tasks} == {
         m.TaskStatus.done, m.TaskStatus.active, m.TaskStatus.draft, m.TaskStatus.cancelled}
@@ -107,13 +107,13 @@ def test_seed_status_remove_keeps_real_data(real, client):
     h = {"X-Telegram-Init-Data": make_init_data(TG_BOSS)}
     dash = client.get("/api/dashboard/today", headers=h).json()
     titles = {t["title"] for t in dash["tasks"]}
-    assert "Демо: Сбор мандаринов" in titles
+    assert "Сбор мандаринов" in titles
     assert Decimal(str(dash["hours_today"])) > 0
     assert dash["tasks_no_hours"]
     preview = client.get("/api/payroll/preview", headers=h,
                          params={"start": (today - timedelta(days=60)).isoformat(),
                                  "end": today.isoformat()}).json()
-    assert any(r["name"].startswith("Демо: ") and Decimal(str(r["advances_total"])) > 0
+    assert any(r["name"] in demo_data.DEMO_NAMES and Decimal(str(r["advances_total"])) > 0
                for r in preview)
 
     # Повторный seed отказывается
@@ -191,7 +191,7 @@ def test_remove_cleans_demo_payouts_and_audit_but_keeps_real_ones(real):
 
 def test_demo_named_real_account_is_not_touched(real):
     db = SessionLocal()
-    imposter = m.User(name="Демо: настоящий человек", tg_id=777000099)
+    imposter = m.User(name="Алексей Смирнов", tg_id=777000099)  # тёзка демо, но с входом
     db.add(imposter)
     db.commit()
     s = demo_data.collect(db)

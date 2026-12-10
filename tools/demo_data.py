@@ -19,8 +19,11 @@
 Запускать от того же пользователя, под которым работает сервер (иначе файлы -wal/-shm
 базы могут достаться root и сервер не сможет писать).
 
+Имена обычные, без пометок (владелец, доска #12: «пометка «Демо:» не нужна»).
+Демо-запись узнаётся по точному имени из наборов ниже (WORKERS, CLIENTS, plan_tasks,
+INVENTORY); человек — ещё и только без входа в Telegram (tg_id пуст).
+
 Правила безопасности:
-- каждое демо-имя начинается с «Демо: » (люди, заказчики, места, задания, инвентарь);
 - демо-записи ссылаются только на демо-записи (создал / внёс часы / выдал аванс —
   демо-работник), реальные строки не меняются;
 - демо-люди без tg_id: войти под ними нельзя, уведомления им не уходят;
@@ -43,17 +46,6 @@ from decimal import Decimal
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
-
-PREFIX = "Демо: "
-
-
-def demo(name: str) -> str:
-    return PREFIX + name
-
-
-def is_demo_name(name: str | None) -> bool:
-    return bool(name) and name.startswith(PREFIX)
-
 
 # ---------- Набор данных ----------
 
@@ -159,6 +151,27 @@ INVENTORY = [
 ]
 
 
+# Все имена демо-записей: по ним remove/status находят демо. Названия заданий от даты не
+# зависят, поэтому берём их из плана на любой день.
+DEMO_NAMES = frozenset(
+    [name for _, name, _, _ in WORKERS]
+    + [name for _, name, _, _ in CLIENTS]
+    + [lname for _, _, _, locs in CLIENTS for _, lname, _ in locs]
+    + [p.title for p in plan_tasks(date(2026, 1, 5))]
+    + [name for name, _ in INVENTORY]
+)
+
+
+def demo(name: str) -> str:
+    """Имя демо-записи как есть (без пометок)."""
+    assert name in DEMO_NAMES, name
+    return name
+
+
+def is_demo_name(name: str | None) -> bool:
+    return bool(name) and name in DEMO_NAMES
+
+
 def _workdays(start: date, end: date, today: date) -> list[date]:
     """Дни с понедельника по субботу (сегодня — всегда), не позже сегодня."""
     out = []
@@ -237,18 +250,18 @@ def collect(db) -> DemoSet:
                                  "не демо, не трогаю")
     s.clients = [c.id for c in db.query(Client).all() if is_demo_name(c.name)]
     # Места и задания демо-заказчика уходят вместе с ним. Если кто-то завёл у демо-
-    # заказчика своё (без «Демо: »), это может быть настоящая работа — не удаляем молча.
+    # заказчика своё (не из демо-набора), это может быть настоящая работа — не удаляем молча.
     for loc in db.query(Location).all():
         if loc.client_id in s.clients:
             s.locations.append(loc.id)
             if not is_demo_name(loc.name):
-                s.conflicts.append(f"место #{loc.id} «{loc.name}» у демо-заказчика без «Демо: »"
+                s.conflicts.append(f"место #{loc.id} «{loc.name}» у демо-заказчика — не из демо-набора"
                                    " — переименуйте или перенесите к реальному заказчику")
     for t in db.query(Task).all():
         if t.client_id in s.clients:
             s.tasks.append(t.id)
             if not is_demo_name(t.title):
-                s.conflicts.append(f"задание #{t.id} «{t.title}» у демо-заказчика без «Демо: »"
+                s.conflicts.append(f"задание #{t.id} «{t.title}» у демо-заказчика — не из демо-набора"
                                    " — переименуйте или перенесите к реальному заказчику")
         elif is_demo_name(t.title):
             s.skipped.append(f"задание #{t.id} «{t.title}»: заказчик не демо — не трогаю")
@@ -478,7 +491,7 @@ def _print_counts(title: str, counts: dict[str, int]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Демо-данные TimeControl (всё с «Демо: »).")
+    parser = argparse.ArgumentParser(description="Демо-данные TimeControl.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="показать, какие демо-данные есть")
     sub.add_parser("seed", help="создать демо-данные (даты — от сегодняшнего дня)")
