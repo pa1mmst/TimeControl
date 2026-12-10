@@ -82,7 +82,6 @@
             "cancel": "Отмена",
             "empty": "Пока пусто",
             "error": "Ошибка",
-            "dashActiveTasks": "Задания на сегодня",
             "dashNoTasksToday": "На сегодня заданий нет",
             "tasksTitle": "Задания",
             "status.draft": "черновик",
@@ -184,11 +183,7 @@
             "menu": "Меню",
             "hint.dismiss": "Понятно",
             "hint.w1": "Нажмите «Записать часы», когда закончили работу.",
-            "hint.w2": "Ниже — сколько вы заработали, авансы и сколько вам выплатят.",
-            "hint.w3": "В ☰ — история, инвентарь и язык.",
-            "hint.m1": "Вверху — кто сегодня не отметился. Можно записать часы за человека.",
-            "hint.m2": "Задания создаются на вкладке «Задания».",
-            "hint.m3": "Расчёт и авансы — на вкладке «Деньги».",
+            "hint.m1": "Нажмите на человека, чтобы записать или поправить его часы.",
             "todayHistoryTitle": "История",
             "todayCoworkers": "С вами: {names}",
             "payRowEarned": "Заработано",
@@ -237,11 +232,7 @@
             "payout.pending": "ожидает",
             "payout.paid": "выплачено",
             "dashTitle": "Сегодня",
-            "dashSummary": "Назначено {a} · Отметились {b} · Часов {h}",
-            "notCheckedIn": "Не отметились",
-            "enterFor": "Записать часы",
             "enterForTitle": "Часы за сегодня: {name}",
-            "allCheckedIn": "Все отметились",
             "tasksNewPlus": "+ Новое задание",
             "tasksNone": "Заданий нет.",
             "tasksCreate": "Создать задание",
@@ -282,7 +273,17 @@
             "moneyCarriedNote": "В том числе поправки к прошлым расчётам: {sum}",
             "personOwedNow": "Должны сейчас",
             "advGiveSum": "Выдать аванс {sum}",
-            "personMore": "Подробнее"
+            "personMore": "Подробнее",
+            "dashOfTotal": "{b} из {a}",
+            "dashCheckedLabel": "отметились",
+            "dashHoursLabel": "за сегодня",
+            "dashNone": "нет",
+            "dashElsewhere": "есть {h}",
+            "dashMore": "Ещё {n}",
+            "dashNobody": "Никого не назначено",
+            "dashRest": "Остальным по {h}",
+            "dashRestDone": "Записано по {h}: {n} чел.",
+            "dashRestNobody": "Все уже отметились"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -306,7 +307,6 @@
             "cancel": "Скасувати",
             "empty": "Поки порожньо",
             "error": "Помилка",
-            "dashActiveTasks": "Завдання на сьогодні",
             "dashNoTasksToday": "На сьогодні завдань немає",
             "tasksTitle": "Завдання",
             "status.draft": "чернетка",
@@ -408,11 +408,7 @@
             "menu": "Меню",
             "hint.dismiss": "Зрозуміло",
             "hint.w1": "Натисніть «Записати години», коли закінчили роботу.",
-            "hint.w2": "Нижче — скільки ви заробили, аванси і скільки вам виплатять.",
-            "hint.w3": "У ☰ — історія, інвентар і мова.",
-            "hint.m1": "Угорі — хто сьогодні не відзначився. Можна записати години за людину.",
-            "hint.m2": "Завдання створюються на вкладці «Завдання».",
-            "hint.m3": "Розрахунок і аванси — на вкладці «Гроші».",
+            "hint.m1": "Натисніть на людину, щоб записати або виправити її години.",
             "todayHistoryTitle": "Історія",
             "todayCoworkers": "З вами: {names}",
             "payRowEarned": "Зароблено",
@@ -461,11 +457,7 @@
             "payout.pending": "очікує",
             "payout.paid": "виплачено",
             "dashTitle": "Сьогодні",
-            "dashSummary": "Призначено {a} · Відмітились {b} · Годин {h}",
-            "notCheckedIn": "Не відмітились",
-            "enterFor": "Записати години",
             "enterForTitle": "Години за сьогодні: {name}",
-            "allCheckedIn": "Всі відмітились",
             "tasksNewPlus": "+ Нове завдання",
             "tasksNone": "Завдань немає.",
             "tasksCreate": "Створити завдання",
@@ -506,7 +498,17 @@
             "moneyCarriedNote": "У тому числі поправки до минулих розрахунків: {sum}",
             "personOwedNow": "Винні зараз",
             "advGiveSum": "Видати аванс {sum}",
-            "personMore": "Докладніше"
+            "personMore": "Докладніше",
+            "dashOfTotal": "{b} з {a}",
+            "dashCheckedLabel": "відмітились",
+            "dashHoursLabel": "за сьогодні",
+            "dashNone": "немає",
+            "dashElsewhere": "є {h}",
+            "dashMore": "Ще {n}",
+            "dashNobody": "Нікого не призначено",
+            "dashRest": "Решті по {h}",
+            "dashRestDone": "Записано по {h}: {n} ос.",
+            "dashRestNobody": "Всі вже відмітились"
         },
         "es": {
             "navTasks": "Tareas",
@@ -530,7 +532,6 @@
             "cancel": "Cancelar",
             "empty": "Aún vacío",
             "error": "Error",
-            "dashActiveTasks": "Tareas de hoy",
             "dashNoTasksToday": "No hay tareas para hoy",
             "tasksTitle": "Tareas",
             "status.draft": "borrador",
@@ -632,11 +633,7 @@
             "menu": "Menú",
             "hint.dismiss": "Entendido",
             "hint.w1": "Pulse «Registrar horas» cuando termine el trabajo.",
-            "hint.w2": "Abajo: cuánto ha ganado, los anticipos y cuánto se le pagará.",
-            "hint.w3": "En ☰: historial, inventario e idioma.",
-            "hint.m1": "Arriba: quién no ha fichado hoy. Puede registrar las horas por esa persona.",
-            "hint.m2": "Las tareas se crean en la pestaña «Tareas».",
-            "hint.m3": "El cálculo y los anticipos están en la pestaña «Dinero».",
+            "hint.m1": "Toque a una persona para registrar o corregir sus horas.",
             "todayHistoryTitle": "Historial",
             "todayCoworkers": "Con usted: {names}",
             "payRowEarned": "Ganado",
@@ -685,11 +682,7 @@
             "payout.pending": "pendiente",
             "payout.paid": "pagado",
             "dashTitle": "Hoy",
-            "dashSummary": "Asignados {a} · Registrados {b} · Horas {h}",
-            "notCheckedIn": "Sin registrar",
-            "enterFor": "Registrar horas",
             "enterForTitle": "Horas de hoy: {name}",
-            "allCheckedIn": "Todos han registrado",
             "tasksNewPlus": "+ Nueva tarea",
             "tasksNone": "No hay tareas.",
             "tasksCreate": "Crear tarea",
@@ -730,7 +723,17 @@
             "moneyCarriedNote": "Incluye correcciones a liquidaciones anteriores: {sum}",
             "personOwedNow": "Se le debe ahora",
             "advGiveSum": "Dar adelanto de {sum}",
-            "personMore": "Más detalles"
+            "personMore": "Más detalles",
+            "dashOfTotal": "{b} de {a}",
+            "dashCheckedLabel": "han registrado",
+            "dashHoursLabel": "hoy",
+            "dashNone": "no",
+            "dashElsewhere": "tiene {h}",
+            "dashMore": "{n} más",
+            "dashNobody": "Nadie asignado",
+            "dashRest": "Al resto, {h}",
+            "dashRestDone": "Registradas {h} a {n} pers.",
+            "dashRestNobody": "Todos ya han registrado"
         }
     };
 
@@ -933,15 +936,14 @@
         hintsSeenMem[role] = true;
         try { localStorage.setItem('hintsSeen:' + role, '1'); } catch (e) { /* нет storage */ }
     }
+    // Одна строка подсказки над делом (доска #11, п. 16): работа видна с первого экрана.
     function hintsHtml() {
         const role = hintRole();
         if (hintsSeen(role)) return '';
-        const texts = role === 'manager'
-            ? [t('hint.m1'), t('hint.m2'), t('hint.m3')]
-            : [t('hint.w1'), t('hint.w2'), t('hint.w3')];
-        return '<div class="hints" data-testid="hints">' +
-            texts.map((s) => '<p class="hint" data-testid="hint">' + escapeHtml(s) + '</p>').join('') +
-            '<button type="button" class="btn btn--ghost" data-action="hint-dismiss">' +
+        const text = role === 'manager' ? t('hint.m1') : t('hint.w1');
+        return '<div class="hints hints--one" data-testid="hints">' +
+            '<p class="hint" data-testid="hint">' + escapeHtml(text) + '</p>' +
+            '<button type="button" class="btn btn--ghost hints__ok" data-action="hint-dismiss">' +
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }
 
@@ -1242,8 +1244,10 @@
         if (stack.length < 2) return goBackHome();
         const leaving = stack.pop();
         const prev = stack[stack.length - 1];
-        // с экрана задания (матрицы) лист задания не нужен — он сам итоговый
-        const tid = leaving === 'hours-entry' && state.heCtx && prev !== 'matrix'
+        // с экрана задания (матрицы) и с «Сегодня» лист задания не нужен:
+        // там и так видно, кто с часами
+        const tid = leaving === 'hours-entry' && state.heCtx &&
+            prev !== 'matrix' && prev !== 'manager-dash'
             ? state.heCtx.task.id : null;
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
@@ -3125,72 +3129,161 @@
             String(x.title).localeCompare(String(y.title), 'ru'));
     }
 
+    // Доска #11, шаг 3: кто сегодня с часами. Человек «отметился», если у него есть
+    // часы хотя бы на одном из сегодняшних заданий; «Остальным по 8 ч» пишет только
+    // тем, у кого часов нет нигде (на другом задании человек мог отработать день).
+    function dashPeopleHours(d) {
+        const total = {};
+        (d.tasks || []).forEach((tk) => (tk.workers || []).forEach((w) => {
+            total[w.user_id] = (total[w.user_id] || 0) + num(w.hours_today);
+        }));
+        return total;
+    }
+
+    function dashRestTargets(d, taskId) {
+        const tk = (d.tasks || []).find((x) => x.id === taskId);
+        if (!tk) return [];
+        const total = dashPeopleHours(d);
+        return (tk.workers || []).filter((w) => !(total[w.user_id] > 0));
+    }
+
+    const DASH_REST_HOURS = 8;
+    const DASH_ROWS = 4;
+
     function renderManagerDash() {
         const d = state.dash;
         const body = $('#managerDashBody');
         if (!d) { showScreen('manager-dash'); return; }
         const tasks = sortTasksByTitle(d.tasks);
-        // Люди, назначенные на сегодняшние задания; отметились = есть часы хотя бы на одном.
-        const people = {};
-        const order = [];
-        tasks.forEach((tk) => (tk.workers || []).forEach((w) => {
-            if (!people[w.user_id]) {
-                people[w.user_id] = { id: w.user_id, name: w.name, titles: [], has: false };
-                order.push(w.user_id);
-            }
-            const p = people[w.user_id];
-            p.titles.push(tk.title);
-            if (num(w.hours_today) > 0) p.has = true;
-        }));
-        const assigned = order.length;
-        const checked = order.filter((id) => people[id].has).length;
-        const missing = order.map((id) => people[id]).filter((p) => !p.has);
-        const summary = t('dashSummary', {
-            a: assigned, b: checked, h: fmtHoursPlain(d.hours_today)
-        });
-        const list = missing.length
-            ? '<h3 class="sheet__h3">' + escapeHtml(t('notCheckedIn')) + '</h3>' +
-              '<div class="card nci" data-testid="not-checked-in">' +
-              missing.map((p) =>
-                  '<div class="nci__row" data-testid="nci-row" data-user="' + p.id + '">' +
-                  '<div class="nci__info"><div class="nci__name">' + escapeHtml(p.name) + '</div>' +
-                  '<div class="nci__tasks">' + escapeHtml(p.titles.join(', ')) + '</div></div>' +
-                  '<button type="button" class="btn btn--primary nci__btn" data-action="enter-for" data-user="' +
-                  p.id + '">' + escapeHtml(t('enterFor')) + '</button></div>').join('') +
-              '</div>'
-            : (assigned
-                ? '<p class="screen-message nci-ok" data-testid="all-checked-in">' +
-                  escapeHtml(t('allCheckedIn')) + '</p>'
-                : '');
+        const total = dashPeopleHours(d);
+        const ids = Object.keys(total);
+        const checked = ids.filter((id) => total[id] > 0).length;
+        state.dashOpen = state.dashOpen || {};
+
+        const tiles = '<div class="dash-tiles" data-testid="dash-summary">' +
+            '<div class="dash-tile"><b data-testid="dash-checked">' +
+            escapeHtml(t('dashOfTotal', { b: checked, a: ids.length })) + '</b><span>' +
+            escapeHtml(t('dashCheckedLabel')) + '</span></div>' +
+            '<div class="dash-tile"><b data-testid="dash-hours">' +
+            escapeHtml(fmtHoursUnit(d.hours_today)) + '</b><span>' +
+            escapeHtml(t('dashHoursLabel')) + '</span></div></div>';
+
         const cards = tasks.map((tk) => {
-            const chips = (tk.workers || []).map((w) => {
-                const has = num(w.hours_today) > 0;
-                return '<span class="chip chip--static' + (has ? ' chip--ok' : '') +
-                    '" data-dash-user="' + w.user_id + '">' + escapeHtml(w.name) +
-                    (has ? ' ' + escapeHtml(fmtHoursUnit(w.hours_today)) : '') + '</span>';
+            const workers = tk.workers || [];
+            const onTask = workers.filter((w) => num(w.hours_today) > 0);
+            const missing = workers.filter((w) => !(total[w.user_id] > 0));
+            const taskHours = onTask.reduce((s, w) => s + num(w.hours_today), 0);
+            const where = [tk.client_name, (tk.location_names || []).join(', ')]
+                .filter(Boolean).map(escapeHtml).join(' · ');
+            const count = escapeHtml(t('dashOfTotal', { b: onTask.length, a: workers.length }));
+            // Все с часами (здесь или на другом задании): одна строка, нажатие — экран задания.
+            if (workers.length && !missing.length) {
+                return '<div class="card card--tap dash-task dash-task--done" data-testid="dash-task" data-task-id="' +
+                    tk.id + '" role="button" tabindex="0">' +
+                    '<div class="dash-task__head"><div class="card-title">' + escapeHtml(tk.title) + '</div>' +
+                    '<span class="dash-task__ok" aria-hidden="true">✓</span></div>' +
+                    '<div class="card-sub"><span>' + count + ' · ' +
+                    escapeHtml(fmtHoursUnit(taskHours)) + (where ? ' · ' + where : '') + '</span></div></div>';
+            }
+            const open = !!state.dashOpen[tk.id];
+            const shown = open ? workers : workers.slice(0, DASH_ROWS);
+            const rows = shown.map((w) => {
+                const mine = num(w.hours_today);
+                let pill;
+                if (mine > 0) {
+                    pill = '<span class="pill pill--ok">' + escapeHtml(fmtHoursUnit(mine)) + '</span>';
+                } else if (total[w.user_id] > 0) {
+                    pill = '<span class="pill pill--other">' +
+                        escapeHtml(t('dashElsewhere', { h: fmtHoursUnit(total[w.user_id]) })) + '</span>';
+                } else {
+                    pill = '<span class="pill pill--none">' + escapeHtml(t('dashNone')) + '</span>';
+                }
+                return '<button type="button" class="dash-row" data-testid="dash-row" data-action="dash-person" ' +
+                    'data-task="' + tk.id + '" data-user="' + w.user_id + '">' +
+                    '<span class="dash-row__name">' + escapeHtml(w.name) + '</span>' + pill + '</button>';
             }).join('');
-            return '<div class="card card--tap" data-task-id="' + tk.id + '" role="button" tabindex="0">' +
-                '<div class="card-title">' + escapeHtml(tk.title) + '</div>' +
-                '<div class="card-sub"><span>' +
-                [tk.client_name, (tk.location_names || []).join(', ')]
-                    .filter(Boolean).map(escapeHtml).join(' · ') + '</span></div>' +
-                (chips ? '<div class="chip-row">' + chips + '</div>' : '') +
-                '</div>';
+            const more = workers.length > shown.length
+                ? '<button type="button" class="dash-row dash-row--more" data-action="dash-more" data-task="' +
+                  tk.id + '">' + escapeHtml(t('dashMore', { n: workers.length - shown.length })) +
+                  '<span aria-hidden="true">›</span></button>'
+                : '';
+            const rest = missing.length
+                ? '<button type="button" class="btn btn--primary btn--block dash-rest" data-testid="dash-rest" ' +
+                  'data-action="dash-rest" data-task="' + tk.id + '">' +
+                  escapeHtml(t('dashRest', { h: fmtHoursUnit(DASH_REST_HOURS) })) + '</button>'
+                : '';
+            return '<div class="card card--tap dash-task" data-testid="dash-task" data-task-id="' + tk.id +
+                '" role="button" tabindex="0">' +
+                '<div class="dash-task__head"><div class="card-title">' + escapeHtml(tk.title) + '</div>' +
+                '<span class="dash-task__count">' + count + '</span></div>' +
+                (where ? '<div class="card-sub"><span>' + where + '</span></div>' : '') +
+                (workers.length
+                    ? '<div class="dash-rows">' + rows + more + '</div>'
+                    : '<p class="muted dash-nobody">' + escapeHtml(t('dashNobody')) + '</p>') +
+                rest + '</div>';
         }).join('');
-        body.innerHTML = hintsHtml() +
-            '<p class="dash-summary" data-testid="dash-summary">' + escapeHtml(summary) + '</p>' +
-            list +
-            '<h3 class="sheet__h3">' + escapeHtml(t('dashActiveTasks')) + '</h3>' +
+
+        body.innerHTML = hintsHtml() + tiles +
             '<div class="list">' + (cards || '<div class="empty"><div class="empty__text">' +
                 escapeHtml(t('dashNoTasksToday')) + '</div></div>') + '</div>';
         showScreen('manager-dash');
     }
 
-    // «Записать за него»: часы сегодня за человека из списка «Не отметились».
-    function openEnterForSheet(userId) {
+    // Нажатие на человека в задании: без часов на этом задании — шторка «Записать часы»
+    // с этим заданием; с часами — экран часов задания на этого человека (правка с причиной).
+    function openDashPerson(taskId, userId) {
+        const d = state.dash;
+        if (!d) return;
+        const tk = (d.tasks || []).find((x) => x.id === taskId);
+        const w = tk && (tk.workers || []).find((x) => x.user_id === userId);
+        if (!w) return;
+        if (num(w.hours_today) > 0) openHoursEntry(taskId, { userId: userId, date: d.date });
+        else openEnterForSheet(userId, taskId);
+    }
+
+    // «Остальным по 8 ч»: одно нажатие. Сначала свежий дашборд (кто-то мог отметиться,
+    // пока экран был открыт), потом запись тем, у кого часов сегодня нет нигде.
+    // Чужие записи не трогаем: 409 «уже есть запись» пропускаем.
+    // Кнопку не делаем disabled: нажатие по выключенной кнопке Chrome отдаёт карточке
+    // под ней, и второе нажатие двойного тапа открыло бы экран задания.
+    let dashRestBusy = false;
+    async function dashRest(taskId, btn) {
+        if (dashRestBusy) return;
+        dashRestBusy = true;
+        if (btn) btn.setAttribute('aria-busy', 'true');
+        let written = 0;
+        let failed = null;
+        try {
+            const fresh = await api.dashboardToday();
+            state.dash = fresh;
+            for (const w of dashRestTargets(fresh, taskId)) {
+                try {
+                    await api.createEntry({
+                        task_id: taskId, work_date: fresh.date || todayIso(),
+                        hours: DASH_REST_HOURS.toFixed(2), user_id: w.user_id
+                    });
+                    written += 1;
+                } catch (err) {
+                    if (err.status !== 409) { failed = err; break; }
+                }
+            }
+        } catch (err) { failed = err; }
+        try { state.dash = await api.dashboardToday(); } catch (e) { /* покажем то, что есть */ }
+        state.tasks = null;
+        dashRestBusy = false;
+        if (state.view === 'manager-dash') renderManagerDash();
+        if (failed) toast(failed.message || t('error'), 'error');
+        else if (written) {
+            toast(t('dashRestDone', { h: fmtHoursUnit(DASH_REST_HOURS), n: written }), 'success');
+        } else toast(t('dashRestNobody'));
+    }
+
+    // «Записать часы» за человека: часы сегодня на выбранное задание.
+    function openEnterForSheet(userId, onlyTaskId) {
         const d = state.dash;
         if (!d) return;
         const tasks = sortTasksByTitle(d.tasks).filter((tk) =>
+            (!onlyTaskId || tk.id === onlyTaskId) &&
             (tk.workers || []).some((w) => w.user_id === userId));
         if (!tasks.length) return;
         const who = tasks[0].workers.find((w) => w.user_id === userId);
@@ -3429,8 +3522,15 @@
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
                 else if (action === 'new-task') openNewTask();
-                else if (action === 'enter-for') {
-                    openEnterForSheet(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'dash-person') {
+                    openDashPerson(parseInt(btn.getAttribute('data-task'), 10),
+                        parseInt(btn.getAttribute('data-user'), 10));
+                }
+                else if (action === 'dash-rest') dashRest(parseInt(btn.getAttribute('data-task'), 10), btn);
+                else if (action === 'dash-more') {
+                    state.dashOpen = state.dashOpen || {};
+                    state.dashOpen[btn.getAttribute('data-task')] = true;
+                    renderManagerDash();
                 }
                 else if (action === 'enter-hours') {
                     if (isManager()) openHoursEntry(parseInt(id, 10));

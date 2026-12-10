@@ -44,7 +44,7 @@ module.exports = (SEED) => {
   async fix_sheet_contrast(data) {
     for (const scheme of ['light', 'dark']) {
       const { page } = await openApp(SEED.manager.tg_id, { colorScheme: scheme });
-      await page.click('[data-action="enter-for"]');
+      await page.click('[data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
       await waitVisible(page, '#whQuick');
       const c = await sheetVsControls(page);
       data[scheme] = c;

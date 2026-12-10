@@ -37,8 +37,15 @@
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
                 else if (action === 'new-task') openNewTask();
-                else if (action === 'enter-for') {
-                    openEnterForSheet(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'dash-person') {
+                    openDashPerson(parseInt(btn.getAttribute('data-task'), 10),
+                        parseInt(btn.getAttribute('data-user'), 10));
+                }
+                else if (action === 'dash-rest') dashRest(parseInt(btn.getAttribute('data-task'), 10), btn);
+                else if (action === 'dash-more') {
+                    state.dashOpen = state.dashOpen || {};
+                    state.dashOpen[btn.getAttribute('data-task')] = true;
+                    renderManagerDash();
                 }
                 else if (action === 'enter-hours') {
                     if (isManager()) openHoursEntry(parseInt(id, 10));
