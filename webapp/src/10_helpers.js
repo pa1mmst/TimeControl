@@ -79,6 +79,13 @@
         return '';
     }
 
+    // Открытый период денег: с дня после последнего расчёта; без расчётов
+    // сервер отдаёт 1970-01-01 («за всё время»).
+    function openPeriodText(start) {
+        if (!start || start < '2000-01-01') return t('periodAll');
+        return t('periodSince', { d: fmtDateHuman(start) });
+    }
+
     function initials(name) {
         const parts = String(name || '?').trim().split(/\s+/);
         let s = parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '');

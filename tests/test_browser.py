@@ -330,3 +330,47 @@ def test_worker_offline_queue(app):
 def test_worker_offline_reload(app):
     app.run("worker_offline_reload")
     assert _harvest_hours(app) == [8.0]
+
+
+# ---------- Доска #10, шаг 1 «Починка» (сценарии в tests/browser/fixes.js) ----------
+
+@pytest.mark.parametrize("scenario", [
+    "fix_sheet_contrast", "fix_advance_form", "fix_same_for_all_done",
+    "fix_worker_pay_label", "fix_people_labels", "fix_new_task_client", "fix_auth_error",
+])
+def test_fix(app, scenario):
+    app.run(scenario)
+
+
+def test_fix_advance_form_creates_nothing(app):
+    app.run("fix_advance_form")
+    assert app.query("SELECT COUNT(*) FROM advances") == [(1,)]
+
+
+def test_fix_same_for_all_keeps_entered_hours(app):
+    # Пётр уже записан на «Сбор урожая» на 5 ч; «Всем одинаково 8» не должно это менять.
+    s = app.seed
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '5.00', '12.50', 'hourly', ?)",
+        s["worker"]["id"], s["task_harvest"], s["today"], s["manager"]["id"],
+    )
+    app.run("fix_same_for_all")
+    rows = app.query(
+        "SELECT user_id, hours FROM work_entries WHERE task_id=? AND work_date=? ORDER BY user_id",
+        s["task_harvest"], s["today"],
+    )
+    assert [(r[0], float(r[1])) for r in rows] == [
+        (s["worker"]["id"], 5.0), (s["worker2"]["id"], 8.0), (s["worker3"]["id"], 8.0),
+    ], rows
+    assert app.query("SELECT COUNT(*) FROM audit_log") == [(0,)]
+
+
+def test_fix_worker_pay_label_after_close(app):
+    s = app.seed
+    app.execute(
+        "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net,"
+        " status) VALUES (?, date(?, '-30 day'), date(?, '-1 day'), '0', '0', '0', 'accrued')",
+        s["worker"]["id"], s["today"], s["today"],
+    )
+    app.run("fix_worker_pay_label_after_close")

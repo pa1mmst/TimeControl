@@ -35,7 +35,7 @@
         showScreen('loading');
 
         if (!tg || !tg.initData) {
-            renderError('Откройте приложение через меню бота в Telegram.', null, true);
+            renderError(t('openViaBot'), null, true);
             return;
         }
 
@@ -47,6 +47,9 @@
                 renderError(t('webapp_not_registered'), 'not_registered');
             } else if (err.code === 'deactivated') {
                 renderError(t('webapp_deactivated'), 'deactivated');
+            } else if (err.status === 401) {
+                // Технический текст проверки initData пользователю ничего не говорит.
+                renderError(t('authFailed'));
             } else {
                 renderError(err.message || t('network.error'));
             }

@@ -128,10 +128,13 @@
 
     function openAdvanceSheet() {
         const users = (state.users || []).filter((u) => u.is_active);
+        // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(t('moneyGiveAdvance')) + '</h3>' +
+            '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advWho')) + '</span>' +
             '<select id="advUser">' +
+            '<option value="" disabled selected>' + escapeHtml(t('advWhoPick')) + '</option>' +
             users.map((u) => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + '</option>').join('') +
             '</select></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
@@ -139,7 +142,8 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
             '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
-            '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>');
+            '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
+            '</div>');
         return sheet;
     }
 
@@ -151,7 +155,8 @@
         const userId = parseInt(sheet.querySelector('#advUser').value, 10);
         const amount = parseFloat(sheet.querySelector('#advAmount').value);
         const date = sheet.querySelector('#advDate').value || todayIso();
-        if (!userId || !(amount > 0)) { showErr(t('advAmountError')); return; }
+        if (!userId) { showErr(t('advWhoError')); return; }
+        if (!(amount > 0)) { showErr(t('advAmountError')); return; }
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
         try {

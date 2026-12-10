@@ -214,7 +214,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const others = await page.locator('#screenManagerDash [data-testid="nci-row"]').count();
     expect(others === 1, 'в «Не отметились» ' + others + ' строк, ждём 1 (Иван)');
     const btn = row.locator('[data-action="enter-for"]');
-    expect(norm(await btn.innerText()) === 'Записать за него', 'текст кнопки: ' + (await btn.innerText()));
+    expect(norm(await btn.innerText()) === 'Записать часы', 'текст кнопки: ' + (await btn.innerText()));
     await btn.click();
     const vals = await page.$$eval('#whQuick [data-wh]', (els) => els.map((e) => e.dataset.wh));
     data.vals = vals;

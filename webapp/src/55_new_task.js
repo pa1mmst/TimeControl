@@ -33,27 +33,29 @@
             ]);
             state.clients = clients;
             state.users = users;
-            $('#ntClient').innerHTML = '<option value="">' + escapeHtml(t('empty')) + '</option>' +
+            $('#ntClient').innerHTML = '<option value="" disabled selected>' +
+                escapeHtml(t('taskNeedsClient')) + '</option>' +
                 clients.map((c) =>
                     '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>').join('');
             const active = (users || []).filter((u) => u.is_active);
             $('#ntWorkers').innerHTML = active.length
                 ? active.map((u) => chipHtml('worker', u.id, u.name, false)).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noWorkers')) + '</p>';
-            $('#ntLocationsField').hidden = true;
-            $('#ntLocations').innerHTML = '';
+            showLocationsPick();
         } catch (err) {
             ntError(err.message);
         }
     }
 
+    // Поле локаций видно сразу, с подсказкой, откуда они берутся.
+    function showLocationsPick() {
+        $('#ntLocationsField').hidden = false;
+        $('#ntLocations').innerHTML = '<p class="muted">' + escapeHtml(t('ntLocationsPick')) + '</p>';
+    }
+
     async function onClientChange() {
         const clientId = parseInt($('#ntClient').value, 10);
-        if (!clientId) {
-            $('#ntLocationsField').hidden = true;
-            $('#ntLocations').innerHTML = '';
-            return;
-        }
+        if (!clientId) { showLocationsPick(); return; }
         try {
             const locations = await api.request('/clients/' + clientId + '/locations');
             $('#ntLocationsField').hidden = false;
