@@ -79,12 +79,11 @@ const scenarios = {
     expect(!/\d\.\d\d(?!\d)/.test(body), 'на «Сегодня» работника есть число вида 0.00');
   },
 
-  // П. 8: «Мой инвентарь» из ☰ работника — свой список в шторке, экран руководителя не открывается,
-  // после закрытия шторки работник на «Сегодня».
+  // П. 8: «Мой инвентарь» с «Сегодня» работника — свой список в шторке, экран руководителя
+  // не открывается, после закрытия шторки работник на «Сегодня».
   async worker_inventory(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#btnWorkerMenu');
-    await page.click('[data-action="open-inventory"]');
+    await page.click('#workerMore [data-action="open-inventory"]');
     await page.waitForTimeout(800);
     const screens = await visibleScreens(page);
     data.screens = screens;
@@ -159,10 +158,11 @@ const scenarios = {
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow <= 0, 'горизонтальная прокрутка на 390 px: ' + overflow);
-    expect(await page.locator('#screenMoney [data-action="open-reports"]').count() === 0,
-      '«Отчёты» всё ещё на экране «Деньги»');
-    expect(await page.locator('#screenMoney .screen-header .icon-btn:visible').count() >= 1,
-      'на экране «Деньги» нет кнопки ☰');
+    // ☰ больше нет (доска #11, шаг 6): «Отчёты» — одна кнопка внизу «Деньги», не в шапке экрана.
+    expect(await page.locator('#screenMoney .screen-header [data-action="open-reports"]').count() === 0,
+      '«Отчёты» в шапке экрана «Деньги»');
+    expect(await page.locator('#screenMoney #moneyBody > [data-action="open-reports"]:visible').count() === 1,
+      'внизу «Деньги» нет кнопки «Отчёты»');
   },
 
   // Аванс из карточки человека: человек уже выбран, видно «Должны сейчас», кнопка с суммой.
@@ -222,18 +222,21 @@ const scenarios = {
     expect(body.includes('Сейчас никому ничего не должны'), 'после закрытия: ' + body);
   },
 
-  // П. 6: «Отчёты» открываются из ☰ руководителя, экран называется не «Деньги».
+  // П. 6: «Отчёты» открываются с «Деньги» руководителя (☰ больше нет), экран называется
+  // не «Деньги», а вкладка «Деньги» внизу остаётся подсвеченной.
   async manager_reports_menu(data) {
     const { page } = await openApp(SEED.manager.tg_id);
-    await page.click('#btnManagerMenu3');
-    await page.click('[data-action="open-reports"]');
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.click('#screenMoney [data-action="open-reports"]');
     await page.waitForTimeout(800);
     const screens = await visibleScreens(page);
     data.screens = screens;
-    expect(screens.includes('screenReports'), 'из меню не открылся screenReports');
+    expect(screens.includes('screenReports'), 'с «Деньги» не открылся screenReports');
     const title = await text(page, '#screenReports h2');
     data.title = title;
     expect(title && title !== 'Деньги', 'экран отчётов называется «' + title + '»');
+    const active = await page.getAttribute('.bottom-nav__item.is-active', 'data-nav-target');
+    expect(active === 'money', 'на отчётах подсвечена вкладка ' + active);
   },
 };
 

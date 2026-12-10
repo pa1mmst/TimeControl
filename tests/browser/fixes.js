@@ -157,9 +157,7 @@ module.exports = (SEED) => {
     expect(card.includes('Статус') && !card.includes('Роль'), 'карточка: ' + card);
     expect(/Расчётов ещё не было|С последнего расчёта/.test(await text(page, '#userSummaryBody')),
       'в карточке нет понятного периода');
-    await gotoTab(page, 'manager-dash', '#screenManagerDash');
-    await page.click('#btnManagerMenu3');
-    await page.click('.sheet [data-action="open-team"]');
+    await gotoTab(page, 'team', '#screenTeam');
     await waitVisible(page, '#teamList [data-user-id="' + SEED.worker.id + '"]');
     const row = norm(await text(page, '#teamList [data-user-id="' + SEED.worker.id + '"]'));
     data.row = row;

@@ -1,9 +1,10 @@
     /* ========================================================
-     * 16. ЗАКАЗЧИКИ (руководитель): строка тапается -> лист с локациями
+     * 16. ЗАКАЗЧИКИ (руководитель): сегмент вкладки «Люди»;
+     *     строка тапается -> лист с локациями
      * ======================================================== */
     async function loadClients() {
-        showScreen('clients');
-        $('#btnAddClient').hidden = false;
+        showScreen('team');
+        setTeamTab('clients');
         try {
             state.clients = await api.getClients();
             renderClients();

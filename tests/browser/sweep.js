@@ -13,7 +13,7 @@ const SEEDED_TEXT = [
 
 /* ---------- общие помощники ---------- */
 
-const NAV = { dash: 'manager-dash', tasks: 'tasks', money: 'money' };
+const NAV = { dash: 'manager-dash', tasks: 'tasks', money: 'money', team: 'team' };
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -22,25 +22,35 @@ async function waitVisible(page, sel, timeout) {
 // Перейти на корневую вкладку руководителя и дождаться её экрана.
 async function managerTab(page, tab) {
   await page.click('.bottom-nav__item[data-nav-target="' + NAV[tab] + '"]');
-  const screen = { dash: '#screenManagerDash', tasks: '#screenTasks', money: '#screenMoney' }[tab];
+  const screen = { dash: '#screenManagerDash', tasks: '#screenTasks', money: '#screenMoney', team: '#screenTeam' }[tab];
   await page.waitForSelector(screen + ':not([hidden])', { timeout: 6000 });
 }
 
-// ☰ -> пункт меню. Сначала на корневую вкладку «Сегодня», где есть ☰.
+// Бывшие пункты ☰ (доска #11, шаг 6): «Люди» и «Заказчики» — вкладка «Люди» и её сегмент,
+// «Отчёты» — кнопка на «Деньги».
 async function managerMenu(page, action, readySel) {
-  await managerTab(page, 'dash');
-  await page.click('#btnManagerMenu3');
-  await page.click('.sheet [data-action="' + action + '"]');
+  if (action === 'open-reports') {
+    await managerTab(page, 'money');
+    await page.click('#screenMoney [data-action="open-reports"]');
+  } else {
+    await managerTab(page, 'team');
+    if (action === 'open-clients') await page.click('#teamSegment [data-team-tab="clients"]');
+  }
   await waitVisible(page, readySel);
 }
 
-// Весь видимый текст приложения: шапка, открытый экран, шторка, нижняя навигация, тосты.
+// Один «назад» внутри Telegram — его BackButton (зелёных «← Назад» там нет).
+async function tgBack(page) {
+  await page.evaluate(() => window.__tgPress('BackButton'));
+}
+
+// Весь видимый текст приложения: открытый экран, шторка, нижняя навигация, тосты.
 async function pageText(page) {
   const s = await page.evaluate(() => {
     // инициалы в аватарках («ПС») — не текст интерфейса
     const av = Array.from(document.querySelectorAll('.avatar'));
     av.forEach((a) => { a.dataset.d = a.style.display; a.style.display = 'none'; });
-    const sels = ['.app-header', '.screen:not([hidden])', '#sheetRoot', '#bottomNav:not([hidden])', '#toastRoot'];
+    const sels = ['.screen:not([hidden])', '#sheetRoot', '#bottomNav:not([hidden])', '#toastRoot'];
     const out = sels.map((q) => Array.from(document.querySelectorAll(q))
       .map((e) => e.innerText || '').join('\n')).join('\n');
     av.forEach((a) => { a.style.display = a.dataset.d; });
@@ -118,8 +128,7 @@ module.exports = (SEED) => {
 
   async function langWorker(data, lang) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#btnWorkerMenu');
-    await page.selectOption('#menuLang', lang);
+    await page.selectOption('#langWorker', lang);
     await page.waitForFunction((s) => {
       const b = document.querySelector('[data-action="enter-hours"]');
       return b && b.innerText.trim() === s;
@@ -128,12 +137,8 @@ module.exports = (SEED) => {
     await checkLang(page, lang, 'Сегодня (с подсказками)', data);
     await dismissHints(page);
     await checkLang(page, lang, 'Сегодня', data);
-    // меню ☰
-    await page.click('#btnWorkerMenu');
-    await waitVisible(page, '.sheet #menuLang');
-    await checkLang(page, lang, 'Меню', data);
     // История и её сегменты
-    await page.click('.sheet [data-action="open-history"]');
+    await page.click('#screenToday [data-action="open-history"]');
     await waitVisible(page, '#historyList [data-testid="history-row"]');
     await checkLang(page, lang, 'История', data);
     await page.click('#histSegment [data-hist="custom"]');
@@ -142,15 +147,13 @@ module.exports = (SEED) => {
     await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForSelector('#screenToday:not([hidden])', { timeout: 5000 });
     // Деньги
-    await page.click('#btnWorkerMenu');
-    await page.click('.sheet [data-action="open-money"]');
+    await page.click('#workerMore [data-action="open-money"]');
     await waitVisible(page, '#moneyBody .stat');
     await checkLang(page, lang, 'Мои деньги', data);
     await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForSelector('#screenToday:not([hidden])', { timeout: 5000 });
     // Мой инвентарь
-    await page.click('#btnWorkerMenu');
-    await page.click('.sheet [data-action="open-inventory"]');
+    await page.click('#workerMore [data-action="open-inventory"]');
     await page.waitForFunction(() => {
       const e = document.querySelector('[data-testid="my-inventory"]');
       return e && /Секатор/.test(e.innerText);
@@ -165,19 +168,16 @@ module.exports = (SEED) => {
 
   async function langManager(data, lang) {
     const { page } = await openApp(SEED.manager.tg_id);
-    await page.click('#btnManagerMenu3');
-    await page.selectOption('#menuLang', lang);
+    await managerTab(page, 'team');
+    await page.selectOption('#langManager', lang);
     await page.waitForFunction((s) => {
       const l = document.querySelector('.bottom-nav__item[data-nav-target="tasks"] .nav-label');
       return l && l.innerText.trim() === s;
     }, EXPECT[lang].tasks, { timeout: 6000 });
+    await managerTab(page, 'dash');
     await page.waitForSelector('#screenManagerDash:not([hidden]) [data-testid="dash-summary"]', { timeout: 6000 });
     await checkLang(page, lang, 'Сегодня руководителя (с подсказками)', data);
     await dismissHints(page);
-    await page.click('#btnManagerMenu3');
-    await waitVisible(page, '.sheet #menuLang');
-    await checkLang(page, lang, 'Меню', data);
-    await closeAnySheet(page);
     // «Записать за него»
     await page.click('[data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
     await waitVisible(page, '#whQuick');
@@ -196,7 +196,7 @@ module.exports = (SEED) => {
     await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] .card-title');
     await waitVisible(page, '#screenMatrix table.matrix');
     await checkLang(page, lang, 'Матрица', data);
-    await page.click('#btnBackMatrix');
+    await tgBack(page);
     await page.waitForSelector('#screenTasks:not([hidden])');
     // ввод часов руководителем (с полем причины)
     await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
@@ -232,7 +232,7 @@ module.exports = (SEED) => {
     await page.click('.sheet [data-action="open-user-summary"]');
     await waitVisible(page, '#userSummaryBody .stat');
     await checkLang(page, lang, 'Карточка работника', data);
-    await page.click('#btnBackSummary');
+    await tgBack(page);
     await waitVisible(page, '#teamList [data-user-id]');
     await page.click('#teamSegment [data-team-tab="inventory"]');
     await page.waitForFunction(() => /Секатор №3/.test(document.getElementById('inventoryList').innerText),
@@ -243,7 +243,7 @@ module.exports = (SEED) => {
     await checkLang(page, lang, 'Инвентарь: выдать', data);
     await closeAnySheet(page);
     // Заказчики
-    await managerMenu(page, 'open-clients', '#screenClients #clientsList [data-client-id]');
+    await managerMenu(page, 'open-clients', '#screenTeam #clientsList [data-client-id]');
     await checkLang(page, lang, 'Заказчики', data);
     await page.click('#clientsList [data-client-id]');
     await waitVisible(page, '#ceLocations .row-line');
@@ -266,7 +266,7 @@ module.exports = (SEED) => {
     (re || /Пётр Сидоров/).source, { timeout: 6000 });
 
   return {
-    /* ---------- Руководитель: ☰ -> Люди ---------- */
+    /* ---------- Руководитель: вкладка «Люди» ---------- */
 
     // Список людей, карточка работника (имя, часы, деньги, инвентарь) и вкладка «Инвентарь».
     async manager_team(data) {
@@ -287,7 +287,7 @@ module.exports = (SEED) => {
         expect(card.includes(s), 'в карточке работника нет «' + s + '»: ' + card);
       }
       // назад -> «Люди»; сегмент «Инвентарь»
-      await page.click('#btnBackSummary');
+      await tgBack(page);
       await waitVisible(page, '#teamList [data-user-id]');
       await page.click('#teamSegment [data-team-tab="inventory"]');
       await page.waitForFunction(() => /Секатор №3/.test(document.getElementById('inventoryList').innerText),
@@ -324,11 +324,11 @@ module.exports = (SEED) => {
       data.afterReturn = await text(page, '#inventoryList');
     },
 
-    /* ---------- Руководитель: ☰ -> Заказчики ---------- */
+    /* ---------- Руководитель: «Люди» -> Заказчики ---------- */
 
     async manager_clients(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      await managerMenu(page, 'open-clients', '#screenClients #clientsList [data-client-id]');
+      await managerMenu(page, 'open-clients', '#screenTeam #clientsList [data-client-id]');
       const list = await text(page, '#clientsList');
       expect(list.includes('Ферма Солнечная'), 'нет «Ферма Солнечная»: ' + list);
       await page.click('#clientsList [data-client-id]');
@@ -341,7 +341,7 @@ module.exports = (SEED) => {
       expect(await page.inputValue('#ceName') === 'Ферма Солнечная', 'в форме заказчика другое имя');
     },
 
-    /* ---------- Руководитель: ☰ -> Отчёты ---------- */
+    /* ---------- Руководитель: «Деньги» -> Отчёты ---------- */
 
     // Обе вкладки отчётов рисуются, показывают людей, часы с «ч» и числа; смена периода работает.
     async manager_reports_tabs(data) {
@@ -423,7 +423,7 @@ module.exports = (SEED) => {
       expect(p && p.slice(1).includes('4'), 'в матрице у Петра нет 4: ' + JSON.stringify(rows));
       expect(o && o.slice(1).includes('6'), 'в матрице у Олега нет 6: ' + JSON.stringify(rows));
       expect((await text(page, '#matrixBody')).includes('Полив'), 'в матрице нет названия задания');
-      await page.click('#btnBackMatrix');
+      await tgBack(page);
       await page.waitForSelector('#screenTasks:not([hidden])', { timeout: 4000 });
     },
 
@@ -553,8 +553,8 @@ module.exports = (SEED) => {
       await waitVisible(page, inp);
       await page.fill(inp, '5');
       await page.dispatchEvent(inp, 'input');
-      // «← Назад» с экрана ввода открывает лист задания с кнопкой «Завершить задание»
-      await page.click('#btnBackHoursEntry');
+      // «назад» с экрана ввода открывает лист задания с кнопкой «Завершить задание»
+      await tgBack(page);
       await waitVisible(page, '.sheet [data-action="finish-task"]');
       await page.click('.sheet [data-action="finish-task"]');
       await waitVisible(page, '.sheet [data-action="finish-task-yes"]');
@@ -642,11 +642,10 @@ module.exports = (SEED) => {
 
     /* ---------- Работник: история и деньги ---------- */
 
-    // ☰ -> «Вся история»: строки «дата · задание · место · N ч»; сегменты «Месяц» и «Свой».
+    // «Вся история» с «Сегодня»: строки «дата · задание · место · N ч»; сегменты «Месяц» и «Свой».
     async worker_history(data) {
       const { page } = await openApp(SEED.worker.tg_id);
-      await page.click('#btnWorkerMenu');
-      await page.click('.sheet [data-action="open-history"]');
+      await page.click('#screenToday [data-action="open-history"]');
       await waitVisible(page, '#historyList [data-testid="history-row"]');
       const rows = await page.$$eval('#historyList [data-testid="history-row"]',
         (els) => els.map((e) => e.innerText.trim().replace(/\s+/g, ' ')));
@@ -673,11 +672,10 @@ module.exports = (SEED) => {
       expect((await text(page, '#historyList')).length > 0, 'для пустого периода нет сообщения');
     },
 
-    // ☰ -> «Мои деньги»: заработано, аванс, к выплате — всё с «€»; часы с «ч».
+    // «Мои деньги» с «Сегодня»: заработано, аванс, к выплате — всё с «€»; часы с «ч».
     async worker_my_money(data) {
       const { page } = await openApp(SEED.worker.tg_id);
-      await page.click('#btnWorkerMenu');
-      await page.click('.sheet [data-action="open-money"]');
+      await page.click('#workerMore [data-action="open-money"]');
       await waitVisible(page, '#screenMoney #moneyBody .stat');
       const stats = await page.$$eval('#moneyBody .stat',
         (els) => els.map((e) => e.innerText.trim().replace(/\s+/g, ' ')));
