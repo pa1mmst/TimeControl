@@ -41,7 +41,7 @@
             '<div class="card card--tap" data-user-id="' + u.id + '" role="button" tabindex="0">' +
             '<div class="row-line">' + avatarHtml(u.id, u.name) +
             '<span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(String(u.hourly_rate)) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
             '</div>' +
             '<div class="card-sub"><span>' + escapeHtml(roleLabel(u)) + '</span>' +
             '<span>' + escapeHtml(u.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +

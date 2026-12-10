@@ -53,8 +53,11 @@
             const badge = has
                 ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) })) + '</span>'
                 : '';
+            // «Всем одинаково» не трогает уже записанные часы: у таких людей
+            // показываем их цифру, а не общую.
             const field = same
-                ? '<span class="he-val he-val--grey">' + escapeHtml(fmtHours(sameVal)) + '</span>'
+                ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
+                  escapeHtml(fmtHours(has ? existing[u.id] : sameVal)) + '</span>'
                 : '<div class="he-input-wrap"><input class="he-input" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
@@ -83,11 +86,21 @@
         const ctx = state.heCtx;
         if (!ctx) return false;
         const v = heValues();
-        if (v.same) return v.value > 0;
+        if (v.same) return v.value > 0 && heSameTargets().length > 0;
         return Object.keys(v.values).some((uid) => {
             const was = ctx.existing[uid];
             return was === undefined || num(was) !== v.values[uid];
         });
+    }
+
+    // Кому «Всем одинаково» запишет часы: тем, кто на экране (с ячейки «Часы по дням» —
+    // один человек), и у кого за этот день ещё нет записи.
+    function heSameTargets() {
+        const ctx = state.heCtx;
+        if (!ctx) return [];
+        return (ctx.task.assignments || []).map((a) => a.user)
+            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+            .filter((u) => (ctx.existing || {})[u.id] === undefined);
     }
 
     function heNeedsReason() {
@@ -110,8 +123,10 @@
         const hasAny = heHasChanges();
         const reasonOk = !needReason || $('#heReason').value.trim().length > 0;
         save.disabled = !(hasAny && reasonOk);
+        const allDone = $('#heSame').checked && !heSameTargets().length;
         hint.textContent = save.disabled
-            ? (hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
+            ? (allDone ? t('hoursSameAllDone')
+                : hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
             : '';
     }
 
@@ -129,22 +144,13 @@
         try {
             if (v.same) {
                 if (!(v.value > 0 && v.value <= 24)) throw new Error(t('hoursBad'));
-                // Руководитель вносит одну цифру каждому назначенному.
-                const people = (ctx.task.assignments || []).map((a) => a.user);
-                for (const u of people) {
-                    const was = ctx.existing[u.id];
-                    if (was !== undefined && num(was) !== v.value) {
-                        const mine = (ctx.entries || []).find(
-                            (e) => e.user_id === u.id && e.work_date === date);
-                        await api.updateEntry(mine.id, {
-                            hours: v.value.toFixed(2), reason: reason
-                        });
-                    } else if (was === undefined) {
-                        await api.createEntry({
-                            task_id: ctx.task.id, work_date: date,
-                            hours: v.value.toFixed(2), user_id: u.id
-                        });
-                    }
+                // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
+                // не меняются (их правят по одному, с причиной).
+                for (const u of heSameTargets()) {
+                    await api.createEntry({
+                        task_id: ctx.task.id, work_date: date,
+                        hours: v.value.toFixed(2), user_id: u.id
+                    });
                 }
             } else {
                 for (const uid of Object.keys(v.values)) {
@@ -177,6 +183,12 @@
             else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
         } catch (err) {
+            // «Всем одинаково» могло записать часть людей: перечитываем записи,
+            // чтобы повторное «Сохранить» не создавало их второй раз.
+            if (v.same) {
+                try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
+                renderHoursEntry();
+            }
             errEl.textContent = err.message;
             errEl.hidden = false;
             btn.disabled = false;

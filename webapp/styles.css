@@ -393,7 +393,8 @@ h3 { font-size: 16px; }
     max-width: 640px;
     max-height: 85vh;
     overflow-y: auto;
-    background: var(--surface-2);
+    /* Фон шторки = фон страницы: кнопки, чипы и поля (--surface-2) на нём видны */
+    background: var(--bg);
     border-radius: 24px 24px 0 0;
     padding: var(--pad);
     padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
@@ -472,6 +473,15 @@ h3 { font-size: 16px; }
 }
 
 .form textarea { height: auto; padding: 12px 14px; resize: vertical; }
+
+/* appearance: none убирает стрелку — без неё список не отличить от поля ввода */
+.form select,
+.form-field select {
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7380' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+}
 
 .form input:focus,
 .form select:focus,
@@ -898,6 +908,9 @@ body.no-nav .app-content {
 .tasks-new { margin-bottom: 12px; }
 .empty .btn { margin-top: 12px; }
 #sheetRoot #efTasks { margin-bottom: 12px; }
+
+/* Карточка «К выплате сейчас»: за какой период суммы */
+.pay-period { font-size: 14px; margin: -2px 0 6px; }
 
 /* Экран входа: три шага */
 .login-steps {

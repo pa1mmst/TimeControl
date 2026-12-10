@@ -65,37 +65,22 @@
     }
 
     /* --- v5: карточка «К выплате» на главном экране работника --- */
-    function monthName(d) {
-        const loc = state.lang === 'uk' ? 'uk-UA'
-            : state.lang === 'es' ? 'es-ES' : 'ru-RU';
-        try {
-            return new Date(d + 'T00:00:00').toLocaleDateString(loc, { month: 'long' });
-        } catch (e) { return d; }
-    }
-
     function renderTodayPayCard() {
         const slot = $('#todayPayCard');
         if (!slot) return;
         const m = state.money;
         if (!m) { slot.innerHTML = ''; return; }
-        // v5: если открытый период тянется с epoch (закрытых выплат нет),
-        // показываем текущий месяц, а не «январь» из даты epoch.
-        const today = new Date();
-        const ps = m.period_start ? new Date(m.period_start + 'T00:00:00') : null;
-        const sameMonth = ps && ps.getFullYear() === today.getFullYear()
-            && ps.getMonth() === today.getMonth();
-        const monthLabel = sameMonth ? monthName(m.period_start)
-            : today.toLocaleDateString(
-                state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU',
-                { month: 'long' });
+        // Суммы — за открытый период (с последнего расчёта), а не за месяц:
+        // подпись говорит ровно это.
         const row = (k, label, v) =>
             '<div class="pay-row" data-testid="pay-' + k + '"><span class="pay-row__label">' +
             escapeHtml(label) + '</span><span class="pay-row__sum">' +
             escapeHtml(fmtMoney(v)) + '</span></div>';
         slot.innerHTML =
             '<div class="card card--tap" data-action="open-money" role="button" tabindex="0">' +
-            '<div class="card-sub"><span>' +
-            escapeHtml(t('payCardTitle', { m: monthLabel })) + '</span></div>' +
+            '<div class="card-sub"><span>' + escapeHtml(t('payCardNow')) + '</span></div>' +
+            '<div class="muted pay-period" data-testid="pay-period">' +
+            escapeHtml(openPeriodText(m.period_start)) + '</div>' +
             row('earned', t('payRowEarned'), m.earned) +
             row('advances', t('payRowAdvances'), m.advances) +
             row('topay', t('payRowToPay'), m.to_pay) +

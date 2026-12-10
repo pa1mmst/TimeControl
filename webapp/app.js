@@ -117,7 +117,7 @@
             "taskCreated": "Задание создано",
             "hoursEntryTitle": "Часы за работу",
             "hoursSameAll": "Всем одинаково",
-            "hoursSameHint": "Поставить одну цифру на всю бригаду",
+            "hoursSameHint": "Одна цифра всем, у кого ещё нет часов за этот день. Уже записанные часы не меняются.",
             "hoursReason": "Почему меняете часы?",
             "hoursReasonHint": "Например: ошибся при вводе, работали до обеда",
             "hoursHintEmpty": "Введите часы хотя бы одному человеку",
@@ -189,7 +189,6 @@
             "hint.m1": "Вверху — кто сегодня не отметился. Можно записать часы за человека.",
             "hint.m2": "Задания создаются на вкладке «Задания».",
             "hint.m3": "Расчёт и авансы — на вкладке «Деньги».",
-            "payCardTitle": "К выплате за {m}",
             "todayHistoryTitle": "История",
             "todayCoworkers": "С вами: {names}",
             "payRowEarned": "Заработано",
@@ -234,7 +233,6 @@
             "moneyCloseEmpty": "Нечего закрывать: за период нет часов и авансов",
             "moneyCloseConfirm": "Закрыть расчёт за {period}: {n} чел., {sum}? После закрытия суммы за этот период изменить нельзя.",
             "moneyClosed": "Расчёт закрыт",
-            "moneyPeriod": "Период с {d}",
             "moneyHours": "Часы",
             "moneyEarned": "Заработано",
             "moneyAdvances": "Аванс",
@@ -250,7 +248,7 @@
             "dashTitle": "Сегодня",
             "dashSummary": "Назначено {a} · Отметились {b} · Часов {h}",
             "notCheckedIn": "Не отметились",
-            "enterFor": "Записать за него",
+            "enterFor": "Записать часы",
             "enterForTitle": "Часы за сегодня: {name}",
             "allCheckedIn": "Все отметились",
             "tasksNewPlus": "+ Новое задание",
@@ -268,9 +266,18 @@
             "matrixTitle": "Часы по дням",
             "matrixEmpty": "Нет данных",
             "sumTitle": "Карточка работника",
-            "sumPeriod": "За период с {d}",
             "sumLastEntries": "Последние записи",
-            "sumNoEntries": "Записей нет"
+            "sumNoEntries": "Записей нет",
+            "payCardNow": "К выплате сейчас",
+            "periodSince": "С последнего расчёта: с {d}",
+            "periodAll": "Расчётов ещё не было: за всё время",
+            "profile.status": "Статус",
+            "authFailed": "Не удалось войти. Закройте приложение и откройте его снова из меню бота.",
+            "openViaBot": "Откройте приложение через меню бота в Telegram.",
+            "advWhoPick": "Выберите человека",
+            "advWhoError": "Выберите, кому аванс",
+            "ntLocationsPick": "Сначала выберите заказчика",
+            "hoursSameAllDone": "У всех уже есть часы за этот день. Чтобы изменить, снимите «Всем одинаково»."
         },
         "uk": {
             "navTasks": "Завдання",
@@ -329,7 +336,7 @@
             "taskCreated": "Завдання створено",
             "hoursEntryTitle": "Години за роботу",
             "hoursSameAll": "Усім однаково",
-            "hoursSameHint": "Поставити одну цифру на всю бригаду",
+            "hoursSameHint": "Одна цифра всім, у кого ще немає годин за цей день. Уже записані години не змінюються.",
             "hoursReason": "Чому змінюєте години?",
             "hoursReasonHint": "Наприклад: помилився при введенні, працювали до обіду",
             "hoursHintEmpty": "Введіть години хоча б одній людині",
@@ -401,7 +408,6 @@
             "hint.m1": "Угорі — хто сьогодні не відзначився. Можна записати години за людину.",
             "hint.m2": "Завдання створюються на вкладці «Завдання».",
             "hint.m3": "Розрахунок і аванси — на вкладці «Гроші».",
-            "payCardTitle": "До виплати за {m}",
             "todayHistoryTitle": "Історія",
             "todayCoworkers": "З вами: {names}",
             "payRowEarned": "Зароблено",
@@ -446,7 +452,6 @@
             "moneyCloseEmpty": "Нічого закривати: за період немає годин і авансів",
             "moneyCloseConfirm": "Закрити розрахунок за {period}: {n} осіб, {sum}? Після закриття суми за цей період змінити не можна.",
             "moneyClosed": "Розрахунок закрито",
-            "moneyPeriod": "Період з {d}",
             "moneyHours": "Години",
             "moneyEarned": "Зароблено",
             "moneyAdvances": "Аванс",
@@ -462,7 +467,7 @@
             "dashTitle": "Сьогодні",
             "dashSummary": "Призначено {a} · Відмітились {b} · Годин {h}",
             "notCheckedIn": "Не відмітились",
-            "enterFor": "Записати за нього",
+            "enterFor": "Записати години",
             "enterForTitle": "Години за сьогодні: {name}",
             "allCheckedIn": "Всі відмітились",
             "tasksNewPlus": "+ Нове завдання",
@@ -480,9 +485,18 @@
             "matrixTitle": "Години по днях",
             "matrixEmpty": "Немає даних",
             "sumTitle": "Картка працівника",
-            "sumPeriod": "За період з {d}",
             "sumLastEntries": "Останні записи",
-            "sumNoEntries": "Записів немає"
+            "sumNoEntries": "Записів немає",
+            "payCardNow": "До виплати зараз",
+            "periodSince": "Від останнього розрахунку: з {d}",
+            "periodAll": "Розрахунків ще не було: за весь час",
+            "profile.status": "Статус",
+            "authFailed": "Не вдалося увійти. Закрийте застосунок і відкрийте його знову з меню бота.",
+            "openViaBot": "Відкрийте застосунок через меню бота в Telegram.",
+            "advWhoPick": "Оберіть людину",
+            "advWhoError": "Оберіть, кому аванс",
+            "ntLocationsPick": "Спочатку оберіть замовника",
+            "hoursSameAllDone": "У всіх уже є години за цей день. Щоб змінити, зніміть «Усім однаково»."
         },
         "es": {
             "navTasks": "Tareas",
@@ -541,7 +555,7 @@
             "taskCreated": "Tarea creada",
             "hoursEntryTitle": "Horas de trabajo",
             "hoursSameAll": "Igual para todos",
-            "hoursSameHint": "Poner una cifra para todo el equipo",
+            "hoursSameHint": "Una cifra para todos los que aún no tienen horas ese día. Las horas ya registradas no cambian.",
             "hoursReason": "¿Por qué cambia las horas?",
             "hoursReasonHint": "Por ejemplo: me equivoqué al registrar, trabajamos hasta el mediodía",
             "hoursHintEmpty": "Introduzca horas para al menos una persona",
@@ -613,7 +627,6 @@
             "hint.m1": "Arriba: quién no ha fichado hoy. Puede registrar las horas por esa persona.",
             "hint.m2": "Las tareas se crean en la pestaña «Tareas».",
             "hint.m3": "El cálculo y los anticipos están en la pestaña «Dinero».",
-            "payCardTitle": "A pagar por {m}",
             "todayHistoryTitle": "Historial",
             "todayCoworkers": "Con usted: {names}",
             "payRowEarned": "Ganado",
@@ -658,7 +671,6 @@
             "moneyCloseConfirm": "¿Cerrar la liquidación de {period}: {n} pers., {sum}? Tras el cierre no se podrán cambiar los importes de este período.",
             "moneyCloseEmpty": "Nada que cerrar: no hay horas ni adelantos en el período",
             "moneyClosed": "Liquidación cerrada",
-            "moneyPeriod": "Período desde {d}",
             "moneyHours": "Horas",
             "moneyEarned": "Ganado",
             "moneyAdvances": "Adelanto",
@@ -674,7 +686,7 @@
             "dashTitle": "Hoy",
             "dashSummary": "Asignados {a} · Registrados {b} · Horas {h}",
             "notCheckedIn": "Sin registrar",
-            "enterFor": "Registrar por él",
+            "enterFor": "Registrar horas",
             "enterForTitle": "Horas de hoy: {name}",
             "allCheckedIn": "Todos han registrado",
             "tasksNewPlus": "+ Nueva tarea",
@@ -692,9 +704,18 @@
             "matrixTitle": "Horas por día",
             "matrixEmpty": "Sin datos",
             "sumTitle": "Ficha del trabajador",
-            "sumPeriod": "Por el período desde {d}",
             "sumLastEntries": "Últimos registros",
-            "sumNoEntries": "Sin registros"
+            "sumNoEntries": "Sin registros",
+            "payCardNow": "A pagar ahora",
+            "periodSince": "Desde el último pago: desde el {d}",
+            "periodAll": "Aún no hay pagos: todo el tiempo",
+            "profile.status": "Estado",
+            "authFailed": "No se pudo entrar. Cierre la aplicación y ábrala de nuevo desde el menú del bot.",
+            "openViaBot": "Abra la aplicación desde el menú del bot en Telegram.",
+            "advWhoPick": "Elija una persona",
+            "advWhoError": "Elija para quién es el adelanto",
+            "ntLocationsPick": "Primero elija un cliente",
+            "hoursSameAllDone": "Todos ya tienen horas ese día. Para cambiarlas, desmarque «Igual para todos»."
         }
     };
 
@@ -797,6 +818,13 @@
         if (a && b && a !== b) return fmtDateHuman(a) + ' — ' + fmtDateHuman(b);
         if (a) return fmtDateHuman(a);
         return '';
+    }
+
+    // Открытый период денег: с дня после последнего расчёта; без расчётов
+    // сервер отдаёт 1970-01-01 («за всё время»).
+    function openPeriodText(start) {
+        if (!start || start < '2000-01-01') return t('periodAll');
+        return t('periodSince', { d: fmtDateHuman(start) });
     }
 
     function initials(name) {
@@ -1568,8 +1596,11 @@
             const badge = has
                 ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) })) + '</span>'
                 : '';
+            // «Всем одинаково» не трогает уже записанные часы: у таких людей
+            // показываем их цифру, а не общую.
             const field = same
-                ? '<span class="he-val he-val--grey">' + escapeHtml(fmtHours(sameVal)) + '</span>'
+                ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
+                  escapeHtml(fmtHours(has ? existing[u.id] : sameVal)) + '</span>'
                 : '<div class="he-input-wrap"><input class="he-input" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
@@ -1598,11 +1629,21 @@
         const ctx = state.heCtx;
         if (!ctx) return false;
         const v = heValues();
-        if (v.same) return v.value > 0;
+        if (v.same) return v.value > 0 && heSameTargets().length > 0;
         return Object.keys(v.values).some((uid) => {
             const was = ctx.existing[uid];
             return was === undefined || num(was) !== v.values[uid];
         });
+    }
+
+    // Кому «Всем одинаково» запишет часы: тем, кто на экране (с ячейки «Часы по дням» —
+    // один человек), и у кого за этот день ещё нет записи.
+    function heSameTargets() {
+        const ctx = state.heCtx;
+        if (!ctx) return [];
+        return (ctx.task.assignments || []).map((a) => a.user)
+            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+            .filter((u) => (ctx.existing || {})[u.id] === undefined);
     }
 
     function heNeedsReason() {
@@ -1625,8 +1666,10 @@
         const hasAny = heHasChanges();
         const reasonOk = !needReason || $('#heReason').value.trim().length > 0;
         save.disabled = !(hasAny && reasonOk);
+        const allDone = $('#heSame').checked && !heSameTargets().length;
         hint.textContent = save.disabled
-            ? (hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
+            ? (allDone ? t('hoursSameAllDone')
+                : hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
             : '';
     }
 
@@ -1644,22 +1687,13 @@
         try {
             if (v.same) {
                 if (!(v.value > 0 && v.value <= 24)) throw new Error(t('hoursBad'));
-                // Руководитель вносит одну цифру каждому назначенному.
-                const people = (ctx.task.assignments || []).map((a) => a.user);
-                for (const u of people) {
-                    const was = ctx.existing[u.id];
-                    if (was !== undefined && num(was) !== v.value) {
-                        const mine = (ctx.entries || []).find(
-                            (e) => e.user_id === u.id && e.work_date === date);
-                        await api.updateEntry(mine.id, {
-                            hours: v.value.toFixed(2), reason: reason
-                        });
-                    } else if (was === undefined) {
-                        await api.createEntry({
-                            task_id: ctx.task.id, work_date: date,
-                            hours: v.value.toFixed(2), user_id: u.id
-                        });
-                    }
+                // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
+                // не меняются (их правят по одному, с причиной).
+                for (const u of heSameTargets()) {
+                    await api.createEntry({
+                        task_id: ctx.task.id, work_date: date,
+                        hours: v.value.toFixed(2), user_id: u.id
+                    });
                 }
             } else {
                 for (const uid of Object.keys(v.values)) {
@@ -1692,6 +1726,12 @@
             else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
         } catch (err) {
+            // «Всем одинаково» могло записать часть людей: перечитываем записи,
+            // чтобы повторное «Сохранить» не создавало их второй раз.
+            if (v.same) {
+                try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
+                renderHoursEntry();
+            }
             errEl.textContent = err.message;
             errEl.hidden = false;
             btn.disabled = false;
@@ -1903,27 +1943,29 @@
             ]);
             state.clients = clients;
             state.users = users;
-            $('#ntClient').innerHTML = '<option value="">' + escapeHtml(t('empty')) + '</option>' +
+            $('#ntClient').innerHTML = '<option value="" disabled selected>' +
+                escapeHtml(t('taskNeedsClient')) + '</option>' +
                 clients.map((c) =>
                     '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>').join('');
             const active = (users || []).filter((u) => u.is_active);
             $('#ntWorkers').innerHTML = active.length
                 ? active.map((u) => chipHtml('worker', u.id, u.name, false)).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noWorkers')) + '</p>';
-            $('#ntLocationsField').hidden = true;
-            $('#ntLocations').innerHTML = '';
+            showLocationsPick();
         } catch (err) {
             ntError(err.message);
         }
     }
 
+    // Поле локаций видно сразу, с подсказкой, откуда они берутся.
+    function showLocationsPick() {
+        $('#ntLocationsField').hidden = false;
+        $('#ntLocations').innerHTML = '<p class="muted">' + escapeHtml(t('ntLocationsPick')) + '</p>';
+    }
+
     async function onClientChange() {
         const clientId = parseInt($('#ntClient').value, 10);
-        if (!clientId) {
-            $('#ntLocationsField').hidden = true;
-            $('#ntLocations').innerHTML = '';
-            return;
-        }
+        if (!clientId) { showLocationsPick(); return; }
         try {
             const locations = await api.request('/clients/' + clientId + '/locations');
             $('#ntLocationsField').hidden = false;
@@ -2170,7 +2212,7 @@
             '<div class="card card--tap" data-user-id="' + u.id + '" role="button" tabindex="0">' +
             '<div class="row-line">' + avatarHtml(u.id, u.name) +
             '<span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(String(u.hourly_rate)) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
             '</div>' +
             '<div class="card-sub"><span>' + escapeHtml(roleLabel(u)) + '</span>' +
             '<span>' + escapeHtml(u.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
@@ -2571,37 +2613,22 @@
     }
 
     /* --- v5: карточка «К выплате» на главном экране работника --- */
-    function monthName(d) {
-        const loc = state.lang === 'uk' ? 'uk-UA'
-            : state.lang === 'es' ? 'es-ES' : 'ru-RU';
-        try {
-            return new Date(d + 'T00:00:00').toLocaleDateString(loc, { month: 'long' });
-        } catch (e) { return d; }
-    }
-
     function renderTodayPayCard() {
         const slot = $('#todayPayCard');
         if (!slot) return;
         const m = state.money;
         if (!m) { slot.innerHTML = ''; return; }
-        // v5: если открытый период тянется с epoch (закрытых выплат нет),
-        // показываем текущий месяц, а не «январь» из даты epoch.
-        const today = new Date();
-        const ps = m.period_start ? new Date(m.period_start + 'T00:00:00') : null;
-        const sameMonth = ps && ps.getFullYear() === today.getFullYear()
-            && ps.getMonth() === today.getMonth();
-        const monthLabel = sameMonth ? monthName(m.period_start)
-            : today.toLocaleDateString(
-                state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU',
-                { month: 'long' });
+        // Суммы — за открытый период (с последнего расчёта), а не за месяц:
+        // подпись говорит ровно это.
         const row = (k, label, v) =>
             '<div class="pay-row" data-testid="pay-' + k + '"><span class="pay-row__label">' +
             escapeHtml(label) + '</span><span class="pay-row__sum">' +
             escapeHtml(fmtMoney(v)) + '</span></div>';
         slot.innerHTML =
             '<div class="card card--tap" data-action="open-money" role="button" tabindex="0">' +
-            '<div class="card-sub"><span>' +
-            escapeHtml(t('payCardTitle', { m: monthLabel })) + '</span></div>' +
+            '<div class="card-sub"><span>' + escapeHtml(t('payCardNow')) + '</span></div>' +
+            '<div class="muted pay-period" data-testid="pay-period">' +
+            escapeHtml(openPeriodText(m.period_start)) + '</div>' +
             row('earned', t('payRowEarned'), m.earned) +
             row('advances', t('payRowAdvances'), m.advances) +
             row('topay', t('payRowToPay'), m.to_pay) +
@@ -2699,7 +2726,7 @@
         if (isManager()) { renderMoneyManager(body); return; }
         const lp = m.last_payout;
         body.innerHTML =
-            '<p class="muted my-hours">' + escapeHtml(t('moneyPeriod', { d: fmtDateHuman(m.period_start) })) + '</p>' +
+            '<p class="muted my-hours">' + escapeHtml(openPeriodText(m.period_start)) + '</p>' +
             '<div class="stat-row stat-row--2">' +
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(m.hours)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
@@ -2860,10 +2887,13 @@
 
     function openAdvanceSheet() {
         const users = (state.users || []).filter((u) => u.is_active);
+        // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(t('moneyGiveAdvance')) + '</h3>' +
+            '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advWho')) + '</span>' +
             '<select id="advUser">' +
+            '<option value="" disabled selected>' + escapeHtml(t('advWhoPick')) + '</option>' +
             users.map((u) => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + '</option>').join('') +
             '</select></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
@@ -2871,7 +2901,8 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
             '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
-            '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>');
+            '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
+            '</div>');
         return sheet;
     }
 
@@ -2883,7 +2914,8 @@
         const userId = parseInt(sheet.querySelector('#advUser').value, 10);
         const amount = parseFloat(sheet.querySelector('#advAmount').value);
         const date = sheet.querySelector('#advDate').value || todayIso();
-        if (!userId || !(amount > 0)) { showErr(t('advAmountError')); return; }
+        if (!userId) { showErr(t('advWhoError')); return; }
+        if (!(amount > 0)) { showErr(t('advAmountError')); return; }
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
         try {
@@ -3176,7 +3208,7 @@
                 '<div class="row-line">' + avatarHtml(s.id, s.name) +
                 '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
-                '<p class="muted my-hours">' + escapeHtml(t('sumPeriod', { d: fmtDateHuman(s.period_start) })) + '</p>' +
+                '<p class="muted my-hours">' + escapeHtml(openPeriodText(s.period_start)) + '</p>' +
                 '<div class="stat-row stat-row--2">' +
                 '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.hours_period)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
@@ -3186,7 +3218,7 @@
                 '<div class="card">' +
                 '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-                '<div class="row-line"><span>' + escapeHtml(t('profile.role')) + '</span>' +
+                '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
                 '<span class="row-line__meta">' +
                 escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
                 '</div>' +
@@ -3496,7 +3528,7 @@
         showScreen('loading');
 
         if (!tg || !tg.initData) {
-            renderError('Откройте приложение через меню бота в Telegram.', null, true);
+            renderError(t('openViaBot'), null, true);
             return;
         }
 
@@ -3508,6 +3540,9 @@
                 renderError(t('webapp_not_registered'), 'not_registered');
             } else if (err.code === 'deactivated') {
                 renderError(t('webapp_deactivated'), 'deactivated');
+            } else if (err.status === 401) {
+                // Технический текст проверки initData пользователю ничего не говорит.
+                renderError(t('authFailed'));
             } else {
                 renderError(err.message || t('network.error'));
             }

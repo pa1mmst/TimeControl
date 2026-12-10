@@ -17,7 +17,7 @@
         if (isManager()) { renderMoneyManager(body); return; }
         const lp = m.last_payout;
         body.innerHTML =
-            '<p class="muted my-hours">' + escapeHtml(t('moneyPeriod', { d: fmtDateHuman(m.period_start) })) + '</p>' +
+            '<p class="muted my-hours">' + escapeHtml(openPeriodText(m.period_start)) + '</p>' +
             '<div class="stat-row stat-row--2">' +
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(m.hours)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +

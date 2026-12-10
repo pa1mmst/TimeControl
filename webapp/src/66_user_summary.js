@@ -12,7 +12,7 @@
                 '<div class="row-line">' + avatarHtml(s.id, s.name) +
                 '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
-                '<p class="muted my-hours">' + escapeHtml(t('sumPeriod', { d: fmtDateHuman(s.period_start) })) + '</p>' +
+                '<p class="muted my-hours">' + escapeHtml(openPeriodText(s.period_start)) + '</p>' +
                 '<div class="stat-row stat-row--2">' +
                 '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.hours_period)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
@@ -22,7 +22,7 @@
                 '<div class="card">' +
                 '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-                '<div class="row-line"><span>' + escapeHtml(t('profile.role')) + '</span>' +
+                '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
                 '<span class="row-line__meta">' +
                 escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
                 '</div>' +

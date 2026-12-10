@@ -206,6 +206,8 @@ const scenarios = {
 Object.assign(scenarios, require('./stage1')(SEED));
 // Этап 2 ТЗ: сеть безопасности перед рефакторингом (обход экранов, офлайн, языки).
 Object.assign(scenarios, require('./sweep')(SEED));
+// Доска #10, шаг 1 «Починка»: поломки из разбора docs/ui-review-2026-12.
+Object.assign(scenarios, require('./fixes')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

@@ -1,0 +1,292 @@
+<title>Разбор интерфейса TimeControl</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: review document for the owner, read on an Android phone
+   IDEA the app itself: its green, its cards, real phone frames "сейчас / будет"
+   PICTURE tally of 19 problems by kind, then a row of phone mockups of the new screens
+   COLOUR white ground, ink #111827, app green #15803D leads, red #DC2626 for "мешает работать", amber for "лишние шаги"
+   TYPE Golos Text (Cyrillic-first grotesk) for everything
+   LAYOUT laptop: title + tally side by side, then bands; phone: one column, mockups in a snap scroller */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1411);--ink:light-dark(#111827,#e8ece9);--mut:light-dark(#566070,#9aa5a0);--line:light-dark(#e3e6e8,#26302b);--card:light-dark(#f6f7f8,#18201b);--card2:light-dark(#eceef0,#222b25);--g:light-dark(#15803d,#4ade80);--gink:light-dark(#fff,#06210f);--gsoft:light-dark(#dcf3e3,#173823);--r:light-dark(#dc2626,#f87171);--a:light-dark(#b45309,#fbbf24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 16px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 8px;font-weight:700}
+h3{font-size:18px;margin:0 0 4px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px}
+.top{display:grid;gap:32px;align-items:start}
+@media(min-width:900px){.top{grid-template-columns:1.1fr 1fr}}
+.ask{background:var(--gsoft);border-radius:16px;padding:16px 18px;margin-top:16px}
+.ask b{display:block;margin-bottom:4px}
+.tally{display:grid;gap:14px}
+.trow{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:12px;align-items:center}
+.trow span:first-child{font-weight:600;line-height:1.2}
+.dots{display:flex;flex-wrap:wrap;gap:6px}
+.dots i{width:26px;height:26px;border-radius:8px;display:block}
+.trow b{font-size:28px;text-align:right;font-variant-numeric:tabular-nums}
+.k-r i{background:var(--r)}.k-a i{background:var(--a)}.k-g i{background:var(--mut);opacity:.55}
+.note{color:var(--mut);font-size:14px}
+.sec{border-top:1px solid var(--line)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));margin-top:20px}
+.pb{background:var(--card);border-radius:16px;padding:14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:start}
+.pb img{width:96px;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.pb .n{display:inline-block;min-width:28px;height:24px;border-radius:7px;color:#fff;font-weight:700;font-size:14px;text-align:center;line-height:24px;margin-right:6px;padding:0 6px}
+.r .n{background:var(--r)}.a .n{background:var(--a)}.g .n{background:var(--mut)}
+.pb p{font-size:15px;margin:6px 0 0}
+.pb .fix{color:var(--g);font-weight:600}
+.flows{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin:20px 0 8px}
+.flow{border-left:4px solid var(--g);padding:4px 0 4px 14px}
+.flow p{font-size:15px;margin:4px 0}
+.was{color:var(--mut);text-decoration:line-through}
+.rail{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 18px}
+.rail figure{margin:0;scroll-snap-align:start;flex:0 0 auto}
+.rail figcaption{font-weight:600;margin-top:10px;max-width:290px;line-height:1.3}
+.rail figcaption span{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:4px}
+.railnav{display:flex;gap:8px;justify-content:flex-end}
+.railnav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+/* phone mockups — same tokens as the real app */
+.ph{width:290px;height:600px;border:9px solid #1b1f1d;border-radius:34px;background:#fff;color:#111827;overflow:hidden;display:flex;flex-direction:column;font-size:14px;line-height:1.3;color-scheme:light;position:relative}
+.ph .tg{height:30px;background:#fff;display:flex;align-items:center;padding:0 14px;font-size:12px;color:#566070;border-bottom:1px solid #eef0f1;flex:0 0 auto}
+.ph .sc{flex:1;overflow:hidden;padding:12px 12px 0}
+.ph .t1{font-size:21px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;line-height:1.1}
+.ph .t1 small{display:block;font-size:13px;font-weight:500;color:#566070;margin-top:2px;letter-spacing:0}
+.c{background:#f6f7f8;border-radius:14px;padding:11px;margin-bottom:8px}
+.c.hl{background:#fff;border:2px solid #15803d}
+.c .tt{font-weight:700;font-size:15px}
+.c .sub{color:#566070;font-size:12px}
+.hrs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+.hrs b{background:#fff;border:1.5px solid #cfd5d9;border-radius:10px;text-align:center;padding:9px 0;font-size:16px}
+.hrs b.on{background:#15803d;border-color:#15803d;color:#fff}
+.c.hl .hrs b{background:#f6f7f8}
+.c.hl .hrs b.on{background:#15803d}
+.okline{display:flex;justify-content:space-between;align-items:center}
+.okline em{font-style:normal;color:#15803d;font-weight:700}
+.btn{background:#15803d;color:#fff;border-radius:11px;text-align:center;padding:10px;font-weight:700;margin-top:8px}
+.btn.gh{background:#eceef0;color:#111827}
+.btn.sm{display:inline-block;padding:6px 10px;margin:0;font-size:13px}
+.money{background:#15803d;color:#fff;border-radius:14px;padding:12px;margin-bottom:8px}
+.money .big{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.money .sub{color:#d5f0dd;font-size:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e9ecee}
+.row:last-child{border-bottom:0}
+.row .nm{font-weight:600}
+.row .sub{color:#566070;font-size:12px;font-weight:400}
+.row .v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.ok{background:#dcf3e3;color:#15803d}.pill.no{background:#fde8e8;color:#b91c1c}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.tiles div{background:#f6f7f8;border-radius:12px;padding:8px 10px}
+.tiles b{display:block;font-size:20px}
+.tiles span{font-size:12px;color:#566070}
+.seg{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.seg span{background:#eceef0;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600}
+.seg span.on{background:#15803d;color:#fff}
+.nav{display:flex;border-top:1px solid #e9ecee;background:#f6f7f8;flex:0 0 auto}
+.nav span{flex:1;text-align:center;font-size:11px;padding:8px 0 10px;color:#566070}
+.nav span.on{color:#15803d;font-weight:700}
+.nav span::before{content:"";display:block;width:18px;height:18px;border-radius:5px;border:2px solid currentColor;margin:0 auto 3px}
+.wk{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.wk th,.wk td{padding:6px 3px;text-align:center;border-bottom:1px solid #e9ecee}
+.wk th:first-child,.wk td:first-child{text-align:left}
+.wk .td{background:#dcf3e3;font-weight:700}
+.wk .sum{font-weight:700}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:12px;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.dim{position:absolute;inset:30px 0 0;background:rgba(15,23,42,.35)}
+.toast{position:absolute;left:12px;right:12px;bottom:56px;background:#111827;color:#fff;border-radius:12px;padding:9px 12px;font-size:13px;display:flex;justify-content:space-between}
+.toast b{color:#86efac}
+table.plan{border-collapse:collapse;width:100%;min-width:620px}
+.plan th,.plan td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.plan th{color:var(--mut);font-weight:600;font-size:14px}
+.plan td:first-child{font-weight:700;white-space:nowrap}
+.scroll{overflow-x:auto}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+.shots{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:12px}
+.shots figure{margin:0;font-size:13px;color:var(--mut)}
+.shots img{border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#lb[hidden]{display:none}
+#lb img{max-height:92vh;max-width:100%;border-radius:12px}
+</style>
+
+<div class="band"><div class="wrap top">
+  <div>
+    <h1>TimeControl: что мешает и как переделать</h1>
+    <p class="lead">Я прошёл приложение как руководитель и как работник, на ширине телефона и на компьютере. Нашёл 21 конкретную проблему. Девять из них прямо мешают работать: в нижних шторках не видно кнопок часов и пунктов меню, после «Закрыть расчёт» экран «Деньги» не меняется, «Всем одинаково» молча перезаписывает часы, которые человек уже внёс, а часы задним числом в закрытом периоде не попадают ни в один расчёт.</p>
+    <p>Предлагаю сначала за один небольшой шаг починить эти поломки, а потом по шагам упростить главные действия: записать часы за 1 нажатие, отметить всю бригаду сразу, «Деньги» списком людей вместо таблицы на 5 столбцов.</p>
+    <div class="ask"><b>Что нужно от вас</b>Ответьте на доске: «согласен», или что поменять. Без вашего ответа большую переделку не начинаю. И три коротких вопроса:
+      <ol style="margin:8px 0 0;padding-left:20px">
+        <li>Часы, записанные задним числом в уже закрытый период: переносить в следующий расчёт? (советую да)</li>
+        <li>Разрешить работнику «Отменить» свою запись в течение 10 минут? Нужна новая функция на сервере.</li>
+        <li>Руководитель тоже бывает работником (назначать на задания, давать аванс)? Если нет, уберу его из этих списков.</li>
+      </ol></div>
+  </div>
+  <div>
+    <h2>21 проблема</h2>
+    <div class="tally" id="tally"></div>
+    <p class="note" style="margin-top:14px">Скриншоты сняты 10.12.2026 с той же версии, что на timecontrol.duckdns.org (файлы совпадают), на тестовых данных: 6 работников, 3 задания, 2 недели часов.</p>
+  </div>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+  <h2>Что не так сейчас</h2>
+  <p>Нажмите на картинку, чтобы увеличить. Красные мешают работать, жёлтые добавляют лишние нажатия, серые про вид.</p>
+  <div class="grid" id="probs"></div>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+  <h2>Как предлагаю: сначала действия, потом вид</h2>
+  <div class="flows">
+    <div class="flow"><h3>Работник записывает часы</h3><p class="was">«Записать часы» → шторка → 8 → «Сохранить»</p><p>Кнопки 4 · 6 · 8 · 10 · 12 прямо на карточке задания. Нажал 8: сохранено, внизу «Записано 8 ч · Отменить» (если разрешите, вопрос 2).</p></div>
+    <div class="flow"><h3>Руководитель отмечает бригаду</h3><p class="was">«Записать за него» → задание → часы → «Сохранить», на каждого</p><p>На «Сегодня» задания со списком людей. «Остальным по 8 ч» ставит часы только тем, кто не отметился, чужие записи не трогает. Нажатие на человека меняет его часы.</p></div>
+    <div class="flow"><h3>Деньги и расчёт</h3><p class="was">Таблица 5 столбцов, отчёты отдельно в ☰, после закрытия ничего не меняется</p><p>Сверху «К выплате всем», ниже список людей. По умолчанию «С последнего расчёта», то есть сколько должны сейчас. После закрытия суммы обнуляются, видна строка «Расчёт закрыт 10.12 · 4 731 €». Аванс выдаётся из карточки человека, человек уже выбран.</p></div>
+    <div class="flow"><h3>Навигация</h3><p class="was">Шапка AgroManager, ☰ с Людьми, Заказчиками, Отчётами, два «Назад»</p><p>Без шапки, дата в заголовке. Внизу 4 вкладки: Сегодня · Задания · Деньги · Люди. «Люди» включают заказчиков и инвентарь. Назад только кнопкой Telegram.</p></div>
+  </div>
+  <div class="railnav"><button type="button" id="prev" aria-label="Назад">‹</button><button type="button" id="next" aria-label="Вперёд">›</button></div>
+  <div class="rail" id="rail">
+
+  <figure><div class="ph"><div class="tg">Работник · Пётр</div><div class="sc">
+    <div class="t1">Сегодня<small>четверг, 10 декабря</small></div>
+    <div class="c hl"><div class="tt">Сбор урожая — томаты</div><div class="sub">Ферма Солнечная · Поле 1 (север)</div>
+      <div class="sub" style="margin-top:8px;color:#111827;font-weight:600">Сколько часов?</div>
+      <div class="hrs"><b>4</b><b>6</b><b class="on">8</b><b>10</b><b>12</b><b>другое</b></div></div>
+    <div class="c okline"><div><div class="tt">Полив</div><div class="sub">Поле 2</div></div><em>✓ 4 ч</em></div>
+    <div class="money"><div class="sub">Вам должны сейчас · с 1 дек.</div><div class="big">880 €</div><div class="sub">72 ч × 12,50 € − аванс 20 €</div></div>
+    <div class="btn gh">История и инвентарь ›</div>
+  </div><div class="toast">Записано 8 ч · Сбор урожая <b>Отменить</b></div></div>
+  <figcaption>Работник: один экран<span>Часы одним нажатием, деньги сразу видны и подписаны честно</span></figcaption></figure>
+
+  <figure><div class="ph"><div class="tg">Руководитель · Анна</div><div class="sc">
+    <div class="t1">Сегодня<small>четверг, 10 декабря</small></div>
+    <div class="tiles"><div><b>3 из 6</b><span>отметились</span></div><div><b>18 ч</b><span>за сегодня</span></div></div>
+    <div class="c"><div class="okline"><div class="tt">Обрезка винограда</div><span class="sub">1 из 6</span></div>
+      <div class="row"><span class="nm">Мария Козлова</span><span class="pill ok">8 ч</span></div>
+      <div class="row"><span class="nm">Иван Петров</span><span class="pill no">нет</span></div>
+      <div class="row"><span class="nm">Хосе Гарсия</span><span class="pill no">нет</span></div>
+      <div class="row"><span class="sub">ещё 3 человека</span><span class="sub">›</span></div>
+      <div class="btn">Остальным по 8 ч</div></div>
+    <div class="c okline"><div><div class="tt">Полив</div><div class="sub">2 из 2 · 10 ч</div></div><em style="font-style:normal;color:#15803d;font-weight:700">✓</em></div>
+  </div><div class="nav"><span class="on">Сегодня</span><span>Задания</span><span>Деньги</span><span>Люди</span></div></div>
+  <figcaption>Руководитель: «Сегодня»<span>Кто не отметился, видно по заданиям. Бригада отмечается одной кнопкой</span></figcaption></figure>
+
+  <figure><div class="ph"><div class="tg">Руководитель · Анна</div><div class="sc">
+    <div class="okline"><div class="t1">Задания</div><span class="btn sm">+ Новое</span></div>
+    <div class="seg"><span class="on">Идут · 3</span><span>Завершённые</span></div>
+    <div class="row"><div><div class="nm">Обрезка винограда</div><div class="sub">Поле 1 (север) · 6 чел.</div></div><span class="v">8 ч</span></div>
+    <div class="row"><div><div class="nm">Полив</div><div class="sub">Поле 2 · 2 чел.</div></div><span class="v">10 ч</span></div>
+    <div class="row"><div><div class="nm">Сбор урожая — томаты</div><div class="sub">Поле 1 (север) · 6 чел.</div></div><span class="v" style="color:#b91c1c">0 ч</span></div>
+    <p class="sub" style="margin-top:10px;color:#566070;font-size:12px">Справа: часы за сегодня. Нажатие открывает задание.</p>
+  </div><div class="nav"><span>Сегодня</span><span class="on">Задания</span><span>Деньги</span><span>Люди</span></div></div>
+  <figcaption>Задания: короткий список<span>Без зелёной кнопки на каждой карточке. Часы за сегодня справа</span></figcaption></figure>
+
+  <figure><div class="ph"><div class="tg">Руководитель · Анна</div><div class="sc">
+    <div class="t1">Обрезка винограда<small>Ферма Солнечная · Поле 1 (север)</small></div>
+    <div class="seg"><span>‹ 30 нояб.–6 дек.</span><span class="on">7–10 дек.</span></div>
+    <table class="wk"><tr><th></th><th>Пн</th><th>Вт</th><th>Ср</th><th class="td">Сег.</th><th>Итого</th></tr>
+      <tr><td>Пётр С.</td><td>8</td><td>·</td><td>10</td><td class="td">·</td><td class="sum">18</td></tr>
+      <tr><td>Олег И.</td><td>6</td><td>8</td><td>·</td><td class="td">·</td><td class="sum">14</td></tr>
+      <tr><td>Мария К.</td><td>10</td><td>6</td><td>9</td><td class="td">8</td><td class="sum">33</td></tr>
+      <tr><td>Хосе Г.</td><td>8</td><td>10</td><td>8</td><td class="td">·</td><td class="sum">26</td></tr>
+      <tr><td class="sum">Всего</td><td>32</td><td>24</td><td>27</td><td class="td">8</td><td class="sum">91</td></tr></table>
+    <p class="sub" style="margin:8px 0;color:#566070;font-size:12px">Нажатие на клетку правит часы.</p>
+    <div class="btn">Записать часы за сегодня</div><div class="btn gh">Завершить задание</div>
+  </div><div class="nav"><span>Сегодня</span><span class="on">Задания</span><span>Деньги</span><span>Люди</span></div></div>
+  <figcaption>Задание: неделя, сегодня видно сразу<span>Итоги по людям и по дням, листать вбок не нужно</span></figcaption></figure>
+
+  <figure><div class="ph"><div class="tg">Руководитель · Анна</div><div class="sc">
+    <div class="t1">Деньги</div>
+    <div class="seg"><span class="on">С последнего расчёта</span><span>Месяц</span><span>Свой</span></div>
+    <div class="money"><div class="sub">К выплате всем · 1–10 дек.</div><div class="big">4 731 €</div><div class="sub">435 ч · заработано 4 851 € · авансы 120 €</div></div>
+    <div class="row"><div><div class="nm">Пётр Сидоров</div><div class="sub">72 ч · 900 € − 20 €</div></div><span class="v">880 €</span></div>
+    <div class="row"><div><div class="nm">Мария Козлова</div><div class="sub">77 ч · 847 €</div></div><span class="v">847 €</span></div>
+    <div class="row"><div><div class="nm">Хосе Гарсия</div><div class="sub">68 ч · 816 € − 100 €</div></div><span class="v">716 €</span></div>
+    <div class="row"><span class="sub">ещё 3 человека</span><span class="sub">›</span></div>
+    <div class="btn gh" style="color:#b91c1c">Закрыть расчёт на 4 731 €…</div>
+  </div><div class="nav"><span>Сегодня</span><span>Задания</span><span class="on">Деньги</span><span>Люди</span></div></div>
+  <figcaption>Деньги: список вместо таблицы<span>Сразу видно, сколько должны каждому сейчас. Отчёты стали периодом здесь же</span></figcaption></figure>
+
+  <figure><div class="ph"><div class="tg">Руководитель · Анна</div><div class="sc">
+    <div class="t1">Деньги</div>
+    <div class="money"><div class="sub">К выплате всем</div><div class="big">0 €</div><div class="sub">Расчёт закрыт 10 дек. · выплачено 4 731 €</div></div>
+  </div><div class="dim"></div><div class="sheet">
+    <div class="tt" style="font-size:17px;font-weight:800">Пётр Сидоров</div><div class="sub" style="color:#566070">12,50 €/ч · на руках: Секатор №3</div>
+    <div class="row"><span>Должны сейчас</span><span class="v">0 €</span></div>
+    <div class="sub" style="color:#566070;font-size:12px;margin-top:6px">Сумма аванса, €</div>
+    <div style="border:1.5px solid #cfd5d9;border-radius:10px;padding:9px;font-size:16px;margin-top:4px">50</div>
+    <div class="btn">Выдать Петру 50 €</div><div class="btn gh">Часы по дням ›</div>
+  </div></div>
+  <figcaption>После расчёта и карточка человека<span>Суммы обнуляются, аванс выдаётся тому, чью карточку открыли</span></figcaption></figure>
+
+  </div>
+  <p class="note">Это макеты, а не снимки: цвета, шрифты и кнопки возьму из текущего приложения, тёмная тема Telegram останется. Данные не теряются. «Остальным по 8 ч» работает через уже существующую запись часов; на сервере нужны правки только для п. 9 и для «Отменить» у работника.</p>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+  <h2>План: шесть небольших шагов, каждый сразу на сайте</h2>
+  <p>Каждый шаг: отдельный PR, тесты и браузерные проверки, после слияния сам выкладывается на timecontrol.duckdns.org. После каждого шага можно сказать «стоп» или «иначе».</p>
+  <div class="scroll"><table class="plan">
+    <thead><tr><th>Шаг</th><th>Что делаем</th><th>Закрывает</th></tr></thead>
+    <tbody id="plan"></tbody>
+  </table></div>
+</div></div>
+
+<div class="band sec"><div class="wrap">
+  <h2>Все скриншоты</h2>
+  <details><summary>Показать 23 снимка</summary><div class="shots" id="shots"></div></details>
+</div></div>
+<div id="lb" hidden><img id="lbimg" alt=""></div>
+
+<script>
+{
+const P=[
+['r','Кнопки в шторках не видно','Шторка того же серого цвета, что и кнопки. Часы 4·6·8·10·12 выглядят как простые цифры, второе задание в «Записать за него» не похоже на кнопку, пункты меню выглядят как текст по центру, поле «Кому» и выбор языка невидимы.','w03_hours_sheet','Шторка белая, кнопки с рамкой.'],
+['r','Аванс: голые поля и человек выбран заранее','Сумма и дата выглядят как поля браузера без оформления. В «Кому» молча стоит первый по алфавиту человек (поле не видно из-за п. 1), в списке есть и руководитель. Легко выдать аванс не тому.','m09_advance_sheet','Аванс из карточки человека, поля в стиле приложения.'],
+['r','После «Закрыть расчёт» ничего не меняется','Две секунды висит «Расчёт закрыт», а таблица показывает те же «К выплате». Повторно закрыть тот же период программа не даст, но деньги наличными можно выдать второй раз.','m14_money_after_close','По умолчанию «С последнего расчёта», после закрытия 0 € и строка о выплате.'],
+['r','Работник видит неверную подпись денег','Написано «К выплате за декабрь», а цифры с последнего расчёта, без расчётов за всё время. После закрытия 10 декабря у работника за декабрь 0,00 €, хотя он отработал 72 ч.','w08_today_after_close','«Вам должны сейчас · с 1 дек.» и сумма.'],
+['r','Карточка работника: «Роль: Активен»','В строке «Роль» выводится статус. После расчёта карточка показывает «0 ч, 0,00 €» без объяснения, за какой период.','m10_worker_card','Роль и статус раздельно, период подписан.'],
+['r','Ошибка входа техническим языком','«Подпись initData не совпадает» и одна кнопка «Повторить». Человек не поймёт, что делать.','x_error_screen','«Откройте приложение заново из бота» и кнопка «Открыть бота».'],
+['r','Новое задание путает','«Заказчик: Пока пусто» читается как «заказчиков нет», хотя они есть, а без заказчика задание не сохранится. Участок появляется только после выбора заказчика, без подсказки. В «Люди» есть и руководитель.','m07b_new_task_bottom','«Выберите заказчика», под ним подсказка про участки.'],
+['r','«Всем одинаково» перезаписывает чужие часы','На экране «Часы за работу» режим «Всем одинаково» меняет и тем, кто уже записал себе другие часы. Причину не спрашивает, предупреждения нет, хотя в коде написано «только новые записи».','m06_task_hours_by_day','Ставит часы только тем, у кого их ещё нет; остальных показывает отдельно.'],
+['r','Часы задним числом в закрытом периоде теряются','Расчёт и «К выплате» считаются со дня после последнего закрытия. Если после закрытия руководитель поправит часы, выдаст аванс прошлой датой или телефон без сети отправит запись позже, эти суммы не попадут ни в один расчёт.','w09_money_after_close','Такие записи переходят в следующий расчёт отдельной строкой (нужна правка на сервере, см. вопрос 1).'],
+['a','Бригада отмечается по одному','На «Сегодня» на каждого, кто не отметился: «Записать за него» → часы → «Сохранить». Шесть человек: около 18 нажатий. Экран для всей бригады есть, но спрятан: Задания → «Записать часы» на карточке.','m02_today','«Остальным по 8 ч» в каждом задании прямо на «Сегодня».'],
+['a','Работнику 3 нажатия на главное действие','На каждом задании одинаковая большая зелёная кнопка. Потом шторка, часы, «Сохранить».','w02_today','Часы прямо на карточке, 1 нажатие и «Отменить».'],
+['a','Деньги работника спрятаны в ☰','Самое важное для работника после часов лежит в меню. На «Сегодня» показана только часть, и с неверной подписью.','w05_menu','Сумма «должны сейчас» на главном экране.'],
+['a','Задания: кнопка на каждой карточке','Часы показаны дважды («8 ч» и «Сегодня: 8 ч»), люди длинной строкой через запятую, три одинаковые зелёные кнопки.','m05_tasks','Короткий список: название, участок, число людей, часы за сегодня.'],
+['a','«Часы по дням»: сегодня за краем экрана','Таблица начинается с первого дня задания, сегодняшний день справа, надо листать вбок. Итогов нет. Название задания мелким серым.','m06_task_hours_by_day','Неделя по сегодня, итоги по людям и дням.'],
+['a','Отчёты повторяют «Деньги»','Те же цифры крупными карточками, спрятаны в ☰, внутри ещё вкладки «Выплаты / Отчёты», кнопка «Проверить расчёт» в две строки.','m13_reports','Отчёты = выбор периода на экране «Деньги».'],
+['a','Подсказки закрывают первый экран','При первом входе три подсказки и «Понятно» занимают весь экран, работы не видно.','m01_today_first_open','Одна строка подсказки над делом.'],
+['g','Шапка без пользы','«AgroManager» и дата на каждом экране, около 100 px. С заголовком и ☰ почти четверть высоты телефона до содержимого.','m08_money','Шапку убрать, дата в заголовке «Сегодня».'],
+['g','Два «Назад» и потерянная вкладка','Зелёная ссылка «← Назад» плюс кнопка Telegram. На «Люди», «Заказчики», «Отчёты» внизу не подсвечена ни одна вкладка.','m12_clients','Назад только кнопкой Telegram, вкладка «Люди».'],
+['g','Числа в разном виде','Ставка «10.50» в списке и «12,50 €/ч» в карточке, у руководителя «0.00». Таблица «Деньги» в 5 столбцов переносит имена на две строки, везде «,00 €».','m11_people','Один формат: «12,50 €/ч», целые суммы без «,00».'],
+['g','«Записать за него» для Марии','Кнопка с мужским родом для всех.','m02_today','«Записать часы».'],
+['g','Люди и инвентарь вперемешку','Вкладки «Люди / Инвентарь» на экране «Люди», форма добавления выпадает над списком, большая кнопка в строке заголовка.','m11_people','Вкладка «Люди»: люди, заказчики, инвентарь; добавление в шторке.']
+];
+const KIND={r:['Мешают работать','k-r'],a:['Лишние нажатия','k-a'],g:['Вид и порядок','k-g']};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('tally').innerHTML=Object.keys(KIND).map(k=>{const n=P.filter(p=>p[0]===k).length;return '<div class="trow '+KIND[k][1]+'"><span>'+KIND[k][0]+'</span><span class="dots">'+'<i></i>'.repeat(n)+'</span><b>'+n+'</b></div>'}).join('');
+document.getElementById('probs').innerHTML=P.map((p,i)=>'<div class="pb '+p[0]+'"><img src="shots/'+p[3]+'.png" alt="'+esc(p[1])+'" loading="lazy"><div><h3><span class="n">'+(i+1)+'</span>'+esc(p[1])+'</h3><p>'+esc(p[2])+'</p><p class="fix">Будет: '+esc(p[4])+'</p></div></div>').join('');
+const PLAN=[
+['1. Починка','Белые шторки и видимые кнопки, оформленные поля аванса и отчётов, честные подписи денег у работника, «Роль», понятная ошибка входа, «Выберите заказчика», «Всем одинаково» не трогает уже внесённые часы, «Записать часы», один формат ставки и сумм. Раскладка экранов не меняется.','1, 2, 4, 5, 6, 7, 8, 19, 20'],
+['2. Деньги','Список людей вместо таблицы, период «С последнего расчёта» по умолчанию, состояние после закрытия, аванс из карточки человека, отчёты как период на этом же экране. Часы задним числом переходят в следующий расчёт (сервер).','3, 9, 12, 15'],
+['3. Сегодня руководителя','Задания со списком людей, «Остальным по 8 ч» только тем, у кого нет часов, правка часов нажатием на человека.','10, 16'],
+['4. Сегодня работника','Часы одним нажатием на карточке, «Вам должны сейчас» наверху, история ниже. «Отменить» в течение 10 минут, если согласитесь (сервер).','11, 12'],
+['5. Задания','Короткий список, неделя по сегодня с итогами, «Записать часы всем» на экране задания.','13, 14'],
+['6. Навигация','Убрать шапку, 4 вкладки (Сегодня · Задания · Деньги · Люди), Люди + заказчики + инвентарь, один «Назад».','17, 18, 21']];
+document.getElementById('plan').innerHTML=PLAN.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('');
+const S=[['m01_today_first_open','Руководитель: первый вход'],['m02_today','Руководитель: Сегодня'],['m03_enter_for','Записать за человека'],['m04_menu','Меню ☰'],['m05_tasks','Задания'],['m06_task_hours_by_day','Часы по дням'],['m07b_new_task_bottom','Новое задание'],['m08_money','Деньги'],['m09_advance_sheet','Выдать аванс'],['m14_money_after_close','Деньги после закрытия'],['m10_worker_card','Карточка работника'],['m11_people','Люди'],['m12_clients','Заказчики'],['m13_reports','Отчёты'],['w01_today_first_open','Работник: первый вход'],['w02_today','Работник: Сегодня'],['w03_hours_sheet','Шторка часов'],['w05_menu','Меню работника'],['w07_money','Деньги работника'],['w08_today_after_close','Работник после расчёта'],['w09_money_after_close','Деньги работника после расчёта'],['x_error_screen','Ошибка входа'],['d01_manager_today_desktop','Компьютер: Сегодня']];
+document.getElementById('shots').innerHTML=S.map(s=>'<figure><img src="shots/'+s[0]+'.png" alt="'+esc(s[1])+'" loading="lazy"><figcaption>'+esc(s[1])+'</figcaption></figure>').join('');
+const lb=document.getElementById('lb'),lbi=document.getElementById('lbimg');
+document.addEventListener('click',e=>{const im=e.target.closest('.pb img,.shots img');if(im){lbi.src=im.src;lbi.alt=im.alt;lb.hidden=false;return}if(e.target.closest('#lb'))lb.hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.hidden=true});
+const rail=document.getElementById('rail');
+const go=d=>rail.scrollBy({left:d*314,behavior:'smooth'});
+document.getElementById('prev').onclick=()=>go(-1);document.getElementById('next').onclick=()=>go(1);
+rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});rail.tabIndex=0;
+}
+</script>
