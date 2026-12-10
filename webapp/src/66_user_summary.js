@@ -19,6 +19,13 @@
                 '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
                 '</div>' +
+                '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+                escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+                escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
+                (num(s.carried)
+                    ? '<p class="pay-note muted">' + escapeHtml(t('moneyCarriedNote', {
+                        sum: (num(s.carried) > 0 ? '+' : '') + fmtMoney(s.carried) })) + '</p>'
+                    : '') +
                 '<div class="card">' +
                 '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +

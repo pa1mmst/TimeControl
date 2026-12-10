@@ -214,24 +214,15 @@
             "histCorrected": "Исправлено",
             "moneyTitle": "Деньги",
             "moneyPeriodMonth": "Этот месяц",
-            "moneyPeriodPrev": "Прошлый месяц",
-            "moneyPeriodSince": "С последнего закрытия",
-            "moneyColPerson": "Человек",
-            "moneyColHours": "Часы",
-            "moneyColEarned": "Заработано",
-            "moneyColAdv": "Авансы",
-            "moneyColNet": "К выплате",
-            "moneyTotalRow": "Итого",
             "moneyEmptyPeriod": "За этот период нет часов и авансов",
             "moneyGiveAdvance": "Выдать аванс",
-            "moneyCloseBtn": "Закрыть расчёт",
             "advWho": "Кому",
             "advAmountLabel": "Сумма, €",
             "advDateLabel": "Дата",
             "advAmountError": "Введите сумму больше нуля",
             "advSaved": "Аванс выдан",
             "moneyCloseEmpty": "Нечего закрывать: за период нет часов и авансов",
-            "moneyCloseConfirm": "Закрыть расчёт за {period}: {n} чел., {sum}? После закрытия суммы за этот период изменить нельзя.",
+            "moneyCloseConfirm": "Закрыть расчёт по {d}: {n} чел., {sum}? Суммы обнулятся. Часы и авансы, записанные потом задним числом, попадут в следующий расчёт.",
             "moneyClosed": "Расчёт закрыт",
             "moneyHours": "Часы",
             "moneyEarned": "Заработано",
@@ -277,7 +268,21 @@
             "advWhoPick": "Выберите человека",
             "advWhoError": "Выберите, кому аванс",
             "ntLocationsPick": "Сначала выберите заказчика",
-            "hoursSameAllDone": "У всех уже есть часы за этот день. Чтобы изменить, снимите «Всем одинаково»."
+            "hoursSameAllDone": "У всех уже есть часы за этот день. Чтобы изменить, снимите «Всем одинаково».",
+            "moneyPeriodSinceClose": "С последнего расчёта",
+            "moneyPeriodCustom": "Свой",
+            "moneyOwedAll": "К выплате всем сейчас",
+            "moneyForPeriod": "За период: заработано − авансы",
+            "moneyTotalsLine": "{h} · заработано {g} · авансы {a}",
+            "moneyLastClose": "Расчёт закрыт {d} · {sum}",
+            "moneyCloseFor": "Закрыть расчёт на {sum}…",
+            "moneyNothingOwed": "Сейчас никому ничего не должны",
+            "moneyRest": "Остальные: {n}",
+            "moneyCarried": "поправки {sum}",
+            "moneyCarriedNote": "В том числе поправки к прошлым расчётам: {sum}",
+            "personOwedNow": "Должны сейчас",
+            "advGiveSum": "Выдать аванс {sum}",
+            "personMore": "Подробнее"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -433,24 +438,15 @@
             "histCorrected": "Виправлено",
             "moneyTitle": "Гроші",
             "moneyPeriodMonth": "Цей місяць",
-            "moneyPeriodPrev": "Минулий місяць",
-            "moneyPeriodSince": "Від останнього закриття",
-            "moneyColPerson": "Людина",
-            "moneyColHours": "Години",
-            "moneyColEarned": "Зароблено",
-            "moneyColAdv": "Аванси",
-            "moneyColNet": "До виплати",
-            "moneyTotalRow": "Разом",
             "moneyEmptyPeriod": "За цей період немає годин і авансів",
             "moneyGiveAdvance": "Видати аванс",
-            "moneyCloseBtn": "Закрити розрахунок",
             "advWho": "Кому",
             "advAmountLabel": "Сума, €",
             "advDateLabel": "Дата",
             "advAmountError": "Введіть суму більше нуля",
             "advSaved": "Аванс видано",
             "moneyCloseEmpty": "Нічого закривати: за період немає годин і авансів",
-            "moneyCloseConfirm": "Закрити розрахунок за {period}: {n} осіб, {sum}? Після закриття суми за цей період змінити не можна.",
+            "moneyCloseConfirm": "Закрити розрахунок по {d}: {n} осіб, {sum}? Суми обнуляться. Години й аванси, записані потім заднім числом, потраплять у наступний розрахунок.",
             "moneyClosed": "Розрахунок закрито",
             "moneyHours": "Години",
             "moneyEarned": "Зароблено",
@@ -496,7 +492,21 @@
             "advWhoPick": "Оберіть людину",
             "advWhoError": "Оберіть, кому аванс",
             "ntLocationsPick": "Спочатку оберіть замовника",
-            "hoursSameAllDone": "У всіх уже є години за цей день. Щоб змінити, зніміть «Усім однаково»."
+            "hoursSameAllDone": "У всіх уже є години за цей день. Щоб змінити, зніміть «Усім однаково».",
+            "moneyPeriodSinceClose": "Від останнього розрахунку",
+            "moneyPeriodCustom": "Свій",
+            "moneyOwedAll": "До виплати всім зараз",
+            "moneyForPeriod": "За період: зароблено − аванси",
+            "moneyTotalsLine": "{h} · зароблено {g} · аванси {a}",
+            "moneyLastClose": "Розрахунок закрито {d} · {sum}",
+            "moneyCloseFor": "Закрити розрахунок на {sum}…",
+            "moneyNothingOwed": "Зараз нікому нічого не винні",
+            "moneyRest": "Інші: {n}",
+            "moneyCarried": "поправки {sum}",
+            "moneyCarriedNote": "У тому числі поправки до минулих розрахунків: {sum}",
+            "personOwedNow": "Винні зараз",
+            "advGiveSum": "Видати аванс {sum}",
+            "personMore": "Докладніше"
         },
         "es": {
             "navTasks": "Tareas",
@@ -652,23 +662,14 @@
             "histCorrected": "Corregido",
             "moneyTitle": "Dinero",
             "moneyPeriodMonth": "Este mes",
-            "moneyPeriodPrev": "Mes anterior",
-            "moneyPeriodSince": "Desde el último cierre",
-            "moneyColPerson": "Persona",
-            "moneyColHours": "Horas",
-            "moneyColEarned": "Ganado",
-            "moneyColAdv": "Adelantos",
-            "moneyColNet": "A pagar",
-            "moneyTotalRow": "Total",
             "moneyEmptyPeriod": "No hay horas ni adelantos en este período",
             "moneyGiveAdvance": "Dar adelanto",
-            "moneyCloseBtn": "Cerrar liquidación",
             "advWho": "Para quién",
             "advAmountLabel": "Importe, €",
             "advDateLabel": "Fecha",
             "advAmountError": "Introduce un importe mayor que cero",
             "advSaved": "Adelanto entregado",
-            "moneyCloseConfirm": "¿Cerrar la liquidación de {period}: {n} pers., {sum}? Tras el cierre no se podrán cambiar los importes de este período.",
+            "moneyCloseConfirm": "¿Cerrar la liquidación hasta el {d}: {n} pers., {sum}? Los importes quedarán en cero. Las horas y adelantos anotados después con fecha anterior irán a la siguiente liquidación.",
             "moneyCloseEmpty": "Nada que cerrar: no hay horas ni adelantos en el período",
             "moneyClosed": "Liquidación cerrada",
             "moneyHours": "Horas",
@@ -715,7 +716,21 @@
             "advWhoPick": "Elija una persona",
             "advWhoError": "Elija para quién es el adelanto",
             "ntLocationsPick": "Primero elija un cliente",
-            "hoursSameAllDone": "Todos ya tienen horas ese día. Para cambiarlas, desmarque «Igual para todos»."
+            "hoursSameAllDone": "Todos ya tienen horas ese día. Para cambiarlas, desmarque «Igual para todos».",
+            "moneyPeriodSinceClose": "Desde la última liquidación",
+            "moneyPeriodCustom": "Otro",
+            "moneyOwedAll": "A pagar a todos ahora",
+            "moneyForPeriod": "En el período: ganado − adelantos",
+            "moneyTotalsLine": "{h} · ganado {g} · adelantos {a}",
+            "moneyLastClose": "Liquidación cerrada el {d} · {sum}",
+            "moneyCloseFor": "Cerrar la liquidación por {sum}…",
+            "moneyNothingOwed": "Ahora no se debe nada a nadie",
+            "moneyRest": "Resto: {n}",
+            "moneyCarried": "correcciones {sum}",
+            "moneyCarriedNote": "Incluye correcciones a liquidaciones anteriores: {sum}",
+            "personOwedNow": "Se le debe ahora",
+            "advGiveSum": "Dar adelanto de {sum}",
+            "personMore": "Más detalles"
         }
     };
 
@@ -1141,6 +1156,7 @@
         payPreview(start, end) {
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
+        payOwed() { return this.request('/payroll/owed'); },
         payClose(body) { return this.request('/payroll/close', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
         // --- v4: агрегатные эндпоинты ---
@@ -2636,6 +2652,12 @@
                 ? '<div class="pay-note" data-testid="pay-negative-note">' +
                   escapeHtml(t('payNegativeNote', { sum: fmtMoney(Math.abs(num(m.to_pay))) })) + '</div>'
                 : '') +
+            // Часы и авансы задним числом в закрытом расчёте переходят в этот (доска #11).
+            (num(m.carried)
+                ? '<div class="pay-note" data-testid="pay-carried">' +
+                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
+                  '</div>'
+                : '') +
             '</div>';
     }
 
@@ -2739,6 +2761,11 @@
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyToPay')) + '</span></div>' +
             '</div>' +
+            (num(m.carried)
+                ? '<p class="muted my-hours" data-testid="pay-carried">' +
+                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
+                  '</p>'
+                : '') +
             '<div class="card">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.rate) + '/' + t('hoursUnit')) + '</span></div>' +
@@ -2757,18 +2784,13 @@
         showScreen('money');
     }
 
-    /* --- ТЗ 11.11 этап 0: «Деньги» руководителя: период, таблица, аванс, закрытие --- */
+    /* --- Доска #11, шаг 2: «Деньги» руководителя — список людей, «должны сейчас» --- */
+    // Период: 'since' — сколько должны сейчас (счёт с поправками задним числом,
+    // /api/payroll/owed); 'month' и 'custom' — отчёт за даты (/api/payroll/preview).
     function payPeriodBounds(kind) {
-        const d = new Date();
-        if (kind === 'prev') {
-            return [isoOf(new Date(d.getFullYear(), d.getMonth() - 1, 1)),
-                isoOf(new Date(d.getFullYear(), d.getMonth(), 0))];
-        }
-        if (kind === 'since-close' && state.payLastEnd) {
-            const e = new Date(state.payLastEnd + 'T00:00:00');
-            const start = isoOf(new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1));
-            const today = todayIso();
-            return [start, start > today ? start : today];
+        if (kind === 'custom') {
+            const c = state.payCustom || [monthRange()[0], todayIso()];
+            return c[0] <= c[1] ? c : [c[1], c[0]];
         }
         return monthRange();
     }
@@ -2785,42 +2807,23 @@
         } catch (e) { return a + ' – ' + b; }
     }
 
+    function signedMoney(v) {
+        return (num(v) > 0 ? '+' : '') + fmtMoney(v);
+    }
+
     async function renderMoneyManager(body) {
-        if (!state.payPeriod) state.payPeriod = 'month';
-        body.innerHTML = '<div class="skeleton skeleton--card"></div>';
-        try {
-            const [users, payouts] = await Promise.all([
-                state.users || api.getUsers(),
-                api.getPayouts()
-            ]);
-            state.users = users;
-            let lastEnd = '';
-            (payouts || []).forEach((p) => {
-                if (p.period_end && p.period_end > lastEnd) lastEnd = p.period_end;
-            });
-            state.payLastEnd = lastEnd;
-            if (state.payPeriod === 'since-close' && !lastEnd) state.payPeriod = 'month';
-        } catch (err) {
-            body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
-            showScreen('money');
-            return;
-        }
-        const kinds = [['month', t('moneyPeriodMonth')], ['prev', t('moneyPeriodPrev')]];
-        if (state.payLastEnd) kinds.push(['since-close', t('moneyPeriodSince')]);
+        if (['since', 'month', 'custom'].indexOf(state.payPeriod) === -1) state.payPeriod = 'since';
+        const kinds = [['since', t('moneyPeriodSinceClose')], ['month', t('moneyPeriodMonth')],
+            ['custom', t('moneyPeriodCustom')]];
         body.innerHTML =
             '<div class="segment money-period">' +
             kinds.map((k) =>
                 '<button class="segment__btn' + (state.payPeriod === k[0] ? ' is-active' : '') +
                 '" data-period="' + k[0] + '">' + escapeHtml(k[1]) + '</button>').join('') +
             '</div>' +
+            '<div id="payCustom"></div>' +
             '<div class="money-period__dates muted" data-testid="pay-period"></div>' +
-            '<div id="payTable"></div>' +
-            '<div class="money-actions">' +
-            '<button class="btn btn--primary btn--block" data-action="pay-advance-open">' +
-            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
-            '<button class="btn btn--danger btn--block" data-action="pay-close">' +
-            escapeHtml(t('moneyCloseBtn')) + '</button>' +
-            '</div>';
+            '<div id="payTable"></div>';
         body.querySelectorAll('[data-period]').forEach((b) => {
             b.addEventListener('click', () => {
                 state.payPeriod = b.getAttribute('data-period');
@@ -2831,61 +2834,186 @@
             });
         });
         showScreen('money');
+        if (!state.users) {
+            api.getUsers().then((u) => { state.users = u; }).catch(() => {});
+        }
         await refreshMoneyTable();
     }
 
-    async function refreshMoneyTable() {
+    function renderPayCustom() {
+        const box = $('#payCustom');
+        if (!box) return;
+        if (state.payPeriod !== 'custom') { box.innerHTML = ''; return; }
+        const [a, b] = payPeriodBounds('custom');
+        box.innerHTML =
+            '<div class="form-row">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payStart')) + '</span>' +
+            '<input type="date" id="payFrom" value="' + a + '"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payEnd')) + '</span>' +
+            '<input type="date" id="payTo" value="' + b + '"></label>' +
+            '</div>';
+        box.querySelectorAll('input').forEach((inp) => {
+            inp.addEventListener('change', () => {
+                const from = $('#payFrom').value;
+                const to = $('#payTo').value;
+                if (!from || !to) return;
+                state.payCustom = [from, to];
+                refreshMoneyTable({ keepCustom: true });
+            });
+        });
+    }
+
+    // Строка человека: «4 ч · 50,00 € − 20,00 €» и справа сколько должны.
+    function payRowHtml(r) {
+        let sub = fmtHoursUnit(r.hours) + ' · ' + fmtMoney(r.gross);
+        if (num(r.advances_total)) sub += ' − ' + fmtMoney(r.advances_total);
+        if (num(r.carried)) sub += ' · ' + t('moneyCarried', { sum: signedMoney(r.carried) });
+        return '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
+            ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
+            '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
+            '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span></span>' +
+            '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>';
+    }
+
+    async function refreshMoneyTable(opts) {
         const box = $('#payTable');
         if (!box) return;
-        const [start, end] = payPeriodBounds(state.payPeriod);
+        const kind = state.payPeriod;
+        if (!(opts && opts.keepCustom)) renderPayCustom();
         const label = $('#screenMoney [data-testid="pay-period"]');
-        if (label) label.textContent = fmtPayPeriod(start, end);
+        const token = {};
+        state.payToken = token;
         state.payRows = null;
-        state.payRange = [start, end];
+        state.payOwed = null;
         box.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
-            const rows = await api.payPreview(start, end);
-            // за время запроса могли переключить период
-            if (!state.payRange || state.payRange[0] !== start || state.payRange[1] !== end) return;
-            state.payRows = rows || [];
-            if (!state.payRows.length) {
-                box.innerHTML = '<p class="screen-message">' + escapeHtml(t('moneyEmptyPeriod')) + '</p>';
-                return;
+            let rows, totals, head, extra = '', range = null;
+            if (kind === 'since') {
+                const o = await api.payOwed();
+                if (state.payToken !== token) return;
+                state.payOwed = o;
+                rows = o.rows || [];
+                totals = o.totals;
+                range = [o.period_start, o.today];
+                // Сразу после закрытия открытый период начинается завтра: «…: с 11 дек.».
+                if (label) label.textContent = !o.period_start ? t('periodAll')
+                    : o.period_start <= o.today ? fmtPayPeriod(o.period_start, o.today)
+                        : t('periodSince', { d: fmtDateHuman(o.period_start) });
+                head = t('moneyOwedAll');
+                if (o.last_close) {
+                    extra = '<div class="pay-summary__closed" data-testid="pay-closed">' +
+                        escapeHtml(t('moneyLastClose', {
+                            d: fmtDateHuman(o.last_close.date), sum: fmtMoney(o.last_close.net)
+                        })) + '</div>';
+                }
+            } else {
+                range = payPeriodBounds(kind);
+                if (label) label.textContent = fmtPayPeriod(range[0], range[1]);
+                rows = await api.payPreview(range[0], range[1]) || [];
+                if (state.payToken !== token) return;
+                // Итога за период /payroll/preview не отдаёт — складываем готовые суммы по людям.
+                totals = { hours: 0, gross: 0, advances_total: 0, net: 0 };
+                rows.forEach((r) => {
+                    totals.hours += num(r.hours); totals.gross += num(r.gross);
+                    totals.advances_total += num(r.advances_total); totals.net += num(r.net);
+                });
+                head = t('moneyForPeriod');
             }
-            // Суммы по людям посчитал бэкенд; итога за период API не отдаёт — складываем.
-            let h = 0, g = 0, a = 0, n = 0;
-            state.payRows.forEach((r) => {
-                h += num(r.hours); g += num(r.gross); a += num(r.advances_total); n += num(r.net);
-            });
-            box.innerHTML =
-                '<div class="pay-table-wrap"><table class="pay-table" data-testid="pay-table">' +
-                '<thead><tr><th>' + escapeHtml(t('moneyColPerson')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColHours')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColEarned')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColAdv')) + '</th>' +
-                '<th class="num">' + escapeHtml(t('moneyColNet')) + '</th></tr></thead><tbody>' +
-                state.payRows.map((r) =>
-                    '<tr data-testid="pay-row" data-user="' + escapeHtml(r.user_id) +
-                    '" data-action="open-user-summary">' +
-                    '<td>' + escapeHtml(r.name) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtHoursUnit(r.hours)) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtMoney(r.gross)) + '</td>' +
-                    '<td class="num">' + escapeHtml(fmtMoney(r.advances_total)) + '</td>' +
-                    '<td class="num"><strong>' + escapeHtml(fmtMoney(r.net)) + '</strong></td></tr>'
-                ).join('') +
-                '</tbody><tfoot><tr data-testid="pay-total">' +
-                '<td>' + escapeHtml(t('moneyTotalRow')) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtHoursUnit(h)) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtMoney(g)) + '</td>' +
-                '<td class="num">' + escapeHtml(fmtMoney(a)) + '</td>' +
-                '<td class="num"><strong>' + escapeHtml(fmtMoney(n)) + '</strong></td></tr></tfoot>' +
-                '</table></div>';
+            state.payRows = rows;
+            state.payRange = range;
+            const active = rows.filter((r) => r.open === undefined || r.open || num(r.net));
+            const rest = rows.filter((r) => active.indexOf(r) === -1);
+            let html =
+                '<div class="pay-summary" data-testid="pay-total">' +
+                '<div class="pay-summary__label">' + escapeHtml(head) + '</div>' +
+                '<div class="pay-summary__big">' + escapeHtml(fmtMoney(totals.net)) + '</div>' +
+                '<div class="pay-summary__sub muted">' + escapeHtml(t('moneyTotalsLine', {
+                    h: fmtHoursUnit(totals.hours), g: fmtMoney(totals.gross), a: fmtMoney(totals.advances_total)
+                })) + '</div>' +
+                (num(totals.carried)
+                    ? '<div class="pay-summary__sub muted" data-testid="pay-carried">' +
+                      escapeHtml(t('moneyCarriedNote', { sum: signedMoney(totals.carried) })) + '</div>'
+                    : '') +
+                extra + '</div>';
+            if (active.length) {
+                html += '<div class="list pay-list" data-testid="pay-list">' +
+                    active.map(payRowHtml).join('') + '</div>';
+            } else {
+                html += '<p class="screen-message">' + escapeHtml(
+                    kind === 'since' ? t('moneyNothingOwed') : t('moneyEmptyPeriod')) + '</p>';
+            }
+            if (rest.length) {
+                html += '<details class="pay-rest"><summary>' +
+                    escapeHtml(t('moneyRest', { n: rest.length })) + '</summary>' +
+                    '<div class="list pay-list">' + rest.map(payRowHtml).join('') + '</div></details>';
+            }
+            html += '<div class="money-actions">';
+            if (kind === 'since' && active.some((r) => r.open)) {
+                html += '<button class="btn btn--danger btn--block" data-action="pay-close">' +
+                    escapeHtml(t('moneyCloseFor', { sum: fmtMoney(totals.net) })) + '</button>';
+            }
+            html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
+                escapeHtml(t('moneyGiveAdvance')) + '</button></div>';
+            box.innerHTML = html;
         } catch (err) {
+            if (state.payToken !== token) return;
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
 
-    function openAdvanceSheet() {
+    // Карточка человека на «Деньгах»: сколько должны сейчас + аванс ему же.
+    async function openPayPerson(userId) {
+        const fromRows = (state.payRows || []).find((r) => r.user_id === userId) || {};
+        const u = (state.users || []).find((x) => x.id === userId) || {};
+        const name = fromRows.name || u.name || '#' + userId;
+        const sheet = openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(name) + '</h3>' +
+            '<p class="muted" data-testid="person-rate"></p>' +
+            '<div class="pay-row" data-testid="person-owed"><span class="pay-row__label">' +
+            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">…</span></div>' +
+            '<p class="pay-note muted" data-testid="person-carried" hidden></p>' +
+            '<div class="form">' +
+            '<input type="hidden" id="advUser" value="' + escapeHtml(userId) + '">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
+            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<p class="form-error" id="advError" hidden></p>' +
+            '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
+            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+            '<button class="btn btn--ghost btn--block" data-action="pay-person-card" data-user="' +
+            escapeHtml(userId) + '">' + escapeHtml(t('personMore')) + ' ›</button>' +
+            '</div>');
+        const amount = sheet.querySelector('#advAmount');
+        const btn = sheet.querySelector('[data-action="pay-advance"]');
+        amount.addEventListener('input', () => {
+            const v = parseFloat(amount.value);
+            btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoney(v) }) : t('moneyGiveAdvance');
+        });
+        try {
+            // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
+            const s = await api.userSummary(userId);
+            if (!document.body.contains(sheet)) return;
+            sheet.querySelector('[data-testid="person-rate"]').textContent =
+                fmtMoney(s.rate) + '/' + t('hoursUnit') +
+                ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
+                    s.inventory.map((i) => i.name).join(', ') : '');
+            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
+                fmtMoney(s.to_pay_period);
+            if (num(s.carried)) {
+                const c = sheet.querySelector('[data-testid="person-carried"]');
+                c.textContent = t('moneyCarriedNote', { sum: signedMoney(s.carried) });
+                c.hidden = false;
+            }
+        } catch (err) {
+            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
+        }
+    }
+
+    async function openAdvanceSheet() {
+        if (!state.users) {
+            try { state.users = await api.getUsers(); } catch (err) { toast(err.message, 'error'); return; }
+        }
         const users = (state.users || []).filter((u) => u.is_active);
         // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.
         const sheet = openSheet(
@@ -2925,42 +3053,57 @@
             });
             closeSheet();
             toast(t('advSaved'), 'success');
-            await refreshMoneyTable();
+            await refreshMoneyTable({ keepCustom: true });
         } catch (err) {
             btn.disabled = false;
             showErr(err.message);
         }
     }
 
+    // Закрыть расчёт: всё, что должны по сегодня (с поправками задним числом).
+    // Сервер сверяет expected (кому сколько): если что-то изменилось — 409, экран обновляем.
     function closePayroll() {
-        const rows = state.payRows || [];
-        if (!rows.length || !state.payRange) { toast(t('moneyCloseEmpty'), 'error'); return; }
-        // Будущие дни не закрываем: иначе часы, записанные после закрытия, но до конца
-        // выбранного периода, попали бы в уже закрытый расчёт и не вошли бы ни в одну выплату.
-        const today = todayIso();
-        const range = [state.payRange[0],
-            state.payRange[1] > today ? today : state.payRange[1]];
-        // Итог к выплате = сумма готовых net по людям из /payroll/preview.
-        const total = rows.reduce((s, r) => s + num(r.net), 0);
+        if (state.payClosing) return;
+        const o = state.payOwed;
+        const rows = o ? (o.rows || []).filter((r) => r.open) : [];
+        if (!rows.length) { toast(t('moneyCloseEmpty'), 'error'); return; }
+        const today = o.today || todayIso();
         const msg = t('moneyCloseConfirm', {
-            period: fmtPayPeriod(range[0], range[1]), n: rows.length, sum: fmtMoney(total)
+            d: fmtDateHuman(today), n: rows.length, sum: fmtMoney(o.totals.net)
         });
+        const btn = $('#screenMoney [data-action="pay-close"]');
+        const setBusy = (busy) => {
+            state.payClosing = busy;
+            if (btn) btn.disabled = busy;
+        };
+        setBusy(true);
         const run = async (ok) => {
-            if (!ok) return;
+            if (!ok) { setBusy(false); return; }
             try {
+                const expected = {};
+                rows.forEach((r) => { expected[r.user_id] = r.net; });
                 await api.payClose({
-                    period_start: range[0], period_end: range[1], created_by: state.user.id
+                    period_end: today, expected: expected, created_by: state.user.id
                 });
                 toast(t('moneyClosed'), 'success');
+                state.payPeriod = 'since';
+                setBusy(false);
                 await renderMoneyManager($('#moneyBody'));
             } catch (err) {
+                setBusy(false);
                 toast(err.message, 'error');
+                // Суммы изменились или расчёт уже закрыли с другого телефона — показать свежие.
+                await refreshMoneyTable({ keepCustom: true });
             }
         };
-        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
-        else run(window.confirm(msg));
+        try {
+            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
+            else run(window.confirm(msg));
+        } catch (err) {
+            // старый клиент Telegram без showConfirm
+            run(window.confirm(msg));
+        }
     }
-
     /* ========================================================
      * 19d. v4: ДАШБОРД РУКОВОДИТЕЛЯ
      * ======================================================== */
@@ -3215,6 +3358,13 @@
                 '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
                 '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
                 '</div>' +
+                '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+                escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+                escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
+                (num(s.carried)
+                    ? '<p class="pay-note muted">' + escapeHtml(t('moneyCarriedNote', {
+                        sum: (num(s.carried) > 0 ? '+' : '') + fmtMoney(s.carried) })) + '</p>'
+                    : '') +
                 '<div class="card">' +
                 '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
@@ -3302,6 +3452,11 @@
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-close') closePayroll();
                 else if (action === 'pay-advance') createAdvance();
+                else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-person-card') {
+                    closeSheet();
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                }
                 else if (action === 'assign-item') openAssignSheet(parseInt(id, 10));
                 else if (action === 'assign-to') {
                     assignTo(parseInt(btn.getAttribute('data-item'), 10),

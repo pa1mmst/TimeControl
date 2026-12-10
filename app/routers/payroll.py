@@ -18,6 +18,7 @@ from app.schemas import (
     AdvanceCreate,
     AdvanceOut,
     AdvanceUpdate,
+    OwedOut,
     PayoutOut,
     PayoutStatusUpdate,
     PayrollClose,
@@ -119,15 +120,23 @@ def preview(start: date, end: date, db: Session = Depends(get_db)):
     return payroll_service.preview_period(db, start, end)
 
 
+@router.get("/owed", response_model=OwedOut)
+def owed(db: Session = Depends(get_db)):
+    """Сколько должны каждому сейчас (с поправками задним числом) + последний расчёт."""
+    return payroll_service.owed_overview(db)
+
+
 @router.post("/close", response_model=list[PayoutOut])
 def close_period(
     data: PayrollClose,
     db: Session = Depends(get_db),
 ):
-    """Зафиксировать период: создаёт payout каждому сотруднику."""
-    if data.period_end < data.period_start:
+    """Закрыть расчёт по period_end: payout каждому, кому что-то должны."""
+    if data.period_start is not None and data.period_end < data.period_start:
         raise AppError(400, "err_date_end_before_start")
-    return payroll_service.close_period(db, data.period_start, data.period_end)
+    return payroll_service.close_period(
+        db, data.period_start, data.period_end, data.expected
+    )
 
 
 # ---------- Выплаты ----------

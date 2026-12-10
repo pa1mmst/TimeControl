@@ -60,6 +60,11 @@
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-close') closePayroll();
                 else if (action === 'pay-advance') createAdvance();
+                else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-person-card') {
+                    closeSheet();
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                }
                 else if (action === 'assign-item') openAssignSheet(parseInt(id, 10));
                 else if (action === 'assign-to') {
                     assignTo(parseInt(btn.getAttribute('data-item'), 10),

@@ -88,6 +88,12 @@
                 ? '<div class="pay-note" data-testid="pay-negative-note">' +
                   escapeHtml(t('payNegativeNote', { sum: fmtMoney(Math.abs(num(m.to_pay))) })) + '</div>'
                 : '') +
+            // Часы и авансы задним числом в закрытом расчёте переходят в этот (доска #11).
+            (num(m.carried)
+                ? '<div class="pay-note" data-testid="pay-carried">' +
+                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
+                  '</div>'
+                : '') +
             '</div>';
     }
 
