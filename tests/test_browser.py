@@ -204,6 +204,35 @@ def test_manager_enter_for(app):
     assert [(float(r[0]), r[1]) for r in rows] == [(8.0, app.seed["manager"]["id"])], rows
 
 
+def test_manager_dash_rest(app):
+    """Доска #11, шаг 3: «Остальным по 8 ч» пишет только тем, у кого сегодня нет часов нигде."""
+    s = app.seed
+    new_ids = []
+    for name in ("Мария Козлова", "Хосе Гарсия", "Ольга Белова"):
+        app.execute(
+            "INSERT INTO users (name, lang, hourly_rate, is_manager, is_active) VALUES (?, 'ru', '10.00', 0, 1)",
+            name,
+        )
+        uid = app.query("SELECT id FROM users WHERE name=?", name)[0][0]
+        new_ids.append(uid)
+        app.execute("INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)", s["task_harvest"], uid)
+    # Иван уже с часами на «Сборе урожая»: его запись не трогаем.
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '8.00', '11.00', 'hourly', ?)",
+        s["worker3"]["id"], s["task_harvest"], s["today"], s["worker3"]["id"],
+    )
+    app.run("manager_dash_rest")
+    rows = app.query(
+        "SELECT user_id, hours, entered_by FROM work_entries WHERE task_id=? AND work_date=? ORDER BY user_id",
+        s["task_harvest"], s["today"],
+    )
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == (
+        [(s["worker3"]["id"], 8.0, s["worker3"]["id"])]
+        + [(uid, 8.0, s["manager"]["id"]) for uid in sorted(new_ids)]
+    ), rows
+
+
 def test_manager_new_task_no_reporter(app):
     app.run("manager_new_task_no_reporter")
     task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")

@@ -37,8 +37,15 @@
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
                 else if (action === 'new-task') openNewTask();
-                else if (action === 'enter-for') {
-                    openEnterForSheet(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'dash-person') {
+                    openDashPerson(parseInt(btn.getAttribute('data-task'), 10),
+                        parseInt(btn.getAttribute('data-user'), 10));
+                }
+                else if (action === 'dash-rest') dashRest(parseInt(btn.getAttribute('data-task'), 10), btn);
+                else if (action === 'dash-more') {
+                    state.dashOpen = state.dashOpen || {};
+                    state.dashOpen[btn.getAttribute('data-task')] = true;
+                    renderManagerDash();
                 }
                 else if (action === 'enter-hours') {
                     if (isManager()) openHoursEntry(parseInt(id, 10));
@@ -88,7 +95,7 @@
             }
             // Тап по карточке задания (кроме кнопки внутри; карточки — только у руководителя)
             const taskCard = ev.target.closest('[data-task-id]');
-            if (taskCard && !ev.target.closest('[data-action]')) {
+            if (taskCard && !ev.target.closest('[data-action]') && !dashJustRested()) {
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
@@ -101,11 +108,6 @@
             if (clientCard && !ev.target.closest('[data-action]')) {
                 openClientSheet(parseInt(clientCard.getAttribute('data-client-id'), 10));
                 return;
-            }
-            // v4: тап по работнику в дашборде руководителя -> карточка
-            const dashWorker = ev.target.closest('[data-dash-user]');
-            if (dashWorker && !ev.target.closest('[data-action]')) {
-                openUserSummary(parseInt(dashWorker.getAttribute('data-dash-user'), 10));
             }
         });
 

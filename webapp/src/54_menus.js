@@ -17,7 +17,7 @@
         else if (v === 'clients') renderClients();
         else if (v === 'today') renderToday();
         else if (v === 'money') renderMoney();
-        else if (v === 'manager-dash') renderManagerDash();
+        else if (v === 'manager-dash') { closeSheet(); renderManagerDash(); }
         else if (v === 'reports') renderReportsBody();
         else rerenderScreen(v);
     }

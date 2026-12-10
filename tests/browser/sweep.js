@@ -179,7 +179,7 @@ module.exports = (SEED) => {
     await checkLang(page, lang, 'Меню', data);
     await closeAnySheet(page);
     // «Записать за него»
-    await page.click('[data-action="enter-for"]');
+    await page.click('[data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
     await waitVisible(page, '#whQuick');
     await checkLang(page, lang, 'Записать за него', data);
     await closeAnySheet(page);

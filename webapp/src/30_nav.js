@@ -63,8 +63,10 @@
         if (stack.length < 2) return goBackHome();
         const leaving = stack.pop();
         const prev = stack[stack.length - 1];
-        // с экрана задания (матрицы) лист задания не нужен — он сам итоговый
-        const tid = leaving === 'hours-entry' && state.heCtx && prev !== 'matrix'
+        // с экрана задания (матрицы) и с «Сегодня» лист задания не нужен:
+        // там и так видно, кто с часами
+        const tid = leaving === 'hours-entry' && state.heCtx &&
+            prev !== 'matrix' && prev !== 'manager-dash'
             ? state.heCtx.task.id : null;
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));

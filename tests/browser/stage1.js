@@ -19,6 +19,15 @@ async function gotoTab(page, tab) {
   await page.waitForTimeout(700);
 }
 
+async function waitVisible(page, sel) {
+  await page.waitForSelector(sel, { state: 'visible', timeout: 6000 });
+}
+
+async function dismissHintsIfAny(page) {
+  const b = page.locator('.screen:not([hidden]) [data-action="hint-dismiss"]').first();
+  if (await b.count()) await b.click();
+}
+
 async function cardTitles(page, screenSel) {
   return page.$$eval(screenSel + ' .card-title', (els) => els.map((e) => e.innerText.trim()));
 }
@@ -105,14 +114,14 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     expect(data.bgLum < 0.2, 'в тёмной теме фон не тёмный, яркость ' + data.bgLum);
   },
 
-  // 4.3: первый запуск — 2–3 подсказки на роль; «Понятно» их убирает, после перезапуска их нет.
+  // 4.3 + доска #11 п. 16: первый запуск — одна строка подсказки; «Понятно» её убирает, после перезапуска её нет.
   async first_run_hints(data) {
     for (const who of ['worker', 'manager']) {
       const { page } = await openApp(SEED[who].tg_id);
       const hints = page.locator('.screen:not([hidden]) [data-testid="hint"]');
       const n = await hints.count();
       data[who] = n;
-      expect(n >= 2 && n <= 3, who + ': подсказок ' + n + ', ждём 2–3');
+      expect(n === 1, who + ': подсказок ' + n + ', ждём одну строку');
       await page.locator('.screen:not([hidden]) [data-action="hint-dismiss"]').first().click();
       await page.waitForTimeout(400);
       expect(await hints.count() === 0, who + ': «Понятно» не убрал подсказки');
@@ -186,44 +195,98 @@ module.exports = (SEED) => (SEED_REF = SEED, {
 
   /* ---------- 4.2 Руководитель, «Сегодня» ---------- */
 
-  // Одна строка-итог вместо трёх плиток.
+  // Доска #11, шаг 3: две плитки сверху, в каждом задании — люди с часами или «нет».
   async manager_dash_summary(data) {
     const { page } = await openApp(SEED.manager.tg_id);
-    const s = await text(page, '#screenManagerDash [data-testid="dash-summary"]');
-    data.summary = s;
-    expect(s === 'Назначено 3 · Отметились 2 · Часов 10', 'строка-итог: ' + s);
+    const checked = norm(await text(page, '#screenManagerDash [data-testid="dash-checked"]'));
+    const hours = norm(await text(page, '#screenManagerDash [data-testid="dash-hours"]'));
+    Object.assign(data, { checked, hours });
+    expect(checked === '2 из 3', 'плитка «отметились»: ' + checked);
+    expect(hours === '10 ч', 'плитка «за сегодня»: ' + hours);
     expect(await page.locator('#screenManagerDash .fab, #screenManagerDash [data-action="new-task"]').count() === 0,
       'кнопка нового задания всё ещё на «Сегодня»');
-    const chips = await page.$$eval('#screenManagerDash .chip', (els) => els.map((e) => e.innerText.trim()));
-    data.chips = chips;
-    expect(!chips.some((c) => /—\s*$/.test(c)), 'чипы с прочерком «Имя —»: ' + chips);
+    // «Полив»: оба с часами — одна строка «2 из 2 · 10 ч», без списка людей и без кнопки.
+    const water = page.locator('#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_water + '"]');
+    const waterText = norm(await water.innerText());
+    data.water = waterText;
+    expect(waterText.includes('2 из 2') && waterText.includes('10 ч') && waterText.includes('✓'), 'Полив: ' + waterText);
+    expect(await water.locator('[data-testid="dash-row"], [data-testid="dash-rest"]').count() === 0,
+      'у отмеченного задания остались строки людей или кнопка');
+    // «Сбор урожая»: Пётр и Олег с часами на «Поливе», Иван без часов.
+    const harvest = page.locator('#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]');
+    const rows = await harvest.locator('[data-testid="dash-row"]').evaluateAll((els) =>
+      els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    data.rows = rows;
+    expect(JSON.stringify(rows) === JSON.stringify(['Пётр Сидоров есть 4 ч', 'Олег Иванов есть 6 ч', 'Иван Петров нет']),
+      'строки «Сбора урожая»: ' + JSON.stringify(rows));
+    const rest = norm(await harvest.locator('[data-testid="dash-rest"]').innerText());
+    expect(rest === 'Остальным по 8 ч', 'кнопка: ' + rest);
     const redNames = await page.$$eval('#screenManagerDash *', (els) => els
       .filter((e) => e.children.length === 0 && /Иван Петров|Пётр Сидоров|Олег Иванов/.test(e.innerText || ''))
       .map((e) => getComputedStyle(e).color));
     expect(!redNames.some(isRed), 'имена людей красным: ' + redNames);
   },
 
-  // Список «Не отметились» с «Записать за него» (быстрые часы те же: 4…12). pytest проверяет запись.
+  // Нажатие на человека без часов — шторка «Часы за сегодня» с этим заданием (быстрые часы 4…12).
+  // pytest проверяет запись.
   async manager_enter_for(data) {
     const { page } = await openApp(SEED.manager.tg_id);
-    const row = page.locator('#screenManagerDash [data-testid="not-checked-in"] [data-testid="nci-row"][data-user="' + SEED.worker3.id + '"]');
-    expect(await row.count() === 1, 'нет строки Ивана в «Не отметились»');
-    const rowText = norm(await row.innerText());
-    data.row = rowText;
-    expect(rowText.includes('Иван Петров') && rowText.includes('Сбор урожая'), 'строка: ' + rowText);
-    const others = await page.locator('#screenManagerDash [data-testid="nci-row"]').count();
-    expect(others === 1, 'в «Не отметились» ' + others + ' строк, ждём 1 (Иван)');
-    const btn = row.locator('[data-action="enter-for"]');
-    expect(norm(await btn.innerText()) === 'Записать часы', 'текст кнопки: ' + (await btn.innerText()));
-    await btn.click();
+    const harvest = '#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]';
+    await page.click(harvest + ' [data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
+    await waitVisible(page, '#whQuick');
+    const title = norm(await text(page, '.sheet'));
+    data.sheet = title;
+    expect(title.includes('Иван Петров') && title.includes('Сбор урожая'), 'шторка: ' + title);
+    expect(await page.locator('.sheet #efTasks').count() === 0, 'в шторке выбор задания, а задание уже выбрано');
     const vals = await page.$$eval('#whQuick [data-wh]', (els) => els.map((e) => e.dataset.wh));
     data.vals = vals;
     expect(JSON.stringify(vals.filter((v) => v !== 'more')) === '["4","6","8","10","12"]', 'быстрые часы руководителя: ' + vals);
     await page.click('#whQuick [data-wh="8"]');
     await page.click('#whSave');
-    await page.waitForTimeout(1500);
-    expect(await page.locator('#screenManagerDash [data-testid="nci-row"][data-user="' + SEED.worker3.id + '"]').count() === 0,
-      'Иван остался в «Не отметились» после записи');
+    await page.waitForSelector(harvest + '.dash-task--done', { timeout: 6000 });
+    const card = norm(await text(page, harvest));
+    data.card = card;
+    expect(card.includes('1 из 3') && card.includes('8 ч'), '«Сбор урожая» после записи: ' + card);
+  },
+
+  // «Остальным по 8 ч»: одно нажатие, только тем, у кого нет часов нигде; «Ещё N»; нажатие
+  // на человека с часами — экран часов на него, «Назад» — снова «Сегодня» без шторки.
+  // pytest добавляет трёх людей на «Сбор урожая» и Ивану 8 ч, потом проверяет записи.
+  async manager_dash_rest(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await dismissHintsIfAny(page);
+    const harvest = '#screenManagerDash [data-testid="dash-task"][data-dash-task="' + SEED.task_harvest + '"]';
+    const checked = norm(await text(page, '#screenManagerDash [data-testid="dash-checked"]'));
+    const hours = norm(await text(page, '#screenManagerDash [data-testid="dash-hours"]'));
+    Object.assign(data, { checked, hours });
+    expect(checked === '3 из 6' && hours === '18 ч', 'плитки: ' + checked + ' / ' + hours);
+    expect(await page.locator(harvest + ' [data-testid="dash-row"]').count() === 4, 'видно не 4 человека');
+    const more = norm(await text(page, harvest + ' [data-action="dash-more"]'));
+    data.more = more;
+    expect(more.startsWith('Ещё 2'), 'строка «Ещё»: ' + more);
+    await page.click(harvest + ' [data-action="dash-more"]');
+    await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 6,
+      harvest + ' [data-testid="dash-row"]', { timeout: 3000 });
+    // Иван с часами: экран часов на одного Ивана.
+    await page.click(harvest + ' [data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
+    await waitVisible(page, '#screenHoursEntry #hePeople .he-row');
+    const heRows = await page.locator('#hePeople .he-row').count();
+    expect(heRows === 1, 'на экране часов ' + heRows + ' человек, ждём только Ивана');
+    await page.click('#btnBackHoursEntry');
+    await page.waitForSelector('#screenManagerDash:not([hidden]) ' + '[data-testid="dash-rest"]', { timeout: 6000 });
+    await page.waitForTimeout(400);
+    expect(await page.locator('.sheet').count() === 0, 'после «Назад» открылась шторка задания');
+    // Двойное нажатие не пишет дважды.
+    const btn = page.locator(harvest + ' [data-testid="dash-rest"]');
+    await btn.dblclick();
+    await page.waitForSelector(harvest + '.dash-task--done', { timeout: 8000 });
+    const toastText = norm(await text(page, '#toast'));
+    data.toast = toastText;
+    expect(toastText === 'Записано по 8 ч: 3 чел.', 'тост: ' + toastText);
+    expect(!(await page.locator('#screenManagerDash').isHidden()), 'второе нажатие ушло в карточку задания');
+    const after = norm(await text(page, '#screenManagerDash [data-testid="dash-checked"]'));
+    data.after = after;
+    expect(after === '6 из 6', 'после записи: ' + after);
   },
 
   /* ---------- 4.2 Руководитель, «Задания» + 4.3 пустые экраны ---------- */

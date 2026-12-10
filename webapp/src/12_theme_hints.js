@@ -73,15 +73,14 @@
         hintsSeenMem[role] = true;
         try { localStorage.setItem('hintsSeen:' + role, '1'); } catch (e) { /* нет storage */ }
     }
+    // Одна строка подсказки над делом (доска #11, п. 16): работа видна с первого экрана.
     function hintsHtml() {
         const role = hintRole();
         if (hintsSeen(role)) return '';
-        const texts = role === 'manager'
-            ? [t('hint.m1'), t('hint.m2'), t('hint.m3')]
-            : [t('hint.w1'), t('hint.w2'), t('hint.w3')];
-        return '<div class="hints" data-testid="hints">' +
-            texts.map((s) => '<p class="hint" data-testid="hint">' + escapeHtml(s) + '</p>').join('') +
-            '<button type="button" class="btn btn--ghost" data-action="hint-dismiss">' +
+        const text = role === 'manager' ? t('hint.m1') : t('hint.w1');
+        return '<div class="hints hints--one" data-testid="hints">' +
+            '<p class="hint" data-testid="hint">' + escapeHtml(text) + '</p>' +
+            '<button type="button" class="btn btn--ghost hints__ok" data-action="hint-dismiss">' +
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }
 
