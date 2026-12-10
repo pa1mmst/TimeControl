@@ -125,6 +125,7 @@
         const tk = (d.tasks || []).find((x) => x.id === taskId);
         const w = tk && (tk.workers || []).find((x) => x.user_id === userId);
         if (!w) return;
+        if (dashRestBusy || dashJustRested()) return;
         if (num(w.hours_today) > 0) openHoursEntry(taskId, { userId: userId, date: d.date });
         else openEnterForSheet(userId, taskId);
     }
@@ -139,7 +140,7 @@
     let dashRestBusy = false;
     let dashRestEndedAt = 0;
     async function dashRest(taskId, btn) {
-        if (dashRestBusy) return;
+        if (dashRestBusy || dashJustRested()) return;
         dashRestBusy = true;
         document.querySelectorAll('[data-action="dash-rest"]').forEach((b) => b.setAttribute('aria-busy', 'true'));
         let written = 0;
@@ -156,6 +157,8 @@
                     });
                     written += 1;
                 } catch (err) {
+                    // 409 «запись уже есть» — человек отметился сам, это не ошибка.
+                    if (err.status === 409) continue;
                     if (err.status >= 400 && err.status < 500) skipped = err;
                     else { failed = err; break; }
                 }
@@ -169,7 +172,7 @@
         const done = written
             ? t('dashRestDone', { h: fmtHoursUnit(DASH_REST_HOURS), n: written }) : '';
         const bad = failed || (!written && skipped);
-        if (bad) toast((done ? done + '. ' : '') + (bad.message || t('error')), 'error');
+        if (bad) toast((done ? done + ' ' : '') + (bad.message || t('error')), 'error');
         else if (written) toast(done, 'success');
         else toast(t('dashRestNobody'));
     }
