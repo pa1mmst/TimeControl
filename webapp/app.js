@@ -713,7 +713,7 @@
             "authFailed": "No se pudo entrar. Cierre la aplicación y ábrala de nuevo desde el menú del bot.",
             "openViaBot": "Abra la aplicación desde el menú del bot en Telegram.",
             "advWhoPick": "Elija una persona",
-            "advWhoError": "Elija para quién es el anticipo",
+            "advWhoError": "Elija para quién es el adelanto",
             "ntLocationsPick": "Primero elija un cliente",
             "hoursSameAllDone": "Todos ya tienen horas ese día. Para cambiarlas, desmarque «Igual para todos»."
         }
@@ -1636,11 +1636,13 @@
         });
     }
 
-    // Кому «Всем одинаково» запишет часы: назначенным, у кого за этот день ещё нет записи.
+    // Кому «Всем одинаково» запишет часы: тем, кто на экране (с ячейки «Часы по дням» —
+    // один человек), и у кого за этот день ещё нет записи.
     function heSameTargets() {
         const ctx = state.heCtx;
         if (!ctx) return [];
         return (ctx.task.assignments || []).map((a) => a.user)
+            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
             .filter((u) => (ctx.existing || {})[u.id] === undefined);
     }
 
@@ -1724,6 +1726,12 @@
             else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
         } catch (err) {
+            // «Всем одинаково» могло записать часть людей: перечитываем записи,
+            // чтобы повторное «Сохранить» не создавало их второй раз.
+            if (v.same) {
+                try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
+                renderHoursEntry();
+            }
             errEl.textContent = err.message;
             errEl.hidden = false;
             btn.disabled = false;

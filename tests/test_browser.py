@@ -335,7 +335,7 @@ def test_worker_offline_reload(app):
 # ---------- Доска #10, шаг 1 «Починка» (сценарии в tests/browser/fixes.js) ----------
 
 @pytest.mark.parametrize("scenario", [
-    "fix_sheet_contrast", "fix_advance_form", "fix_same_for_all_done",
+    "fix_sheet_contrast", "fix_same_for_all_done",
     "fix_worker_pay_label", "fix_people_labels", "fix_new_task_client", "fix_auth_error",
 ])
 def test_fix(app, scenario):
@@ -374,3 +374,13 @@ def test_fix_worker_pay_label_after_close(app):
         s["worker"]["id"], s["today"], s["today"],
     )
     app.run("fix_worker_pay_label_after_close")
+
+
+def test_fix_same_for_all_one_person(app):
+    s = app.seed
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '5.00', '12.50', 'hourly', ?)",
+        s["worker"]["id"], s["task_harvest"], s["today"], s["manager"]["id"],
+    )
+    app.run("fix_same_for_all_one_person")

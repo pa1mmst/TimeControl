@@ -652,7 +652,7 @@
     "authFailed": "No se pudo entrar. Cierre la aplicación y ábrala de nuevo desde el menú del bot.",
     "openViaBot": "Abra la aplicación desde el menú del bot en Telegram.",
     "advWhoPick": "Elija una persona",
-    "advWhoError": "Elija para quién es el anticipo",
+    "advWhoError": "Elija para quién es el adelanto",
     "ntLocationsPick": "Primero elija un cliente",
     "hoursSameAllDone": "Todos ya tienen horas ese día. Para cambiarlas, desmarque «Igual para todos»."
   }

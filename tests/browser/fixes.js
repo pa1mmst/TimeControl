@@ -111,6 +111,27 @@ module.exports = (SEED) => {
     expect(hint.includes('У всех уже есть часы'), 'подсказка: ' + hint);
   },
 
+  // П. 8: ввод с ячейки «Часы по дням» — на экране один человек; «Всем одинаково» не пишет
+  // часы остальным (pytest заранее записал Петру 5 ч на «Сбор урожая»; Олег и Иван без часов).
+  async fix_same_for_all_one_person(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await gotoTab(page, 'tasks', '#screenTasks');
+    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] .card-title');
+    const cell = '#screenMatrix [data-mx-user="' + SEED.worker.id + '"][data-mx-date="' + SEED.today + '"]';
+    await waitVisible(page, cell);
+    await page.click(cell);
+    await waitVisible(page, '#hePeople .he-row');
+    const rows = await page.locator('#hePeople .he-row').count();
+    data.rows = rows;
+    expect(rows === 1, 'на экране не один человек: ' + rows);
+    await page.check('#heSame');
+    await waitVisible(page, '#heSameVal');
+    const hint = norm(await text(page, '#heHint'));
+    data.hint = hint;
+    expect(await page.locator('#heSave').isDisabled(), '«Сохранить» активна: запишет часы тем, кого нет на экране');
+    expect(hint.includes('У всех уже есть часы'), 'подсказка: ' + hint);
+  },
+
   // П. 4: у работника подпись денег честная: «К выплате сейчас» + за какой период, без месяца.
   async fix_worker_pay_label(data) {
     const period = await workerPayCard(data);
