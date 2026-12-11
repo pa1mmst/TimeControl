@@ -267,7 +267,7 @@
     "newTaskTitle": "Нове завдання",
     "taskTitle": "Назва",
     "taskDateStart": "Дата",
-    "taskDateEnd": "По дату",
+    "taskDateEnd": "До дати",
     "taskMultiDay": "Кілька днів",
     "noLocations": "У цього замовника немає локацій",
     "noWorkers": "Немає активних працівників",

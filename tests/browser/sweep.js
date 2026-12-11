@@ -82,7 +82,7 @@ async function checkLang(page, lang, where, data) {
   const raw = rawKeys(s);
   expect(raw.length === 0, where + ': сырые ключи i18n: ' + raw.join(', '));
   const rest = stripSeeded(s);
-  const cyr = (rest.match(/[А-Яа-яЁёІіЇїЄєҐґ]+/g) || []).filter((w) => !['РУ', 'УК'].includes(w));
+  const cyr = (rest.match(/[А-Яа-яЁёІіЇїЄєҐґ]+/g) || []).filter((w) => w);
   if (lang === 'es') {
     expect(cyr.length === 0, where + ': русский текст на es-экране: ' + cyr.join(', '));
   } else {
@@ -128,7 +128,7 @@ module.exports = (SEED) => {
 
   async function langWorker(data, lang) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.selectOption('#langWorker', lang);
+    await page.click('#screenToday [data-lang-switch] [data-lang="' + lang + '"]');
     await page.waitForFunction((s) => {
       const b = document.querySelector('[data-action="enter-hours"]');
       return b && b.innerText.trim() === s;
@@ -168,8 +168,7 @@ module.exports = (SEED) => {
 
   async function langManager(data, lang) {
     const { page } = await openApp(SEED.manager.tg_id);
-    await managerTab(page, 'team');
-    await page.selectOption('#langManager', lang);
+    await page.click('#screenManagerDash [data-lang-switch] [data-lang="' + lang + '"]');
     await page.waitForFunction((s) => {
       const l = document.querySelector('.bottom-nav__item[data-nav-target="tasks"] .nav-label');
       return l && l.innerText.trim() === s;

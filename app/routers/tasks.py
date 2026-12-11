@@ -8,7 +8,7 @@ API заданий: создание, назначение людей, груп�
 """
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
@@ -63,9 +63,7 @@ def _set_locations(task: Task, location_ids: list[int], db: Session):
     for loc_id in location_ids:
         loc = db.get(Location, loc_id)
         if not loc or loc.client_id != task.client_id:
-            raise HTTPException(
-                400, f"Локация {loc_id} не найдена или принадлежит другому заказчику"
-            )
+            raise AppError(400, "err_location_foreign", id=loc_id)
     db.query(TaskLocation).filter(TaskLocation.task_id == task.id).delete()
     for loc_id in location_ids:
         db.add(TaskLocation(task_id=task.id, location_id=loc_id))
@@ -306,9 +304,7 @@ def create_group(
     found_ids = {a.user_id for a in assignments}
     missing = member_ids - found_ids
     if missing:
-        raise HTTPException(
-            400, f"Сначала назначьте на задание сотрудников: {sorted(missing)}"
-        )
+        raise AppError(400, "err_assign_first", ids=sorted(missing))
     group = TaskGroup(task_id=task.id, reporter_id=data.reporter_id)
     db.add(group)
     db.flush()

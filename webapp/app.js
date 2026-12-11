@@ -328,7 +328,7 @@
             "newTaskTitle": "Нове завдання",
             "taskTitle": "Назва",
             "taskDateStart": "Дата",
-            "taskDateEnd": "По дату",
+            "taskDateEnd": "До дати",
             "taskMultiDay": "Кілька днів",
             "noLocations": "У цього замовника немає локацій",
             "noWorkers": "Немає активних працівників",
@@ -1280,9 +1280,16 @@
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
         });
-        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
-            sel.value = state.lang;
+        // Переключатель RU · ES · UK: подсвечен текущий язык
+        document.querySelectorAll('[data-lang-switch]').forEach((group) => {
+            group.setAttribute('aria-label', t('language'));
+            group.querySelectorAll('[data-lang]').forEach((b) => {
+                const on = b.getAttribute('data-lang') === state.lang;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
         });
+        document.documentElement.lang = state.lang;
         renderScreenDates();
         renderLoginSteps();
     }
@@ -1867,8 +1874,8 @@
     }
 
     /* ========================================================
-     * 13c. Язык. Меню ☰ больше нет (доска #11, шаг 6): выбор языка стоит
-     *      на «Сегодня» работника и на вкладке «Люди» руководителя.
+     * 13c. Язык. Переключатель RU · ES · UK — на виду, в заголовке «Сегодня»
+     *      руководителя и работника (доска #11), и ещё на вкладке «Люди».
      * ======================================================== */
     // Смена языка: сохраняем на сервере, затем применяем и перерисовываем экран
     async function changeLang(value) {
@@ -3487,9 +3494,12 @@
                 else if (target === 'team') loadTeam();
             });
         });
-        // Выбор языка (на «Сегодня» работника и на вкладке «Люди»)
-        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
-            sel.addEventListener('change', () => changeLang(sel.value));
+        // Язык: RU · ES · UK в заголовке «Сегодня» (и на вкладке «Люди»)
+        document.querySelectorAll('[data-lang-switch] [data-lang]').forEach((b) => {
+            b.addEventListener('click', () => {
+                const lang = b.getAttribute('data-lang');
+                if (lang !== state.lang) changeLang(lang);
+            });
         });
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)

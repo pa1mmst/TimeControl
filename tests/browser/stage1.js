@@ -86,6 +86,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // Доска #11, шаг 6: шапки нет, ☰ нет ни на одном главном экране; дата — под «Сегодня»,
   // без подписи роли; у руководителя внизу 4 вкладки; язык — на «Сегодня» работника
   // и на вкладке «Люди» руководителя; ширина 390 px без горизонтальной прокрутки.
+  // Язык (доска #11, отзыв владельца): RU · ES · UK — на виду, в заголовке «Сегодня».
   async header_clean(data) {
     const noMenu = (page) => page.evaluate(() => ({
       header: document.querySelectorAll('.app-header').length,
@@ -99,6 +100,24 @@ module.exports = (SEED) => (SEED_REF = SEED, {
       const date = await text(page, '#' + first + ' [data-screen-date]');
       data[who + '_date'] = date;
       expect(/\d/.test(date) && !ROLE_WORDS.test(date), who + ': под «Сегодня» нет даты: ' + date);
+      // Язык на виду: RU · ES · UK вверху первого экрана, текущий подсвечен
+      const sw = await page.evaluate((id) => {
+        const g = document.querySelector('#' + id + ' [data-lang-switch]');
+        if (!g || g.offsetParent === null) return null;
+        const r = g.getBoundingClientRect();
+        const btns = Array.from(g.querySelectorAll('[data-lang]'));
+        return {
+          bottom: r.bottom, right: r.right,
+          labels: btns.map((b) => b.innerText.trim()),
+          active: btns.filter((b) => b.classList.contains('is-active')).map((b) => b.getAttribute('data-lang')),
+          minH: Math.min(...btns.map((b) => b.getBoundingClientRect().height)),
+        };
+      }, first);
+      data[who + '_lang'] = sw;
+      expect(sw && sw.bottom < 200 && sw.right <= 390, who + ': язык не на виду вверху «Сегодня»: ' + JSON.stringify(sw));
+      expect(sw.labels.join('|') === 'RU|ES|UK', who + ': кнопки языка ' + sw.labels);
+      expect(sw.active.join() === 'ru', who + ': подсвечен не русский: ' + sw.active);
+      expect(sw.minH >= 44, who + ': кнопки языка ниже 44px: ' + sw.minH);
       const screens = who === 'worker'
         ? [[null, 'screenToday']]
         : [[null, 'screenManagerDash'], ['tasks', 'screenTasks'], ['money', 'screenMoney'], ['team', 'screenTeam']];
@@ -113,10 +132,10 @@ module.exports = (SEED) => (SEED_REF = SEED, {
         const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
         data.tabs = tabs;
         expect(tabs.join('|') === 'Сегодня|Задания|Деньги|Люди', 'вкладки: ' + tabs);
-        expect(await page.isVisible('#screenTeam #langManager'), 'на «Люди» нет выбора языка');
+        expect(await page.isVisible('#screenTeam [data-lang-switch]'), 'на «Люди» нет выбора языка');
       } else {
         expect(!(await page.isVisible('#bottomNav')), 'у работника видны вкладки');
-        expect(await page.isVisible('#screenToday #langWorker'), 'на «Сегодня» работника нет выбора языка');
+        expect(await page.isVisible('#screenToday [data-lang-switch]'), 'на «Сегодня» работника нет выбора языка');
       }
     }
   },
@@ -425,7 +444,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // Telegram говорит «ru».
   async worker_lang_persist(data) {
     let { page, browser } = await openApp(SEED.worker.tg_id);
-    await page.selectOption('#langWorker', 'es');
+    await page.click('#screenToday [data-lang-switch] [data-lang="es"]');
     await page.waitForTimeout(1200);
     await browser.close();
     ({ page } = await openApp(SEED.worker.tg_id, { lang: 'ru' }));

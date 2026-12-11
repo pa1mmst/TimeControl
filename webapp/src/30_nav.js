@@ -108,9 +108,16 @@
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
         });
-        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
-            sel.value = state.lang;
+        // Переключатель RU · ES · UK: подсвечен текущий язык
+        document.querySelectorAll('[data-lang-switch]').forEach((group) => {
+            group.setAttribute('aria-label', t('language'));
+            group.querySelectorAll('[data-lang]').forEach((b) => {
+                const on = b.getAttribute('data-lang') === state.lang;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
         });
+        document.documentElement.lang = state.lang;
         renderScreenDates();
         renderLoginSteps();
     }

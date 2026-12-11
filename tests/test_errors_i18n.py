@@ -1,8 +1,12 @@
 """Ошибки API и ответы бота — на языке пользователя (ТЗ 4.3)."""
+import json
+import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 
+from app.bot.i18n import t_plain
 from app.db import SessionLocal
 from app.models import Payout, PayoutStatus, User
 from tests.conftest import make_init_data
@@ -61,3 +65,47 @@ def test_es_bot_callback_by_non_manager(client, seeded, fake_telegram):
                     headers={"X-Telegram-Bot-Api-Secret-Token": "test"})
     assert r.status_code == 200
     assert fake_telegram.answered[-1][1] == "❌ Solo el responsable puede resolver las solicitudes"
+
+
+# ---------- Все ошибки API — по ключу перевода (доска #11: без русских кусков) ----------
+
+_APP = Path(__file__).resolve().parent.parent / "app"
+_CYR = re.compile("[Ѐ-ӿ]")
+
+
+def _app_sources():
+    return {p: p.read_text(encoding="utf-8") for p in _APP.rglob("*.py")}
+
+
+def test_every_app_error_key_translated():
+    keys = set()
+    for src in _app_sources().values():
+        keys |= set(re.findall(r'AppError\(\s*\d+,\s*"(\w+)"', src))
+    assert "err_last_manager" in keys and "err_assign_first" in keys
+    for lang in ("ru", "uk", "es"):
+        data = json.loads((_APP / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert sorted(keys - set(data)) == [], lang
+
+
+def test_no_raw_russian_http_errors_after_login():
+    """Роуты и сервисы Mini App отвечают только ключами перевода. Текст по-русски
+    «зашит» лишь до опознания пользователя (401: язык ещё неизвестен, фронт смотрит на code)
+    и в вебхуке бота (ответ для Telegram)."""
+    bad = []
+    for p, src in _app_sources().items():
+        if p.parent.name not in ("routers", "services"):
+            continue
+        for m in re.finditer(r"HTTPException\((.*?)\)", src, flags=re.DOTALL):
+            args = m.group(1).strip()
+            if _CYR.search(args) and not args.startswith("401"):
+                bad.append(f"{p.name}: {m.group(1)[:60]}")
+    assert bad == []
+
+
+def test_new_error_texts_in_user_language():
+    assert t_plain("uk", "err_assign_first", ids=[3, 5]) == \
+        "Спочатку призначте на завдання працівників: [3, 5]"
+    assert t_plain("es", "err_location_foreign", id=7) == \
+        "La ubicación 7 no existe o pertenece a otro cliente"
+    assert t_plain("es", "err_last_manager") == "No se puede desactivar al último responsable activo"
+
