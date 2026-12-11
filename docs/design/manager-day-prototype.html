@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeControl — день руководителя (прототип)</title>
+<meta name="claude:search" content="Кликабельный прототип мобильного приложения учёта рабочих часов бригады. Руководитель утром назначает людей на работу (всех сразу или «как вчера»), вечером записывает часы одним числом на всех и правит отдельных людей; первый экран показывает, кто сегодня на работе и сколько часов у каждого вчера. Телефонный экран, зелёные крупные кнопки, нижние вкладки.">
+<style>
+  :root {
+    --bg: #FFFFFF; --surface: #F6F7F8; --surface-2: #ECEEF0; --border: rgba(0,0,0,.10);
+    --accent: #15803D; --accent-soft: #E7F5EC; --accent-ink: #FFFFFF;
+    --text: #111827; --muted: #566070; --warn: #B45309; --warn-soft: #FEF3C7;
+    --r: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: #E5E7EB; }
+  body { font: 17px/1.35 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--text); }
+  .phone { max-width: 430px; min-height: 100vh; margin: 0 auto; background: var(--bg); position: relative; padding-bottom: 76px; }
+  .proto { background: #FFF7D6; color: #6B5300; font-size: 13px; padding: 6px 16px; display: flex; justify-content: space-between; gap: 8px; }
+  .proto button { all: unset; text-decoration: underline; cursor: pointer; }
+  .screen { padding: 12px 16px 24px; }
+  h1 { font-size: 28px; margin: 6px 0 0; }
+  h2 { font-size: 20px; margin: 22px 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  h2 small { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .date { color: var(--muted); margin: 2px 0 6px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .back { all: unset; cursor: pointer; font-size: 40px; line-height: 1; font-weight: 700; padding: 0 12px 4px 0; color: var(--accent); }
+  .card { background: var(--surface); border-radius: var(--r); padding: 14px; margin: 10px 0; }
+  .card--empty { text-align: center; padding: 20px 14px; }
+  .card-title { font-weight: 700; font-size: 18px; }
+  .card-sub { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .row { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; width: 100%;
+         min-height: 52px; padding: 8px 0; border-top: 1px solid var(--border); gap: 10px; }
+  .row:first-of-type { border-top: 0; }
+  .row .who { display: flex; flex-direction: column; min-width: 0; }
+  .row .who span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rows { margin-top: 8px; }
+  .h { min-width: 64px; text-align: center; padding: 8px 12px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+  .h--ok { background: var(--accent-soft); color: var(--accent); }
+  .h--diff { background: var(--warn-soft); color: var(--warn); }
+  .h--none { background: var(--surface-2); color: var(--muted); font-weight: 500; }
+  .btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         width: 100%; min-height: 56px; border-radius: 14px; font-weight: 700; font-size: 18px; text-align: center; padding: 10px 14px; margin-top: 10px; }
+  .btn small { font-weight: 400; font-size: 14px; opacity: .9; margin-top: 2px; }
+  .btn--main { background: var(--accent); color: var(--accent-ink); }
+  .btn--second { background: var(--bg); color: var(--accent); border: 2px solid var(--accent); }
+  .btn--quiet { background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .stat { display: flex; gap: 10px; margin: 10px 0 0; }
+  .stat div { flex: 1; background: var(--surface); border-radius: 14px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { color: var(--muted); font-size: 14px; }
+  .off { color: var(--muted); }
+  .off button { all: unset; cursor: pointer; display: inline-block; margin: 6px 6px 0 0; padding: 8px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--text); }
+  .job { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; background: var(--surface); border-radius: var(--r); padding: 14px; margin: 10px 0; }
+  .job .card-sub b { color: var(--accent); font-weight: 600; }
+  .check { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; border-top: 1px solid var(--border); }
+  .check:first-child { border-top: 0; }
+  .box { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid #9CA3AF; display: grid; place-items: center; color: #fff; font-weight: 900; }
+  .check.on .box { background: var(--accent); border-color: var(--accent); }
+  .check .who { display: flex; flex-direction: column; }
+  .check .who span { color: var(--warn); font-size: 14px; }
+  .allbtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-weight: 700; margin: 8px 0 4px; }
+  .allbtn .box { border-color: var(--accent); }
+  .allbtn.on .box { background: var(--accent); }
+  .sticky { position: sticky; bottom: 76px; background: linear-gradient(transparent, var(--bg) 18%); padding: 14px 0 4px; }
+  .stepper { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .stepper .lbl { flex: 1; font-weight: 600; }
+  .stepper button { all: unset; cursor: pointer; width: 52px; height: 52px; border-radius: 14px; background: var(--bg); border: 1px solid var(--border); display: grid; place-items: center; font-size: 26px; font-weight: 700; }
+  .stepper output { min-width: 74px; text-align: center; font-size: 26px; font-weight: 800; }
+  label.f { display: block; margin: 14px 0 6px; font-weight: 600; }
+  select, input[type=text], input[type=number] { width: 100%; min-height: 52px; font-size: 17px; padding: 10px 12px; border-radius: 12px; border: 1px solid #C9CED6; background: var(--bg); color: var(--text); }
+  .tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: 68px; background: var(--bg); border-top: 1px solid var(--border); display: flex; z-index: 5; }
+  .tabs button { all: unset; cursor: pointer; flex: 1; text-align: center; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .tabs button i { font-style: normal; font-size: 22px; }
+  .tabs button.on { color: var(--accent); font-weight: 700; }
+  .veil { position: fixed; inset: 0; background: rgba(15,23,42,.38); z-index: 10; display: none; }
+  .veil.on { display: block; }
+  .sheet { position: fixed; left: 50%; bottom: 0; transform: translate(-50%, 110%); width: 100%; max-width: 430px; background: var(--bg); border-radius: 20px 20px 0 0; padding: 10px 16px 22px; z-index: 11; transition: transform .2s; }
+  .sheet:not(.on) { visibility: hidden; }
+  .sheet.on { transform: translate(-50%, 0); }
+  .sheet .grab { width: 40px; height: 5px; border-radius: 3px; background: #D1D5DB; margin: 0 auto 10px; }
+  .sheet h3 { margin: 0; font-size: 22px; }
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
+  .chips button { all: unset; cursor: pointer; height: 56px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+  .chips button.on { background: var(--accent); color: #fff; }
+  .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: calc(100% - 32px); max-width: 398px; background: #111827; color: #fff; border-radius: 14px; padding: 12px 14px; display: none; align-items: center; justify-content: space-between; gap: 10px; z-index: 20; }
+  .toast.on { display: flex; }
+  .toast button { all: unset; cursor: pointer; color: #86EFAC; font-weight: 700; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="proto"><span>Прототип: можно нажимать, данные учебные</span><button data-a="reset">Начать утро заново</button></div>
+  <div id="app"></div>
+  <nav class="tabs">
+    <button class="on" data-a="tab-today"><i>☀️</i>Сегодня</button>
+    <button data-a="tab-other"><i>📋</i>Задания</button>
+    <button data-a="tab-other"><i>💶</i>Деньги</button>
+    <button data-a="tab-other"><i>👥</i>Люди</button>
+  </nav>
+</div>
+<div class="veil" data-a="close"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"><span id="toastText"></span><button id="toastUndo" data-a="undo">Отменить</button></div>
+
+<script>
+(function () {
+  'use strict';
+  const PEOPLE = [
+    { id: 1, name: 'Тарас Коваленко' }, { id: 2, name: 'Оксана Мельник' }, { id: 3, name: 'Богдан Шевчук' },
+    { id: 4, name: 'Ahmed Benali' }, { id: 5, name: 'Youssef El Amrani' }, { id: 6, name: 'Fatima Zahra Idrissi' },
+    { id: 7, name: 'Juan García' }, { id: 8, name: 'Fernando López' },
+  ];
+  const JOBS0 = [
+    { id: 1, title: 'Recogida de mandarinas', what: 'сбор мандаринов', place: 'Mandarinas, parcela 3', client: 'Antonio Pérez Lloret' },
+    { id: 2, title: 'Poda de kiwis', what: 'обрезка киви', place: 'Kiwis, parcela 2', client: 'Manuel Ruiz Navarro' },
+    { id: 3, title: 'Reparación del riego', what: 'ремонт полива', place: 'Kakis, parcela 5', client: 'Antonio Pérez Lloret' },
+  ];
+  const CLIENTS = { 'Antonio Pérez Lloret': ['Mandarinas, parcela 3', 'Kakis, parcela 5'], 'Manuel Ruiz Navarro': ['Kiwis, parcela 1', 'Kiwis, parcela 2'] };
+  const YESTERDAY = { assign: { 1: 1, 4: 1, 5: 1, 6: 1, 7: 1, 2: 2, 3: 2, 8: 2 }, hours: { 1: 8, 4: 8, 5: 8, 6: 8, 7: 7, 2: 8, 3: 8, 8: 8 } };
+
+  let S;
+  function fresh() {
+    return { view: 'home', jobs: JOBS0.map((j) => Object.assign({}, j)),
+      today: { assign: {}, hours: {} }, yest: JSON.parse(JSON.stringify(YESTERDAY)),
+      pickJob: null, picked: {}, common: {}, sheet: null, undo: null };
+  }
+  S = fresh();
+
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const person = (id) => PEOPLE.find((p) => p.id === +id);
+  const job = (id) => S.jobs.find((j) => j.id === +id);
+  const fh = (h) => (String(h).replace('.', ',')) + ' ч';
+  const plural = (n, a, b, c) => { const m = n % 10, k = n % 100; return n + ' ' + (m === 1 && k !== 11 ? a : m >= 2 && m <= 4 && (k < 12 || k > 14) ? b : c); };
+  const people = (n) => plural(n, 'человек', 'человека', 'человек');
+  const byJob = (day) => { const g = {}; Object.keys(day.assign).forEach((u) => { (g[day.assign[u]] = g[day.assign[u]] || []).push(+u); }); return g; };
+  const sumH = (day) => Object.values(day.hours).reduce((a, b) => a + b, 0);
+  const snapshot = () => JSON.stringify({ today: S.today, yest: S.yest, jobs: S.jobs });
+
+  function yesterdayLine() {
+    const g = byJob(S.yest);
+    return Object.keys(g).map((j) => esc(job(j).title) + ': ' + people(g[j].length)).join('<br>');
+  }
+
+  /* ---------- экраны ---------- */
+  function home() {
+    const t = S.today, g = byJob(t);
+    const atWork = Object.keys(t.assign).length;
+    const withH = Object.keys(t.assign).filter((u) => t.hours[u] != null).length;
+    let h = '<div class="screen"><h1>Сегодня</h1><div class="date">пятница, 11 декабря</div>';
+    if (!atWork) {
+      h += '<div class="card card--empty"><div class="card-title">На сегодня работа ещё не назначена</div>' +
+        '<button class="btn btn--main" data-a="as-yesterday" data-testid="as-yesterday">Как вчера<small>' + yesterdayLine() + '</small></button>' +
+        '<button class="btn btn--second" data-a="assign">Назначить работу</button></div>';
+    } else {
+      h += '<div class="stat"><div><b>' + atWork + ' из ' + PEOPLE.length + '</b><span>на работе</span></div>' +
+        '<div><b>' + (withH ? fh(sumH(t)) : '—') + '</b><span>' + (withH === atWork ? 'часы записаны' : 'часы записаны у ' + withH + ' из ' + atWork) + '</span></div></div>';
+      Object.keys(g).forEach((j) => {
+        const jb = job(j);
+        const cnt = {}; g[j].forEach((u) => { if (t.hours[u] != null) cnt[t.hours[u]] = (cnt[t.hours[u]] || 0) + 1; });
+        const usual = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+        h += '<div class="card"><div class="card-title">' + esc(jb.title) + '</div><div class="card-sub">' + esc(jb.place) + ' · ' + esc(jb.client) + '</div><div class="rows">' +
+          g[j].map((u) => '<button class="row" data-a="person" data-day="today" data-u="' + u + '"><span class="who"><b>' + esc(person(u).name) + '</b></span>' +
+            (t.hours[u] != null ? '<span class="h ' + (t.hours[u] === usual ? 'h--ok' : 'h--diff') + '">' + fh(t.hours[u]) + '</span>' : '<span class="h h--none">нет часов</span>') + '</button>').join('') + '</div></div>';
+      });
+      const off = PEOPLE.filter((p) => !t.assign[p.id]);
+      if (off.length) {
+        h += '<div class="card off"><b style="color:var(--text)">Не на работе:</b><br>' +
+          off.map((p) => '<button data-a="assign-one" data-u="' + p.id + '">' + esc(p.name) + ' ＋</button>').join('') + '</div>';
+      }
+      if (withH < atWork) h += '<button class="btn btn--main" data-a="hours">Записать часы за сегодня</button>';
+      else h += '<button class="btn btn--quiet" data-a="hours">Изменить часы за сегодня</button>';
+      h += '<button class="btn btn--second" data-a="assign">Назначить ещё работу</button>';
+    }
+    // Вчера
+    const y = S.yest, yg = byJob(y);
+    h += '<h2>Вчера <small>чт, 10 декабря · ' + people(Object.keys(y.assign).length) + ' · ' + fh(sumH(y)) + '</small></h2><div class="card"><div class="rows">';
+    Object.keys(yg).forEach((j) => yg[j].forEach((u) => {
+      h += '<button class="row" data-a="person" data-day="yest" data-u="' + u + '"><span class="who"><b>' + esc(person(u).name) + '</b><span>' + esc(job(j).title) + '</span></span>' +
+        (y.hours[u] != null ? '<span class="h ' + (y.hours[u] === 8 ? 'h--ok' : 'h--diff') + '">' + fh(y.hours[u]) + '</span>' : '<span class="h h--none">нет часов</span>') + '</button>';
+    }));
+    h += '</div></div><p class="note">Нажмите на человека, чтобы поправить его часы.</p></div>';
+    return h;
+  }
+
+  function pickJob() {
+    const yg = byJob(S.yest);
+    let h = '<div class="screen"><div class="top"><button class="back" data-a="home">‹</button><h1>Какая работа?</h1></div>' +
+      '<div class="date">Шаг 1 из 2 · пятница, 11 декабря</div>';
+    S.jobs.forEach((jb) => {
+      const was = yg[jb.id] ? '<br><b>Вчера: ' + people(yg[jb.id].length) + '</b>' : '';
+      h += '<button class="job" data-a="job" data-j="' + jb.id + '"><div class="card-title">' + esc(jb.title) + '</div><div class="card-sub">' +
+        esc(jb.place) + ' · ' + esc(jb.client) + was + '</div></button>';
+    });
+    h += '<button class="btn btn--second" data-a="new-job">＋ Новая работа</button></div>';
+    return h;
+  }
+
+  function newJob() {
+    const cl = Object.keys(CLIENTS);
+    return '<div class="screen"><div class="top"><button class="back" data-a="assign">‹</button><h1>Новая работа</h1></div>' +
+      '<label class="f" for="nc">Заказчик</label><select id="nc" data-a="nc">' + cl.map((c) => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+      '<label class="f" for="np">Где</label><select id="np">' + CLIENTS[cl[0]].map((p) => '<option>' + esc(p) + '</option>').join('') + '</select>' +
+      '<label class="f" for="nw">Что делать</label><input id="nw" type="text" placeholder="например: Poda de kakis" value="Poda de kakis">' +
+      '<button class="btn btn--main" data-a="new-job-ok">Дальше: выбрать людей</button></div>';
+  }
+
+  function pickPeople() {
+    const jb = job(S.pickJob), t = S.today;
+    const n = Object.keys(S.picked).filter((u) => S.picked[u]).length;
+    const all = n === PEOPLE.length;
+    let h = '<div class="screen"><div class="top"><button class="back" data-a="assign">‹</button><h1>Кто едет?</h1></div>' +
+      '<div class="date">Шаг 2 из 2 · ' + esc(jb.title) + ', ' + esc(jb.place) + '</div>' +
+      '<button class="allbtn' + (all ? ' on' : '') + '" data-a="all"><span class="box">' + (all ? '✓' : '') + '</span>Все ' + PEOPLE.length + ' человек</button><div>';
+    PEOPLE.forEach((p) => {
+      const on = !!S.picked[p.id];
+      const other = t.assign[p.id] && t.assign[p.id] !== jb.id ? '<span>сейчас на: ' + esc(job(t.assign[p.id]).title) + (on ? ' → перейдёт сюда' : '') + '</span>' : '';
+      h += '<button class="check' + (on ? ' on' : '') + '" data-a="tick" data-u="' + p.id + '"><span class="box">' + (on ? '✓' : '') + '</span><span class="who"><b>' + esc(p.name) + '</b>' + other + '</span></button>';
+    });
+    h += '</div><div class="sticky"><button class="btn btn--main" data-a="assign-ok"' + (n ? '' : ' disabled') + '>' +
+      (n ? 'Назначить: ' + people(n) : 'Отметьте людей') + '</button></div></div>';
+    return h;
+  }
+
+  function hours() {
+    const t = S.today, g = byJob(t);
+    let h = '<div class="screen"><div class="top"><button class="back" data-a="home">‹</button><h1>Часы за сегодня</h1></div>' +
+      '<div class="date">пятница, 11 декабря</div>';
+    Object.keys(g).forEach((j) => {
+      const jb = job(j), c = S.common[j] != null ? S.common[j] : 8;
+      const done = g[j].every((u) => t.hours[u] != null);
+      h += '<div class="card"><div class="card-title">' + esc(jb.title) + '</div><div class="card-sub">' + esc(jb.place) + ' · ' + people(g[j].length) + '</div>' +
+        '<div class="stepper"><span class="lbl">Всем по</span><button data-a="minus" data-j="' + j + '">−</button><output>' + fh(c) + '</output><button data-a="plus" data-j="' + j + '">+</button></div>' +
+        '<button class="btn ' + (done ? 'btn--quiet' : 'btn--main') + '" data-a="all-hours" data-j="' + j + '">Записать всем по ' + fh(c) + '</button><div class="rows">' +
+        g[j].map((u) => {
+          const v = t.hours[u];
+          const cls = v == null ? 'h--none' : (v === c ? 'h--ok' : 'h--diff');
+          return '<button class="row" data-a="person" data-day="today" data-u="' + u + '"><span class="who"><b>' + esc(person(u).name) + '</b></span><span class="h ' + cls + '">' + (v == null ? 'нет часов' : fh(v)) + '</span></button>';
+        }).join('') + '</div></div>';
+    });
+    h += '<p class="note">У кого было меньше или больше — нажмите на человека и поставьте его часы.</p>' +
+      '<button class="btn btn--second" data-a="home">Готово</button></div>';
+    return h;
+  }
+
+  /* ---------- шторки ---------- */
+  function sheetPerson(day, u) {
+    const d = day === 'today' ? S.today : S.yest;
+    const cur = d.hours[u];
+    const jb = job(d.assign[u]);
+    const opts = [4, 5, 6, 7, 7.5, 8, 8.5, 9, 10, 11];
+    return '<div class="grab"></div><h3>' + esc(person(u).name) + '</h3><div class="card-sub">' + (day === 'today' ? 'Сегодня, 11 декабря' : 'Вчера, 10 декабря') + ' · ' + esc(jb.title) + '</div>' +
+      '<div class="chips">' + opts.map((o) => '<button class="' + (cur === o ? 'on' : '') + '" data-a="set-h" data-day="' + day + '" data-u="' + u + '" data-h="' + o + '">' + String(o).replace('.', ',') + '</button>').join('') + '</div>' +
+      '<label class="f" for="oh">Другое число часов</label><div style="display:flex;gap:8px"><input id="oh" type="number" min="0" max="24" step="0.5" inputmode="decimal" placeholder="например 6,5">' +
+      '<button class="btn btn--main" style="width:auto;margin:0;min-width:110px" data-a="set-h-input" data-day="' + day + '" data-u="' + u + '">Записать</button></div>' +
+      (day === 'today' ? '<button class="btn btn--quiet" data-a="unassign" data-u="' + u + '">Сегодня не работал(а)</button>' : '') +
+      '<p class="note">Все изменения сохраняются в истории: кто, когда и что поменял.</p>';
+  }
+
+  function sheetAssignOne(u) {
+    return '<div class="grab"></div><h3>' + esc(person(u).name) + '</h3><div class="card-sub">На какую работу сегодня?</div>' +
+      S.jobs.map((jb) => '<button class="job" data-a="assign-one-ok" data-u="' + u + '" data-j="' + jb.id + '" style="background:var(--surface-2)"><div class="card-title">' + esc(jb.title) + '</div><div class="card-sub">' + esc(jb.place) + '</div></button>').join('');
+  }
+
+  /* ---------- отрисовка ---------- */
+  function render() {
+    const v = { home, pickJob, newJob, pickPeople, hours }[S.view];
+    $('#app').innerHTML = v();
+    const sh = $('#sheet');
+    if (S.sheet) {
+      sh.innerHTML = S.sheet.kind === 'person' ? sheetPerson(S.sheet.day, S.sheet.u) : sheetAssignOne(S.sheet.u);
+      sh.classList.add('on'); $('.veil').classList.add('on');
+    } else { sh.classList.remove('on'); $('.veil').classList.remove('on'); }
+  }
+  function go(view) { S.view = view; S.sheet = null; render(); window.scrollTo(0, 0); }
+  let toastTimer;
+  function toast(text, undoable) {
+    $('#toastText').textContent = text;
+    $('#toastUndo').style.display = undoable ? '' : 'none';
+    $('#toast').classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 5000);
+  }
+  function remember() { S.undo = snapshot(); }
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-a]');
+    if (!el) return;
+    const a = el.dataset.a, u = +el.dataset.u, j = +el.dataset.j;
+    const t = S.today;
+    switch (a) {
+      case 'reset': S = fresh(); render(); toast('Снова утро: на сегодня никто не назначен'); break;
+      case 'home': case 'tab-today': go('home'); break;
+      case 'tab-other': toast('В прототипе есть только «Сегодня»'); break;
+      case 'close': S.sheet = null; render(); break;
+      case 'as-yesterday':
+        remember(); t.assign = Object.assign({}, S.yest.assign); render();
+        toast('Все на тех же местах, что вчера: ' + people(Object.keys(t.assign).length), true); break;
+      case 'assign': go('pickJob'); break;
+      case 'new-job': go('newJob'); break;
+      case 'nc': break;
+      case 'new-job-ok': {
+        const id = Math.max(...S.jobs.map((x) => x.id)) + 1;
+        S.jobs.push({ id, title: ($('#nw').value || 'Новая работа').trim(), place: $('#np').value, client: $('#nc').value });
+        S.pickJob = id; S.picked = {}; go('pickPeople'); break;
+      }
+      case 'job': {
+        // Отмечены те, кто сегодня уже здесь; если сегодня здесь никого — те, кто был вчера.
+        S.pickJob = j; S.picked = {};
+        const here = Object.keys(t.assign).filter((x) => t.assign[x] === j);
+        (here.length ? here : Object.keys(S.yest.assign).filter((x) => S.yest.assign[x] === j && !t.assign[x])).forEach((x) => { S.picked[x] = true; });
+        go('pickPeople'); break;
+      }
+      case 'all': {
+        const all = PEOPLE.every((p) => S.picked[p.id]);
+        S.picked = {}; if (!all) PEOPLE.forEach((p) => { S.picked[p.id] = true; });
+        render(); break;
+      }
+      case 'tick': S.picked[u] = !S.picked[u]; render(); break;
+      case 'assign-ok': {
+        remember();
+        const ids = Object.keys(S.picked).filter((x) => S.picked[x]);
+        Object.keys(t.assign).forEach((x) => { if (t.assign[x] === S.pickJob && !S.picked[x]) { delete t.assign[x]; delete t.hours[x]; } });
+        ids.forEach((x) => { if (t.assign[x] !== S.pickJob) delete t.hours[x]; t.assign[x] = S.pickJob; });
+        go('home'); toast(people(ids.length) + ' на «' + job(S.pickJob).title + '»', true); break;
+      }
+      case 'assign-one': S.sheet = { kind: 'assign', u }; render(); break;
+      case 'assign-one-ok': remember(); t.assign[u] = j; S.sheet = null; render(); toast(person(u).name + ' — на «' + job(j).title + '»', true); break;
+      case 'hours': go('hours'); break;
+      case 'minus': case 'plus': {
+        const c = S.common[j] != null ? S.common[j] : 8;
+        S.common[j] = Math.min(16, Math.max(1, c + (a === 'plus' ? 0.5 : -0.5))); render(); break;
+      }
+      case 'all-hours': {
+        remember();
+        const c = S.common[j] != null ? S.common[j] : 8;
+        const ids = Object.keys(t.assign).filter((x) => t.assign[x] === j);
+        ids.forEach((x) => { t.hours[x] = c; });
+        render(); toast('Записано: ' + people(ids.length) + ' по ' + fh(c), true); break;
+      }
+      case 'person': S.sheet = { kind: 'person', day: el.dataset.day, u }; render(); break;
+      case 'set-h': case 'set-h-input': {
+        const h = a === 'set-h' ? +el.dataset.h : parseFloat(String($('#oh').value).replace(',', '.'));
+        if (!(h > 0 && h <= 24)) { toast('Введите число часов от 0,5 до 24'); break; }
+        remember();
+        (el.dataset.day === 'today' ? S.today : S.yest).hours[u] = h;
+        S.sheet = null; render(); toast(person(u).name + ': ' + fh(h), true); break;
+      }
+      case 'unassign': remember(); delete t.assign[u]; delete t.hours[u]; S.sheet = null; render(); toast(person(u).name + ' сегодня не работал(а)', true); break;
+      case 'undo':
+        if (S.undo) { const o = JSON.parse(S.undo); S.today = o.today; S.yest = o.yest; S.jobs = o.jobs; S.undo = null; render(); }
+        $('#toast').classList.remove('on'); break;
+    }
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'nc') $('#np').innerHTML = CLIENTS[e.target.value].map((p) => '<option>' + esc(p) + '</option>').join('');
+  });
+
+  // Для скриншотов: ?state=day / ?state=hours
+  const st = new URLSearchParams(location.search).get('state');
+  if (st === 'day' || st === 'hours' || st === 'evening') {
+    S.today.assign = Object.assign({}, S.yest.assign); delete S.today.assign[3]; S.today.assign[3] = 1;
+  }
+  if (st === 'evening') { Object.keys(S.today.assign).forEach((x) => { S.today.hours[x] = 8; }); S.today.hours[7] = 6; }
+  if (st === 'hours') { [1, 3, 4, 5, 6, 7].forEach((x) => { S.today.hours[x] = 8; }); S.today.hours[7] = 6; S.view = 'hours'; }
+  if (st === 'people') { S.today.assign = { 2: 2, 8: 2 }; S.pickJob = 1; S.picked = { 1: true, 4: true, 5: true, 6: true, 7: true }; S.view = 'pickPeople'; }
+  if (st === 'jobs') S.view = 'pickJob';
+  render();
+})();
+</script>
+</body>
+</html>
