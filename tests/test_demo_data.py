@@ -1,4 +1,4 @@
-"""Демо-данные (tools/demo_data.py, доска #12): seed / status / remove.
+"""Демо-данные (tools/demo_data.py, доска #12, #14): seed / status / remove.
 
 Главное: remove удаляет только демо-записи, реальные строки остаются байт-в-байт,
 а при привязке реальных данных к демо не удаляется ничего.
@@ -70,12 +70,12 @@ def test_seed_status_remove_keeps_real_data(real, client):
     today = today_local()
 
     counts = demo_data.seed(db, today)
-    assert counts["задания"] == 8 and counts["люди"] == 6
+    assert counts["задания"] == 8 and counts["люди"] == 8
     assert counts["записи часов"] > 30 and counts["авансы"] == 3
 
     s = demo_data.collect(db)
     assert not s.conflicts and not s.skipped
-    assert len(s.users) == 6 and len(s.tasks) == 8 and len(s.work_entries) == counts[
+    assert len(s.users) == 8 and len(s.tasks) == 8 and len(s.work_entries) == counts[
         "записи часов"]
 
     # Имена обычные (без «Демо: »), люди без входа в Telegram
@@ -107,7 +107,7 @@ def test_seed_status_remove_keeps_real_data(real, client):
     h = {"X-Telegram-Init-Data": make_init_data(TG_BOSS)}
     dash = client.get("/api/dashboard/today", headers=h).json()
     titles = {t["title"] for t in dash["tasks"]}
-    assert "Сбор мандаринов" in titles
+    assert "Recogida de mandarinas" in titles
     assert Decimal(str(dash["hours_today"])) > 0
     assert dash["tasks_no_hours"]
     preview = client.get("/api/payroll/preview", headers=h,
@@ -191,7 +191,7 @@ def test_remove_cleans_demo_payouts_and_audit_but_keeps_real_ones(real):
 
 def test_demo_named_real_account_is_not_touched(real):
     db = SessionLocal()
-    imposter = m.User(name="Алексей Смирнов", tg_id=777000099)  # тёзка демо, но с входом
+    imposter = m.User(name="Тарас Коваленко", tg_id=777000099)  # тёзка демо, но с входом
     db.add(imposter)
     db.commit()
     s = demo_data.collect(db)
@@ -369,5 +369,112 @@ def test_old_audit_of_deleted_real_row_survives_id_reuse(real):
     demo_data.remove(db)
     assert db.get(m.AuditLog, audit.id) is not None
     db.delete(db.get(m.AuditLog, audit.id))
+    db.commit()
+    db.close()
+
+
+def test_names_follow_owner_wishes():
+    """#14: работники — украинские, арабские и пара испанских имён; заказчики — люди с
+    испанскими именами; культуры — mandarinas / kiwis / kakis; ничего по-русски."""
+    import re
+
+    langs = [lang for _, _, _, lang in demo_data.WORKERS]
+    assert langs.count("uk") >= 2 and "ru" not in langs
+    cyrillic = re.compile("[А-Яа-яЁё]")
+    russian_only = re.compile("[ЁёЫыЭэЪъ]")  # буквы, которых нет в украинском
+    ukrainian = [n for _, n, _, lang in demo_data.WORKERS if lang == "uk"]
+    assert all(cyrillic.search(n) and not russian_only.search(n) for n in ukrainian)
+    # Всё остальное — латиницей: испанские и арабские имена, заказчики, места, задания,
+    # описания, авансы, инвентарь
+    today = date(2026, 12, 9)
+    texts = [n for _, n, _, lang in demo_data.WORKERS if lang != "uk"]
+    for _, name, notes, locs in demo_data.CLIENTS:
+        texts += [name, notes] + [x for _, ln, addr in locs for x in (ln, addr)]
+    for p in demo_data.plan_tasks(today):
+        texts += [p.title] + ([p.description] if p.description else [])
+    texts += [c for _, _, _, c in demo_data.plan_advances(today)]
+    texts += [n for n, _ in demo_data.INVENTORY]
+    assert not [t for t in texts if cyrillic.search(t)]
+    titles = " ".join(p.title.lower() for p in demo_data.plan_tasks(today))
+    assert all(crop in titles for crop in ("mandarinas", "kiwis", "kakis"))
+    # Заказчики — просто люди (имя и фамилия), не «сады» и не «фермы»
+    for _, name, _, _ in demo_data.CLIENTS:
+        assert len(name.split()) >= 2 and not re.search(r"(?i)finca|huerto|granja|jard", name)
+    # Ни одно имя нынешнего набора не совпадает с прежним
+    for kind, names in demo_data.DEMO_NAMES_BY_KIND.items():
+        assert not names & demo_data.LEGACY_NAMES_BY_KIND[kind], kind
+
+
+def _seed_legacy_12(db, boss_id=None):
+    """Прежний набор #12 (по-русски), как он лежит на проде: кусок, но со всеми видами."""
+    u = m.User(name="Алексей Смирнов", hourly_rate=Decimal("12.50"))
+    u2 = m.User(name="Игорь Павленко", hourly_rate=Decimal("10.50"), lang=m.Lang.uk)
+    db.add_all([u, u2])
+    db.flush()
+    c = m.Client(name="Агрохолдинг «Южный»", notes="Цитрусовые и теплицы")
+    db.add(c)
+    db.flush()
+    loc = m.Location(client_id=c.id, name="Мандариновый сад, участок 3")
+    db.add(loc)
+    db.flush()
+    t = m.Task(title="Сбор мандаринов", client_id=c.id, status=m.TaskStatus.active,
+               created_by=u.id, date_start=date(2026, 12, 1))
+    db.add(t)
+    db.flush()
+    db.add_all([
+        m.TaskLocation(task_id=t.id, location_id=loc.id),
+        m.TaskAssignment(task_id=t.id, user_id=u.id),
+        m.TaskAssignment(task_id=t.id, user_id=u2.id),
+        m.WorkEntry(user_id=u.id, task_id=t.id, location_id=loc.id,
+                    work_date=date(2026, 12, 2), hours=Decimal(8),
+                    rate_snapshot=Decimal("12.50"), entered_by=u.id),
+        m.Advance(user_id=u.id, amount=Decimal(150), date=date(2026, 12, 2),
+                  comment="На продукты", created_by=u.id),
+        m.InventoryItem(name="Секатор Felco №2", holder_id=u.id),
+    ])
+    db.commit()
+
+
+def test_reseed_replaces_old_russian_set(real, capsys):
+    """На проде лежит набор #12: reseed убирает его и создаёт испанский, реальное цело."""
+    db = SessionLocal()
+    before = _snapshot(db)
+    _seed_legacy_12(db)
+    s = demo_data.collect(db)
+    assert not s.conflicts and not s.empty()
+    assert (len(s.users), len(s.clients), len(s.locations), len(s.tasks),
+            len(s.work_entries), len(s.advances), len(s.inventory)) == (2, 1, 1, 1, 1, 1, 1)
+    # seed по-прежнему отказывается, пока старое демо в базе
+    with pytest.raises(SystemExit):
+        demo_data.seed(db, today_local())
+    db.close()
+
+    assert demo_data.main(["reseed"]) == 0
+    assert "Удалено старое демо" in capsys.readouterr().out
+    db = SessionLocal()
+    names = {u.name for u in db.query(m.User).all()}
+    assert "Алексей Смирнов" not in names and "Тарас Коваленко" in names
+    assert not db.query(m.Client).filter(m.Client.name == "Агрохолдинг «Южный»").count()
+    assert not db.query(m.InventoryItem).filter(
+        m.InventoryItem.name == "Секатор Felco №2").count()
+    assert db.query(m.Task).filter(m.Task.title == "Recogida de mandarinas").count() == 1
+    demo_data.remove(db)
+    assert _snapshot(db) == before
+    db.close()
+
+
+def test_kinds_are_not_mixed(real):
+    """Имя заказчика у человека (или задания у предмета) — не демо: виды не смешиваются."""
+    db = SessionLocal()
+    client_name = demo_data.CLIENTS[0][1]
+    task_title = demo_data.plan_tasks(today_local())[0].title
+    person = m.User(name=client_name)  # без tg_id, но это имя заказчика, не работника
+    item = m.InventoryItem(name=task_title)
+    db.add_all([person, item])
+    db.commit()
+    s = demo_data.collect(db)
+    assert s.empty() and person.id not in s.users and item.id not in s.inventory
+    db.delete(person)
+    db.delete(item)
     db.commit()
     db.close()

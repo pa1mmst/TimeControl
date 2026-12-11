@@ -23,6 +23,8 @@ Telegram-бот и Telegram Mini App.
   `audit_probe_authz.py` (проба авторизации, запускается
   и напрямую, и из `test_authz.py` как subprocess), `backup_db.py` (бэкап SQLite),
   `demo_data.py` (демо-данные с обычными именами из набора в скрипте: `seed` / `reseed` / `status` / `remove [--dry-run]`;
+  набор испанский: заказчики — люди с испанскими именами, культуры mandarinas / kiwis / kakis;
+  прежний русский набор #12 тоже узнаётся, на проде его заменяет `reseed`;
   remove удаляет только демо и ничего не трогает, если к демо привязаны реальные данные),
   браузерные сценарии живут в `tests/browser/` (запуск: `BROWSER_TESTS=1 pytest tests/test_browser.py`).
 - `docs/` — `screenshots/` (скриншоты интерфейса), `design/` (макет v5 и референсы).
