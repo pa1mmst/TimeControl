@@ -329,8 +329,11 @@ def test_seed_is_plausible_on_every_weekday(real, today):
     s = demo_data.collect(db)
     entries = db.query(m.WorkEntry).filter(m.WorkEntry.id.in_(s.work_entries)).all()
     per_day: dict[tuple[int, date], Decimal] = {}
+    tasks_per_day: dict[tuple[int, date], set[int]] = {}
     for e in entries:
         per_day[(e.user_id, e.work_date)] = per_day.get((e.user_id, e.work_date), 0) + e.hours
+        tasks_per_day.setdefault((e.user_id, e.work_date), set()).add(e.task_id)
+    assert all(len(t) == 1 for t in tasks_per_day.values())  # в день — одно задание
     assert max(per_day.values()) <= 12  # никто не работает по 15–17 часов
     assert max(e.work_date for e in entries) == today  # «Сегодня» заполнено
     assert all(e.work_date.weekday() != 6 or e.work_date == today for e in entries)
@@ -400,6 +403,11 @@ def test_names_follow_owner_wishes():
     # Заказчики — просто люди (имя и фамилия), не «сады» и не «фермы»
     for _, name, _, _ in demo_data.CLIENTS:
         assert len(name.split()) >= 2 and not re.search(r"(?i)finca|huerto|granja|jard", name)
+    # Прежний набор #12 целиком (его remove / reseed убирают с прода)
+    old = demo_data.LEGACY_NAMES_BY_KIND
+    assert [len(old[k]) for k in ("user", "client", "location", "task", "inventory")] == [
+        6, 2, 4, 8, 3]
+    assert "Ящики для урожая (20 шт.)" in old["inventory"]  # без хозяина — не отловится иначе
     # Ни одно имя нынешнего набора не совпадает с прежним
     for kind, names in demo_data.DEMO_NAMES_BY_KIND.items():
         assert not names & demo_data.LEGACY_NAMES_BY_KIND[kind], kind

@@ -103,7 +103,8 @@ class TaskPlan:
 def plan_tasks(today: date) -> list[TaskPlan]:
     """Задания относительно сегодняшнего дня (понедельник этой недели — mon).
 
-    Один работник никогда не стоит на двух заданиях в одни и те же дни."""
+    Часы у работника в один день — только на одном задании (назначения на будущие
+    задания могут пересекаться, как в жизни)."""
     mon = today - timedelta(days=today.weekday())
     return [
         TaskPlan("kiwi_harvest", "Recogida de kiwis", "manuel", ["kiwis1"], "done",
