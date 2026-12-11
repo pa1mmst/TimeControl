@@ -4,7 +4,7 @@
 router-level dependency require_manager_dep; actor берётся из подписанного
 initData. Изменения фиксируются в журнале (log_change).
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -161,9 +161,7 @@ def delete_location(
         select(WorkEntry.id).where(WorkEntry.location_id == location_id)
     ).first()
     if used:
-        raise HTTPException(
-            400, "По этой локации уже есть внесённые часы — удалить нельзя"
-        )
+        raise AppError(400, "err_location_has_hours")
     name = loc.name
     db.query(TaskLocation).filter(
         TaskLocation.location_id == location_id

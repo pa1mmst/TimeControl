@@ -4,7 +4,7 @@
 router-level dependency require_manager_dep; actor берётся из подписанного
 initData, fallback на X-Actor-Id удалён.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -110,9 +110,7 @@ def deactivate_user(
             .count()
         )
         if active_managers <= 1:
-            raise HTTPException(
-                400, "Нельзя деактивировать последнего активного руководителя"
-            )
+            raise AppError(400, "err_last_manager")
     old_active = user.is_active
     user.is_active = False
     log_change(

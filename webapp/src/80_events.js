@@ -13,9 +13,12 @@
                 else if (target === 'team') loadTeam();
             });
         });
-        // Выбор языка (на «Сегодня» работника и на вкладке «Люди»)
-        document.querySelectorAll('[data-lang-select]').forEach((sel) => {
-            sel.addEventListener('change', () => changeLang(sel.value));
+        // Язык: RU · ES · UK в заголовке «Сегодня» (и на вкладке «Люди»)
+        document.querySelectorAll('[data-lang-switch] [data-lang]').forEach((b) => {
+            b.addEventListener('click', () => {
+                const lang = b.getAttribute('data-lang');
+                if (lang !== state.lang) changeLang(lang);
+            });
         });
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)

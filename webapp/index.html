@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=18">
+    <link rel="stylesheet" href="/app/static/styles.css?v=19">
 </head>
 <body>
 
@@ -189,12 +189,14 @@
                         <!-- Записи инвентаря -->
                     </div>
                 </div>
-                <!-- Язык (раньше был в меню ☰) -->
+                <!-- Язык: ещё и здесь (главное место — «Сегодня») -->
                 <div class="form-field lang-field">
                     <span class="form-label" data-i18n="language">Язык</span>
-                    <select class="lang-select" id="langManager" data-lang-select>
-                        <option value="ru">РУ</option><option value="uk">УК</option><option value="es">ES</option>
-                    </select>
+                    <div class="lang-switch" role="group" data-lang-switch>
+                        <button type="button" class="lang-switch__btn" data-lang="ru">RU</button>
+                        <button type="button" class="lang-switch__btn" data-lang="es">ES</button>
+                        <button type="button" class="lang-switch__btn" data-lang="uk">UK</button>
+                    </div>
                 </div>
             </section>
 
@@ -206,18 +208,18 @@
                         <h2 data-i18n="todayTitle">Сегодня</h2>
                         <div class="screen-date" data-screen-date></div>
                     </div>
+                    <!-- Язык — на виду (доска #11): RU · ES · UK -->
+                    <div class="lang-switch" role="group" data-lang-switch>
+                        <button type="button" class="lang-switch__btn" data-lang="ru">RU</button>
+                        <button type="button" class="lang-switch__btn" data-lang="es">ES</button>
+                        <button type="button" class="lang-switch__btn" data-lang="uk">UK</button>
+                    </div>
                 </div>
                 <div id="todayBody"></div>
-                <!-- Бывшее меню ☰ работника: деньги, инвентарь, язык — прямо на экране -->
+                <!-- Бывшее меню ☰ работника: деньги, инвентарь — прямо на экране (язык — в заголовке) -->
                 <div class="worker-more" id="workerMore">
                     <button class="btn btn--ghost btn--block" data-action="open-money"><span data-i18n="myMoney">Мои деньги</span> ›</button>
                     <button class="btn btn--ghost btn--block" data-action="open-inventory"><span data-i18n="myInventory">Мой инвентарь</span> ›</button>
-                    <div class="form-field lang-field">
-                        <span class="form-label" data-i18n="language">Язык</span>
-                        <select class="lang-select" id="langWorker" data-lang-select>
-                            <option value="ru">РУ</option><option value="uk">УК</option><option value="es">ES</option>
-                        </select>
-                    </div>
                 </div>
             </section>
 
@@ -253,6 +255,12 @@
                     <div>
                         <h2 data-i18n="dashTitle">Сегодня</h2>
                         <div class="screen-date" data-screen-date></div>
+                    </div>
+                    <!-- Язык — на виду (доска #11): RU · ES · UK -->
+                    <div class="lang-switch" role="group" data-lang-switch>
+                        <button type="button" class="lang-switch__btn" data-lang="ru">RU</button>
+                        <button type="button" class="lang-switch__btn" data-lang="es">ES</button>
+                        <button type="button" class="lang-switch__btn" data-lang="uk">UK</button>
                     </div>
                 </div>
                 <div id="managerDashBody"></div>
@@ -352,8 +360,8 @@
         })();
     </script>
 
-    <!-- Логика приложения (v=18: доска #11 шаг 6 — без шапки и ☰, 4 вкладки руководителя) -->
-    <script src="/app/static/app.js?v=18"></script>
+    <!-- Логика приложения (v=19: доска #11 — переключатель языка RU · ES · UK на «Сегодня») -->
+    <script src="/app/static/app.js?v=19"></script>
 
 </body>
 </html>

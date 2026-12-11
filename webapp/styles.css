@@ -66,7 +66,7 @@ h3 { font-size: 16px; }
 }
 .screen-date:first-letter { text-transform: uppercase; }
 
-/* Язык: строка «Язык  [РУ ▾]» внизу экрана (раньше — в меню ☰) */
+/* Язык на «Люди»: строка «Язык  [RU ES UK]» */
 .form-field.lang-field {
     display: flex;
     align-items: center;
@@ -75,9 +75,8 @@ h3 { font-size: 16px; }
     margin-top: 20px;
 }
 .lang-field .form-label { margin: 0; }
-.form-field.lang-field select { width: auto; min-width: 104px; }
 
-/* Работник: «Мои деньги», «Мой инвентарь», язык — под заданиями */
+/* Работник: «Мои деньги», «Мой инвентарь» — под заданиями */
 .worker-more {
     display: flex;
     flex-direction: column;
@@ -89,14 +88,34 @@ h3 { font-size: 16px; }
 /* Внутри Telegram «назад» — только его BackButton */
 body.tg-back .btn-back { display: none; }
 
-.lang-select {
-    background: var(--surface-2);
-    color: var(--text);
+/* Переключатель языка RU · ES · UK (доска #11): на виду в заголовке «Сегодня»
+   у руководителя и работника, одним нажатием, текущий язык подсвечен */
+.screen-header > div:first-child { min-width: 0; }
+.lang-switch {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    background: var(--surface);
+    border-radius: 999px;
+}
+.lang-switch__btn {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
     border: none;
-    border-radius: var(--r-sm);
-    padding: 8px 10px;
-    font-size: 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
     font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    cursor: pointer;
+}
+.lang-switch__btn.is-active {
+    background: var(--accent);
+    color: var(--accent-ink);
 }
 
 /* ============================================================
