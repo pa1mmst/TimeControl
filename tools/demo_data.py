@@ -1,4 +1,4 @@
-"""Демо-данные TimeControl (доска #12): заполнить приложение и потом убрать одной командой.
+"""Демо-данные TimeControl (доска #12, #14): заполнить приложение и потом убрать одной командой.
 
 Зачем: показать, как выглядят экраны, когда приложение в работе — задания на разных
 датах (завершённые, идущие, будущие, черновик, отменённое), часы нескольких
@@ -20,8 +20,13 @@
 базы могут достаться root и сервер не сможет писать).
 
 Имена обычные, без пометок (владелец, доска #12: «пометка «Демо:» не нужна»).
+Набор (владелец, доска #14): работники — несколько украинских, несколько арабских и пара
+испанских имён; заказчики — просто люди с испанскими именами, без выдуманных названий
+вроде «Мандариновые сады»; культуры — mandarinas, kiwis, kakis; названия по-испански.
 Демо-запись узнаётся по точному имени из наборов ниже (WORKERS, CLIENTS, plan_tasks,
-INVENTORY); человек — ещё и только без входа в Telegram (tg_id пуст).
+INVENTORY), отдельно для каждого вида записей; человек — ещё и только без входа в
+Telegram (tg_id пуст). Имена прежнего набора (#12, по-русски) тоже узнаются, чтобы
+remove / reseed убрали его.
 
 Правила безопасности:
 - демо-записи ссылаются только на демо-записи (создал / внёс часы / выдал аванс —
@@ -51,23 +56,26 @@ if ROOT not in sys.path:
 
 # (ключ, имя, ставка €/ч, язык)
 WORKERS = [
-    ("alexey", "Алексей Смирнов", "12.50", "ru"),
-    ("olga", "Ольга Кузнецова", "11.00", "ru"),
-    ("sergey", "Сергей Волков", "12.00", "ru"),
-    ("natalia", "Наталья Морозова", "11.00", "ru"),
-    ("dmitry", "Дмитрий Козлов", "13.00", "ru"),
-    ("igor", "Игорь Павленко", "10.50", "uk"),
+    ("taras", "Тарас Коваленко", "12.50", "uk"),
+    ("oksana", "Оксана Мельник", "11.00", "uk"),
+    ("bohdan", "Богдан Шевчук", "10.50", "uk"),
+    ("ahmed", "Ahmed Benali", "12.00", "es"),
+    ("youssef", "Youssef El Amrani", "13.00", "es"),
+    ("fatima", "Fatima Zahra Idrissi", "11.00", "es"),
+    ("juan", "Juan García", "11.00", "es"),
+    ("fernando", "Fernando López", "12.00", "es"),
 ]
 
 # (ключ, заказчик, заметка, [(ключ места, место, адрес)])
+# Заказчик — просто человек; место — культура и номер участка.
 CLIENTS = [
-    ("south", "Агрохолдинг «Южный»", "Цитрусовые и теплицы", [
-        ("orchard", "Мандариновый сад, участок 3", "Камино-дель-Рио, 12"),
-        ("greenhouse", "Теплица №2", "Камино-дель-Рио, 14"),
+    ("antonio", "Antonio Pérez Lloret", "Mandarinas y kakis", [
+        ("mandarinas", "Mandarinas, parcela 3", "Camino del Río, 12"),
+        ("kakis", "Kakis, parcela 5", "Camino del Río, 14"),
     ]),
-    ("olive", "Ферма «Оливковая роща»", "Оливки, персики, виноградник", [
-        ("olives", "Оливковая роща, участок А", "Карретера-де-ла-Сьерра, км 4"),
-        ("vineyard", "Виноградник у реки", "Карретера-де-ла-Сьерра, км 6"),
+    ("manuel", "Manuel Ruiz Navarro", "Kiwis", [
+        ("kiwis1", "Kiwis, parcela 1", "Carretera de la Sierra, km 4"),
+        ("kiwis2", "Kiwis, parcela 2", "Carretera de la Sierra, km 6"),
     ]),
 ]
 
@@ -93,73 +101,99 @@ class TaskPlan:
 
 
 def plan_tasks(today: date) -> list[TaskPlan]:
-    """Задания относительно сегодняшнего дня (понедельник этой недели — mon)."""
+    """Задания относительно сегодняшнего дня (понедельник этой недели — mon).
+
+    Часы у работника в один день — только на одном задании (назначения на будущие
+    задания могут пересекаться, как в жизни)."""
     mon = today - timedelta(days=today.weekday())
     return [
-        TaskPlan("olives", "Сбор оливок, участок А", "olive", ["olives"], "done",
+        TaskPlan("kiwi_harvest", "Recogida de kiwis", "manuel", ["kiwis1"], "done",
                  mon - timedelta(weeks=4), mon - timedelta(weeks=2, days=2),
-                 ["alexey", "olga", "sergey", "dmitry"],
+                 ["taras", "oksana", "ahmed", "youssef"],
                  hours_from=mon - timedelta(weeks=4), hours_to=mon - timedelta(weeks=2, days=2),
-                 description="Ручной сбор в сетки, оливки — в ящики на краю участка."),
-        TaskPlan("peach", "Обрезка персиковых деревьев", "olive", ["olives"], "done",
+                 description="Recoger a mano y dejar las cajas al borde de la parcela."),
+        TaskPlan("kiwi_weeding", "Desbroce de kiwis", "manuel", ["kiwis2"], "done",
                  mon - timedelta(weeks=3, days=-1), mon - timedelta(weeks=3, days=-3),
-                 ["natalia", "igor"],  # не те, кто на оливках в эти дни
+                 ["bohdan", "fatima", "juan"],  # не те, кто на сборе киви в эти дни
                  hours_from=mon - timedelta(weeks=3, days=-1),
                  hours_to=mon - timedelta(weeks=3, days=-3)),
-        TaskPlan("strawberry", "Посадка рассады клубники", "south", ["greenhouse"], "done",
+        TaskPlan("kaki_harvest", "Recogida de kakis", "antonio", ["kakis"], "done",
                  mon - timedelta(weeks=2), mon - timedelta(weeks=1, days=2),
-                 ["olga", "natalia", "igor"],
+                 ["oksana", "bohdan", "juan", "fernando"],
                  hours_from=mon - timedelta(weeks=2), hours_to=mon - timedelta(weeks=1, days=2)),
-        TaskPlan("film", "Укрытие теплиц плёнкой", "south", ["greenhouse"], "cancelled",
+        TaskPlan("kaki_net", "Malla para los kakis", "antonio", ["kakis"], "cancelled",
                  mon - timedelta(weeks=1, days=-3), mon - timedelta(weeks=1, days=-4),
-                 ["sergey", "dmitry"],
-                 description="Отменено: заказчик перенёс на весну."),
-        TaskPlan("mandarin", "Сбор мандаринов", "south", ["orchard"], "active",
-                 mon - timedelta(weeks=1, days=-2), today + timedelta(days=7),
-                 ["alexey", "sergey", "natalia", "dmitry"],
+                 ["ahmed", "youssef"],
+                 description="Cancelado: el cliente lo deja para la primavera."),
+        TaskPlan("mandarin_harvest", "Recogida de mandarinas", "antonio", ["mandarinas"],
+                 "active", mon - timedelta(weeks=1, days=-2), today + timedelta(days=7),
+                 ["taras", "ahmed", "youssef", "fatima", "juan"],
                  hours_from=mon - timedelta(weeks=1, days=-2), hours_to=today,
-                 not_today=["dmitry"],
-                 description="Срезать с плодоножкой, складывать в пластиковые ящики."),
-        TaskPlan("weeding", "Прополка виноградника", "olive", ["vineyard"], "active",
+                 not_today=["youssef"],
+                 description="Cortar con tijera junto al fruto y poner en cajas de plástico."),
+        TaskPlan("kiwi_pruning", "Poda de kiwis", "manuel", ["kiwis2"], "active",
                  mon, None,
-                 ["olga", "igor"],
+                 ["oksana", "bohdan", "fernando"],
                  hours_from=mon, hours_to=today - timedelta(days=1),
-                 not_today=["olga", "igor"]),
-        TaskPlan("irrigation", "Ремонт капельного полива", "south", ["orchard", "greenhouse"],
+                 not_today=["oksana", "bohdan", "fernando"]),
+        TaskPlan("irrigation", "Reparación del riego", "antonio", ["mandarinas", "kakis"],
                  "active", today + timedelta(days=3), today + timedelta(days=5),
-                 ["sergey", "dmitry"],
-                 description="Заменить шланги на рядах 1–12, проверить фильтры."),
-        TaskPlan("persimmon", "Сбор хурмы", "south", ["orchard"], "draft",
+                 ["ahmed", "youssef"],
+                 description="Cambiar las mangueras de las filas 1–12 y revisar los filtros."),
+        TaskPlan("kaki_pruning", "Poda de kakis", "antonio", ["kakis"], "draft",
                  today + timedelta(days=7), today + timedelta(days=11),
-                 ["alexey", "olga"]),
+                 ["taras", "oksana"]),
     ]
 
 
 def plan_advances(today: date) -> list[tuple[str, str, date, str]]:
     return [
-        ("alexey", "150.00", today - timedelta(days=8), "На продукты"),
-        ("natalia", "80.00", today - timedelta(days=10), "Аванс за неделю"),
-        ("sergey", "100.00", today - timedelta(days=2), "На дорогу"),
+        ("taras", "150.00", today - timedelta(days=8), "Para comida"),
+        ("juan", "80.00", today - timedelta(days=10), "Adelanto de la semana"),
+        ("ahmed", "100.00", today - timedelta(days=2), "Para el viaje"),
     ]
 
 
 # (предмет, у кого; None — на складе)
 INVENTORY = [
-    ("Секатор Felco №2", "alexey"),
-    ("Лестница садовая 3 м", "sergey"),
-    ("Ящики для урожая (20 шт.)", None),
+    ("Tijeras de podar Felco n.º 2", "taras"),
+    ("Escalera de 3 m", "ahmed"),
+    ("Cajas para fruta (20 uds.)", None),
 ]
 
 
-# Все имена демо-записей: по ним remove/status находят демо. Названия заданий от даты не
-# зависят, поэтому берём их из плана на любой день.
-DEMO_NAMES = frozenset(
-    [name for _, name, _, _ in WORKERS]
-    + [name for _, name, _, _ in CLIENTS]
-    + [lname for _, _, _, locs in CLIENTS for _, lname, _ in locs]
-    + [p.title for p in plan_tasks(date(2026, 1, 5))]
-    + [name for name, _ in INVENTORY]
-)
+# Имена демо-записей по видам: по ним remove/status находят демо. Названия заданий от
+# даты не зависят, поэтому берём их из плана на любой день.
+DEMO_NAMES_BY_KIND: dict[str, frozenset[str]] = {
+    "user": frozenset(name for _, name, _, _ in WORKERS),
+    "client": frozenset(name for _, name, _, _ in CLIENTS),
+    "location": frozenset(lname for _, _, _, locs in CLIENTS for _, lname, _ in locs),
+    "task": frozenset(p.title for p in plan_tasks(date(2026, 1, 5))),
+    "inventory": frozenset(name for name, _ in INVENTORY),
+}
+DEMO_NAMES = frozenset().union(*DEMO_NAMES_BY_KIND.values())
+
+# Прежний набор (доска #12, по-русски): seed его больше не создаёт, но status / remove /
+# reseed его узнают и убирают — по тем же правилам, что и нынешний.
+LEGACY_NAMES_BY_KIND: dict[str, frozenset[str]] = {
+    "user": frozenset([
+        "Алексей Смирнов", "Ольга Кузнецова", "Сергей Волков", "Наталья Морозова",
+        "Дмитрий Козлов", "Игорь Павленко",
+    ]),
+    "client": frozenset(["Агрохолдинг «Южный»", "Ферма «Оливковая роща»"]),
+    "location": frozenset([
+        "Мандариновый сад, участок 3", "Теплица №2", "Оливковая роща, участок А",
+        "Виноградник у реки",
+    ]),
+    "task": frozenset([
+        "Сбор оливок, участок А", "Обрезка персиковых деревьев", "Посадка рассады клубники",
+        "Укрытие теплиц плёнкой", "Сбор мандаринов", "Прополка виноградника",
+        "Ремонт капельного полива", "Сбор хурмы",
+    ]),
+    "inventory": frozenset([
+        "Секатор Felco №2", "Лестница садовая 3 м", "Ящики для урожая (20 шт.)",
+    ]),
+}
 
 
 def demo(name: str) -> str:
@@ -168,8 +202,10 @@ def demo(name: str) -> str:
     return name
 
 
-def is_demo_name(name: str | None) -> bool:
-    return bool(name) and name in DEMO_NAMES
+def is_demo_name(name: str | None, kind: str) -> bool:
+    """Имя из демо-набора (нынешнего или прежнего) для записей этого вида."""
+    return bool(name) and (name in DEMO_NAMES_BY_KIND[kind]
+                           or name in LEGACY_NAMES_BY_KIND[kind])
 
 
 def _workdays(start: date, end: date, today: date) -> list[date]:
@@ -242,30 +278,31 @@ def collect(db) -> DemoSet:
 
     s = DemoSet()
     for u in db.query(User).all():
-        if is_demo_name(u.name):
+        if is_demo_name(u.name, "user"):
             if u.tg_id is None:
                 s.users.append(u.id)
             else:
                 s.skipped.append(f"человек #{u.id} «{u.name}»: есть вход в Telegram — "
                                  "не демо, не трогаю")
-    s.clients = [c.id for c in db.query(Client).all() if is_demo_name(c.name)]
+    s.clients = [c.id for c in db.query(Client).all() if is_demo_name(c.name, "client")]
     # Места и задания демо-заказчика уходят вместе с ним. Если кто-то завёл у демо-
     # заказчика своё (не из демо-набора), это может быть настоящая работа — не удаляем молча.
     for loc in db.query(Location).all():
         if loc.client_id in s.clients:
             s.locations.append(loc.id)
-            if not is_demo_name(loc.name):
+            if not is_demo_name(loc.name, "location"):
                 s.conflicts.append(f"место #{loc.id} «{loc.name}» у демо-заказчика — не из демо-набора"
                                    " — переименуйте или перенесите к реальному заказчику")
     for t in db.query(Task).all():
         if t.client_id in s.clients:
             s.tasks.append(t.id)
-            if not is_demo_name(t.title):
+            if not is_demo_name(t.title, "task"):
                 s.conflicts.append(f"задание #{t.id} «{t.title}» у демо-заказчика — не из демо-набора"
                                    " — переименуйте или перенесите к реальному заказчику")
-        elif is_demo_name(t.title):
+        elif is_demo_name(t.title, "task"):
             s.skipped.append(f"задание #{t.id} «{t.title}»: заказчик не демо — не трогаю")
-    s.inventory = [i.id for i in db.query(InventoryItem).all() if is_demo_name(i.name)]
+    s.inventory = [i.id for i in db.query(InventoryItem).all()
+                   if is_demo_name(i.name, "inventory")]
 
     users, tasks, locs = set(s.users), set(s.tasks), set(s.locations)
     clients, inv = set(s.clients), set(s.inventory)
@@ -381,7 +418,7 @@ def seed(db, today: date) -> dict[str, int]:
                           is_manager=False, is_active=True))
             for key, name, rate, lang in WORKERS
         }
-        author = people["alexey"]  # «создал» задания и авансы — демо, не реальный человек
+        author = people["taras"]  # «создал» задания и авансы — демо, не реальный человек
 
         clients, places = {}, {}
         for key, name, notes, locs in CLIENTS:
