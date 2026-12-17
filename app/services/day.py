@@ -404,6 +404,8 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     # ничья (6,5 и 8 по одному) — общего нет, записанные остаются как есть.
     clear = counts and counts[0][1] >= 2 and (len(counts) == 1 or counts[0][1] > counts[1][1])
     common_h = counts[0][0] if clear else None
+    if len(users) == 1 and len(counts) == 1:
+        common_h = counts[0][0]  # один человек на работе: «всем» — это он
 
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}

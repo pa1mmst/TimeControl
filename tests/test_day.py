@@ -382,3 +382,15 @@ def test_19_worker_today_job_without_start_date(client, world):
     assert r.status_code == 200, r.text
     # Сегодня c на этой работе; «Recogida» тоже видна — там у него уже есть часы (test_07)
     assert tid in [x["id"] for x in r.json()["tasks"]]
+
+
+def test_20_hours_for_everyone_one_person_job(client, world):
+    """Один человек на работе: «Всем по 9» меняет его 8 на 9."""
+    d6 = (TODAY - timedelta(days=5)).isoformat()
+    a = world["ids"][0]
+    _post(client, world, "assign", {"work_date": d6, "task_id": world["kiwi"],
+                                    "user_ids": [a], "mode": "set"})
+    assert _post(client, world, "hours", {"work_date": d6, "task_id": world["kiwi"],
+                                          "hours": "8"})["created"] == 1
+    res = _post(client, world, "hours", {"work_date": d6, "task_id": world["kiwi"], "hours": "9"})
+    assert (res["people"], res["changed"], res["kept"]) == (1, 1, []), res
