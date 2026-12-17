@@ -44,17 +44,9 @@
                     markHintsSeen(hintRole());
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
-                else if (action === 'new-task') openNewTask();
-                else if (action === 'dash-person') {
-                    openDashPerson(parseInt(btn.getAttribute('data-task'), 10),
-                        parseInt(btn.getAttribute('data-user'), 10));
-                }
-                else if (action === 'dash-rest') dashRest(parseInt(btn.getAttribute('data-task'), 10), btn);
-                else if (action === 'dash-more') {
-                    state.dashOpen = state.dashOpen || {};
-                    state.dashOpen[btn.getAttribute('data-task')] = true;
-                    renderManagerDash();
-                }
+                else if (action === 'new-task') openNewTask(false);
+                else if (action === 'nav-back') navBack();
+                else if (action.indexOf('day-') === 0) onDayAction(action, btn);
                 else if (action === 'enter-hours') {
                     if (isManager()) openHoursEntry(parseInt(id, 10));
                     else openWorkerHoursSheet(parseInt(id, 10));
@@ -101,7 +93,7 @@
             }
             // Тап по карточке задания (кроме кнопки внутри; карточки — только у руководителя)
             const taskCard = ev.target.closest('[data-task-id]');
-            if (taskCard && !ev.target.closest('[data-action]') && !dashJustRested()) {
+            if (taskCard && !ev.target.closest('[data-action]')) {
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
@@ -254,3 +246,23 @@
 
     }
 
+
+    // «Сегодня» руководителя: утро, вечер, люди (64_dash.js)
+    function onDayAction(action, btn) {
+        const task = parseInt(btn.getAttribute('data-task'), 10);
+        const user = parseInt(btn.getAttribute('data-user'), 10);
+        if (action === 'day-assign') openDayJob();
+        else if (action === 'day-copy') dayCopy();
+        else if (action === 'day-job') openDayPeople(task);
+        else if (action === 'day-new-job') openNewTask(true);
+        else if (action === 'day-all') dayToggleAll();
+        else if (action === 'day-tick') dayTick(user);
+        else if (action === 'day-assign-ok') dayAssignOk();
+        else if (action === 'day-add-one') openDayAddOne(user);
+        else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
+        else if (action === 'day-hours') openDayHours();
+        else if (action === 'day-minus') dayStep(task, -0.5);
+        else if (action === 'day-plus') dayStep(task, 0.5);
+        else if (action === 'day-all-hours') dayAllHours(task);
+        else if (action === 'day-hours-done') renderManagerDash();
+    }

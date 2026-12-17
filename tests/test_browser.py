@@ -195,44 +195,6 @@ def test_worker_today_negative(app):
     app.run("worker_today_negative")
 
 
-def test_manager_enter_for(app):
-    app.run("manager_enter_for")
-    rows = app.query(
-        "SELECT hours, entered_by FROM work_entries WHERE user_id=? AND task_id=? AND work_date=?",
-        app.seed["worker3"]["id"], app.seed["task_harvest"], app.seed["today"],
-    )
-    assert [(float(r[0]), r[1]) for r in rows] == [(8.0, app.seed["manager"]["id"])], rows
-
-
-def test_manager_dash_rest(app):
-    """Доска #11, шаг 3: «Остальным по 8 ч» пишет только тем, у кого сегодня нет часов нигде."""
-    s = app.seed
-    new_ids = []
-    for name in ("Мария Козлова", "Хосе Гарсия", "Ольга Белова"):
-        app.execute(
-            "INSERT INTO users (name, lang, hourly_rate, is_manager, is_active) VALUES (?, 'ru', '10.00', 0, 1)",
-            name,
-        )
-        uid = app.query("SELECT id FROM users WHERE name=?", name)[0][0]
-        new_ids.append(uid)
-        app.execute("INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)", s["task_harvest"], uid)
-    # Иван уже с часами на «Сборе урожая»: его запись не трогаем.
-    app.execute(
-        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
-        " entered_by) VALUES (?, ?, ?, '8.00', '11.00', 'hourly', ?)",
-        s["worker3"]["id"], s["task_harvest"], s["today"], s["worker3"]["id"],
-    )
-    app.run("manager_dash_rest")
-    rows = app.query(
-        "SELECT user_id, hours, entered_by FROM work_entries WHERE task_id=? AND work_date=? ORDER BY user_id",
-        s["task_harvest"], s["today"],
-    )
-    assert [(r[0], float(r[1]), r[2]) for r in rows] == (
-        [(s["worker3"]["id"], 8.0, s["worker3"]["id"])]
-        + [(uid, 8.0, s["manager"]["id"]) for uid in sorted(new_ids)]
-    ), rows
-
-
 def test_manager_new_task_no_reporter(app):
     app.run("manager_new_task_no_reporter")
     task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")
@@ -444,3 +406,80 @@ def test_money_late_hours_go_to_next_payroll(app):
 def test_money_late_hours_worker_sees_correction(app):
     _close_yesterday_and_add_late_hours(app)
     app.run("money_late_hours_worker")
+
+
+# ---------- Доска #16: день руководителя (сценарии в tests/browser/day.js) ----------
+
+def _day_setup(app, *, yesterday=False, placed=False):
+    """Чистый день: сегодня часов нет. yesterday — вчера Пётр и Олег по 8 ч, Иван 7 ч
+    на «Сборе урожая»; placed — сегодня все трое расставлены на «Сбор урожая»."""
+    s = app.seed
+    app.execute("DELETE FROM work_entries WHERE work_date=?", s["today"])
+    trio = ((s["worker"], "8.00", "12.50"), (s["worker2"], "8.00", "10.00"), (s["worker3"], "7.00", "11.00"))
+    if yesterday:
+        for w, h, rate in trio:
+            app.execute(
+                "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, ?, 'hourly', ?)",
+                w["id"], s["task_harvest"], s["today"], h, rate, s["manager"]["id"],
+            )
+    if placed:
+        for w, _, _ in trio:
+            app.execute(
+                "INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                s["today"], w["id"], s["task_harvest"], s["manager"]["id"],
+            )
+
+
+def _placed_today(app):
+    return app.query(
+        "SELECT user_id, task_id FROM day_assignments WHERE work_date=? ORDER BY user_id",
+        app.seed["today"])
+
+
+def test_day_morning_assign(app):
+    _day_setup(app, yesterday=True)
+    app.run("day_morning_assign")
+    s = app.seed
+    assert _placed_today(app) == [(w["id"], s["task_harvest"])
+                                  for w in (s["worker"], s["worker2"], s["worker3"])]
+
+
+def test_day_like_yesterday(app):
+    _day_setup(app, yesterday=True)
+    app.run("day_like_yesterday")
+    s = app.seed
+    assert _placed_today(app) == [(w["id"], s["task_harvest"])
+                                  for w in (s["worker"], s["worker2"], s["worker3"])]
+
+
+def test_day_evening_hours(app):
+    _day_setup(app, placed=True)
+    app.run("day_evening_hours")
+    s = app.seed
+    rows = app.query(
+        "SELECT user_id, hours, entered_by FROM work_entries WHERE work_date=? ORDER BY user_id",
+        s["today"])
+    m = s["manager"]["id"]
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [
+        (s["worker"]["id"], 8.0, m), (s["worker2"]["id"], 8.0, m), (s["worker3"]["id"], 6.0, m)], rows
+    # Правка Ивана 8 → 6 — в журнале
+    log = app.query("SELECT old_value, new_value, actor_id FROM audit_log WHERE entity='work_entries'")
+    assert log == [("8.00", "6.00", m)], log
+
+
+def test_day_fix_yesterday(app):
+    _day_setup(app, yesterday=True)
+    app.run("day_fix_yesterday")
+    rows = app.query(
+        "SELECT hours FROM work_entries WHERE user_id=? AND work_date=date(?, '-1 day')",
+        app.seed["worker2"]["id"], app.seed["today"])
+    assert [float(r[0]) for r in rows] == [7.5], rows
+    assert app.query("SELECT old_value, new_value FROM audit_log WHERE entity='work_entries'") == [
+        ("8.00", "7.50")]
+
+
+@pytest.mark.parametrize("scenario", ["day_not_worked", "day_new_job", "day_lang_es"])
+def test_day(app, scenario):
+    _day_setup(app, yesterday=True, placed=scenario == "day_not_worked")
+    app.run(scenario)

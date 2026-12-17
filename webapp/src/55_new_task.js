@@ -19,7 +19,11 @@
             .map((c) => parseInt(c.getAttribute('data-id'), 10));
     }
 
-    async function openNewTask() {
+    // forDay: «＋ Новая работа» из «Какая работа?» — люди выбираются следующим шагом,
+    // поэтому поле «Люди» спрятано, а после создания открывается «Кто едет?».
+    async function openNewTask(forDay) {
+        state.ntForDay = !!forDay;
+        $('#ntWorkersField').hidden = state.ntForDay;
         ntError('');
         showScreen('new-task');
         $('#ntDateStart').value = todayIso();
@@ -95,12 +99,22 @@
                 status: 'active',
                 created_by: state.user.id
             });
-            for (const uid of workerIds) {
-                await api.assignUser(task.id, uid);
+            if (!state.ntForDay) {
+                for (const uid of workerIds) {
+                    await api.assignUser(task.id, uid);
+                }
             }
             state.tasks = null;
             btn.disabled = false;
             btn.textContent = t('create');
+            if (state.ntForDay) {
+                state.ntForDay = false;
+                state.navStack = state.navStack.filter((n) => n !== 'new-task');
+                await dayRefresh();
+                toast(t('taskCreated'), 'success');
+                openDayPeople(task.id);
+                return;
+            }
             toast(t('taskCreated'), 'success');
             goBackHome();
         } catch (err) {

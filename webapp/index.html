@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=19">
+    <link rel="stylesheet" href="/app/static/styles.css?v=20">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
                         <span class="form-label" data-i18n="taskLocations">Локации</span>
                         <div class="chip-row" id="ntLocations"></div>
                     </div>
-                    <div class="form-field">
+                    <div class="form-field" id="ntWorkersField">
                         <span class="form-label" data-i18n="taskWorkers">Люди</span>
                         <div class="chip-row" id="ntWorkers"></div>
                     </div>
@@ -266,6 +266,27 @@
                 <div id="managerDashBody"></div>
             </section>
 
+            <!-- Доска #16: утро, шаг 1 — какая работа -->
+            <section class="screen" id="screenDayJob" data-screen-name="day-job" hidden>
+                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                <h2 data-i18n="dayJobTitle">Какая работа?</h2>
+                <div id="dayJobBody"></div>
+            </section>
+
+            <!-- Доска #16: утро, шаг 2 — кто едет -->
+            <section class="screen" id="screenDayPeople" data-screen-name="day-people" hidden>
+                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                <h2 data-i18n="dayPeopleTitle">Кто едет?</h2>
+                <div id="dayPeopleBody"></div>
+            </section>
+
+            <!-- Доска #16: вечер — часы за сегодня -->
+            <section class="screen" id="screenDayHours" data-screen-name="day-hours" hidden>
+                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                <h2 data-i18n="dayHoursTitle">Часы за сегодня</h2>
+                <div id="dayHoursBody"></div>
+            </section>
+
             <!-- Экран: матрица задания (v4, руководитель) -->
             <section class="screen" id="screenMatrix" data-screen-name="matrix" hidden>
                 <button class="btn btn-back" id="btnBackMatrix" data-i18n="back">← Назад</button>
@@ -360,8 +381,8 @@
         })();
     </script>
 
-    <!-- Логика приложения (v=19: доска #11 — переключатель языка RU · ES · UK на «Сегодня») -->
-    <script src="/app/static/app.js?v=19"></script>
+    <!-- Логика приложения (v=20: доска #16 — день руководителя: утро, вечер, вчера) -->
+    <script src="/app/static/app.js?v=20"></script>
 
 </body>
 </html>
