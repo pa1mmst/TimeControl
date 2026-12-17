@@ -204,9 +204,14 @@ def test_remove_cleans_demo_day_placements(real, client):
     r = client.post("/api/day/assign", json={"task_id": job.id, "user_ids": ids},
                     headers={"X-Telegram-Init-Data": make_init_data(TG_BOSS)})
     assert r.status_code == 200, r.text
+    # Одного сняли: его строки расстановки уже нет, а журнал о ней остался
+    r = client.post("/api/day/unassign", json={"user_id": ids[0]},
+                    headers={"X-Telegram-Init-Data": make_init_data(TG_BOSS)})
+    assert r.status_code == 200, r.text
     db = SessionLocal()
     s = demo_data.collect(db)
-    assert len(s.day_assignments) == 3 and not s.conflicts
+    assert len(s.day_assignments) == 2 and not s.conflicts
+    assert len(s.audit) >= 4
     demo_data.remove(db)
     assert not db.query(m.DayAssignment).count()
     assert not db.query(m.AuditLog).filter_by(entity="day_assignments").count()

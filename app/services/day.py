@@ -11,7 +11,6 @@
   записанных часах = часы 0 (UPDATE + audit_log), как любая правка;
 - руководитель пишет часы сам; ввод работником и учётчиком не тронут.
 """
-from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -57,13 +56,13 @@ def _job(db: Session, task_id: int, d: date) -> Task:
     return task
 
 
-def _people(db: Session, user_ids: list[int]) -> list[User]:
+def _people(db: Session, user_ids: list[int], *, active: bool = True) -> list[User]:
     ids = list(dict.fromkeys(user_ids))
     users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
     found = {u.id: u for u in users}
     for uid in ids:
         u = found.get(uid)
-        if u is None or not u.is_active:
+        if u is None or (active and not u.is_active):
             raise AppError(404, "err_worker_not_found_or_inactive")
     return [found[uid] for uid in ids]
 
@@ -90,9 +89,15 @@ def _placements(db: Session, d: date) -> dict[int, DayAssignment]:
     return {r.user_id: r for r in rows}
 
 
+def place_reason(user_id: int, d: date) -> str:
+    """Кто и какой день — в журнале расстановки: снятую строку уже не прочитать."""
+    return f"user={user_id} date={d.isoformat()}"
+
+
 def _log_place(db: Session, actor: User, rec: DayAssignment, old, new) -> None:
     log_change(db, actor_id=actor.id, entity=ENTITY_DAY, entity_id=rec.id,
-               field="task_id", old_value=old, new_value=new)
+               field="task_id", old_value=old, new_value=new,
+               reason=place_reason(rec.user_id, rec.work_date))
 
 
 def _place(db: Session, actor: User, d: date, task_id: int, user_id: int,
@@ -106,6 +111,7 @@ def _place(db: Session, actor: User, d: date, task_id: int, user_id: int,
         old = rec.task_id
         rec.task_id = task_id
         rec.created_by = actor.id
+        rec.all_hours = None
         _log_place(db, actor, rec, old, task_id)
         return True
     rec = DayAssignment(work_date=d, user_id=user_id, task_id=task_id, created_by=actor.id)
@@ -370,10 +376,10 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
 
     Не трогает то, что записано отдельно, — такие люди возвращаются в «kept»:
     - часы, записанные самим работником или учётчиком;
-    - исключения руководителя: часы, которые отличаются от общих на этой работе
-      (общие — число, которое руководитель записал двоим и больше и чаще любого другого);
+    - исключения руководителя: часы, которые записала не прошлая «Всем по»
+      (нажал на человека, поправил в задании, записал до расстановки на эту работу);
     - у кого в этот день уже есть часы на другой работе.
-    Общие часы (и 0 = «не работал(а)», и пустые) меняются на N.
+    Остальные (часы от «Всем по», 0 = «не работал(а)», пустые) получают N.
     """
     _no_future_hours(d)
     task = db.get(Task, task_id)
@@ -381,7 +387,8 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         raise AppError(404, "err_task_not_found")
     if task.status != TaskStatus.active:
         raise AppError(409, "err_hours_active_task_only")
-    ids = {uid for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
+    placed = {uid: rec for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
+    ids = set(placed)
     day_entries = db.execute(select(WorkEntry).where(WorkEntry.work_date == d)).scalars().all()
     here = {e.user_id: e for e in day_entries if e.task_id == task_id}
     ids |= {uid for uid, e in here.items() if e.hours and Decimal(e.hours) > 0}
@@ -393,19 +400,11 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         raise AppError(409, "err_job_nobody")
     managers = set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
 
-    def by_manager(e: WorkEntry) -> bool:
-        return e.entered_by in managers
-
-    counts = Counter(
-        _hours(e.hours) for e in here.values()
-        if e.hours and Decimal(e.hours) > 0 and by_manager(e)
-    ).most_common(2)
-    # Общее число — у двух и больше людей и чаще любого другого. Одна запись или
-    # ничья (6,5 и 8 по одному) — общего нет, записанные остаются как есть.
-    clear = counts and counts[0][1] >= 2 and (len(counts) == 1 or counts[0][1] > counts[1][1])
-    common_h = counts[0][0] if clear else None
-    if len(users) == 1 and len(counts) == 1:
-        common_h = counts[0][0]  # один человек на работе: «всем» — это он
+    def separate(uid: int, e: WorkEntry) -> bool:
+        if e.entered_by not in managers:
+            return True  # записал сам работник или учётчик
+        rec = placed.get(uid)
+        return rec is None or rec.all_hours is None or _hours(rec.all_hours) != _hours(e.hours)
 
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}
@@ -413,7 +412,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     for u in users:
         e = here.get(u.id)
         has = e is not None and e.hours and Decimal(e.hours) > 0
-        if has and (not by_manager(e) or _hours(e.hours) != common_h):
+        if has and separate(u.id, e):
             kept.append({"user_id": u.id, "name": u.name, "hours": _hours(e.hours)})
             continue
         if not has and u.id in elsewhere:
@@ -421,6 +420,8 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
             continue
         done[_write_hours(db, actor=actor, user=u, task_id=task_id, d=d,
                           hours=hours, notify=notify)] += 1
+        if u.id in placed:
+            placed[u.id].all_hours = hours
     _commit(db)
     _notify(db, notify)
     return {"people": len(users) - len(kept), **done, "kept": kept}
@@ -437,22 +438,26 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     task = db.get(Task, task_id)
     if task is None:
         raise AppError(404, "err_task_not_found")
-    (user,) = _people(db, [user_id])
+    (user,) = _people(db, [user_id], active=False)
+    entry_hours = db.execute(
+        select(WorkEntry.hours).where(
+            WorkEntry.user_id == user_id, WorkEntry.task_id == task_id,
+            WorkEntry.work_date == d)
+    ).scalar_one_or_none()
+    has_entry = entry_hours is not None
+    has_entry_hours = has_entry and Decimal(entry_hours) > 0
+    if not user.is_active and not has_entry_hours:
+        # Ушедшему уже записанные часы поправить можно (как update_hours), новые — нет.
+        raise AppError(404, "err_worker_not_found_or_inactive")
     active = task.status == TaskStatus.active
-    if not active:
+    if not active and not has_entry:
         # Завершённое задание: уже записанные часы поправить можно (как
         # update_hours), новые не создаём и на работу не ставим.
-        has_entry = db.execute(
-            select(WorkEntry.id).where(
-                WorkEntry.user_id == user_id, WorkEntry.task_id == task_id,
-                WorkEntry.work_date == d)
-        ).first()
-        if not has_entry:
-            raise AppError(409, "err_hours_active_task_only")
+        raise AppError(409, "err_hours_active_task_only")
     current = _placements(db, d)
     rec = current.get(user_id)
     notify: list = []
-    if hours > 0 and rec is None and active:
+    if hours > 0 and rec is None and active and user.is_active:
         _place(db, actor, d, task_id, user_id, current)
     if hours <= 0 and rec is not None and rec.task_id == task_id:
         _unplace(db, actor, rec, current)

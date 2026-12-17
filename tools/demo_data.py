@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -390,9 +391,20 @@ def collect(db) -> DemoSet:
     # месте может совпасть по id с демо. Такие старые записи не трогаем.
     since = min((u.created_at for u in db.query(User).filter(User.id.in_(users))),
                 default=None)
+    def demo_placement(row) -> bool:
+        # Журнал расстановки: строка могла быть уже снята — человек и день в reason,
+        # работа в old/new.
+        if row.entity != "day_assignments":
+            return False
+        m = re.match(r"user=(\d+) ", row.reason or "")
+        if m and int(m.group(1)) in users:
+            return True
+        return any(v is not None and v.isdigit() and int(v) in tasks
+                   for v in (row.old_value, row.new_value))
+
     for row in db.query(AuditLog).all():
         if (since is not None and row.created_at >= since
-                and row.entity_id in by_entity.get(row.entity, ())):
+                and (row.entity_id in by_entity.get(row.entity, ()) or demo_placement(row))):
             s.audit.append(row.id)
         elif row.actor_id in users:
             s.conflicts.append(f"запись журнала #{row.id} сделана демо-человеком")

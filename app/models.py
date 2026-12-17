@@ -214,6 +214,10 @@ class DayAssignment(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Сколько этому человеку записала «Всем по N ч» на этой работе в этот день.
+    # Часы, которые с этим не совпадают (нажал на человека, поправил в задании,
+    # записал до расстановки), — отдельные: следующая «Всем по» их не меняет.
+    all_hours: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     user: Mapped["User"] = relationship(foreign_keys=[user_id])

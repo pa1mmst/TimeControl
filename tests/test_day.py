@@ -352,9 +352,9 @@ def test_17_worker_today_not_empty_when_placed_job_is_not_listed(client, world):
     assert world["kiwi"] in [t["id"] for t in r.json()["tasks"]]
 
 
-def test_18_hours_for_everyone_tie_keeps_both(client, world):
-    """Двое: одному руководитель поставил 6,5, другому «всем по 8». «Всем по 9» —
-    общего числа нет (ничья), оба остаются как есть (ревью #16)."""
+def test_18_hours_for_everyone_keeps_only_the_tapped_one(client, world):
+    """Двое: одному руководитель поставил 6,5 отдельно, другому «всем по 8».
+    «Всем по 9» меняет второго, первый остаётся (ревью #16)."""
     d4 = (TODAY - timedelta(days=4)).isoformat()
     a, b = world["ids"][0], world["ids"][1]
     _post(client, world, "assign", {"work_date": d4, "task_id": world["kiwi"],
@@ -364,7 +364,8 @@ def test_18_hours_for_everyone_tie_keeps_both(client, world):
     res = _post(client, world, "hours", {"work_date": d4, "task_id": world["kiwi"], "hours": "8"})
     assert (res["people"], res["created"]) == (1, 1), res
     res = _post(client, world, "hours", {"work_date": d4, "task_id": world["kiwi"], "hours": "9"})
-    assert res["people"] == 0 and {k["user_id"] for k in res["kept"]} == {a, b}, res
+    assert (res["people"], res["changed"]) == (1, 1), res
+    assert [k["user_id"] for k in res["kept"]] == [b], res
 
 
 def test_19_worker_today_job_without_start_date(client, world):
@@ -394,3 +395,73 @@ def test_20_hours_for_everyone_one_person_job(client, world):
                                           "hours": "8"})["created"] == 1
     res = _post(client, world, "hours", {"work_date": d6, "task_id": world["kiwi"], "hours": "9"})
     assert (res["people"], res["changed"], res["kept"]) == (1, 1, []), res
+
+
+def test_21_hours_not_from_all_are_kept(client, world):
+    """«Всем по N» меняет только то, что записала сама: исправленные в задании часы
+    и часы человека, которого сняли и поставили снова, остаются (ревью #16)."""
+    d2 = (TODAY - timedelta(days=2)).isoformat()
+    e = world["ids"][4]
+    _post(client, world, "assign", {"work_date": d2, "task_id": world["kiwi"],
+                                    "user_ids": [e], "mode": "set"})
+    assert _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"],
+                                          "hours": "8"})["created"] == 1
+    res = _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "9"})
+    assert (res["people"], res["changed"], res["kept"]) == (1, 1, []), res
+    # Исправили в задании (PATCH /work-entries) — «Всем по» его больше не меняет
+    a = world["ids"][0]
+    _post(client, world, "assign", {"work_date": d2, "task_id": world["kiwi"],
+                                    "user_ids": [a], "mode": "add"})
+    _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "9"})
+    db = SessionLocal()
+    entry_id = db.query(WorkEntry).filter_by(user_id=a, task_id=world["kiwi"],
+                                             work_date=TODAY - timedelta(days=2)).one().id
+    db.close()
+    r = client.patch(f"/work-entries/{entry_id}", json={"hours": "6"}, headers=init_for(world["boss"]))
+    assert r.status_code == 200, r.text
+    res = _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "8"})
+    assert (res["people"], res["changed"]) == (1, 1) and [k["user_id"] for k in res["kept"]] == [a], res
+    # Ушёл на другую работу и вернулся — его часы остаются как есть
+    _post(client, world, "assign", {"work_date": d2, "task_id": world["mand"],
+                                    "user_ids": [e], "mode": "add"})
+    _post(client, world, "assign", {"work_date": d2, "task_id": world["kiwi"],
+                                    "user_ids": [e], "mode": "add"})
+    res = _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "7"})
+    assert res["people"] == 0 and {k["user_id"] for k in res["kept"]} == {a, e}, res
+
+
+def test_22_placement_log_names_person_and_day(client, world):
+    """Журнал расстановки говорит, кого и на какой день, даже когда строку сняли."""
+    a = world["ids"][0]
+    d = YESTERDAY
+    _post(client, world, "unassign", {"work_date": d.isoformat(), "user_id": a})
+    _post(client, world, "assign", {"work_date": d.isoformat(), "task_id": world["kiwi"],
+                                    "user_ids": [a], "mode": "add"})
+    _post(client, world, "unassign", {"work_date": d.isoformat(), "user_id": a})
+    db = SessionLocal()
+    rows = (db.query(AuditLog).filter_by(entity="day_assignments")
+            .filter(AuditLog.reason == f"user={a} date={d.isoformat()}")
+            .order_by(AuditLog.id).all())
+    assert rows and rows[-1].new_value is None and rows[-1].old_value == str(world["kiwi"])
+    assert not db.query(AuditLog).filter_by(entity="day_assignments").filter(
+        AuditLog.reason.is_(None)).count()
+    db.close()
+
+
+def test_23_fix_hours_of_someone_who_left(client, world):
+    """Ушедшему уже записанные часы поправить можно, новые — нет, на работу не ставим."""
+    gone = world["gone"]
+    db = SessionLocal()
+    db.add(WorkEntry(user_id=gone, task_id=world["mand"], work_date=YESTERDAY, hours=Decimal(8),
+                     rate_snapshot=Decimal(10), entered_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+    y = YESTERDAY.isoformat()
+    _post(client, world, "person-hours", {"work_date": y, "task_id": world["mand"],
+                                          "user_id": gone, "hours": "6"})
+    _post(client, world, "person-hours", {"work_date": y, "task_id": world["kiwi"],
+                                          "user_id": gone, "hours": "6"}, status=404)
+    db = SessionLocal()
+    assert Decimal(db.query(WorkEntry).filter_by(user_id=gone, work_date=YESTERDAY).one().hours) == 6
+    assert not db.query(DayAssignment).filter_by(user_id=gone).count()
+    db.close()
