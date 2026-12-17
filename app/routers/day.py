@@ -1,0 +1,95 @@
+"""
+День руководителя (доска #16): «Сегодня», расстановка утром, часы вечером.
+Только руководитель. Логика — app/services/day.py.
+"""
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.deps import require_manager_dep
+from app.models import User
+from app.services import day as svc
+from app.tz import today_local
+
+router = APIRouter(prefix="/api/day", tags=["day"])
+
+
+class AssignIn(BaseModel):
+    work_date: date | None = None
+    task_id: int
+    user_ids: list[int] = Field(min_length=0, max_length=500)
+    # set: на работе ровно эти люди; add: добавить к тем, кто уже там
+    mode: Literal["set", "add"] = "set"
+
+
+class UnassignIn(BaseModel):
+    work_date: date | None = None
+    user_id: int
+
+
+class CopyIn(BaseModel):
+    work_date: date | None = None
+    from_date: date | None = None
+
+
+class JobHoursIn(BaseModel):
+    work_date: date | None = None
+    task_id: int
+    hours: Decimal = Field(gt=0, le=24, decimal_places=2)
+
+
+class PersonHoursIn(BaseModel):
+    work_date: date | None = None
+    task_id: int
+    user_id: int
+    # 0 = «не работал(а)»
+    hours: Decimal = Field(ge=0, le=24, decimal_places=2)
+
+
+@router.get("")
+def get_day(
+    work_date: date | None = None,
+    db: Session = Depends(get_db),
+    manager: User = Depends(require_manager_dep),
+):
+    return svc.day_view(db, work_date or today_local())
+
+
+@router.post("/assign")
+def assign(body: AssignIn, db: Session = Depends(get_db),
+           manager: User = Depends(require_manager_dep)):
+    return svc.assign(db, actor=manager, d=body.work_date or today_local(),
+                      task_id=body.task_id, user_ids=body.user_ids, mode=body.mode)
+
+
+@router.post("/unassign")
+def unassign(body: UnassignIn, db: Session = Depends(get_db),
+             manager: User = Depends(require_manager_dep)):
+    return svc.unassign(db, actor=manager, d=body.work_date or today_local(),
+                        user_id=body.user_id)
+
+
+@router.post("/copy")
+def copy_day(body: CopyIn, db: Session = Depends(get_db),
+             manager: User = Depends(require_manager_dep)):
+    return svc.copy_day(db, actor=manager, d=body.work_date or today_local(),
+                        src=body.from_date)
+
+
+@router.post("/hours")
+def job_hours(body: JobHoursIn, db: Session = Depends(get_db),
+              manager: User = Depends(require_manager_dep)):
+    return svc.job_hours(db, actor=manager, d=body.work_date or today_local(),
+                         task_id=body.task_id, hours=body.hours)
+
+
+@router.post("/person-hours")
+def person_hours(body: PersonHoursIn, db: Session = Depends(get_db),
+                 manager: User = Depends(require_manager_dep)):
+    return svc.person_hours(db, actor=manager, d=body.work_date or today_local(),
+                            task_id=body.task_id, user_id=body.user_id, hours=body.hours)

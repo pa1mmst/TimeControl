@@ -21,6 +21,7 @@ from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
 from app.models import (
     AuditLog,
+    DayAssignment,
     InventoryItem,
     Lang,
     Payout,
@@ -173,6 +174,16 @@ def me_today(
 
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)
+    # Руководитель поставил человека на работу сегодня (доска #16): показываем
+    # её (и работы, где у него уже есть часы), а не все задания, где он числится.
+    placed = (
+        db.query(DayAssignment.task_id)
+        .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
+        .scalar()
+    )
+    if placed is not None:
+        tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
+        task_ids = [t.id for t in tasks]
     reporters = _reporter_ids_by_task(task_ids, db)
 
     out = []

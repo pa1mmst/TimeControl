@@ -196,6 +196,30 @@ class TaskAssignment(Base):
     group: Mapped["TaskGroup"] = relationship(back_populates="members")
 
 
+class DayAssignment(Base):
+    """
+    Кто на какой работе в этот день (доска #16): утром руководитель расставляет
+    людей по работам, вечером пишет им часы. Один человек — одна работа в день.
+    Часы здесь не хранятся: они в work_entries. Расстановка — не деньги, её
+    можно снимать (DELETE), но каждое изменение пишется в audit_log.
+    """
+    __tablename__ = "day_assignments"
+    __table_args__ = (
+        UniqueConstraint("work_date", "user_id", name="uq_day_user"),
+        Index("ix_day_task_date", "task_id", "work_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    work_date: Mapped[date] = mapped_column(index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    user: Mapped["User"] = relationship(foreign_keys=[user_id])
+    task: Mapped["Task"] = relationship()
+
+
 # ---------- Учёт времени ----------
 
 class WorkEntry(Base):
