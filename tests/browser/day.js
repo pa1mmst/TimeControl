@@ -123,6 +123,10 @@ module.exports = (SEED) => ({
     await waitText(page, job + ' [data-user="' + SEED.worker3.id + '"]', '6 ч');
     const diff = await page.$eval(job + ' [data-user="' + SEED.worker3.id + '"] .pill', (e) => e.className);
     expect(diff.includes('pill--diff'), 'у Ивана не выделено: ' + diff);
+    // У всех есть часы: кнопка меняет всех — другим словом и только после подтверждения.
+    const again2 = norm(await text(page, job + ' [data-testid="day-all-hours"]'));
+    data.again2 = again2;
+    expect(again2 === 'Поставить всем по 8 ч', 'кнопка, когда у всех есть часы: ' + again2);
     await page.click('#screenDayHours [data-testid="day-hours-done"]');
     await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-summary"]');
     const total = norm(await text(page, DASH + ' [data-testid="day-hours-total"]'));
@@ -176,6 +180,7 @@ module.exports = (SEED) => ({
     await page.click('#screenDayJob [data-testid="day-new-job"]');
     await page.waitForSelector('#screenNewTask:not([hidden])');
     expect(await page.isHidden('#ntWorkersField'), 'в форме новой работы есть «Люди»');
+    expect(await page.isHidden('#ntDateStartField'), 'в форме новой работы можно выбрать другой день');
     await page.fill('#ntTitle', 'Обрезка винограда');
     await page.selectOption('#ntClient', { label: 'Ферма Солнечная' });
     await page.click('#ntSubmit');

@@ -319,7 +319,11 @@
             "dayPersonToday": "Сегодня, {d} · {job}",
             "dayPersonYesterday": "Вчера, {d} · {job}",
             "dayNotWorkedToday": "Сегодня не работал(а)",
-            "dayNotWorked": "Не работал(а)"
+            "dayNotWorked": "Не работал(а)",
+            "dayWriteRest": "Записать остальным по {h}",
+            "dayWriteAllAgain": "Поставить всем по {h}",
+            "dayConfirmAll": "Всем на «{job}» будет {h}, и тем, у кого часы другие. Поставить?",
+            "dayCopySkipped": "Не поставлены — работа закончилась: {jobs}"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -580,7 +584,11 @@
             "dayPersonToday": "Сьогодні, {d} · {job}",
             "dayPersonYesterday": "Учора, {d} · {job}",
             "dayNotWorkedToday": "Сьогодні не працював(ла)",
-            "dayNotWorked": "Не працював(ла)"
+            "dayNotWorked": "Не працював(ла)",
+            "dayWriteRest": "Записати решті по {h}",
+            "dayWriteAllAgain": "Поставити всім по {h}",
+            "dayConfirmAll": "Усім на «{job}» буде {h}, і тим, у кого години інші. Поставити?",
+            "dayCopySkipped": "Не поставлено — робота закінчилася: {jobs}"
         },
         "es": {
             "navTasks": "Tareas",
@@ -841,7 +849,11 @@
             "dayPersonToday": "Hoy, {d} · {job}",
             "dayPersonYesterday": "Ayer, {d} · {job}",
             "dayNotWorkedToday": "Hoy no trabajó",
-            "dayNotWorked": "No trabajó"
+            "dayNotWorked": "No trabajó",
+            "dayWriteRest": "Registrar al resto {h}",
+            "dayWriteAllAgain": "Poner a todos {h}",
+            "dayConfirmAll": "Todos en «{job}» tendrán {h}, también quien tiene otras horas. ¿Poner?",
+            "dayCopySkipped": "Sin asignar, el trabajo terminó: {jobs}"
         }
     };
 
@@ -2051,6 +2063,8 @@
     async function openNewTask(forDay) {
         state.ntForDay = !!forDay;
         $('#ntWorkersField').hidden = state.ntForDay;
+        // Работа из «Какая работа?» — сегодняшняя: дата начала не выбирается.
+        $('#ntDateStartField').hidden = state.ntForDay;
         ntError('');
         showScreen('new-task');
         $('#ntDateStart').value = todayIso();
@@ -2114,7 +2128,7 @@
         btn.textContent = t('saving');
         try {
             const multi = $('#ntMultiDay').checked;
-            const dateStart = $('#ntDateStart').value || null;
+            const dateStart = state.ntForDay ? todayIso() : ($('#ntDateStart').value || null);
             const dateEnd = multi ? ($('#ntDateEnd').value || null) : null;
             const task = await api.createTask({
                 title: title,
@@ -2139,6 +2153,11 @@
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
                 await dayRefresh();
                 toast(t('taskCreated'), 'success');
+                // Не идёт сегодня (часы телефона и сервера разошлись) — на «Сегодня».
+                if (!(state.day.open_jobs || []).some((j) => j.task_id === task.id)) {
+                    renderManagerDash();
+                    return;
+                }
                 openDayPeople(task.id);
                 return;
             }
@@ -3420,10 +3439,13 @@
     // «Как вчера»: всех, кого сегодня никуда не поставили, — туда же, где были вчера.
     function dayCopy() {
         return dayRun(async () => {
-            const res = await api.dayCopy({});
+            const res = await api.dayCopy({ work_date: state.day.date });
             await dayRefresh();
             renderManagerDash();
-            toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
+            const msg = t('dayLikeYesterdayDone', { n: peopleCount(res.placed) });
+            if ((res.skipped_jobs || []).length) {
+                toast(msg + '. ' + t('dayCopySkipped', { jobs: res.skipped_jobs.join(', ') }));
+            } else toast(msg, 'success');
         });
     }
 
@@ -3528,7 +3550,7 @@
         return dayRun(async () => {
             const job = (state.day.open_jobs || []).find((j) => j.task_id === pick.taskId) || { title: '' };
             const ids = Array.from(pick.picked);
-            await api.dayAssign({ task_id: pick.taskId, user_ids: ids, mode: 'set' });
+            await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             await dayRefresh();
             state.tasks = null;
             renderManagerDash();
@@ -3556,7 +3578,7 @@
             const taskId = parseInt(b.getAttribute('data-dj'), 10);
             const job = d.open_jobs.find((j) => j.task_id === taskId);
             dayRun(async () => {
-                await api.dayAssign({ task_id: taskId, user_ids: [userId], mode: 'add' });
+                await api.dayAssign({ work_date: d.date, task_id: taskId, user_ids: [userId], mode: 'add' });
                 closeSheet();
                 await dayRefresh();
                 state.tasks = null;
@@ -3588,7 +3610,11 @@
             '<p class="muted day-step">' + escapeHtml(fmtDay(d.date, 'long')) + '</p>' +
             (jobs.length ? jobs.map((j) => {
                 const c = dayCommonOf(j);
-                const done = j.people.every((p) => num(p.hours) > 0);
+                const withH = j.people.filter((p) => num(p.hours) > 0).length;
+                const done = withH === j.people.length;
+                const label = done ? t('dayWriteAllAgain', { h: fmtHoursUnit(c) })
+                    : withH ? t('dayWriteRest', { h: fmtHoursUnit(c) })
+                    : t('dayWriteAll', { h: fmtHoursUnit(c) });
                 return '<div class="card day-job" data-testid="day-hours-job" data-job="' + j.task_id + '">' +
                     '<div class="card-title">' + escapeHtml(j.title) + '</div>' +
                     '<div class="card-sub"><span>' + escapeHtml([(j.location_names || []).join(', '),
@@ -3599,7 +3625,7 @@
                     '<button type="button" data-action="day-plus" data-task="' + j.task_id + '" aria-label="+1/2">+</button></div>' +
                     '<button type="button" class="btn btn--block btn--big ' + (done ? 'btn--ghost' : 'btn--primary') +
                     '" data-action="day-all-hours" data-task="' + j.task_id + '" data-testid="day-all-hours">' +
-                    escapeHtml(t('dayWriteAll', { h: fmtHoursUnit(c) })) + '</button>' +
+                    escapeHtml(label) + '</button>' +
                     '<div class="day-rows">' + j.people.map((p) => dayRow('today', j, p, c)).join('') + '</div></div>';
             }).join('') : '<p class="muted">' + escapeHtml(t('dayEmptyTitle')) + '</p>') +
             '<p class="muted day-note">' + escapeHtml(t('dayHoursNote')) + '</p>' +
@@ -3615,17 +3641,29 @@
         renderDayHours();
     }
 
+    // Пока у кого-то нет часов — пишем только им: исключения, которые руководитель уже
+    // поставил, и часы, записанные самим человеком, остаются. У всех есть часы —
+    // «Поставить всем по N» меняет всех, но только после подтверждения.
     function dayAllHours(taskId) {
         const job = state.day.today.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
-        return dayRun(async () => {
-            const res = await api.dayHours({ work_date: state.day.date, task_id: taskId, hours: c.toFixed(2) });
+        const done = job.people.every((p) => num(p.hours) > 0);
+        const write = () => dayRun(async () => {
+            const res = await api.dayHours({
+                work_date: state.day.date, task_id: taskId, hours: c.toFixed(2), only_missing: !done
+            });
             state.dayCommon[taskId] = c;
             await dayRefresh();
             renderDayHours();
-            toast(t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }), 'success');
+            toast(t('dayWrittenAll', { n: peopleCount(res.created + res.changed), h: fmtHoursUnit(c) }), 'success');
         });
+        if (!done) return write();
+        const msg = t('dayConfirmAll', { job: job.title, h: fmtHoursUnit(c) });
+        const answer = (ok) => { if (ok) write(); };
+        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, answer);
+        else answer(window.confirm(msg));
+        return null;
     }
 
     // Часы одного человека за день: одно нажатие на число — записано.

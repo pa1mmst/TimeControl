@@ -24,6 +24,8 @@
     async function openNewTask(forDay) {
         state.ntForDay = !!forDay;
         $('#ntWorkersField').hidden = state.ntForDay;
+        // Работа из «Какая работа?» — сегодняшняя: дата начала не выбирается.
+        $('#ntDateStartField').hidden = state.ntForDay;
         ntError('');
         showScreen('new-task');
         $('#ntDateStart').value = todayIso();
@@ -87,7 +89,7 @@
         btn.textContent = t('saving');
         try {
             const multi = $('#ntMultiDay').checked;
-            const dateStart = $('#ntDateStart').value || null;
+            const dateStart = state.ntForDay ? todayIso() : ($('#ntDateStart').value || null);
             const dateEnd = multi ? ($('#ntDateEnd').value || null) : null;
             const task = await api.createTask({
                 title: title,
@@ -112,6 +114,11 @@
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
                 await dayRefresh();
                 toast(t('taskCreated'), 'success');
+                // Не идёт сегодня (часы телефона и сервера разошлись) — на «Сегодня».
+                if (!(state.day.open_jobs || []).some((j) => j.task_id === task.id)) {
+                    renderManagerDash();
+                    return;
+                }
                 openDayPeople(task.id);
                 return;
             }

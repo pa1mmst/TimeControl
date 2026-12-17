@@ -258,7 +258,11 @@
     "dayPersonToday": "Сегодня, {d} · {job}",
     "dayPersonYesterday": "Вчера, {d} · {job}",
     "dayNotWorkedToday": "Сегодня не работал(а)",
-    "dayNotWorked": "Не работал(а)"
+    "dayNotWorked": "Не работал(а)",
+    "dayWriteRest": "Записать остальным по {h}",
+    "dayWriteAllAgain": "Поставить всем по {h}",
+    "dayConfirmAll": "Всем на «{job}» будет {h}, и тем, у кого часы другие. Поставить?",
+    "dayCopySkipped": "Не поставлены — работа закончилась: {jobs}"
   },
   "uk": {
     "navTasks": "Завдання",
@@ -519,7 +523,11 @@
     "dayPersonToday": "Сьогодні, {d} · {job}",
     "dayPersonYesterday": "Учора, {d} · {job}",
     "dayNotWorkedToday": "Сьогодні не працював(ла)",
-    "dayNotWorked": "Не працював(ла)"
+    "dayNotWorked": "Не працював(ла)",
+    "dayWriteRest": "Записати решті по {h}",
+    "dayWriteAllAgain": "Поставити всім по {h}",
+    "dayConfirmAll": "Усім на «{job}» буде {h}, і тим, у кого години інші. Поставити?",
+    "dayCopySkipped": "Не поставлено — робота закінчилася: {jobs}"
   },
   "es": {
     "navTasks": "Tareas",
@@ -780,6 +788,10 @@
     "dayPersonToday": "Hoy, {d} · {job}",
     "dayPersonYesterday": "Ayer, {d} · {job}",
     "dayNotWorkedToday": "Hoy no trabajó",
-    "dayNotWorked": "No trabajó"
+    "dayNotWorked": "No trabajó",
+    "dayWriteRest": "Registrar al resto {h}",
+    "dayWriteAllAgain": "Poner a todos {h}",
+    "dayConfirmAll": "Todos en «{job}» tendrán {h}, también quien tiene otras horas. ¿Poner?",
+    "dayCopySkipped": "Sin asignar, el trabajo terminó: {jobs}"
   }
 }
