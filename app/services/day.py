@@ -11,6 +11,7 @@
   записанных часах = часы 0 (UPDATE + audit_log), как любая правка;
 - руководитель пишет часы сам; ввод работником и учётчиком не тронут.
 """
+import functools
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -132,14 +133,13 @@ def _unplace(db: Session, actor: User, rec: DayAssignment,
 def _safe(fn):
     """Гонка двух запросов (uq_day_user, uq_task_user, uq_we_user_task_date) в любом
     месте операции — 409 «день только что изменили», а не 500."""
+    @functools.wraps(fn)
     def wrapper(db: Session, **kw):
         try:
             return fn(db, **kw)
         except IntegrityError:
             db.rollback()
             raise AppError(409, "err_day_conflict") from None
-    wrapper.__name__ = fn.__name__
-    wrapper.__doc__ = fn.__doc__
     return wrapper
 
 
@@ -396,23 +396,20 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         raise AppError(404, "err_task_not_found")
     if task.status != TaskStatus.active:
         raise AppError(409, "err_hours_active_task_only")
-    ids = {uid for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
-    ids |= {
+    with_hours = {
         e.user_id for e in db.execute(
             select(WorkEntry).where(WorkEntry.task_id == task_id, WorkEntry.work_date == d)
         ).scalars() if e.hours and Decimal(e.hours) > 0
     }
+    ids = {uid for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
+    ids |= with_hours
     users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
     users = [u for u in users if u.is_active]
     if not users:
         raise AppError(409, "err_job_nobody")
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}
-    has_hours = {
-        e.user_id for e in db.execute(
-            select(WorkEntry).where(WorkEntry.task_id == task_id, WorkEntry.work_date == d)
-        ).scalars() if e.hours and Decimal(e.hours) > 0
-    } if only_missing else set()
+    has_hours = with_hours if only_missing else set()
     for u in users:
         if u.id in has_hours:
             done["same"] += 1

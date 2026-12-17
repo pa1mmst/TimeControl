@@ -1291,7 +1291,7 @@
         },
         meMoney() { return this.request('/me/money'); },
         // День руководителя (доска #16)
-        day() { return this.request('/day'); },
+        day(date) { return this.request('/day' + (date ? '?work_date=' + encodeURIComponent(date) : '')); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
         dayHours(body) { return this.request('/day/hours', { method: 'POST', body: body }); },
@@ -2128,7 +2128,8 @@
         btn.textContent = t('saving');
         try {
             const multi = $('#ntMultiDay').checked;
-            const dateStart = state.ntForDay ? todayIso() : ($('#ntDateStart').value || null);
+            const dateStart = state.ntForDay ? ((state.day && state.day.date) || todayIso())
+                : ($('#ntDateStart').value || null);
             const dateEnd = multi ? ($('#ntDateEnd').value || null) : null;
             const task = await api.createTask({
                 title: title,
@@ -2151,7 +2152,7 @@
             if (state.ntForDay) {
                 state.ntForDay = false;
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
-                await dayRefresh();
+                await dayRefresh(true);
                 toast(t('taskCreated'), 'success');
                 // Не идёт сегодня (часы телефона и сервера разошлись) — на «Сегодня».
                 if (!(state.day.open_jobs || []).some((j) => j.task_id === task.id)) {
@@ -3332,12 +3333,17 @@
         return m;
     }
 
-    async function dayRefresh() { state.day = await api.day(); return state.day; }
+    // После записи — тот же день, что на экране (экран открыли до полуночи — часы
+    // записаны в тот день, его и показываем). Открытие «Сегодня» — день сервера.
+    async function dayRefresh(sameDay) {
+        state.day = await api.day(sameDay && state.day ? state.day.date : null);
+        return state.day;
+    }
 
     async function loadManagerDash() {
         showScreen('loading');
         try {
-            await dayRefresh();
+            await dayRefresh(false);
             renderManagerDash();
         } catch (err) { renderError(err.message); }
     }
@@ -3440,7 +3446,7 @@
     function dayCopy() {
         return dayRun(async () => {
             const res = await api.dayCopy({ work_date: state.day.date });
-            await dayRefresh();
+            await dayRefresh(true);
             renderManagerDash();
             const msg = t('dayLikeYesterdayDone', { n: peopleCount(res.placed) });
             if ((res.skipped_jobs || []).length) {
@@ -3551,7 +3557,7 @@
             const job = (state.day.open_jobs || []).find((j) => j.task_id === pick.taskId) || { title: '' };
             const ids = Array.from(pick.picked);
             await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
-            await dayRefresh();
+            await dayRefresh(true);
             state.tasks = null;
             renderManagerDash();
             toast(t('dayAssigned', { n: peopleCount(ids.length), job: job.title }), 'success');
@@ -3580,7 +3586,7 @@
             dayRun(async () => {
                 await api.dayAssign({ work_date: d.date, task_id: taskId, user_ids: [userId], mode: 'add' });
                 closeSheet();
-                await dayRefresh();
+                await dayRefresh(true);
                 state.tasks = null;
                 renderManagerDash();
                 toast(t('dayAssigned', { n: who.name, job: job.title }), 'success');
@@ -3654,15 +3660,20 @@
                 work_date: state.day.date, task_id: taskId, hours: c.toFixed(2), only_missing: !done
             });
             state.dayCommon[taskId] = c;
-            await dayRefresh();
+            await dayRefresh(true);
             renderDayHours();
             toast(t('dayWrittenAll', { n: peopleCount(res.created + res.changed), h: fmtHoursUnit(c) }), 'success');
         });
         if (!done) return write();
         const msg = t('dayConfirmAll', { job: job.title, h: fmtHoursUnit(c) });
         const answer = (ok) => { if (ok) write(); };
-        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, answer);
-        else answer(window.confirm(msg));
+        try {
+            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, answer);
+            else answer(window.confirm(msg));
+        } catch (err) {
+            // старый клиент Telegram без showConfirm
+            answer(window.confirm(msg));
+        }
         return null;
     }
 
@@ -3697,7 +3708,7 @@
                 work_date: day.date, task_id: taskId, user_id: userId, hours: hours.toFixed(2)
             });
             closeSheet();
-            await dayRefresh();
+            await dayRefresh(true);
             dayRerender();
             toast(hours > 0 ? t('dayHoursSaved', { name: p.name, h: fmtHoursUnit(hours) })
                 : t('dayNotWorkedDone', { name: p.name }), 'success');
@@ -3777,8 +3788,13 @@
                 toast(err.message, 'error');
             }
         };
-        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
-        else run(window.confirm(msg));
+        try {
+            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
+            else run(window.confirm(msg));
+        } catch (err) {
+            // старый клиент Telegram без showConfirm
+            run(window.confirm(msg));
+        }
     }
 
     /* ========================================================

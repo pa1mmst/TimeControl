@@ -390,9 +390,18 @@ def collect(db) -> DemoSet:
     # месте может совпасть по id с демо. Такие старые записи не трогаем.
     since = min((u.created_at for u in db.query(User).filter(User.id.in_(users))),
                 default=None)
+    # Журнал расстановки называет человека (reason «user_id=N …»): так находятся и
+    # записи о демо-расстановках, которые уже сняли (строки расстановки нет).
+    def _placement_of_demo(row) -> bool:
+        if row.entity != "day_assignments" or not row.reason:
+            return False
+        head = row.reason.split()[0]
+        return head.startswith("user_id=") and head[8:].isdigit() and int(head[8:]) in users
+
     for row in db.query(AuditLog).all():
         if (since is not None and row.created_at >= since
-                and row.entity_id in by_entity.get(row.entity, ())):
+                and (row.entity_id in by_entity.get(row.entity, ())
+                     or _placement_of_demo(row))):
             s.audit.append(row.id)
         elif row.actor_id in users:
             s.conflicts.append(f"запись журнала #{row.id} сделана демо-человеком")

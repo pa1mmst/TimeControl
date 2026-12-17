@@ -89,7 +89,8 @@
         btn.textContent = t('saving');
         try {
             const multi = $('#ntMultiDay').checked;
-            const dateStart = state.ntForDay ? todayIso() : ($('#ntDateStart').value || null);
+            const dateStart = state.ntForDay ? ((state.day && state.day.date) || todayIso())
+                : ($('#ntDateStart').value || null);
             const dateEnd = multi ? ($('#ntDateEnd').value || null) : null;
             const task = await api.createTask({
                 title: title,
@@ -112,7 +113,7 @@
             if (state.ntForDay) {
                 state.ntForDay = false;
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
-                await dayRefresh();
+                await dayRefresh(true);
                 toast(t('taskCreated'), 'success');
                 // Не идёт сегодня (часы телефона и сервера разошлись) — на «Сегодня».
                 if (!(state.day.open_jobs || []).some((j) => j.task_id === task.id)) {

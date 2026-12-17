@@ -58,7 +58,12 @@
                 toast(err.message, 'error');
             }
         };
-        if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
-        else run(window.confirm(msg));
+        try {
+            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
+            else run(window.confirm(msg));
+        } catch (err) {
+            // старый клиент Telegram без showConfirm
+            run(window.confirm(msg));
+        }
     }
 

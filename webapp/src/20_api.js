@@ -112,7 +112,7 @@
         },
         meMoney() { return this.request('/me/money'); },
         // День руководителя (доска #16)
-        day() { return this.request('/day'); },
+        day(date) { return this.request('/day' + (date ? '?work_date=' + encodeURIComponent(date) : '')); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
         dayHours(body) { return this.request('/day/hours', { method: 'POST', body: body }); },
