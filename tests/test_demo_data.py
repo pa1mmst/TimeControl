@@ -189,6 +189,31 @@ def test_remove_cleans_demo_payouts_and_audit_but_keeps_real_ones(real):
     db.close()
 
 
+def test_remove_cleans_demo_day_placements(real, client):
+    """Доска #16: руководитель расставил демо-людей на демо-работу через приложение —
+    remove убирает расстановку и её журнал, реальные данные не трогает."""
+    db = SessionLocal()
+    today = today_local()
+    demo_data.seed(db, today)
+    s = demo_data.collect(db)
+    job = next(t for t in db.query(m.Task).filter(m.Task.id.in_(s.tasks))
+               if t.status == m.TaskStatus.active and t.date_start <= today
+               and (t.date_end is None or t.date_end >= today))
+    ids = s.users[:3]
+    db.close()
+    r = client.post("/api/day/assign", json={"task_id": job.id, "user_ids": ids},
+                    headers={"X-Telegram-Init-Data": make_init_data(TG_BOSS)})
+    assert r.status_code == 200, r.text
+    db = SessionLocal()
+    s = demo_data.collect(db)
+    assert len(s.day_assignments) == 3 and not s.conflicts
+    demo_data.remove(db)
+    assert not db.query(m.DayAssignment).count()
+    assert not db.query(m.AuditLog).filter_by(entity="day_assignments").count()
+    assert demo_data.collect(db).empty()
+    db.close()
+
+
 def test_demo_named_real_account_is_not_touched(real):
     db = SessionLocal()
     imposter = m.User(name="Тарас Коваленко", tg_id=777000099)  # тёзка демо, но с входом
@@ -234,6 +259,16 @@ def _link_real_worker_assigned_to_demo_task(db, s, real):
     return [m.TaskAssignment(task_id=s.tasks[-1], user_id=real["worker"])]
 
 
+def _link_real_worker_placed_on_demo_job(db, s, real):
+    return [m.DayAssignment(work_date=date(2026, 11, 5), task_id=s.tasks[-1],
+                            user_id=real["worker"], created_by=real["boss"])]
+
+
+def _link_demo_worker_placed_on_real_job(db, s, real):
+    return [m.DayAssignment(work_date=date(2026, 11, 5), task_id=real["task"],
+                            user_id=s.users[0], created_by=real["boss"])]
+
+
 def _link_real_reporter_in_demo_task(db, s, real):
     return [m.TaskGroup(task_id=s.tasks[0], reporter_id=real["worker"])]
 
@@ -269,6 +304,8 @@ def _link_audit_by_demo_actor(db, s, real):
     _link_real_task_under_demo_client,
     _link_real_location_under_demo_client,
     _link_real_worker_assigned_to_demo_task,
+    _link_real_worker_placed_on_demo_job,
+    _link_demo_worker_placed_on_real_job,
     _link_real_reporter_in_demo_task,
     _link_real_task_created_by_demo,
     _link_real_advance_by_demo,
