@@ -174,14 +174,24 @@ module.exports = (SEED) => {
       return l && l.innerText.trim() === s;
     }, EXPECT[lang].tasks, { timeout: 6000 });
     await managerTab(page, 'dash');
-    await page.waitForSelector('#screenManagerDash:not([hidden]) [data-testid="dash-summary"]', { timeout: 6000 });
+    await page.waitForSelector('#screenManagerDash:not([hidden]) [data-testid="day-summary"]', { timeout: 6000 });
     await checkLang(page, lang, 'Сегодня руководителя (с подсказками)', data);
     await dismissHints(page);
-    // «Записать за него»
-    await page.click('[data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
-    await waitVisible(page, '#whQuick');
-    await checkLang(page, lang, 'Записать за него', data);
+    // Часы человека (шторка), «Какая работа?», «Кто едет?», «Часы за сегодня»
+    await page.click('[data-testid="day-row"][data-user="' + SEED.worker.id + '"]');
+    await waitVisible(page, '.sheet [data-testid="day-chips"]');
+    await checkLang(page, lang, 'Часы человека', data);
     await closeAnySheet(page);
+    await page.click('#screenManagerDash [data-testid="day-assign"]');
+    await waitVisible(page, '#screenDayJob [data-testid="day-pick-job"]');
+    await checkLang(page, lang, 'Какая работа', data);
+    await page.click('#screenDayJob [data-testid="day-pick-job"][data-task="' + SEED.task_harvest + '"]');
+    await waitVisible(page, '#screenDayPeople [data-testid="day-all"]');
+    await checkLang(page, lang, 'Кто едет', data);
+    await managerTab(page, 'dash');
+    await page.click('#screenManagerDash [data-testid="day-hours"]');
+    await waitVisible(page, '#screenDayHours [data-testid="day-all-hours"]');
+    await checkLang(page, lang, 'Часы за сегодня', data);
     // Задания
     await managerTab(page, 'tasks');
     await waitVisible(page, '#tasksList [data-task-id]');

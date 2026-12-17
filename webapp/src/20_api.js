@@ -111,7 +111,12 @@
             return this.request('/me/history' + (p.length ? '?' + p.join('&') : ''));
         },
         meMoney() { return this.request('/me/money'); },
-        dashboardToday() { return this.request('/dashboard/today'); },
+        // День руководителя (доска #16)
+        day() { return this.request('/day'); },
+        dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
+        dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
+        dayHours(body) { return this.request('/day/hours', { method: 'POST', body: body }); },
+        dayPersonHours(body) { return this.request('/day/person-hours', { method: 'POST', body: body }); },
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },
