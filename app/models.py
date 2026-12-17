@@ -207,6 +207,9 @@ class DayAssignment(Base):
     __table_args__ = (
         UniqueConstraint("work_date", "user_id", name="uq_day_user"),
         Index("ix_day_task_date", "task_id", "work_date"),
+        # Строки снимаются (DELETE): id не должен доставаться новой строке, иначе
+        # журнал (audit_log.entity_id) перепутает расстановки.
+        {"sqlite_autoincrement": True},
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

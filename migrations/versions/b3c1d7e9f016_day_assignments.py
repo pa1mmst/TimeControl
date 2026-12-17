@@ -31,7 +31,8 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['task_id'], ['tasks.id'], ),
     sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('work_date', 'user_id', name='uq_day_user')
+    sa.UniqueConstraint('work_date', 'user_id', name='uq_day_user'),
+    sqlite_autoincrement=True,
     )
     with op.batch_alter_table('day_assignments', schema=None) as batch_op:
         batch_op.create_index('ix_day_task_date', ['task_id', 'work_date'], unique=False)

@@ -41,6 +41,8 @@ class JobHoursIn(BaseModel):
     work_date: date | None = None
     task_id: int
     hours: Decimal = Field(gt=0, le=24, decimal_places=2)
+    # true: только тем, у кого часов ещё нет (исключения не трогать)
+    only_missing: bool = False
 
 
 class PersonHoursIn(BaseModel):
@@ -85,7 +87,8 @@ def copy_day(body: CopyIn, db: Session = Depends(get_db),
 def job_hours(body: JobHoursIn, db: Session = Depends(get_db),
               manager: User = Depends(require_manager_dep)):
     return svc.job_hours(db, actor=manager, d=body.work_date or today_local(),
-                         task_id=body.task_id, hours=body.hours)
+                         task_id=body.task_id, hours=body.hours,
+                         only_missing=body.only_missing)
 
 
 @router.post("/person-hours")

@@ -166,7 +166,7 @@ def test_07_one_person_differs(client, world):
     db = SessionLocal()
     log = (db.query(AuditLog).filter_by(entity="work_entries", entity_id=row["entry_id"],
                                        field="hours").one())
-    assert (log.old_value, log.new_value, log.actor_id) == ("8.00", "6.5", world["boss"]["id"])
+    assert (log.old_value, log.new_value, log.actor_id) == ("8.00", "6.50", world["boss"]["id"])
     # Человек видит, что часы поменяли (SPEC п.9)
     assert world["tg"].sent and world["tg"].sent[-1][0] == 100052
     db.close()
@@ -275,3 +275,71 @@ def test_14_worker_today_shows_the_job_he_is_placed_on(client, world):
     r = client.get("/api/me/today", headers=hdr)
     assert r.status_code == 200, r.text
     assert [t["id"] for t in r.json()["tasks"]] == [world["mand"]]
+
+
+def test_15_fill_the_rest_keeps_exceptions(client, world):
+    """«Записать остальным»: у кого часы уже есть (исключение руководителя или свои),
+    тех не трогаем."""
+    # На киви сегодня e с 7 ч (тест 08); добавляем Ana без часов.
+    a, e = world["ids"][0], world["ids"][4]
+    _post(client, world, "assign", {"task_id": world["kiwi"], "user_ids": [a], "mode": "add"})
+    res = _post(client, world, "hours", {"task_id": world["kiwi"], "hours": "8", "only_missing": True})
+    assert res == {"people": 2, "created": 1, "changed": 0, "same": 1}
+    day = _get(client, world)["today"]
+    hours = {p["user_id"]: Decimal(str(p["hours"])) for p in _job(day, world["kiwi"])["people"]}
+    assert hours == {a: 8, e: 7}
+
+
+def test_16_placement_audit_names_person_and_day(client, world):
+    db = SessionLocal()
+    rows = db.query(AuditLog).filter_by(entity="day_assignments").all()
+    assert rows and all(r.reason and r.reason.startswith("user_id=") and "work_date=" in r.reason
+                        for r in rows)
+    # Снятую строку id не получает новая (AUTOINCREMENT): журнал не путает людей
+    max_id = db.query(DayAssignment.id).order_by(DayAssignment.id.desc()).first()[0]
+    db.close()
+    c = world["ids"][2]
+    _post(client, world, "assign", {"task_id": world["kiwi"], "user_ids": [c], "mode": "add"})
+    _post(client, world, "unassign", {"user_id": c})
+    _post(client, world, "assign", {"task_id": world["kiwi"], "user_ids": [c], "mode": "add"})
+    db = SessionLocal()
+    rec = db.query(DayAssignment).filter_by(work_date=TODAY, user_id=c).one()
+    assert rec.id > max_id + 1
+    db.close()
+
+
+def test_17_fix_hours_of_someone_who_left(client, world):
+    """Ушедшему можно поправить уже записанные часы, но не записать новые."""
+    a = world["ids"][0]
+    db = SessionLocal()
+    db.get(User, a).is_active = False
+    db.commit()
+    db.close()
+    try:
+        _post(client, world, "person-hours", {"task_id": world["kiwi"], "user_id": a, "hours": "5"})
+        _post(client, world, "person-hours", {"task_id": world["ended"], "user_id": a, "hours": "5",
+                                              "work_date": YESTERDAY.isoformat()}, status=404)
+    finally:
+        db = SessionLocal()
+        db.get(User, a).is_active = True
+        db.commit()
+        db.close()
+
+
+def test_18_worker_sees_his_tasks_if_placed_job_was_closed(client, world):
+    a = world["ids"][0]
+    db = SessionLocal()
+    rec = db.query(DayAssignment).filter_by(work_date=TODAY, user_id=a).one()
+    placed = rec.task_id
+    db.get(Task, placed).status = TaskStatus.done
+    db.commit()
+    db.close()
+    try:
+        r = client.get("/api/me/today", headers={"X-Telegram-Init-Data": make_init_data(100050)})
+        assert r.status_code == 200
+        assert r.json()["tasks"], "пустой «Сегодня» у работника"
+    finally:
+        db = SessionLocal()
+        db.get(Task, placed).status = TaskStatus.active
+        db.commit()
+        db.close()
