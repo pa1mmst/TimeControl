@@ -371,7 +371,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     Не трогает то, что записано отдельно, — такие люди возвращаются в «kept»:
     - часы, записанные самим работником или учётчиком;
     - исключения руководителя: часы, которые отличаются от общих на этой работе
-      (общие — самое частое число среди записей руководителя);
+      (общие — число, которое руководитель записал двоим и больше и чаще любого другого);
     - у кого в этот день уже есть часы на другой работе.
     Общие часы (и 0 = «не работал(а)», и пустые) меняются на N.
     """
@@ -396,11 +396,14 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     def by_manager(e: WorkEntry) -> bool:
         return e.entered_by in managers
 
-    common = Counter(
+    counts = Counter(
         _hours(e.hours) for e in here.values()
         if e.hours and Decimal(e.hours) > 0 and by_manager(e)
-    ).most_common(1)
-    common_h = common[0][0] if common else None
+    ).most_common(2)
+    # Общее число — у двух и больше людей и чаще любого другого. Одна запись или
+    # ничья (6,5 и 8 по одному) — общего нет, записанные остаются как есть.
+    clear = counts and counts[0][1] >= 2 and (len(counts) == 1 or counts[0][1] > counts[1][1])
+    common_h = counts[0][0] if clear else None
 
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}

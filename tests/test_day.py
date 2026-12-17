@@ -350,3 +350,35 @@ def test_17_worker_today_not_empty_when_placed_job_is_not_listed(client, world):
     r = client.get("/api/me/today", headers={"X-Telegram-Init-Data": make_init_data(100051)})
     assert r.status_code == 200, r.text
     assert world["kiwi"] in [t["id"] for t in r.json()["tasks"]]
+
+
+def test_18_hours_for_everyone_tie_keeps_both(client, world):
+    """Двое: одному руководитель поставил 6,5, другому «всем по 8». «Всем по 9» —
+    общего числа нет (ничья), оба остаются как есть (ревью #16)."""
+    d4 = (TODAY - timedelta(days=4)).isoformat()
+    a, b = world["ids"][0], world["ids"][1]
+    _post(client, world, "assign", {"work_date": d4, "task_id": world["kiwi"],
+                                    "user_ids": [a, b], "mode": "set"})
+    _post(client, world, "person-hours", {"work_date": d4, "task_id": world["kiwi"],
+                                          "user_id": b, "hours": "6.5"})
+    res = _post(client, world, "hours", {"work_date": d4, "task_id": world["kiwi"], "hours": "8"})
+    assert (res["people"], res["created"]) == (1, 1), res
+    res = _post(client, world, "hours", {"work_date": d4, "task_id": world["kiwi"], "hours": "9"})
+    assert res["people"] == 0 and {k["user_id"] for k in res["kept"]} == {a, b}, res
+
+
+def test_19_worker_today_job_without_start_date(client, world):
+    """Работа без даты начала идёт уже сейчас — и у руководителя, и у работника."""
+    c = world["ids"][2]
+    db = SessionLocal()
+    t = Task(title="Sin fecha", client_id=db.get(Task, world["mand"]).client_id,
+             status=TaskStatus.active, created_by=world["boss"]["id"], date_start=None)
+    db.add(t)
+    db.commit()
+    tid = t.id
+    db.close()
+    _post(client, world, "assign", {"task_id": tid, "user_ids": [c], "mode": "set"})
+    r = client.get("/api/me/today", headers={"X-Telegram-Init-Data": make_init_data(100052)})
+    assert r.status_code == 200, r.text
+    # Сегодня c на этой работе; «Recogida» тоже видна — там у него уже есть часы (test_07)
+    assert tid in [x["id"] for x in r.json()["tasks"]]

@@ -49,10 +49,11 @@ EPOCH = date(1970, 1, 1)  # "начало времён" для открытог�
 # ---------- Общие помощники ----------
 
 def _active_today_filter(q, today: date):
-    """Активные задания, идущие сегодня (date_end NULL = бессрочное)."""
+    """Активные задания, идущие сегодня (date_start NULL — уже идёт, date_end NULL —
+    бессрочное; то же правило, что у дня руководителя, services/day._runs_on)."""
     return q.filter(
         Task.status == TaskStatus.active,
-        Task.date_start <= today,
+        (Task.date_start <= today) | (Task.date_start.is_(None)),
         (Task.date_end >= today) | (Task.date_end.is_(None)),
     )
 
