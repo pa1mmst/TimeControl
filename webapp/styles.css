@@ -280,7 +280,7 @@ body.tg-back .btn-back { display: none; }
     color: var(--danger);
 }
 
-.btn--block { width: 100%; }
+.btn--block { display: flex; width: 100%; }
 
 .btn-small {
     min-height: 44px;
@@ -913,46 +913,145 @@ body.no-nav .app-content {
 }
 .dash-tile b { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .dash-tile span { font-size: 14px; color: var(--muted); }
-.dash-task__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.dash-task__head .card-title { min-width: 0; }
-.dash-task__count { flex: none; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.dash-task__ok { flex: none; color: var(--accent); font-weight: 700; font-size: 18px; }
-.dash-rows { margin: 8px 0 4px; }
-.dash-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    min-height: 44px;
-    padding: 6px 0;
-    border: none;
-    border-top: 1px solid var(--border, rgba(127, 127, 127, .25));
-    background: none;
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    text-align: left;
-    cursor: pointer;
-}
-.dash-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dash-row--more { color: var(--muted); font-size: 15px; }
 .pill {
     flex: none;
-    padding: 3px 10px;
+    padding: 6px 14px;
     border-radius: 999px;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 .pill--ok { background: rgba(22, 163, 74, .14); color: var(--accent); }
-.pill--none { background: rgba(180, 83, 9, .12); color: var(--warn); }
-.pill--other { background: var(--surface-2); color: var(--muted); }
-.dash-rest { margin-top: 8px; }
-.dash-rest[aria-busy="true"] { opacity: .6; }
-.dash-task__open { cursor: pointer; }
-.dash-nobody { margin: 8px 0 0; font-size: 15px; }
+/* у человека не как у всех на работе (меньше или больше) */
+.pill--diff { background: #FEF3C7; color: var(--warn); }
+.pill--empty { background: var(--surface-2); color: var(--muted); font-weight: 600; }
+
+/* Доска #16: день руководителя — «Сегодня», «Какая работа?», «Кто едет?», «Часы за сегодня» */
+.btn--big { height: auto; min-height: 56px; padding: 12px 20px; font-size: 17px; line-height: 1.25; margin-top: 12px; }
+.btn--outline { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.day-empty { text-align: center; padding: 20px var(--pad); }
+.day-job, .day-off, .day-yesterday, .day-empty, .day-pick { margin-bottom: 12px; }
+.day-empty__title { font-size: 18px; font-weight: 700; }
+.day-link {
+    display: inline-block;
+    margin-top: 14px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 15px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.day-rows { margin-top: 6px; }
+.day-row, .day-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 0;
+    border: none;
+    border-top: 1px solid var(--border);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    text-align: left;
+    cursor: pointer;
+}
+.day-rows .day-row:first-child { border-top: none; }
+.day-row { justify-content: space-between; }
+.day-row__who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.day-row__who b { overflow-wrap: anywhere; }
+.day-row__who span { font-size: 15px; color: var(--muted); }
+.day-off b { display: block; margin-bottom: 8px; }
+.day-off__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-yhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 28px 0 8px; }
+.day-yhead h3 { margin: 0; font-size: 20px; }
+.day-yhead span { font-size: 14px; color: var(--muted); text-align: right; }
+.day-note { font-size: 15px; margin: 8px 0 12px; }
+.day-step { margin: -4px 0 12px; font-size: 16px; }
+.day-pick {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    border: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+}
+.day-pick .card-title { font-size: 17px; margin: 0; }
+.day-pick__count { font-weight: 600; color: var(--accent); font-size: 15px; }
+.day-box {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 2px solid var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 18px;
+}
+.day-check.is-on .day-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.day-check--all {
+    border: none;
+    border-radius: var(--r-md);
+    background: rgba(22, 163, 74, .10);
+    color: var(--accent);
+    padding: 12px 16px;
+    margin-bottom: 4px;
+}
+.day-check--all .day-box { border-color: var(--accent); }
+.day-check__now { color: var(--warn) !important; }
+.day-checks { margin-bottom: 8px; }
+.day-sticky {
+    position: sticky;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    padding: 8px 0 4px;
+    background: linear-gradient(to bottom, transparent, var(--bg) 30%);
+}
+.day-stepper { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
+.day-stepper span { flex: 1; font-size: 16px; }
+.day-stepper button {
+    width: 52px;
+    height: 52px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 24px;
+    cursor: pointer;
+}
+.day-stepper output { min-width: 72px; text-align: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.day-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+.day-chips .chip { justify-content: center; min-height: 52px; font-size: 18px; font-weight: 700; }
+.day-other { display: flex; gap: 8px; }
+.day-other input {
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+    padding: 0 14px;
+    background: var(--surface-2);
+    border: 2px solid transparent;
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    outline: none;
+}
+.day-other input:focus { border-color: var(--accent); }
+.day-other .btn { flex: none; }
+body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6; }
 .tasks-new { margin-bottom: 12px; }
 .empty .btn { margin-top: 12px; }
 #sheetRoot #efTasks { margin-bottom: 12px; }
@@ -998,7 +1097,8 @@ body.no-nav .app-content {
 :root[data-theme="dark"] .badge--cancelled { background: rgba(248, 113, 113, .16); }
 :root[data-theme="dark"] .badge--wait { background: rgba(251, 191, 36, .16); }
 :root[data-theme="dark"] .pill--ok { background: rgba(74, 222, 128, .16); }
-:root[data-theme="dark"] .pill--none { background: rgba(251, 191, 36, .16); }
+:root[data-theme="dark"] .pill--diff { background: rgba(251, 191, 36, .16); }
+:root[data-theme="dark"] .day-check--all { background: rgba(74, 222, 128, .12); }
 
 /* ============================================================
    Подсказки первого запуска (inline, не перекрывают контент)

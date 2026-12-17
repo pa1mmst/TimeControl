@@ -40,12 +40,12 @@ module.exports = (SEED) => {
   }
 
   return {
-  // П. 1: шторка «Записать часы» за человека: чипы 4…12 видны на фоне шторки (светлая и тёмная тема).
+  // П. 1: шторка часов человека: чипы 4…11 видны на фоне шторки (светлая и тёмная тема).
   async fix_sheet_contrast(data) {
     for (const scheme of ['light', 'dark']) {
       const { page } = await openApp(SEED.manager.tg_id, { colorScheme: scheme });
-      await page.click('[data-testid="dash-row"][data-user="' + SEED.worker3.id + '"]');
-      await waitVisible(page, '#whQuick');
+      await page.click('[data-testid="day-row"][data-user="' + SEED.worker.id + '"]');
+      await waitVisible(page, '.sheet [data-testid="day-chips"]');
       const c = await sheetVsControls(page);
       data[scheme] = c;
       expect(c.sheet && c.chip, scheme + ': нет шторки или чипа: ' + JSON.stringify(c));

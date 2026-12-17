@@ -10,6 +10,8 @@ Telegram-бот и Telegram Mini App.
 - `app/` — сервер: `main.py` (точка входа), `models.py` (таблицы), `routers/` (API),
   `services/` (бизнес-логика: часы, выплаты, журнал), `bot/` (Telegram-бот), `i18n/` (ru/uk/es).
 - `app/routers/aggregates.py` — сводные запросы для экранов Mini App v4.
+- `app/routers/day.py` + `app/services/day.py` — день руководителя (`/api/day`): расстановка
+  людей по работам на день (`day_assignments`), часы всем / одному, «как вчера».
 - `webapp/` — Mini App (`index.html`, `app.js`, `styles.css`), отдаётся на `/` и `/app`.
   Исходники фронта — `webapp/src/*.js` (фрагменты одного IIFE по экранам, склеиваются
   по порядку имён) и `webapp/i18n.json` (тексты ru/uk/es). `webapp/app.js` из них
@@ -32,7 +34,7 @@ Telegram-бот и Telegram Mini App.
 - `deploy/` — примеры конфигурации продакшена (Caddyfile: rate-limit, security headers).
 - `.github/` — CI (ruff → сборка фронта `--check` → pytest → pip-audit) и Dependabot (ежемесячные обновления зависимостей).
 - `migrations/` — Alembic: `alembic upgrade head` создаёт/обновляет схему
-  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58`); URL базы —
+  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58` + расстановка по дням `b3c1d7e9f016`); URL базы —
   из `app.db` (окружение), не из `alembic.ini`.
 - `alembic.ini` — конфиг Alembic (пути скриптов; URL базы берётся из окружения).
 
