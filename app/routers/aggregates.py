@@ -181,7 +181,9 @@ def me_today(
         .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
         .scalar()
     )
-    if placed is not None:
+    # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
+    # чтобы экран не остался пустым.
+    if placed is not None and any(t.id == placed for t in tasks):
         tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
         task_ids = [t.id for t in tasks]
     reporters = _reporter_ids_by_task(task_ids, db)

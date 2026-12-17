@@ -142,7 +142,7 @@ def test_05_job_not_running_today_is_refused(client, world):
 def test_06_hours_for_everyone_on_a_job(client, world):
     a = world["ids"][0]
     res = _post(client, world, "hours", {"task_id": world["mand"], "hours": "8"})
-    assert res == {"people": 3, "created": 3, "changed": 0, "same": 0}
+    assert res == {"people": 3, "created": 3, "changed": 0, "same": 0, "kept": []}
     day = _get(client, world)["today"]
     assert [Decimal(p["hours"]) for p in _job(day, world["mand"])["people"]] == [8, 8, 8]
     assert day["with_hours"] == 3 and Decimal(day["hours_total"]) == 24
@@ -275,3 +275,78 @@ def test_14_worker_today_shows_the_job_he_is_placed_on(client, world):
     r = client.get("/api/me/today", headers=hdr)
     assert r.status_code == 200, r.text
     assert [t["id"] for t in r.json()["tasks"]] == [world["mand"]]
+
+
+def test_15_hours_for_everyone_keep_own_and_exceptions(client, world):
+    """«Всем по N» не трогает: часы, которые записал сам работник; исключения
+    руководителя; людей с часами на другой работе в этот день (ревью #16)."""
+    d3 = (TODAY - timedelta(days=3)).isoformat()
+    a, b, c, d_, e = world["ids"]
+    _post(client, world, "assign", {"work_date": d3, "task_id": world["mand"],
+                                    "user_ids": [a, b, c, d_], "mode": "set"})
+    db = SessionLocal()
+    db.add(WorkEntry(user_id=d_, task_id=world["mand"], work_date=TODAY - timedelta(days=3),
+                     hours=Decimal(10), rate_snapshot=Decimal(10), entered_by=d_))
+    db.add(WorkEntry(user_id=e, task_id=world["kiwi"], work_date=TODAY - timedelta(days=3),
+                     hours=Decimal(8), rate_snapshot=Decimal(10), entered_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+    _post(client, world, "assign", {"work_date": d3, "task_id": world["mand"],
+                                    "user_ids": [e], "mode": "add"})
+
+    res = _post(client, world, "hours", {"work_date": d3, "task_id": world["mand"], "hours": "8"})
+    assert (res["people"], res["created"], res["changed"]) == (3, 3, 0), res
+    assert [(k["user_id"], k["hours"] and Decimal(str(k["hours"]))) for k in res["kept"]] == [(d_, 10), (e, None)], res
+
+    _post(client, world, "person-hours", {"work_date": d3, "task_id": world["mand"],
+                                          "user_id": c, "hours": "6"})
+    res = _post(client, world, "hours", {"work_date": d3, "task_id": world["mand"], "hours": "9"})
+    assert (res["people"], res["changed"]) == (2, 2), res
+    assert {k["user_id"] for k in res["kept"]} == {c, d_, e}
+
+    db = SessionLocal()
+    got = {w.user_id: Decimal(w.hours) for w in db.query(WorkEntry).filter_by(
+        task_id=world["mand"], work_date=TODAY - timedelta(days=3))}
+    db.close()
+    assert got == {a: 9, b: 9, c: 6, d_: 10}
+
+
+def test_16_fix_hours_on_finished_job(client, world):
+    """Вчерашние часы на уже завершённой работе поправить можно; новые — нет."""
+    a, b = world["ids"][0], world["ids"][1]
+    db = SessionLocal()
+    cl_id = db.get(Task, world["mand"]).client_id
+    done = Task(title="Desbroce (hecho)", client_id=cl_id, status=TaskStatus.done, created_by=world["boss"]["id"],
+                date_start=TODAY - timedelta(days=5))
+    db.add(done)
+    db.commit()
+    db.add(WorkEntry(user_id=a, task_id=done.id, work_date=YESTERDAY, hours=Decimal(8),
+                     rate_snapshot=Decimal(10), entered_by=world["boss"]["id"]))
+    db.commit()
+    done_id = done.id
+    db.close()
+    y = YESTERDAY.isoformat()
+    _post(client, world, "person-hours", {"work_date": y, "task_id": done_id, "user_id": a,
+                                          "hours": "7.5"})
+    _post(client, world, "person-hours", {"work_date": y, "task_id": done_id, "user_id": b,
+                                          "hours": "8"}, status=409)
+    db = SessionLocal()
+    assert Decimal(db.query(WorkEntry).filter_by(user_id=a, task_id=done_id).one().hours) == Decimal("7.5")
+    assert not db.query(DayAssignment).filter_by(task_id=done_id).count()
+    db.close()
+
+
+def test_17_worker_today_not_empty_when_placed_job_is_not_listed(client, world):
+    """Поставлен на работу, которой нет в его списке на сегодня, — видит свои задания, а не пусто."""
+    b = world["ids"][1]
+    db = SessionLocal()
+    db.query(DayAssignment).filter_by(work_date=TODAY, user_id=b).delete()
+    db.add(DayAssignment(work_date=TODAY, user_id=b, task_id=world["ended"],
+                         created_by=world["boss"]["id"]))
+    if not db.query(TaskAssignment).filter_by(task_id=world["kiwi"], user_id=b).count():
+        db.add(TaskAssignment(task_id=world["kiwi"], user_id=b))
+    db.commit()
+    db.close()
+    r = client.get("/api/me/today", headers={"X-Telegram-Init-Data": make_init_data(100051)})
+    assert r.status_code == 200, r.text
+    assert world["kiwi"] in [t["id"] for t in r.json()["tasks"]]

@@ -306,6 +306,7 @@
             "dayAllBy": "Всем по",
             "dayWriteAll": "Записать всем по {h}",
             "dayWrittenAll": "Записано: {n} по {h}",
+            "dayKeptOwn": "Свои часы остались: {names}",
             "dayHoursNote": "У кого было меньше или больше — нажмите на человека и поставьте его часы.",
             "dayDone": "Готово",
             "dayOtherHours": "Другое число часов",
@@ -567,6 +568,7 @@
             "dayAllBy": "Усім по",
             "dayWriteAll": "Записати всім по {h}",
             "dayWrittenAll": "Записано: {n} по {h}",
+            "dayKeptOwn": "Свої години залишились: {names}",
             "dayHoursNote": "У кого було менше чи більше — натисніть на людину й поставте її години.",
             "dayDone": "Готово",
             "dayOtherHours": "Інша кількість годин",
@@ -828,6 +830,7 @@
             "dayAllBy": "A todos",
             "dayWriteAll": "Registrar a todos {h}",
             "dayWrittenAll": "Registrado: {n}, {h} cada uno",
+            "dayKeptOwn": "Se quedan sus propias horas: {names}",
             "dayHoursNote": "Si alguien trabajó menos o más, tóquelo y ponga sus horas.",
             "dayDone": "Listo",
             "dayOtherHours": "Otro número de horas",
@@ -3420,7 +3423,7 @@
     // «Как вчера»: всех, кого сегодня никуда не поставили, — туда же, где были вчера.
     function dayCopy() {
         return dayRun(async () => {
-            const res = await api.dayCopy({});
+            const res = await api.dayCopy({ work_date: state.day.date });
             await dayRefresh();
             renderManagerDash();
             toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
@@ -3528,7 +3531,7 @@
         return dayRun(async () => {
             const job = (state.day.open_jobs || []).find((j) => j.task_id === pick.taskId) || { title: '' };
             const ids = Array.from(pick.picked);
-            await api.dayAssign({ task_id: pick.taskId, user_ids: ids, mode: 'set' });
+            await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             await dayRefresh();
             state.tasks = null;
             renderManagerDash();
@@ -3556,7 +3559,7 @@
             const taskId = parseInt(b.getAttribute('data-dj'), 10);
             const job = d.open_jobs.find((j) => j.task_id === taskId);
             dayRun(async () => {
-                await api.dayAssign({ task_id: taskId, user_ids: [userId], mode: 'add' });
+                await api.dayAssign({ work_date: state.day.date, task_id: taskId, user_ids: [userId], mode: 'add' });
                 closeSheet();
                 await dayRefresh();
                 state.tasks = null;
@@ -3624,7 +3627,12 @@
             state.dayCommon[taskId] = c;
             await dayRefresh();
             renderDayHours();
-            toast(t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }), 'success');
+            // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
+            const kept = (res.kept || []).map((k) =>
+                k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+            const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
+                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : ''].filter(Boolean).join('. ');
+            toast(msg, 'success');
         });
     }
 
