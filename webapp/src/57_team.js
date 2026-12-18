@@ -6,10 +6,14 @@
     // Поле «Найти…» появляется, когда в списке больше стольких строк.
     const SEARCH_MIN = 6;
 
-    async function loadTeam() {
+    // tab — сегмент, на который вернуться («назад» из карточки, открытой из «Инвентаря»);
+    // без него (касание вкладки внизу) — «Люди», поиск очищен.
+    async function loadTeam(tab) {
+        if (!tab) { state.teamQuery = ''; state.clientsQuery = ''; state.invQuery = ''; }
         showScreen('team');
-        // По умолчанию — сегмент «Люди»
-        setTeamTab('people');
+        // prev сброшен, чтобы setTeamTab перечитал «Заказчиков» / «Инвентарь»
+        state.teamTab = null;
+        setTeamTab(tab || 'people');
         try {
             const all = await api.getUsersAll();
             state.users = all.filter((u) => u.is_active);
@@ -145,7 +149,7 @@
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            loadTeam();
+            loadTeam(); // и поиск очищен — новый человек виден
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;
@@ -175,10 +179,14 @@
         sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const errEl = sheet.querySelector('#ueError');
+            const btn = sheet.querySelector('#userEditForm button[type="submit"]');
             errEl.hidden = true;
+            const name = sheet.querySelector('#ueName').value.trim();
+            if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
+            btn.disabled = true;
             try {
                 await api.updateUser(s.id, {
-                    name: sheet.querySelector('#ueName').value.trim(),
+                    name: name,
                     hourly_rate: sheet.querySelector('#ueRate').value || '0',
                     phone: sheet.querySelector('#uePhone').value.trim() || null
                 });
@@ -187,6 +195,7 @@
                 state.users = null; // имя и ставка поменялись — списки перечитаются
                 refreshUserSummary();
             } catch (err) {
+                btn.disabled = false;
                 errEl.textContent = err.message;
                 errEl.hidden = false;
             }

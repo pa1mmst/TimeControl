@@ -219,6 +219,7 @@
             const who = holder && (state.users || []).find((u) => u.id === holder);
             closeSheet();
             toast(who ? t('invMoved', { item: name, name: who.name }) : t('invAdded', { item: name }), 'success');
+            state.invQuery = ''; // новый предмет не спрятан старым поиском
             await refreshInventory();
         } catch (e) {
             btn.disabled = false;

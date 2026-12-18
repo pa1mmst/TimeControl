@@ -329,13 +329,13 @@
             "personAdded": "Добавлен(а): {name}",
             "personGoneNote": "Больше не работает — в списках не показывается",
             "personNoPhone": "не указан",
-            "personTgYes": "вошёл в бота",
-            "personTgNo": "ещё не входил",
-            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «Отправить номер». Номер должен совпасть с телефоном выше.",
+            "personTgYes": "уже в боте",
+            "personTgNo": "ещё не в боте",
+            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «📱 Отправить мой номер». Номер должен совпасть с телефоном выше.",
             "personEdit": "Изменить имя, ставку, телефон",
-            "personDeactivate": "Больше не работает",
+            "personDeactivate": "Отметить: больше не работает",
             "personDeactivateConfirm": "{name} больше не работает? Имя уйдёт из списков, часы и деньги сохранятся. Вернуть можно внизу вкладки «Люди».",
-            "personDeactivateItems": "На руках: {items}.",
+            "personDeactivateItems": "На руках: {items} — не забудьте забрать.",
             "personDeactivated": "Убрано из списка: {name}",
             "personRestore": "Вернуть в список",
             "personRestored": "Снова в списке: {name}",
@@ -351,7 +351,7 @@
             "invStock": "На складе",
             "invPassTo": "Кому передать?",
             "invWriteOff": "Списать (сломан или потерян)",
-            "invWriteOffConfirm": "Списать «{item}»? Он пропадёт из списка.",
+            "invWriteOffConfirm": "Списать «{item}»? Предмет пропадёт из списка.",
             "invWrittenOff": "Списано: {item}",
             "itemNamePh": "Например: секатор, лестница",
             "invAddWho": "Кому выдать сразу?",
@@ -360,7 +360,8 @@
             "clientsEmpty": "Пока нет заказчиков. Нажмите «Добавить заказчика»",
             "locationDeleteConfirm": "Удалить участок «{name}»?",
             "clientAddNext": "Дальше — участки",
-            "clientAdded": "Заказчик добавлен. Теперь добавьте его участки"
+            "clientAdded": "Заказчик добавлен. Теперь добавьте его участки",
+            "personTgNoPhone": "Впишите телефон (кнопка ниже) — по нему бот узнает человека, когда он войдёт."
         },
         "uk": {
             "navTasks": "Завдання",
@@ -628,13 +629,13 @@
             "personAdded": "Додано: {name}",
             "personGoneNote": "Більше не працює — у списках не показується",
             "personNoPhone": "не вказано",
-            "personTgYes": "увійшов у бота",
-            "personTgNo": "ще не входив",
-            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «Надіслати номер». Номер має збігатися з телефоном вище.",
+            "personTgYes": "вже в боті",
+            "personTgNo": "ще не в боті",
+            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «📱 Надіслати мій номер». Номер має збігатися з телефоном вище.",
             "personEdit": "Змінити ім’я, ставку, телефон",
-            "personDeactivate": "Більше не працює",
+            "personDeactivate": "Позначити: більше не працює",
             "personDeactivateConfirm": "{name} більше не працює? Ім’я зникне зі списків, години й гроші збережуться. Повернути можна внизу вкладки «Люди».",
-            "personDeactivateItems": "На руках: {items}.",
+            "personDeactivateItems": "На руках: {items} — не забудьте забрати.",
             "personDeactivated": "Прибрано зі списку: {name}",
             "personRestore": "Повернути до списку",
             "personRestored": "Знову в списку: {name}",
@@ -650,7 +651,7 @@
             "invStock": "На складі",
             "invPassTo": "Кому передати?",
             "invWriteOff": "Списати (зламаний або загублений)",
-            "invWriteOffConfirm": "Списати «{item}»? Він зникне зі списку.",
+            "invWriteOffConfirm": "Списати «{item}»? Предмет зникне зі списку.",
             "invWrittenOff": "Списано: {item}",
             "itemNamePh": "Наприклад: секатор, драбина",
             "invAddWho": "Кому видати одразу?",
@@ -659,7 +660,8 @@
             "clientsEmpty": "Поки немає замовників. Натисніть «Додати замовника»",
             "locationDeleteConfirm": "Видалити ділянку «{name}»?",
             "clientAddNext": "Далі — ділянки",
-            "clientAdded": "Замовника додано. Тепер додайте його ділянки"
+            "clientAdded": "Замовника додано. Тепер додайте його ділянки",
+            "personTgNoPhone": "Впишіть телефон (кнопка нижче) — за ним бот упізнає людину, коли вона увійде."
         },
         "es": {
             "navTasks": "Tareas",
@@ -763,13 +765,13 @@
             "locationAdded": "Parcela añadida",
             "locationDeleted": "Parcela eliminada",
             "clientSaved": "Guardado",
-            "itemName": "¿Qué artículo es?",
+            "itemName": "¿Qué objeto es?",
             "assign": "Entregar",
             "onStock": "en almacén",
             "holder": "Quién lo tiene",
             "pickHolder": "¿A quién entregar?",
             "returnStock": "Devolver al almacén",
-            "inventoryEmpty": "Aún no hay artículos. Pulse «Añadir objeto»",
+            "inventoryEmpty": "Aún no hay objetos. Pulse «Añadir objeto»",
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
             "todayNoTasks": "No hay tareas para hoy",
@@ -927,21 +929,21 @@
             "personAdded": "Añadido/a: {name}",
             "personGoneNote": "Ya no trabaja — no aparece en las listas",
             "personNoPhone": "no indicado",
-            "personTgYes": "ya entró en el bot",
-            "personTgNo": "aún no ha entrado",
-            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «Enviar número». El número debe coincidir con el teléfono de arriba.",
+            "personTgYes": "ya está en el bot",
+            "personTgNo": "aún no está en el bot",
+            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «📱 Enviar mi número». El número debe coincidir con el teléfono de arriba.",
             "personEdit": "Cambiar nombre, tarifa, teléfono",
-            "personDeactivate": "Ya no trabaja",
+            "personDeactivate": "Marcar: ya no trabaja",
             "personDeactivateConfirm": "¿{name} ya no trabaja? Saldrá de las listas; las horas y el dinero se guardan. Se puede recuperar al final de la pestaña «Personas».",
-            "personDeactivateItems": "Tiene: {items}.",
+            "personDeactivateItems": "Tiene: {items} — no olvide recogerlo.",
             "personDeactivated": "Quitado de la lista: {name}",
             "personRestore": "Volver a la lista",
             "personRestored": "De nuevo en la lista: {name}",
-            "invGive": "Entregar un artículo",
+            "invGive": "Entregar un objeto",
             "invGiveTo": "Entregar a: {name}",
-            "invPickItem": "¿Qué artículo?",
+            "invPickItem": "¿Qué objeto?",
             "invAt": "ahora lo tiene: {name}",
-            "invNothingToGive": "No hay otros artículos. Añádalos en la pestaña «Inventario».",
+            "invNothingToGive": "No hay otros objetos. Añádalos en la pestaña «Inventario».",
             "invMoved": "{item} → {name}",
             "invReturned": "{item} — en almacén",
             "invToStock": "Al almacén",
@@ -949,7 +951,7 @@
             "invStock": "En almacén",
             "invPassTo": "¿A quién pasarlo?",
             "invWriteOff": "Dar de baja (roto o perdido)",
-            "invWriteOffConfirm": "¿Dar de baja «{item}»? Desaparecerá de la lista.",
+            "invWriteOffConfirm": "¿Dar de baja «{item}»? El objeto desaparecerá de la lista.",
             "invWrittenOff": "Dado de baja: {item}",
             "itemNamePh": "Por ejemplo: tijeras, escalera",
             "invAddWho": "¿A quién entregarlo ya?",
@@ -958,7 +960,8 @@
             "clientsEmpty": "Aún no hay clientes. Pulse «Añadir cliente»",
             "locationDeleteConfirm": "¿Eliminar la parcela «{name}»?",
             "clientAddNext": "Siguiente: parcelas",
-            "clientAdded": "Cliente añadido. Ahora añada sus parcelas"
+            "clientAdded": "Cliente añadido. Ahora añada sus parcelas",
+            "personTgNoPhone": "Escriba el teléfono (botón de abajo): con él el bot reconocerá a la persona al entrar."
         }
     };
 
@@ -1500,7 +1503,7 @@
             case 'tasks': return loadTasks();
             case 'money': return loadMoney();
             case 'history': return loadHistory(state.histPreset || 'week');
-            case 'team': return loadTeam();
+            case 'team': return loadTeam(state.teamTab || 'people');
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
             case 'user-summary': return openUserSummary(state.summaryUserId);
@@ -2452,10 +2455,14 @@
     // Поле «Найти…» появляется, когда в списке больше стольких строк.
     const SEARCH_MIN = 6;
 
-    async function loadTeam() {
+    // tab — сегмент, на который вернуться («назад» из карточки, открытой из «Инвентаря»);
+    // без него (касание вкладки внизу) — «Люди», поиск очищен.
+    async function loadTeam(tab) {
+        if (!tab) { state.teamQuery = ''; state.clientsQuery = ''; state.invQuery = ''; }
         showScreen('team');
-        // По умолчанию — сегмент «Люди»
-        setTeamTab('people');
+        // prev сброшен, чтобы setTeamTab перечитал «Заказчиков» / «Инвентарь»
+        state.teamTab = null;
+        setTeamTab(tab || 'people');
         try {
             const all = await api.getUsersAll();
             state.users = all.filter((u) => u.is_active);
@@ -2591,7 +2598,7 @@
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            loadTeam();
+            loadTeam(); // и поиск очищен — новый человек виден
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;
@@ -2621,10 +2628,14 @@
         sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const errEl = sheet.querySelector('#ueError');
+            const btn = sheet.querySelector('#userEditForm button[type="submit"]');
             errEl.hidden = true;
+            const name = sheet.querySelector('#ueName').value.trim();
+            if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
+            btn.disabled = true;
             try {
                 await api.updateUser(s.id, {
-                    name: sheet.querySelector('#ueName').value.trim(),
+                    name: name,
                     hourly_rate: sheet.querySelector('#ueRate').value || '0',
                     phone: sheet.querySelector('#uePhone').value.trim() || null
                 });
@@ -2633,6 +2644,7 @@
                 state.users = null; // имя и ставка поменялись — списки перечитаются
                 refreshUserSummary();
             } catch (err) {
+                btn.disabled = false;
                 errEl.textContent = err.message;
                 errEl.hidden = false;
             }
@@ -2726,20 +2738,30 @@
         };
 
         const newLoc = sheet.querySelector('#ceNewLoc');
+        let adding = false;
+        // true — участок добавлен (или добавлять нечего), false — ошибка
         const addLoc = async () => {
             const name = newLoc.value.trim();
             errEl.hidden = true;
-            if (!name) { newLoc.focus(); return; }
+            if (!name || adding) return !name;
+            adding = true;
             try {
                 await api.createLocation(c.id, { name: name });
                 newLoc.value = '';
                 toast(t('locationAdded'), 'success');
                 await reloadLocs();
+                return true;
             } catch (err) {
                 showErr(err.message);
+                return false;
+            } finally {
+                adding = false;
             }
         };
-        sheet.querySelector('#ceAddLoc').addEventListener('click', addLoc);
+        sheet.querySelector('#ceAddLoc').addEventListener('click', () => {
+            if (!newLoc.value.trim()) newLoc.focus();
+            else addLoc();
+        });
         // Enter в поле участка добавляет участок, а не сохраняет всю форму
         newLoc.addEventListener('keydown', (ev) => {
             if (ev.key === 'Enter') { ev.preventDefault(); addLoc(); }
@@ -2764,9 +2786,13 @@
         sheet.querySelector('#clientEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             errEl.hidden = true;
+            const name = sheet.querySelector('#ceName').value.trim();
+            if (!name) { sheet.querySelector('#ceName').focus(); return; }
+            // вписали участок, но нажали «Сохранить», а не «Добавить» — не теряем его
+            if (!(await addLoc())) return;
             try {
                 await api.updateClient(c.id, {
-                    name: sheet.querySelector('#ceName').value.trim(),
+                    name: name,
                     notes: sheet.querySelector('#ceNotes').value.trim() || null
                 });
                 toast(t('clientSaved'), 'success');
@@ -2811,6 +2837,7 @@
             });
             closeSheet();
             toast(t('clientAdded'), 'success');
+            state.clientsQuery = ''; // новый заказчик не спрятан старым поиском
             await loadClients();
             openClientSheet(created.id);
             const loc = $('#ceNewLoc');
@@ -3042,6 +3069,7 @@
             const who = holder && (state.users || []).find((u) => u.id === holder);
             closeSheet();
             toast(who ? t('invMoved', { item: name, name: who.name }) : t('invAdded', { item: name }), 'success');
+            state.invQuery = ''; // новый предмет не спрятан старым поиском
             await refreshInventory();
         } catch (e) {
             btn.disabled = false;
@@ -4138,6 +4166,7 @@
             state.summary = s;
             renderUserSummary(s);
         } catch (err) {
+            if (state.summaryUserId !== userId) return;
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
@@ -4178,7 +4207,9 @@
             '<div class="row-line"><span>Telegram</span>' +
             '<span class="row-line__meta">' +
             escapeHtml(s.has_telegram ? t('personTgYes') : t('personTgNo')) + '</span></div>' +
-            (s.has_telegram ? '' : '<p class="form-hint">' + escapeHtml(t('personTgHint', { bot: bot })) + '</p>') +
+            // как войти — только тому, кто работает и ещё не вошёл; без телефона бот его не узнает
+            (s.has_telegram || !s.is_active ? '' : '<p class="form-hint" data-testid="person-tg-hint">' +
+                escapeHtml(s.phone ? t('personTgHint', { bot: bot }) : t('personTgNoPhone')) + '</p>') +
             '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
             escapeHtml(t('personEdit')) + '</button>' +
             '</div>' +
@@ -4218,17 +4249,25 @@
     async function onPersonAction(action, btn) {
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
+        if (action === 'person-edit') { openUserEdit(s); return; }
+        if (action === 'person-give') { openGiveSheet(s); return; }
+        // остальное идёт на сервер: двойное касание не шлёт второй запрос и второй вопрос
+        if (state.personBusy) return;
+        state.personBusy = true;
         try {
-            if (action === 'person-edit') openUserEdit(s);
-            else if (action === 'person-lang') {
+            if (action === 'person-lang') {
                 const lang = btn.getAttribute('data-plang');
                 if (lang === s.lang) return;
+                if (state.user && state.user.id === s.id) {
+                    // своя карточка: это и язык приложения — меняем его сразу и на экране
+                    s.lang = lang;
+                    await changeLang(lang);
+                    return;
+                }
                 await api.updateUser(s.id, { lang: lang });
                 s.lang = lang;
                 renderUserSummary(s);
                 toast(t('saved'), 'success');
-            } else if (action === 'person-give') {
-                openGiveSheet(s);
             } else if (action === 'person-item-return') {
                 const id = parseInt(btn.getAttribute('data-id'), 10);
                 const item = (s.inventory || []).find((i) => i.id === id);
@@ -4253,6 +4292,8 @@
             }
         } catch (err) {
             toast(err.message, 'error');
+        } finally {
+            state.personBusy = false;
         }
     }
 
@@ -4271,7 +4312,7 @@
         // сначала со склада, потом то, что сейчас у других
         const other = items.filter((i) => i.holder_id !== s.id)
             .sort((a, b) => (a.holder_id ? 1 : 0) - (b.holder_id ? 1 : 0));
-        sheet.innerHTML = '<div class="sheet__handle"></div>' +
+        sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="give-sheet">' +
             '<div class="card-title sheet__title">' + escapeHtml(t('invGiveTo', { name: s.name })) + '</div>' +
             (other.length
                 ? '<p class="screen-message">' + escapeHtml(t('invPickItem')) + '</p>' +
@@ -4282,7 +4323,8 @@
                         ? t('invAt', { name: i.holder.name }) : t('onStock')) + '</span></button>').join('') +
                   '</div>'
                 : '<p class="screen-message">' + escapeHtml(t('invNothingToGive')) + '</p>') +
-            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) + '</button>';
+            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) +
+            '</button></div>';
     }
 
     async function giveItemFromCard(itemId, userId) {

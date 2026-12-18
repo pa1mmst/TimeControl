@@ -40,6 +40,7 @@ module.exports = (SEED) => ({
   async t19_person_one_tap(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page);
+    expect(await page.locator('#teamSearch').isHidden(), 'при 4 людях видно поле «Найти…»');
     const row = norm(await text(page, '#teamList [data-user-id="' + SEED.worker.id + '"]'));
     data.row = row;
     expect(!/Активен|Работник/.test(row), 'в строке человека лишние слова: ' + row);
@@ -52,7 +53,7 @@ module.exports = (SEED) => ({
     const card = norm(await text(page, '#userSummaryBody'));
     data.card = card;
     for (const s of ['Пётр Сидоров', '12,50 €/ч', 'Секатор №3', 'Изменить имя, ставку, телефон',
-      'Выдать предмет', 'Больше не работает']) {
+      'Выдать предмет', 'Отметить: больше не работает', 'уже в боте']) {
       expect(card.includes(s), 'в карточке нет «' + s + '»: ' + card);
     }
     await page.evaluate(() => window.__tgPress('BackButton'));
@@ -67,6 +68,18 @@ module.exports = (SEED) => ({
     expect(await page.locator('[data-action="person-deactivate"]').count() === 0,
       'у себя есть «Больше не работает»');
     data.ok = true;
+  },
+
+  // Своя карточка: «Язык человека» — это и свой язык приложения, экран переключается сразу.
+  async t19_self_lang(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await openTeam(page);
+    await openCard(page, SEED.manager.id);
+    await page.click('#userSummaryBody [data-action="person-lang"][data-plang="es"]');
+    await page.waitForFunction(() => document.documentElement.lang === 'es', null, { timeout: 4000 });
+    await waitVisible(page, '#userSummaryBody [data-plang="es"].is-active');
+    data.title = norm(await text(page, '#screenUserSummary h2'));
+    expect(data.title !== 'Карточка работника', 'экран остался русским: ' + data.title);
   },
 
   // Карточка -> «Изменить»: ставка 13, телефон; карточка показывает новое (базу проверяет pytest).
@@ -104,11 +117,20 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page);
     await openCard(page, SEED.worker2.id);
+    // «нет» — ничего не меняется
+    await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click('#userSummaryBody [data-action="person-deactivate"]');
+    await page.waitForTimeout(500);
+    expect(await page.locator('#userSummaryBody [data-testid="person-gone"]').count() === 0,
+      'убрали без «да»');
+    await page.evaluate(() => { window.__tgConfirmAnswer = true; });
     await page.click('#userSummaryBody [data-action="person-deactivate"]');
     await waitVisible(page, '#userSummaryBody [data-testid="person-gone"]');
     const asked = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
     data.asked = asked;
-    expect(asked.length === 1 && /Олег Иванов/.test(asked[0].args[0]), 'не спросили: ' + JSON.stringify(asked));
+    expect(asked.length === 2 && /Олег Иванов/.test(asked[1].args[0]), 'не спросили: ' + JSON.stringify(asked));
+    expect(await page.locator('#userSummaryBody [data-testid="person-tg-hint"]').count() === 0,
+      'ушедшему показана подсказка, как войти');
     await page.evaluate(() => window.__tgPress('BackButton'));
     await waitVisible(page, '#teamList [data-user-id]');
     expect(await page.locator('#teamList [data-user-id="' + SEED.worker2.id + '"]').count() === 0,
@@ -122,6 +144,9 @@ module.exports = (SEED) => ({
     await page.click('#userSummaryBody [data-action="person-restore"]');
     await page.waitForFunction(() => !document.querySelector('#userSummaryBody [data-testid="person-gone"]'),
       null, { timeout: 4000 });
+    await page.evaluate(() => window.__tgPress('BackButton'));
+    await waitVisible(page, '#teamList [data-user-id="' + SEED.worker2.id + '"]');
+    expect(norm(await text(page, '#teamInactive')) === '', '«Больше не работают» не пусто после возврата');
   },
 
   // «Добавить человека» — шторка: имя, ставка, телефон, язык ES (базу проверяет pytest).
@@ -147,8 +172,8 @@ module.exports = (SEED) => ({
   async t19_people_search(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page);
-    // в сиде 4 человека — поле прячется; показываем его, как при длинном списке
-    await page.evaluate(() => { document.getElementById('teamSearch').hidden = false; });
+    // pytest добавил людей: больше 6 — поле «Найти…» видно само
+    await waitVisible(page, '#teamSearch');
     await page.fill('#teamSearch', 'олег');
     await page.waitForFunction(() => document.querySelectorAll('#teamList [data-user-id]').length === 1,
       null, { timeout: 3000 });
@@ -156,6 +181,11 @@ module.exports = (SEED) => ({
     expect(data.list.includes('Олег Иванов'), 'нашёлся не Олег: ' + data.list);
     await page.fill('#teamSearch', 'нет такого');
     await waitText(page, '#teamList', 'Ничего не найдено');
+    // поиск не переживает касания вкладки внизу
+    await page.click('.bottom-nav__item[data-nav-target="team"]');
+    await page.waitForFunction(() => document.querySelectorAll('#teamList [data-user-id]').length > 6,
+      null, { timeout: 4000 });
+    expect(await page.inputValue('#teamSearch') === '', 'поиск остался после перехода на вкладку');
   },
 
   // Заказчик: «Добавить» -> сразу его шторка; участок по Enter, второй кнопкой; удалить — с вопросом.
@@ -197,9 +227,12 @@ module.exports = (SEED) => ({
     expect((await text(page, '#ceLocations')).includes('Поле 1 (север)'), 'участок удалился без «да»');
     await page.fill('#ceName', 'Ферма Солнечная 2');
     await page.fill('#ceNotes', 'Хозяин: Хосе');
+    // участок вписан, но нажата «Сохранить», а не «Добавить» — он не теряется
+    await page.fill('#ceNewLoc', 'Поле 3');
     await page.click('#clientEditForm button[type="submit"]');
     await waitNoSheet(page);
     await waitText(page, '#clientsList', 'Ферма Солнечная 2');
+    await waitText(page, '#clientsList', 'Поле 3');
   },
 
   // Инвентарь «у кого что»: группа по человеку; добавить сразу на человека — 2 шага;
@@ -249,6 +282,13 @@ module.exports = (SEED) => ({
     await page.fill('#invName', 'Ведро');
     await page.click('#invSubmit');
     await waitText(page, '#inventoryList', 'Ведро');
+    // имя в группе «у кого что» -> карточка Петра; «назад» — снова «Инвентарь»
+    await page.click('#inventoryList [data-action="inv-open-person"][data-user="' + SEED.worker.id + '"]');
+    await waitVisible(page, '#userSummaryBody [data-testid="person-inventory"]');
+    await waitText(page, '#userSummaryBody', 'Пётр Сидоров');
+    await page.evaluate(() => window.__tgPress('BackButton'));
+    await waitVisible(page, '#inventoryList .inv-item');
+    expect(await page.locator('#teamInvBlock').isVisible(), '«назад» вернул не в «Инвентарь»');
     // карточка Олега: выдать «Ведро»
     await page.click('#teamSegment [data-team-tab="people"]');
     await openCard(page, SEED.worker2.id);
@@ -269,6 +309,12 @@ module.exports = (SEED) => ({
     await waitText(page, '#inventoryList', 'Секатор №3');
     await page.locator('#inventoryList .inv-item', { hasText: 'Секатор №3' }).locator('.inv-item__name').click();
     await waitVisible(page, '.sheet [data-action="item-writeoff"]');
+    // «нет» — предмет остаётся
+    await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click('.sheet [data-action="item-writeoff"]');
+    await page.waitForTimeout(500);
+    expect(await page.locator('.sheet [data-action="item-writeoff"]').count() === 1, 'шторка закрылась без «да»');
+    await page.evaluate(() => { window.__tgConfirmAnswer = true; });
     await page.click('.sheet [data-action="item-writeoff"]');
     await waitNoSheet(page);
     await page.waitForFunction(() => !/Секатор №3/.test(document.getElementById('inventoryList').innerText),

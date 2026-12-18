@@ -86,20 +86,30 @@
         };
 
         const newLoc = sheet.querySelector('#ceNewLoc');
+        let adding = false;
+        // true — участок добавлен (или добавлять нечего), false — ошибка
         const addLoc = async () => {
             const name = newLoc.value.trim();
             errEl.hidden = true;
-            if (!name) { newLoc.focus(); return; }
+            if (!name || adding) return !name;
+            adding = true;
             try {
                 await api.createLocation(c.id, { name: name });
                 newLoc.value = '';
                 toast(t('locationAdded'), 'success');
                 await reloadLocs();
+                return true;
             } catch (err) {
                 showErr(err.message);
+                return false;
+            } finally {
+                adding = false;
             }
         };
-        sheet.querySelector('#ceAddLoc').addEventListener('click', addLoc);
+        sheet.querySelector('#ceAddLoc').addEventListener('click', () => {
+            if (!newLoc.value.trim()) newLoc.focus();
+            else addLoc();
+        });
         // Enter в поле участка добавляет участок, а не сохраняет всю форму
         newLoc.addEventListener('keydown', (ev) => {
             if (ev.key === 'Enter') { ev.preventDefault(); addLoc(); }
@@ -124,9 +134,13 @@
         sheet.querySelector('#clientEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             errEl.hidden = true;
+            const name = sheet.querySelector('#ceName').value.trim();
+            if (!name) { sheet.querySelector('#ceName').focus(); return; }
+            // вписали участок, но нажали «Сохранить», а не «Добавить» — не теряем его
+            if (!(await addLoc())) return;
             try {
                 await api.updateClient(c.id, {
-                    name: sheet.querySelector('#ceName').value.trim(),
+                    name: name,
                     notes: sheet.querySelector('#ceNotes').value.trim() || null
                 });
                 toast(t('clientSaved'), 'success');
@@ -171,6 +185,7 @@
             });
             closeSheet();
             toast(t('clientAdded'), 'success');
+            state.clientsQuery = ''; // новый заказчик не спрятан старым поиском
             await loadClients();
             openClientSheet(created.id);
             const loc = $('#ceNewLoc');

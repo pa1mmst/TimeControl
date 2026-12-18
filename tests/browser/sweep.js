@@ -245,7 +245,7 @@ module.exports = (SEED) => {
     await checkLang(page, lang, 'Карточка: изменить', data);
     await closeAnySheet(page);
     await page.click('#userSummaryBody [data-action="person-give"]');
-    await waitVisible(page, '.sheet [data-action="person-give-item"], .sheet .screen-message');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
     await checkLang(page, lang, 'Карточка: выдать предмет', data);
     await closeAnySheet(page);
     await tgBack(page);

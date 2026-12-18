@@ -488,10 +488,23 @@ def test_day(app, scenario):
 # ---------- Доска #19: «Люди» · Заказчики · Инвентарь (tests/browser/team19.js) ----------
 
 @pytest.mark.parametrize("scenario", [
-    "t19_person_one_tap", "t19_self_no_deactivate", "t19_people_search",
+    "t19_person_one_tap", "t19_self_no_deactivate",
 ])
 def test_t19(app, scenario):
     app.run(scenario)
+
+
+def test_t19_people_search(app):
+    # 4 человека в сиде + 3 — список длиннее 6, поле «Найти…» видно
+    for name in ("Ahmed Benali", "Juan García", "Оксана Мельник"):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'es', '11.00', 0, 1, CURRENT_TIMESTAMP)", name)
+    app.run("t19_people_search")
+
+
+def test_t19_self_lang(app):
+    app.run("t19_self_lang")
+    assert app.query("SELECT lang FROM users WHERE id=?", app.seed["manager"]["id"]) == [("es",)]
 
 
 def test_t19_person_edit(app):
@@ -534,7 +547,8 @@ def test_t19_client_add_places(app):
 def test_t19_client_edit(app):
     app.run("t19_client_edit")
     assert app.query("SELECT name, notes FROM clients") == [("Ферма Солнечная 2", "Хозяин: Хосе")]
-    assert app.query("SELECT count(*) FROM locations") == [(2,)]
+    assert sorted(r[0] for r in app.query("SELECT name FROM locations")) == [
+        "Поле 1 (север)", "Поле 2", "Поле 3"]
 
 
 def test_t19_inventory_flow(app):

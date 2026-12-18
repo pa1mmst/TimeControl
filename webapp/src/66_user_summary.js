@@ -22,6 +22,7 @@
             state.summary = s;
             renderUserSummary(s);
         } catch (err) {
+            if (state.summaryUserId !== userId) return;
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
@@ -62,7 +63,9 @@
             '<div class="row-line"><span>Telegram</span>' +
             '<span class="row-line__meta">' +
             escapeHtml(s.has_telegram ? t('personTgYes') : t('personTgNo')) + '</span></div>' +
-            (s.has_telegram ? '' : '<p class="form-hint">' + escapeHtml(t('personTgHint', { bot: bot })) + '</p>') +
+            // как войти — только тому, кто работает и ещё не вошёл; без телефона бот его не узнает
+            (s.has_telegram || !s.is_active ? '' : '<p class="form-hint" data-testid="person-tg-hint">' +
+                escapeHtml(s.phone ? t('personTgHint', { bot: bot }) : t('personTgNoPhone')) + '</p>') +
             '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
             escapeHtml(t('personEdit')) + '</button>' +
             '</div>' +
@@ -102,17 +105,25 @@
     async function onPersonAction(action, btn) {
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
+        if (action === 'person-edit') { openUserEdit(s); return; }
+        if (action === 'person-give') { openGiveSheet(s); return; }
+        // остальное идёт на сервер: двойное касание не шлёт второй запрос и второй вопрос
+        if (state.personBusy) return;
+        state.personBusy = true;
         try {
-            if (action === 'person-edit') openUserEdit(s);
-            else if (action === 'person-lang') {
+            if (action === 'person-lang') {
                 const lang = btn.getAttribute('data-plang');
                 if (lang === s.lang) return;
+                if (state.user && state.user.id === s.id) {
+                    // своя карточка: это и язык приложения — меняем его сразу и на экране
+                    s.lang = lang;
+                    await changeLang(lang);
+                    return;
+                }
                 await api.updateUser(s.id, { lang: lang });
                 s.lang = lang;
                 renderUserSummary(s);
                 toast(t('saved'), 'success');
-            } else if (action === 'person-give') {
-                openGiveSheet(s);
             } else if (action === 'person-item-return') {
                 const id = parseInt(btn.getAttribute('data-id'), 10);
                 const item = (s.inventory || []).find((i) => i.id === id);
@@ -137,6 +148,8 @@
             }
         } catch (err) {
             toast(err.message, 'error');
+        } finally {
+            state.personBusy = false;
         }
     }
 
@@ -155,7 +168,7 @@
         // сначала со склада, потом то, что сейчас у других
         const other = items.filter((i) => i.holder_id !== s.id)
             .sort((a, b) => (a.holder_id ? 1 : 0) - (b.holder_id ? 1 : 0));
-        sheet.innerHTML = '<div class="sheet__handle"></div>' +
+        sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="give-sheet">' +
             '<div class="card-title sheet__title">' + escapeHtml(t('invGiveTo', { name: s.name })) + '</div>' +
             (other.length
                 ? '<p class="screen-message">' + escapeHtml(t('invPickItem')) + '</p>' +
@@ -166,7 +179,8 @@
                         ? t('invAt', { name: i.holder.name }) : t('onStock')) + '</span></button>').join('') +
                   '</div>'
                 : '<p class="screen-message">' + escapeHtml(t('invNothingToGive')) + '</p>') +
-            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) + '</button>';
+            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) +
+            '</button></div>';
     }
 
     async function giveItemFromCard(itemId, userId) {
