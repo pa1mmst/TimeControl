@@ -2738,25 +2738,28 @@
         };
 
         const newLoc = sheet.querySelector('#ceNewLoc');
-        let adding = false;
+        let adding = null; // идущее добавление участка: второе касание ждёт его, а не дублирует
         // true — участок добавлен (или добавлять нечего), false — ошибка
-        const addLoc = async () => {
+        const addLoc = () => {
+            if (adding) return adding;
             const name = newLoc.value.trim();
             errEl.hidden = true;
-            if (!name || adding) return !name;
-            adding = true;
-            try {
-                await api.createLocation(c.id, { name: name });
-                newLoc.value = '';
-                toast(t('locationAdded'), 'success');
-                await reloadLocs();
-                return true;
-            } catch (err) {
-                showErr(err.message);
-                return false;
-            } finally {
-                adding = false;
-            }
+            if (!name) return Promise.resolve(true);
+            const run = (async () => {
+                try {
+                    await api.createLocation(c.id, { name: name });
+                    newLoc.value = '';
+                    toast(t('locationAdded'), 'success');
+                    await reloadLocs();
+                    return true;
+                } catch (err) {
+                    showErr(err.message);
+                    return false;
+                }
+            })();
+            adding = run;
+            run.then(() => { if (adding === run) adding = null; });
+            return run;
         };
         sheet.querySelector('#ceAddLoc').addEventListener('click', () => {
             if (!newLoc.value.trim()) newLoc.focus();
