@@ -248,6 +248,8 @@ Object.assign(scenarios, require('./sweep')(SEED));
 Object.assign(scenarios, require('./fixes')(SEED));
 // Доска #11, шаг 2 «Деньги»: поправки задним числом.
 Object.assign(scenarios, require('./money')(SEED));
+// Доска #16: день руководителя — утро, вечер, вчера.
+Object.assign(scenarios, require('./day')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

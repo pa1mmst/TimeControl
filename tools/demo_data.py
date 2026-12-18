@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -230,6 +231,7 @@ class DemoSet:
     inventory: list[int] = field(default_factory=list)
     work_entries: list[int] = field(default_factory=list)
     assignments: list[int] = field(default_factory=list)
+    day_assignments: list[int] = field(default_factory=list)
     groups: list[int] = field(default_factory=list)
     task_locations: int = 0
     advances: list[int] = field(default_factory=list)
@@ -248,6 +250,7 @@ class DemoSet:
             "места": len(self.locations),
             "задания": len(self.tasks),
             "назначения": len(self.assignments),
+            "расстановка по дням": len(self.day_assignments),
             "группы": len(self.groups),
             "места в заданиях": self.task_locations,
             "записи часов": len(self.work_entries),
@@ -265,6 +268,7 @@ def collect(db) -> DemoSet:
         Advance,
         AuditLog,
         Client,
+        DayAssignment,
         InventoryItem,
         Location,
         Payout,
@@ -332,6 +336,17 @@ def collect(db) -> DemoSet:
         elif a.user_id in users:
             s.conflicts.append(f"демо-человек #{a.user_id} назначен на реальное "
                                f"задание #{a.task_id}")
+    # Расстановка по дням (доска #16) — как назначения: уходит вместе с демо-работой;
+    # реальный человек на демо-работе или демо-человек на реальной — конфликт.
+    for da in db.query(DayAssignment).all():
+        if da.task_id in tasks:
+            s.day_assignments.append(da.id)
+            if da.user_id not in users:
+                s.conflicts.append(f"реальный человек #{da.user_id} поставлен на демо-работу "
+                                   f"#{da.task_id} ({da.work_date}) — снимите его с работы")
+        elif da.user_id in users:
+            s.conflicts.append(f"демо-человек #{da.user_id} поставлен на реальную работу "
+                               f"#{da.task_id} ({da.work_date})")
     for g in db.query(TaskGroup).all():
         if g.task_id in tasks:
             s.groups.append(g.id)
@@ -369,15 +384,27 @@ def collect(db) -> DemoSet:
         "users": users, "clients": clients, "locations": locs, "inventory": inv,
         "work_entries": set(s.work_entries), "advances": set(s.advances),
         "payouts": set(s.payouts), "tasks": tasks,
+        "day_assignments": set(s.day_assignments),
     }
     # Записи журнала о демо-строках — только сделанные после seed: SQLite отдаёт id
     # удалённых строк заново, и старая запись о реальном (уже удалённом) предмете или
     # месте может совпасть по id с демо. Такие старые записи не трогаем.
     since = min((u.created_at for u in db.query(User).filter(User.id.in_(users))),
                 default=None)
+    def demo_placement(row) -> bool:
+        # Журнал расстановки: строка могла быть уже снята — человек и день в reason,
+        # работа в old/new.
+        if row.entity != "day_assignments":
+            return False
+        m = re.match(r"user=(\d+) ", row.reason or "")
+        if m and int(m.group(1)) in users:
+            return True
+        return any(v is not None and v.isdigit() and int(v) in tasks
+                   for v in (row.old_value, row.new_value))
+
     for row in db.query(AuditLog).all():
         if (since is not None and row.created_at >= since
-                and row.entity_id in by_entity.get(row.entity, ())):
+                and (row.entity_id in by_entity.get(row.entity, ()) or demo_placement(row))):
             s.audit.append(row.id)
         elif row.actor_id in users:
             s.conflicts.append(f"запись журнала #{row.id} сделана демо-человеком")
@@ -475,6 +502,7 @@ def remove(db, dry_run: bool = False) -> DemoSet:
         Advance,
         AuditLog,
         Client,
+        DayAssignment,
         InventoryItem,
         Location,
         Payout,
@@ -499,6 +527,7 @@ def remove(db, dry_run: bool = False) -> DemoSet:
         steps = [
             (AuditLog, AuditLog.id, s.audit),
             (WorkEntry, WorkEntry.id, s.work_entries),
+            (DayAssignment, DayAssignment.id, s.day_assignments),
             (TaskAssignment, TaskAssignment.id, s.assignments),
             (TaskGroup, TaskGroup.id, s.groups),
             (TaskLocation, TaskLocation.task_id, s.tasks),

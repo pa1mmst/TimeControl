@@ -1,0 +1,468 @@
+"""
+День руководителя (доска #16): утром расставить людей по работам, вечером
+записать часы, на первом экране — кто сегодня где и кто сколько вчера.
+
+Правила:
+- расстановка на день — таблица day_assignments: один человек — одна работа в день;
+  её можно менять и снимать, каждое изменение пишется в audit_log;
+- расстановка заодно создаёт TaskAssignment: без него часы не записать
+  (services/work_entries) и работник не увидит задание у себя;
+- часы — только work_entries; записи не удаляются. «Не работал(а)» при уже
+  записанных часах = часы 0 (UPDATE + audit_log), как любая правка;
+- руководитель пишет часы сам; ввод работником и учётчиком не тронут.
+"""
+from datetime import date, timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
+
+from app.bot.notifications import notify_hours_corrected
+from app.errors import AppError
+from app.models import (
+    DayAssignment,
+    Task,
+    TaskAssignment,
+    TaskStatus,
+    User,
+    WorkEntry,
+)
+from app.services.audit import log_change
+from app.tz import today_local
+
+ENTITY_DAY = "day_assignments"
+ENTITY_HOURS = "work_entries"
+ZERO = Decimal("0.00")
+
+
+# ---------- проверки ----------
+
+def _runs_on(task: Task, d: date) -> bool:
+    """Активное задание, идущее в этот день (date_end NULL = бессрочное)."""
+    if task.status != TaskStatus.active:
+        return False
+    if task.date_start is not None and task.date_start > d:
+        return False
+    return task.date_end is None or task.date_end >= d
+
+
+def _job(db: Session, task_id: int, d: date) -> Task:
+    task = db.get(Task, task_id)
+    if task is None:
+        raise AppError(404, "err_task_not_found")
+    if not _runs_on(task, d):
+        raise AppError(409, "err_job_not_on_date")
+    return task
+
+
+def _people(db: Session, user_ids: list[int], *, active: bool = True) -> list[User]:
+    ids = list(dict.fromkeys(user_ids))
+    users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
+    found = {u.id: u for u in users}
+    for uid in ids:
+        u = found.get(uid)
+        if u is None or (active and not u.is_active):
+            raise AppError(404, "err_worker_not_found_or_inactive")
+    return [found[uid] for uid in ids]
+
+
+def _no_future_hours(d: date) -> None:
+    if d > today_local():
+        raise AppError(409, "err_hours_future")
+
+
+def _ensure_task_assignment(db: Session, task_id: int, user_id: int) -> None:
+    exists = db.execute(
+        select(TaskAssignment.id).where(
+            TaskAssignment.task_id == task_id, TaskAssignment.user_id == user_id)
+    ).first()
+    if not exists:
+        db.add(TaskAssignment(task_id=task_id, user_id=user_id))
+
+
+def _placements(db: Session, d: date) -> dict[int, DayAssignment]:
+    """user_id -> расстановка на день."""
+    rows = db.execute(
+        select(DayAssignment).where(DayAssignment.work_date == d)
+    ).scalars().all()
+    return {r.user_id: r for r in rows}
+
+
+def place_reason(user_id: int, d: date) -> str:
+    """Кто и какой день — в журнале расстановки: снятую строку уже не прочитать."""
+    return f"user={user_id} date={d.isoformat()}"
+
+
+def _log_place(db: Session, actor: User, rec: DayAssignment, old, new) -> None:
+    log_change(db, actor_id=actor.id, entity=ENTITY_DAY, entity_id=rec.id,
+               field="task_id", old_value=old, new_value=new,
+               reason=place_reason(rec.user_id, rec.work_date))
+
+
+def _place(db: Session, actor: User, d: date, task_id: int, user_id: int,
+           current: dict[int, DayAssignment]) -> bool:
+    """Поставить человека на работу в этот день. True — что-то изменилось."""
+    rec = current.get(user_id)
+    _ensure_task_assignment(db, task_id, user_id)
+    if rec is not None:
+        if rec.task_id == task_id:
+            return False
+        old = rec.task_id
+        rec.task_id = task_id
+        rec.created_by = actor.id
+        rec.all_hours = None
+        _log_place(db, actor, rec, old, task_id)
+        return True
+    rec = DayAssignment(work_date=d, user_id=user_id, task_id=task_id, created_by=actor.id)
+    db.add(rec)
+    try:
+        db.flush()  # нужен id для журнала
+    except IntegrityError:
+        db.rollback()
+        raise AppError(409, "err_day_conflict") from None
+    current[user_id] = rec
+    _log_place(db, actor, rec, None, task_id)
+    return True
+
+
+def _unplace(db: Session, actor: User, rec: DayAssignment,
+             current: dict[int, DayAssignment]) -> None:
+    _log_place(db, actor, rec, rec.task_id, None)
+    current.pop(rec.user_id, None)
+    db.delete(rec)
+
+
+def _commit(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError:
+        # Двойное нажатие: параллельный запрос успел раньше (uq_day_user,
+        # uq_we_user_task_date). Повторить — и экран покажет то, что есть.
+        db.rollback()
+        raise AppError(409, "err_day_conflict") from None
+
+
+# ---------- чтение: экран «Сегодня» ----------
+
+def _hours(v) -> Decimal:
+    return Decimal(v).quantize(Decimal("0.01"))
+
+
+def _day(db: Session, d: date) -> dict:
+    task_opts = (selectinload(Task.client), selectinload(Task.locations))
+    placements = db.execute(
+        select(DayAssignment)
+        .options(selectinload(DayAssignment.user),
+                 selectinload(DayAssignment.task).options(*task_opts))
+        .where(DayAssignment.work_date == d)
+    ).scalars().all()
+    entries = db.execute(
+        select(WorkEntry)
+        .options(selectinload(WorkEntry.user),
+                 selectinload(WorkEntry.task).options(*task_opts))
+        .where(WorkEntry.work_date == d)
+    ).scalars().all()
+
+    jobs: dict[int, dict] = {}
+
+    def job_of(task: Task) -> dict:
+        if task.id not in jobs:
+            jobs[task.id] = {
+                "task_id": task.id,
+                "title": task.title,
+                "client_name": task.client.name if task.client else None,
+                "location_names": [loc.name for loc in task.locations],
+                "people": {},
+            }
+        return jobs[task.id]
+
+    for p in placements:
+        job_of(p.task)["people"][p.user_id] = {
+            "user_id": p.user_id, "name": p.user.name,
+            "hours": None, "entry_id": None, "placed": True,
+        }
+    # Часы, записанные без расстановки (сам работник, учётчик, старые данные),
+    # тоже видны на своей работе; «не работал(а)» (0 ч) без расстановки — нет.
+    for e in entries:
+        row = jobs.get(e.task_id, {}).get("people", {}).get(e.user_id)
+        if row is None:
+            if not e.hours or Decimal(e.hours) <= 0:
+                continue
+            row = {"user_id": e.user_id, "name": e.user.name,
+                   "hours": None, "entry_id": None, "placed": False}
+            job_of(e.task)["people"][e.user_id] = row
+        row["hours"] = _hours(e.hours)
+        row["entry_id"] = e.id
+
+    out_jobs = []
+    at_work: set[int] = set()
+    with_hours: set[int] = set()
+    total = Decimal(0)
+    for j in sorted(jobs.values(), key=lambda x: (x["title"].lower(), x["task_id"])):
+        people = sorted(j["people"].values(), key=lambda r: r["name"].lower())
+        for r in people:
+            at_work.add(r["user_id"])
+            if r["hours"] is not None and r["hours"] > 0:
+                with_hours.add(r["user_id"])
+                total += r["hours"]
+        out_jobs.append({**j, "people": people})
+    return {
+        "date": d,
+        "people_count": len(at_work),
+        "with_hours": len(with_hours),
+        "hours_total": _hours(total),
+        "jobs": out_jobs,
+    }
+
+
+def day_view(db: Session, d: date | None = None) -> dict:
+    """«Сегодня» руководителя: день, вчера, все люди и работы, открытые в этот день."""
+    d = d or today_local()
+    prev = d - timedelta(days=1)
+    today = _day(db, d)
+    yesterday = _day(db, prev)
+    y_count = {j["task_id"]: len(j["people"]) for j in yesterday["jobs"]}
+    open_jobs = db.execute(
+        select(Task)
+        .options(selectinload(Task.client), selectinload(Task.locations))
+        .where(Task.status == TaskStatus.active)
+    ).scalars().all()
+    open_jobs = sorted(
+        (t for t in open_jobs if _runs_on(t, d)),
+        key=lambda t: (-y_count.get(t.id, 0), t.title.lower(), t.id),
+    )
+    crew = db.execute(
+        select(User).where(User.is_active.is_(True))
+    ).scalars().all()
+    return {
+        "date": d,
+        "prev_date": prev,
+        "crew": [
+            {"user_id": u.id, "name": u.name, "is_manager": bool(u.is_manager)}
+            for u in sorted(crew, key=lambda u: u.name.lower())
+        ],
+        "open_jobs": [
+            {
+                "task_id": t.id,
+                "title": t.title,
+                "client_name": t.client.name if t.client else None,
+                "location_names": [loc.name for loc in t.locations],
+                "yesterday_count": y_count.get(t.id, 0),
+            }
+            for t in open_jobs
+        ],
+        "today": today,
+        "yesterday": yesterday,
+    }
+
+
+# ---------- утро: расставить людей ----------
+
+def assign(db: Session, *, actor: User, d: date, task_id: int,
+           user_ids: list[int], mode: str = "set") -> dict:
+    """
+    Поставить людей на работу в этот день одним действием.
+    mode="set": на этой работе ровно эти люди (кого сняли галочкой — сняты);
+    mode="add": добавить к тем, кто уже есть.
+    Кто сегодня на другой работе — переходит сюда.
+    """
+    _job(db, task_id, d)
+    people = _people(db, user_ids)
+    current = _placements(db, d)
+    picked = {u.id for u in people}
+    changed = 0
+    for u in people:
+        changed += _place(db, actor, d, task_id, u.id, current)
+    removed = 0
+    if mode == "set":
+        for rec in [r for r in current.values() if r.task_id == task_id]:
+            if rec.user_id not in picked:
+                _unplace(db, actor, rec, current)
+                removed += 1
+    _commit(db)
+    return {"placed": len(people), "changed": changed, "removed": removed}
+
+
+def unassign(db: Session, *, actor: User, d: date, user_id: int) -> dict:
+    """Снять человека с работы на этот день (часы не трогает)."""
+    current = _placements(db, d)
+    rec = current.get(user_id)
+    if rec is None:
+        return {"removed": 0}
+    _unplace(db, actor, rec, current)
+    _commit(db)
+    return {"removed": 1}
+
+
+def _copy_source(db: Session, src: date) -> dict[int, int]:
+    """Кто где был в день src: расстановка, а без неё — работа с часами (больше часов — та)."""
+    where = {uid: rec.task_id for uid, rec in _placements(db, src).items()}
+    best: dict[int, tuple[Decimal, int]] = {}
+    for e in db.execute(select(WorkEntry).where(WorkEntry.work_date == src)).scalars():
+        h = Decimal(e.hours or 0)
+        if h > 0 and e.user_id not in where and h > best.get(e.user_id, (ZERO, 0))[0]:
+            best[e.user_id] = (h, e.task_id)
+    for uid, (_, task_id) in best.items():
+        where[uid] = task_id
+    return where
+
+
+def copy_day(db: Session, *, actor: User, d: date, src: date | None = None) -> dict:
+    """«Как вчера»: всех, кого сегодня ещё никуда не поставили, — туда же, где были в src."""
+    src = src or d - timedelta(days=1)
+    source = _copy_source(db, src)
+    if not source:
+        raise AppError(409, "err_nothing_to_copy")
+    current = _placements(db, d)
+    tasks = {t.id: t for t in db.execute(
+        select(Task).where(Task.id.in_(set(source.values())))).scalars()}
+    users = {u.id: u for u in db.execute(
+        select(User).where(User.id.in_(list(source)))).scalars()}
+    placed, skipped_jobs = 0, set()
+    for uid, task_id in source.items():
+        if uid in current or not users.get(uid) or not users[uid].is_active:
+            continue
+        task = tasks.get(task_id)
+        if task is None or not _runs_on(task, d):
+            skipped_jobs.add(task.title if task else f"#{task_id}")
+            continue
+        _place(db, actor, d, task_id, uid, current)
+        placed += 1
+    _commit(db)
+    return {"placed": placed, "skipped_jobs": sorted(skipped_jobs)}
+
+
+# ---------- вечер: часы ----------
+
+def _write_hours(db: Session, *, actor: User, user: User, task_id: int, d: date,
+                 hours: Decimal, notify: list) -> str:
+    """Создать запись или поменять часы (UPDATE + audit_log). Возвращает что сделано."""
+    entry = db.execute(
+        select(WorkEntry).where(
+            WorkEntry.user_id == user.id, WorkEntry.task_id == task_id,
+            WorkEntry.work_date == d)
+    ).scalar_one_or_none()
+    if entry is None:
+        if hours <= 0:
+            return "same"
+        _ensure_task_assignment(db, task_id, user.id)
+        db.add(WorkEntry(
+            user_id=user.id, task_id=task_id, work_date=d, hours=hours,
+            # Снимок ставки в момент записи (SPEC п.16)
+            rate_snapshot=Decimal(user.hourly_rate or 0), entered_by=actor.id,
+        ))
+        return "created"
+    old = Decimal(entry.hours)
+    if old == hours:
+        return "same"
+    entry.hours = hours
+    log_change(db, actor_id=actor.id, entity=ENTITY_HOURS, entity_id=entry.id,
+               field="hours", old_value=old, new_value=hours)
+    notify.append((entry, old, hours))
+    return "changed"
+
+
+def _notify(db: Session, notify: list) -> None:
+    # Сотрудник видит, что часы изменили (SPEC п.9). После commit; ошибки
+    # отправки не валят операцию (send_message их глотает).
+    for entry, old, new in notify:
+        notify_hours_corrected(db, entry, old, new, None)
+
+
+def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal) -> dict:
+    """
+    «Записать всем по N ч»: всем, кто в этот день на этой работе.
+
+    Не трогает то, что записано отдельно, — такие люди возвращаются в «kept»:
+    - часы, записанные самим работником или учётчиком;
+    - исключения руководителя: часы, которые записала не прошлая «Всем по»
+      (нажал на человека, поправил в задании, записал до расстановки на эту работу);
+    - у кого в этот день уже есть часы на другой работе.
+    Остальные (часы от «Всем по», 0 = «не работал(а)», пустые) получают N.
+    """
+    _no_future_hours(d)
+    task = db.get(Task, task_id)
+    if task is None:
+        raise AppError(404, "err_task_not_found")
+    if task.status != TaskStatus.active:
+        raise AppError(409, "err_hours_active_task_only")
+    placed = {uid: rec for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
+    ids = set(placed)
+    day_entries = db.execute(select(WorkEntry).where(WorkEntry.work_date == d)).scalars().all()
+    here = {e.user_id: e for e in day_entries if e.task_id == task_id}
+    ids |= {uid for uid, e in here.items() if e.hours and Decimal(e.hours) > 0}
+    elsewhere = {e.user_id for e in day_entries
+                 if e.task_id != task_id and e.hours and Decimal(e.hours) > 0}
+    users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
+    users = sorted((u for u in users if u.is_active), key=lambda u: u.name.lower())
+    if not users:
+        raise AppError(409, "err_job_nobody")
+    managers = set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
+
+    def separate(uid: int, e: WorkEntry) -> bool:
+        if e.entered_by not in managers:
+            return True  # записал сам работник или учётчик
+        rec = placed.get(uid)
+        return rec is None or rec.all_hours is None or _hours(rec.all_hours) != _hours(e.hours)
+
+    notify: list = []
+    done = {"created": 0, "changed": 0, "same": 0}
+    kept: list[dict] = []
+    for u in users:
+        e = here.get(u.id)
+        has = e is not None and e.hours and Decimal(e.hours) > 0
+        if has and separate(u.id, e):
+            kept.append({"user_id": u.id, "name": u.name, "hours": _hours(e.hours)})
+            continue
+        if not has and u.id in elsewhere:
+            kept.append({"user_id": u.id, "name": u.name, "hours": None})
+            continue
+        done[_write_hours(db, actor=actor, user=u, task_id=task_id, d=d,
+                          hours=hours, notify=notify)] += 1
+        if u.id in placed:
+            placed[u.id].all_hours = hours
+    _commit(db)
+    _notify(db, notify)
+    return {"people": len(users) - len(kept), **done, "kept": kept}
+
+
+def person_hours(db: Session, *, actor: User, d: date, task_id: int,
+                 user_id: int, hours: Decimal) -> dict:
+    """
+    Часы одного человека за день на этой работе. 0 = «не работал(а)»:
+    запись (если есть) получает 0 ч, человек снимается с работы на этот день.
+    Человек без расстановки на этот день ставится на эту работу.
+    """
+    _no_future_hours(d)
+    task = db.get(Task, task_id)
+    if task is None:
+        raise AppError(404, "err_task_not_found")
+    (user,) = _people(db, [user_id], active=False)
+    entry_hours = db.execute(
+        select(WorkEntry.hours).where(
+            WorkEntry.user_id == user_id, WorkEntry.task_id == task_id,
+            WorkEntry.work_date == d)
+    ).scalar_one_or_none()
+    has_entry = entry_hours is not None
+    has_entry_hours = has_entry and Decimal(entry_hours) > 0
+    if not user.is_active and not has_entry_hours:
+        # Ушедшему уже записанные часы поправить можно (как update_hours), новые — нет.
+        raise AppError(404, "err_worker_not_found_or_inactive")
+    active = task.status == TaskStatus.active
+    if not active and not has_entry:
+        # Завершённое задание: уже записанные часы поправить можно (как
+        # update_hours), новые не создаём и на работу не ставим.
+        raise AppError(409, "err_hours_active_task_only")
+    current = _placements(db, d)
+    rec = current.get(user_id)
+    notify: list = []
+    if hours > 0 and rec is None and active and user.is_active:
+        _place(db, actor, d, task_id, user_id, current)
+    if hours <= 0 and rec is not None and rec.task_id == task_id:
+        _unplace(db, actor, rec, current)
+    result = _write_hours(db, actor=actor, user=user, task_id=task_id, d=d,
+                          hours=hours, notify=notify)
+    _commit(db)
+    _notify(db, notify)
+    return {"result": result}

@@ -21,6 +21,7 @@ from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
 from app.models import (
     AuditLog,
+    DayAssignment,
     InventoryItem,
     Lang,
     Payout,
@@ -48,10 +49,11 @@ EPOCH = date(1970, 1, 1)  # "начало времён" для открытог�
 # ---------- Общие помощники ----------
 
 def _active_today_filter(q, today: date):
-    """Активные задания, идущие сегодня (date_end NULL = бессрочное)."""
+    """Активные задания, идущие сегодня (date_start NULL — уже идёт, date_end NULL —
+    бессрочное; то же правило, что у дня руководителя, services/day._runs_on)."""
     return q.filter(
         Task.status == TaskStatus.active,
-        Task.date_start <= today,
+        (Task.date_start <= today) | (Task.date_start.is_(None)),
         (Task.date_end >= today) | (Task.date_end.is_(None)),
     )
 
@@ -173,6 +175,18 @@ def me_today(
 
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)
+    # Руководитель поставил человека на работу сегодня (доска #16): показываем
+    # её (и работы, где у него уже есть часы), а не все задания, где он числится.
+    placed = (
+        db.query(DayAssignment.task_id)
+        .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
+        .scalar()
+    )
+    # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
+    # чтобы экран не остался пустым.
+    if placed is not None and any(t.id == placed for t in tasks):
+        tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
+        task_ids = [t.id for t in tasks]
     reporters = _reporter_ids_by_task(task_ids, db)
 
     out = []

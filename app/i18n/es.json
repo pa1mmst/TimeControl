@@ -131,5 +131,10 @@
   "cb_already_processed": "La solicitud ya fue procesada",
   "cb_approved": "✅ Aprobada",
   "cb_rejected": "❌ Rechazada",
-  "no_name": "Sin nombre"
+  "no_name": "Sin nombre",
+  "err_job_not_on_date": "Este trabajo no se hace ese día (terminado o aún no empezado)",
+  "err_hours_future": "No se pueden registrar horas de un día futuro",
+  "err_nothing_to_copy": "Ayer no trabajó nadie: no hay nada que repetir",
+  "err_job_nobody": "Hoy no hay nadie en este trabajo",
+  "err_day_conflict": "Este día acaba de cambiar. Actualice la pantalla y repita."
 }
