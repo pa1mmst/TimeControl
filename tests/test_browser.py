@@ -483,3 +483,82 @@ def test_day_fix_yesterday(app):
 def test_day(app, scenario):
     _day_setup(app, yesterday=True, placed=scenario == "day_not_worked")
     app.run(scenario)
+
+
+# ---------- Доска #19: «Люди» · Заказчики · Инвентарь (tests/browser/team19.js) ----------
+
+@pytest.mark.parametrize("scenario", [
+    "t19_person_one_tap", "t19_self_no_deactivate",
+])
+def test_t19(app, scenario):
+    app.run(scenario)
+
+
+def test_t19_people_search(app):
+    # 4 человека в сиде + 3 — список длиннее 6, поле «Найти…» видно
+    for name in ("Ahmed Benali", "Juan García", "Оксана Мельник"):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'es', '11.00', 0, 1, CURRENT_TIMESTAMP)", name)
+    app.run("t19_people_search")
+
+
+def test_t19_self_lang(app):
+    app.run("t19_self_lang")
+    assert app.query("SELECT lang FROM users WHERE id=?", app.seed["manager"]["id"]) == [("es",)]
+
+
+def test_t19_person_edit(app):
+    app.run("t19_person_edit")
+    rows = app.query("SELECT hourly_rate, phone FROM users WHERE id=?", app.seed["worker"]["id"])
+    assert [(float(r[0]), r[1]) for r in rows] == [(13.0, "+34 600 111 222")], rows
+
+
+def test_t19_person_lang(app):
+    app.run("t19_person_lang")
+    assert app.query("SELECT lang FROM users WHERE id=?", app.seed["worker"]["id"]) == [("es",)]
+    assert app.query("SELECT lang FROM users WHERE id=?", app.seed["manager"]["id"]) == [("ru",)]
+
+
+def test_t19_person_deactivate_restore(app):
+    app.run("t19_person_deactivate_restore")
+    uid = app.seed["worker2"]["id"]
+    assert app.query("SELECT is_active FROM users WHERE id=?", uid) == [(1,)]
+    changes = app.query(
+        "SELECT new_value FROM audit_log WHERE entity='users' AND entity_id=? AND field='is_active' "
+        "ORDER BY id", uid)
+    assert [r[0] for r in changes] == ["False", "True"], changes
+
+
+def test_t19_person_add(app):
+    app.run("t19_person_add")
+    rows = app.query("SELECT hourly_rate, phone, lang, is_active, is_manager, tg_id FROM users "
+                     "WHERE name=?", "Lucía Romero")
+    assert [(float(r[0]),) + tuple(r[1:]) for r in rows] == [
+        (11.5, "+34 611 222 333", "es", 1, 0, None)], rows
+
+
+def test_t19_client_add_places(app):
+    app.run("t19_client_add_places")
+    rows = app.query("SELECT l.name FROM locations l JOIN clients c ON c.id = l.client_id "
+                     "WHERE c.name=?", "Rosa Martínez")
+    assert rows == [("Kiwis, parcela 9",)], rows
+
+
+def test_t19_client_edit(app):
+    app.run("t19_client_edit")
+    assert app.query("SELECT name, notes FROM clients") == [("Ферма Солнечная 2", "Хозяин: Хосе")]
+    assert sorted(r[0] for r in app.query("SELECT name FROM locations")) == [
+        "Поле 1 (север)", "Поле 2", "Поле 3"]
+
+
+def test_t19_inventory_flow(app):
+    app.run("t19_inventory_flow")
+    s = app.seed
+    rows = dict(app.query("SELECT name, holder_id FROM inventory_items"))
+    assert rows == {"Секатор №3": s["worker3"]["id"], "Лестница": None}, rows
+
+
+def test_t19_inventory_card_and_writeoff(app):
+    app.run("t19_inventory_card_and_writeoff")
+    rows = dict(app.query("SELECT name, holder_id FROM inventory_items"))
+    assert rows == {"Ведро": app.seed["worker2"]["id"]}, rows

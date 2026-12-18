@@ -235,12 +235,19 @@ module.exports = (SEED) => {
     await page.click('#btnAddWorker');
     await waitVisible(page, '#teamAddForm');
     await checkLang(page, lang, 'Люди: добавить', data);
+    await closeAnySheet(page);
+    // доска #19: одно касание — сразу карточка
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-    await waitVisible(page, '#userEditForm');
-    await checkLang(page, lang, 'Люди: шторка человека', data);
-    await page.click('.sheet [data-action="open-user-summary"]');
     await waitVisible(page, '#userSummaryBody .stat');
     await checkLang(page, lang, 'Карточка работника', data);
+    await page.click('#userSummaryBody [data-action="person-edit"]');
+    await waitVisible(page, '#userEditForm');
+    await checkLang(page, lang, 'Карточка: изменить', data);
+    await closeAnySheet(page);
+    await page.click('#userSummaryBody [data-action="person-give"]');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
+    await checkLang(page, lang, 'Карточка: выдать предмет', data);
+    await closeAnySheet(page);
     await tgBack(page);
     await waitVisible(page, '#teamList [data-user-id]');
     await page.click('#teamSegment [data-team-tab="inventory"]');
@@ -251,12 +258,20 @@ module.exports = (SEED) => {
     await waitVisible(page, '.sheet [data-action="assign-to"]');
     await checkLang(page, lang, 'Инвентарь: выдать', data);
     await closeAnySheet(page);
+    await page.click('#btnAddItem');
+    await waitVisible(page, '#invAddForm');
+    await checkLang(page, lang, 'Инвентарь: добавить', data);
+    await closeAnySheet(page);
     // Заказчики
     await managerMenu(page, 'open-clients', '#screenTeam #clientsList [data-client-id]');
     await checkLang(page, lang, 'Заказчики', data);
     await page.click('#clientsList [data-client-id]');
     await waitVisible(page, '#ceLocations .row-line');
     await checkLang(page, lang, 'Заказчик: карточка', data);
+    await closeAnySheet(page);
+    await page.click('#btnAddClient');
+    await waitVisible(page, '#clientAddForm');
+    await checkLang(page, lang, 'Заказчик: добавить', data);
     await closeAnySheet(page);
     // Отчёты
     await managerMenu(page, 'open-reports', '#screenReports');
@@ -286,10 +301,10 @@ module.exports = (SEED) => {
       for (const n of ['Анна Руководитель', 'Пётр Сидоров', 'Олег Иванов', 'Иван Петров']) {
         expect(list.includes(n), 'в списке людей нет «' + n + '»: ' + list);
       }
+      // доска #19: одно касание по человеку — сразу карточка, без промежуточной шторки
       await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-      await waitVisible(page, '#userEditForm');
-      await page.click('.sheet [data-action="open-user-summary"]');
       await waitVisible(page, '#userSummaryBody .stat');
+      expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
       const card = await text(page, '#userSummaryBody');
       data.card = card;
       for (const s of ['Пётр Сидоров', '4 ч', '50,00 €', '12,50 €/ч', 'Секатор №3', 'Полив · Поле 2']) {
@@ -326,7 +341,7 @@ module.exports = (SEED) => {
       await page.click('#teamSegment [data-team-tab="inventory"]');
       await waitVisible(page, '#inventoryList [data-action="return-item"]');
       await page.click('#inventoryList [data-action="return-item"]');
-      await page.waitForFunction(() => /на складе/.test(document.getElementById('inventoryList').innerText),
+      await page.waitForFunction(() => /на складе/i.test(document.getElementById('inventoryList').innerText),
         null, { timeout: 5000 });
       expect(await page.locator('#inventoryList [data-action="return-item"]').count() === 0,
         'после возврата осталась кнопка возврата');

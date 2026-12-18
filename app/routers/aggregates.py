@@ -468,6 +468,10 @@ def user_summary(
         "rate": money["rate"],
         "is_active": user.is_active,
         "is_manager": user.is_manager,
+        # Для карточки (доска #19): язык человека, телефон и вошёл ли он через бота
+        "lang": user.lang,
+        "phone": user.phone,
+        "has_telegram": user.tg_id is not None,
         "period_start": start,
         "hours_period": money["hours"],
         "earned_period": money["earned"],

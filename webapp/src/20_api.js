@@ -55,6 +55,11 @@
             return this.request('/work-entries' + (params ? '?' + params : ''));
         },
         getUsers() { return this.request('/users'); },
+        // и те, кто больше не работает (для «Больше не работают» внизу «Людей»)
+        getUsersAll() { return this.request('/users?include_inactive=true'); },
+        deactivateUser(userId) {
+            return this.request('/users/' + entry_id(userId), { method: 'DELETE' });
+        },
         getClients() { return this.request('/clients'); },
         getInventory() { return this.request('/inventory'); },
         getPayouts() { return this.request('/payroll/payouts'); },
@@ -91,6 +96,9 @@
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });
+        },
+        deleteItem(itemId) {
+            return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },
         createItem(body) { return this.request('/inventory', { method: 'POST', body: body }); },
         updateItem(itemId, body) {

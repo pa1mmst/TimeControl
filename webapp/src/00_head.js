@@ -45,8 +45,11 @@
         heCtx: null,        // контекст экрана ввода часов
         histRange: null,    // [from, to] для экрана История
         matrixTaskId: null, // задание открытой матрицы
-        summaryUserId: null, // сотрудник открытой карточки
-        teamTab: 'people',  // активный сегмент экрана «Сотрудники»
+        summaryUserId: null, // человек открытой карточки
+        summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
+        usersInactive: null, // кто больше не работает (внизу «Людей»)
+        teamTab: 'people',  // активный сегмент вкладки «Люди»
+        teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
         navStack: []        // стек экранов для Telegram BackButton
     };
 

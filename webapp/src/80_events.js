@@ -76,9 +76,16 @@
                         parseInt(btn.getAttribute('data-user'), 10));
                 }
                 else if (action === 'return-item') returnItem(parseInt(id, 10));
-                else if (action === 'open-user-summary') {
+                else if (action === 'item-writeoff') writeOffItem(parseInt(id, 10));
+                else if (action === 'inv-open-person') {
                     openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
                 }
+                else if (action === 'tw-lang') pickTwLang(btn.getAttribute('data-plang'));
+                else if (action === 'person-give-item') {
+                    giveItemFromCard(parseInt(btn.getAttribute('data-item'), 10),
+                        parseInt(btn.getAttribute('data-user'), 10));
+                }
+                else if (action.indexOf('person-') === 0) onPersonAction(action, btn);
                 return;
             }
 
@@ -97,9 +104,16 @@
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
+            // Одно касание по человеку — сразу его карточка (доска #19)
             const userCard = ev.target.closest('[data-user-id]');
-            if (userCard && !ev.target.closest('[data-action]')) {
-                openUserSheet(parseInt(userCard.getAttribute('data-user-id'), 10));
+            if (userCard) {
+                openUserSummary(parseInt(userCard.getAttribute('data-user-id'), 10));
+                return;
+            }
+            // Касание по предмету инвентаря — его шторка «кому выдать»
+            const itemCard = ev.target.closest('[data-item-id]');
+            if (itemCard) {
+                openAssignSheet(parseInt(itemCard.getAttribute('data-item-id'), 10));
                 return;
             }
             const clientCard = ev.target.closest('[data-client-id]');
@@ -222,27 +236,22 @@
         // Кнопки шапок экранов
         const backNew = $('#btnBackNewTask');
         if (backNew) backNew.addEventListener('click', navBack);
+        // «Добавить …» на вкладке «Люди» — шторка с формой
         const addWorkerBtn = $('#btnAddWorker');
-        if (addWorkerBtn) addWorkerBtn.addEventListener('click', () => {
-            const f = $('#teamAddForm');
-            if (f) f.hidden = !f.hidden;
-        });
-        const teamForm = $('#teamAddForm');
-        if (teamForm) teamForm.addEventListener('submit', submitTeamAdd);
+        if (addWorkerBtn) addWorkerBtn.addEventListener('click', openTeamAdd);
         const addClientBtn = $('#btnAddClient');
-        if (addClientBtn) addClientBtn.addEventListener('click', () => {
-            const f = $('#clientAddForm');
-            if (f) f.hidden = !f.hidden;
-        });
-        const clientForm = $('#clientAddForm');
-        if (clientForm) clientForm.addEventListener('submit', submitClientAdd);
+        if (addClientBtn) addClientBtn.addEventListener('click', openClientAdd);
         const addInvBtn = $('#btnAddItem');
-        if (addInvBtn) addInvBtn.addEventListener('click', () => {
-            const f = $('#invAddForm');
-            if (f) f.hidden = !f.hidden;
+        if (addInvBtn) addInvBtn.addEventListener('click', openItemAdd);
+        // «Найти…» над списками людей, заказчиков, инвентаря
+        document.querySelectorAll('input[data-search]').forEach((input) => {
+            input.addEventListener('input', () => {
+                const which = input.getAttribute('data-search');
+                if (which === 'team') { state.teamQuery = input.value; renderTeam(); }
+                else if (which === 'clients') { state.clientsQuery = input.value; renderClients(); }
+                else if (which === 'inventory') { state.invQuery = input.value; renderInventory(); }
+            });
         });
-        const invForm = $('#invAddForm');
-        if (invForm) invForm.addEventListener('submit', submitItemAdd);
 
     }
 
