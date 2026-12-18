@@ -1,53 +1,184 @@
     /* ========================================================
-     * 19f. v4: КАРТОЧКА СОТРУДНИКА (руководитель)
+     * 19f. v4: КАРТОЧКА ЧЕЛОВЕКА (руководитель)
+     *      Доска #19: открывается одним касанием из «Людей»; здесь же —
+     *      изменить имя/ставку/телефон, язык, выдать или забрать инвентарь,
+     *      «Больше не работает» / «Вернуть в список».
      * ======================================================== */
     async function openUserSummary(userId) {
         state.summaryUserId = userId;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('user-summary');
+        await refreshUserSummary();
+    }
+
+    // Перечитать и перерисовать открытую карточку, не уходя с экрана.
+    async function refreshUserSummary() {
+        const userId = state.summaryUserId;
+        const body = $('#userSummaryBody');
         try {
             const s = await api.userSummary(userId);
-            body.innerHTML =
-                '<div class="row-line">' + avatarHtml(s.id, s.name) +
-                '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
-                '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
-                '<p class="muted my-hours">' + escapeHtml(openPeriodText(s.period_start)) + '</p>' +
-                '<div class="stat-row stat-row--2">' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.hours_period)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
-                '</div>' +
-                '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
-                escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
-                escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
-                (num(s.carried)
-                    ? '<p class="pay-note muted">' + escapeHtml(t('moneyCarriedNote', {
-                        sum: (num(s.carried) > 0 ? '+' : '') + fmtMoney(s.carried) })) + '</p>'
-                    : '') +
-                '<div class="card">' +
-                '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-                '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-                '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
-                '<span class="row-line__meta">' +
-                escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-                '</div>' +
-                '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
-                ((s.inventory || []).length
-                    ? s.inventory.map((i) =>
-                        '<div class="row-line"><span>' + escapeHtml(i.name) + '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>') +
-                '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
-                ((s.last_entries || []).length
-                    ? s.last_entries.map((e) =>
-                        '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
-                        (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
-                        '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
-                        escapeHtml(fmtHours(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>');
+            if (state.summaryUserId !== userId) return; // уже открыли другого
+            state.summary = s;
+            renderUserSummary(s);
         } catch (err) {
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
 
+    function renderUserSummary(s) {
+        const body = $('#userSummaryBody');
+        const isSelf = state.user && state.user.id === s.id;
+        const bot = (CONFIG.botUsername || 'agrofirmbot').replace('@', '');
+        body.innerHTML =
+            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
+            (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
+                escapeHtml(t('personGoneNote')) + '</p>') +
+            '<p class="muted my-hours">' + escapeHtml(openPeriodText(s.period_start)) + '</p>' +
+            '<div class="stat-row stat-row--2">' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.hours_period)) + '</span>' +
+            '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
+            '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
+            '</div>' +
+            '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+            escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
+            (num(s.carried)
+                ? '<p class="pay-note muted">' + escapeHtml(t('moneyCarriedNote', {
+                    sum: (num(s.carried) > 0 ? '+' : '') + fmtMoney(s.carried) })) + '</p>'
+                : '') +
+            // Данные человека: всё, что можно поменять, — тут же
+            '<div class="card" data-testid="person-data">' +
+            '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
+            '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
+            '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
+            '<span class="row-line__meta">' +
+            escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
+            '<div class="row-line"><span>Telegram</span>' +
+            '<span class="row-line__meta">' +
+            escapeHtml(s.has_telegram ? t('personTgYes') : t('personTgNo')) + '</span></div>' +
+            (s.has_telegram ? '' : '<p class="form-hint">' + escapeHtml(t('personTgHint', { bot: bot })) + '</p>') +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
+            escapeHtml(t('personEdit')) + '</button>' +
+            '</div>' +
+            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
+            langPickHtml('person-lang', s.lang) + '</div>' +
+            // Инвентарь: что на руках, забрать на склад, выдать ещё
+            '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
+            '<div data-testid="person-inventory">' +
+            ((s.inventory || []).length
+                ? s.inventory.map((i) =>
+                    '<div class="row-line"><span class="row-line__name">' + escapeHtml(i.name) + '</span>' +
+                    '<button type="button" class="btn btn-small" data-action="person-item-return" data-id="' +
+                    i.id + '">' + escapeHtml(t('invToStock')) + '</button></div>').join('')
+                : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>') +
+            '</div>' +
+            (s.is_active
+                ? '<button type="button" class="btn btn--ghost btn--block" data-action="person-give">' +
+                  escapeHtml(t('invGive')) + '</button>'
+                : '') +
+            '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
+            ((s.last_entries || []).length
+                ? s.last_entries.map((e) =>
+                    '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
+                    (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
+                    '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
+                    escapeHtml(fmtHours(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
+                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
+            // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
+            (s.is_active
+                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
+                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
+                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+    }
+
+    // Действия карточки (data-action="person-…"), разводит 80_events.js
+    async function onPersonAction(action, btn) {
+        const s = state.summary;
+        if (!s || s.id !== state.summaryUserId) return;
+        try {
+            if (action === 'person-edit') openUserEdit(s);
+            else if (action === 'person-lang') {
+                const lang = btn.getAttribute('data-plang');
+                if (lang === s.lang) return;
+                await api.updateUser(s.id, { lang: lang });
+                s.lang = lang;
+                renderUserSummary(s);
+                toast(t('saved'), 'success');
+            } else if (action === 'person-give') {
+                openGiveSheet(s);
+            } else if (action === 'person-item-return') {
+                const id = parseInt(btn.getAttribute('data-id'), 10);
+                const item = (s.inventory || []).find((i) => i.id === id);
+                await api.updateItem(id, { holder_id: null });
+                state.inventory = null;
+                toast(t('invReturned', { item: item ? item.name : '' }), 'success');
+                await refreshUserSummary();
+            } else if (action === 'person-deactivate') {
+                const items = (s.inventory || []).map((i) => i.name).join(', ');
+                const msg = t('personDeactivateConfirm', { name: s.name }) +
+                    (items ? ' ' + t('personDeactivateItems', { items: items }) : '');
+                if (!(await askConfirm(msg))) return;
+                await api.deactivateUser(s.id);
+                state.users = null;
+                toast(t('personDeactivated', { name: s.name }), 'success');
+                await refreshUserSummary();
+            } else if (action === 'person-restore') {
+                await api.updateUser(s.id, { is_active: true });
+                state.users = null;
+                toast(t('personRestored', { name: s.name }), 'success');
+                await refreshUserSummary();
+            }
+        } catch (err) {
+            toast(err.message, 'error');
+        }
+    }
+
+    // «Выдать предмет» из карточки: одно касание по предмету — он у этого человека.
+    async function openGiveSheet(s) {
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        let items;
+        try {
+            items = await api.getInventory();
+        } catch (err) {
+            sheet.innerHTML = '<div class="sheet__handle"></div><p class="screen-message">' +
+                escapeHtml(err.message) + '</p>';
+            return;
+        }
+        state.inventory = items;
+        // сначала со склада, потом то, что сейчас у других
+        const other = items.filter((i) => i.holder_id !== s.id)
+            .sort((a, b) => (a.holder_id ? 1 : 0) - (b.holder_id ? 1 : 0));
+        sheet.innerHTML = '<div class="sheet__handle"></div>' +
+            '<div class="card-title sheet__title">' + escapeHtml(t('invGiveTo', { name: s.name })) + '</div>' +
+            (other.length
+                ? '<p class="screen-message">' + escapeHtml(t('invPickItem')) + '</p>' +
+                  '<div class="list">' + other.map((i) =>
+                    '<button class="row-line row-line--btn" data-action="person-give-item" data-item="' + i.id +
+                    '" data-user="' + s.id + '"><span class="row-line__name">' + escapeHtml(i.name) + '</span>' +
+                    '<span class="row-line__meta">' + escapeHtml(i.holder
+                        ? t('invAt', { name: i.holder.name }) : t('onStock')) + '</span></button>').join('') +
+                  '</div>'
+                : '<p class="screen-message">' + escapeHtml(t('invNothingToGive')) + '</p>') +
+            '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) + '</button>';
+    }
+
+    async function giveItemFromCard(itemId, userId) {
+        const item = (state.inventory || []).find((i) => i.id === itemId);
+        const s = state.summary;
+        try {
+            await api.updateItem(itemId, { holder_id: userId });
+            closeSheet();
+            state.inventory = null;
+            toast(t('invMoved', { item: item ? item.name : '', name: s ? s.name : '' }), 'success');
+            await refreshUserSummary();
+        } catch (err) {
+            toast(err.message, 'error');
+        }
+    }

@@ -1,12 +1,19 @@
     /* ========================================================
      * 15. ЛЮДИ: вкладка руководителя, сегменты Люди · Заказчики · Инвентарь
+     *     Доска #19: одно касание по человеку — сразу его карточка (66_user_summary.js);
+     *     «Добавить …» — шторка; длинные списки — с полем «Найти…».
      * ======================================================== */
+    // Поле «Найти…» появляется, когда в списке больше стольких строк.
+    const SEARCH_MIN = 6;
+
     async function loadTeam() {
         showScreen('team');
         // По умолчанию — сегмент «Люди»
         setTeamTab('people');
         try {
-            state.users = await api.getUsers();
+            const all = await api.getUsersAll();
+            state.users = all.filter((u) => u.is_active);
+            state.usersInactive = all.filter((u) => !u.is_active);
             renderTeam();
         } catch (err) {
             setList('teamList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
@@ -28,67 +35,97 @@
         $('#btnAddWorker').hidden = tab !== 'people';
         $('#btnAddClient').hidden = tab !== 'clients';
         $('#btnAddItem').hidden = tab !== 'inventory';
-        // Подгружаем список при первом переходе на сегмент
-        // (prev-гард не даёт loadInventory/loadClients -> setTeamTab зациклиться).
-        // Заказчиков всегда перечитываем: кэш мог прийти из формы задания давно.
-        if (tab === 'inventory' && prev !== 'inventory' && !state.inventory) loadInventory();
+        // Подгружаем список при переходе на сегмент (prev-гард не даёт
+        // loadInventory/loadClients -> setTeamTab зациклиться). Инвентарь и заказчиков
+        // всегда перечитываем: их могли поменять из карточки человека или формы задания.
+        if (tab === 'inventory' && prev !== 'inventory') loadInventory();
         if (tab === 'clients' && prev !== 'clients') loadClients();
+    }
+
+    // Поле поиска над списком: видно, когда строк много (или уже что-то набрано).
+    function syncSearch(inputId, count, query) {
+        const input = $('#' + inputId);
+        if (!input) return;
+        input.hidden = count <= SEARCH_MIN && !query;
+        if (input.value !== (query || '')) input.value = query || '';
+    }
+
+    function personRowHtml(u) {
+        return '<div class="card card--tap person-row" data-user-id="' + u.id + '" role="button" tabindex="0">' +
+            '<div class="row-line">' + avatarHtml(u.id, u.name) +
+            '<span class="row-line__name">' + escapeHtml(u.name) +
+            (u.is_manager ? '<span class="person-row__role">' + escapeHtml(t('role.manager')) + '</span>' : '') +
+            '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
+            '<span class="chev" aria-hidden="true">›</span>' +
+            '</div></div>';
     }
 
     function renderTeam() {
         const users = state.users || [];
+        const gone = state.usersInactive || [];
+        const q = state.teamQuery || '';
+        syncSearch('teamSearch', users.length, q);
+        const shown = users.filter((u) => matchesQuery(u.name, q));
+        const goneShown = gone.filter((u) => matchesQuery(u.name, q));
         if (!users.length) {
             setList('teamList', '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('empty')) + '</div></div>');
-            return;
+                escapeHtml(t('teamEmpty')) + '</div></div>');
+        } else if (!shown.length) {
+            setList('teamList', '<p class="screen-message">' + escapeHtml(t('searchNothing')) + '</p>');
+        } else {
+            setList('teamList', shown.map(personRowHtml).join(''));
         }
-        setList('teamList', users.map((u) =>
-            '<div class="card card--tap" data-user-id="' + u.id + '" role="button" tabindex="0">' +
-            '<div class="row-line">' + avatarHtml(u.id, u.name) +
-            '<span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
-            '</div>' +
-            '<div class="card-sub"><span>' + escapeHtml(roleLabel(u)) + '</span>' +
-            '<span>' + escapeHtml(u.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-            '</div>'
-        ).join(''));
+        // Кто больше не работает — свёрнуто внизу, оттуда можно вернуть в список
+        const box = $('#teamInactive');
+        if (box) {
+            box.innerHTML = goneShown.length
+                ? '<details class="team-inactive"' + (q ? ' open' : '') + '><summary>' +
+                  escapeHtml(t('teamInactive', { n: goneShown.length })) + '</summary>' +
+                  '<div class="list">' + goneShown.map(personRowHtml).join('') + '</div></details>'
+                : '';
+        }
     }
 
-    function openUserSheet(userId) {
-        const u = (state.users || []).find((x) => x.id === userId);
-        if (!u) return;
+    // Выбор языка человека в форме: RU · ES · UK, один подсвечен.
+    function langPickHtml(action, current) {
+        return '<div class="lang-switch lang-pick" role="group">' +
+            ['ru', 'es', 'uk'].map((l) =>
+                '<button type="button" class="lang-switch__btn' + (l === current ? ' is-active' : '') +
+                '" data-action="' + action + '" data-plang="' + l + '" aria-pressed="' +
+                (l === current ? 'true' : 'false') + '">' + l.toUpperCase() + '</button>').join('') +
+            '</div>';
+    }
+
+    // «Добавить человека»: имя, ставка, телефон (по нему бот узнает человека), язык.
+    function openTeamAdd() {
+        const lang = state.lang || 'ru';
         const sheet = openSheet(
-            '<div class="row-line">' + avatarHtml(u.id, u.name) +
-            '<span class="row-line__name">' + escapeHtml(u.name) + '</span></div>' +
-            '<form id="userEditForm" class="form">' +
+            '<div class="card-title sheet__title">' + escapeHtml(t('teamAdd')) + '</div>' +
+            '<form id="teamAddForm" class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
-            '<input type="text" id="ueName" value="' + escapeHtml(u.name) + '" required></label>' +
+            '<input type="text" id="twName" required autocomplete="off"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
-            '<input type="number" id="ueRate" min="0" step="0.01" value="' + escapeHtml(String(u.hourly_rate)) + '"></label>' +
-            '<div class="card-sub"><span>' + escapeHtml(t('profile.role')) + ': ' + escapeHtml(roleLabel(u)) + '</span>' +
-            '<span>' + escapeHtml(u.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-            '<button type="button" class="btn btn--ghost btn--block" data-action="open-user-summary" data-user="' + u.id + '">' +
-            escapeHtml(t('dashOpenWorker')) + '</button>' +
-            '<p class="form-error" id="ueError" hidden></p>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
+            '<input type="number" id="twRate" min="0" step="0.01" inputmode="decimal" placeholder="12.50"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
+            '<input type="tel" id="twPhone" autocomplete="off">' +
+            '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
+            '<div class="form-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
+            '<div id="twLang" data-value="' + lang + '">' + langPickHtml('tw-lang', lang) + '</div></div>' +
+            '<p class="form-error" id="twError" hidden></p>' +
+            '<button type="submit" class="btn btn--primary btn--block" id="twSubmit">' +
+            escapeHtml(t('save')) + '</button>' +
             '</form>');
-        sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
-            ev.preventDefault();
-            const errEl = sheet.querySelector('#ueError');
-            errEl.hidden = true;
-            try {
-                await api.updateUser(u.id, {
-                    name: sheet.querySelector('#ueName').value.trim(),
-                    hourly_rate: sheet.querySelector('#ueRate').value || '0'
-                });
-                toast(t('rateSaved'), 'success');
-                closeSheet();
-                loadTeam();
-            } catch (err) {
-                errEl.textContent = err.message;
-                errEl.hidden = false;
-            }
-        });
+        sheet.querySelector('#teamAddForm').addEventListener('submit', submitTeamAdd);
+        const name = sheet.querySelector('#twName');
+        if (name) name.focus();
+    }
+
+    function pickTwLang(lang) {
+        const box = $('#twLang');
+        if (!box) return;
+        box.setAttribute('data-value', lang);
+        box.innerHTML = langPickHtml('tw-lang', lang);
     }
 
     async function submitTeamAdd(event) {
@@ -103,12 +140,11 @@
             await api.createUser({
                 name: name,
                 phone: $('#twPhone').value.trim() || null,
+                lang: $('#twLang').getAttribute('data-value') || 'ru',
                 hourly_rate: $('#twRate').value ? $('#twRate').value : '0'
             });
-            $('#teamAddForm').hidden = true;
-            $('#twName').value = ''; $('#twPhone').value = ''; $('#twRate').value = '';
-            btn.disabled = false;
-            toast(t('saved'), 'success');
+            closeSheet();
+            toast(t('personAdded', { name: name }), 'success');
             loadTeam();
         } catch (e) {
             btn.disabled = false;
@@ -117,3 +153,42 @@
         }
     }
 
+    // «Изменить» из карточки человека: имя, ставка, телефон.
+    function openUserEdit(s) {
+        const sheet = openSheet(
+            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<span class="row-line__name">' + escapeHtml(s.name) + '</span></div>' +
+            '<form id="userEditForm" class="form">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
+            '<input type="text" id="ueName" value="' + escapeHtml(s.name) + '" required></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
+            '<input type="number" id="ueRate" min="0" step="0.01" inputmode="decimal" value="' +
+            escapeHtml(String(s.rate)) + '"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
+            '<input type="tel" id="uePhone" value="' + escapeHtml(s.phone || '') + '">' +
+            '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
+            '<p class="form-error" id="ueError" hidden></p>' +
+            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
+            escapeHtml(t('cancel')) + '</button>' +
+            '</form>');
+        sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const errEl = sheet.querySelector('#ueError');
+            errEl.hidden = true;
+            try {
+                await api.updateUser(s.id, {
+                    name: sheet.querySelector('#ueName').value.trim(),
+                    hourly_rate: sheet.querySelector('#ueRate').value || '0',
+                    phone: sheet.querySelector('#uePhone').value.trim() || null
+                });
+                toast(t('saved'), 'success');
+                closeSheet();
+                state.users = null; // имя и ставка поменялись — списки перечитаются
+                refreshUserSummary();
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.hidden = false;
+            }
+        });
+    }

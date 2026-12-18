@@ -21,6 +21,25 @@
         if (cb) cb();
     }
 
+    // Да/нет перед необратимым шагом: окно Telegram (в старом клиенте — window.confirm).
+    function askConfirm(msg) {
+        return new Promise((resolve) => {
+            try {
+                if (tg && typeof tg.showConfirm === 'function') {
+                    tg.showConfirm(msg, (ok) => resolve(!!ok));
+                    return;
+                }
+            } catch (err) { /* старый клиент Telegram без showConfirm */ }
+            resolve(window.confirm(msg));
+        });
+    }
+
+    // Поле «Найти…» над длинным списком: пусто — показываем всё.
+    function matchesQuery(text, query) {
+        const q = String(query || '').trim().toLowerCase();
+        return !q || String(text || '').toLowerCase().indexOf(q) !== -1;
+    }
+
     document.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape' && $('#sheetRoot').innerHTML) closeSheet();
     });
