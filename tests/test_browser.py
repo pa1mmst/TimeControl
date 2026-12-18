@@ -573,11 +573,13 @@ def test_t19_inventory_batch_crew(app):
     s = app.seed
     assert _inv(app) == {
         "Секатор №3": (0, {s["worker"]["id"]: 1}),
-        "Перчатки (пары)": (31, {s["worker"]["id"]: 2, s["worker2"]["id"]: 2}),
+        "Перчатки (пары)": (35, {}),
     }
-    # выдача бригаде — одна запись в журнале
+    # выдача бригаде — одна запись в журнале, «забрать у всех» — тоже одна
     gives = app.query("SELECT new_value FROM audit_log WHERE entity='inventory' AND field='give'")
     assert len(gives) == 1 and "×2" in gives[0][0], gives
+    backs = app.query("SELECT old_value FROM audit_log WHERE entity='inventory' AND field='return'")
+    assert len(backs) == 1 and "Олег Иванов ×2" in backs[0][0], backs
 
 
 def test_t19_inventory_several_short(app):

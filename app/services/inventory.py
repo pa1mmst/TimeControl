@@ -18,6 +18,7 @@
 Коммит — здесь: роутер только вызывает.
 """
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, selectinload
 
 from app.errors import AppError
@@ -82,7 +83,7 @@ def _take_from(item: InventoryItem, user_id: int | None, qty: int, db: Session) 
 
 def _who(db: Session, user_id: int | None) -> str:
     if user_id is None:
-        return "склад"
+        return "stock"
     u = db.get(User, user_id)
     return u.name if u else f"#{user_id}"
 
@@ -128,7 +129,13 @@ def held_by(db: Session, user_id: int) -> list[dict]:
 
 
 def _finish(db: Session, item: InventoryItem) -> dict:
-    db.commit()
+    try:
+        db.commit()
+    except (IntegrityError, OperationalError):
+        # Два руководителя одновременно (или двойное нажатие): повторить — и экран покажет,
+        # что есть, вместо 500.
+        db.rollback()
+        raise AppError(409, "err_inventory_conflict") from None
     db.refresh(item)
     return item_out(item)
 
@@ -156,7 +163,7 @@ def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
              f"+{qty}")
     if holder:
         _add_to(item, holder.id, qty)
-        _log(db, actor, item, "give", "склад", f"{holder.name} ×{qty}")
+        _log(db, actor, item, "give", "stock", f"{holder.name} ×{qty}")
     else:
         item.stock += qty
     return {**_finish(db, item), "merged": merged}
@@ -171,6 +178,9 @@ def update_item(db: Session, *, actor: User, item_id: int, name: str | None = No
         if not new:
             raise AppError(400, "err_item_name_empty")
         if new != item.name:
+            if any(_key(o.name) == _key(new) and o.id != item.id
+                   for o in db.execute(select(InventoryItem)).scalars()):
+                raise AppError(409, "err_item_name_taken", name=new)
             _log(db, actor, item, "name", item.name, new)
             item.name = new
     if "notes" in fields:
@@ -200,18 +210,20 @@ def give(db: Session, *, actor: User, item_id: int, user_ids: list[int], qty: in
 
 
 def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = None,
-              qty: int | None = None) -> dict:
-    """На склад: от одного человека (qty=None — всё) или от всех (user_id=None)."""
+              qty: int | None = None, everyone: bool = False) -> dict:
+    """На склад: от одного человека (qty=None — всё) или от всех (everyone=True)."""
     item = _load(db, item_id)
-    if user_id is None:
-        if qty is not None:
+    if user_id is None and not everyone:
+        raise AppError(400, "err_inventory_nobody")
+    if everyone:
+        if user_id is not None or qty is not None:
             raise AppError(400, "err_inventory_qty_needs_person")
         if not item.holdings:
             raise AppError(400, "err_inventory_nothing_to_return")
         back = ", ".join(f"{h.user.name} ×{h.qty}" for h in item.holdings)
         item.stock += sum(h.qty for h in item.holdings)
         item.holdings.clear()
-        _log(db, actor, item, "return", back, "склад")
+        _log(db, actor, item, "return", back, "stock")
         return _finish(db, item)
     h = _holding(item, user_id)
     if not h:
@@ -219,7 +231,7 @@ def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = N
     n = h.qty if qty is None else qty
     _take_from(item, user_id, n, db)
     item.stock += n
-    _log(db, actor, item, "return", f"{_who(db, user_id)} ×{n}", "склад")
+    _log(db, actor, item, "return", f"{_who(db, user_id)} ×{n}", "stock")
     return _finish(db, item)
 
 

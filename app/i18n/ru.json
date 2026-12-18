@@ -94,6 +94,8 @@
   "err_client_not_found": "Заказчик не найден",
   "err_location_not_found": "Поле не найдено",
   "err_item_not_found": "Предмет не найден",
+  "err_inventory_conflict": "Кто-то только что поменял этот предмет. Попробуйте ещё раз",
+  "err_item_name_taken": "Предмет «{name}» уже есть в списке",
   "err_item_name_empty": "Напишите, что за предмет",
   "err_inventory_not_enough_stock": "«{item}»: на складе только {have} шт., а нужно {need}",
   "err_inventory_not_enough_person": "«{item}»: {name} — на руках только {have} шт., а нужно {need}",

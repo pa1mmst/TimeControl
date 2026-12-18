@@ -3527,7 +3527,7 @@
             if (!i) return;
             invRun(async () => {
                 if (!(await askConfirm(t('invTakeAllConfirm', { item: i.name, n: i.given })))) return;
-                await api.returnItem(id, {});
+                await api.returnItem(id, { all: true });
                 closeSheet();
                 toast(t('invTookAll', { item: i.name, n: i.total }), 'success');
                 await invChanged();

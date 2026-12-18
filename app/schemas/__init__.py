@@ -331,9 +331,11 @@ class InventoryGive(BaseModel):
 
 
 class InventoryReturn(BaseModel):
-    """На склад: user_id=null — от всех; qty=null — всё, что у человека."""
+    """На склад: от user_id (qty=null — всё, что у него) или от всех — только с all=true
+    (пустой user_id сам по себе не значит «у всех»)."""
     user_id: int | None = None
     qty: int | None = Field(default=None, ge=1, le=100_000)
+    all: bool = False
 
 
 class InventoryQty(BaseModel):

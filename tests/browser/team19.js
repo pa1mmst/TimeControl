@@ -305,6 +305,14 @@ module.exports = (SEED) => ({
     await waitVisible(page, '.sheet [data-testid="give-sheet"]');
     await page.click('.sheet [data-action="close-sheet"]');
     await waitText(page, '#inventoryList', 'Всего 35 · на складе 31');
+    // конец работы: «Забрать у всех на склад» — с вопросом
+    await page.locator('#inventoryList [data-testid="inv-card"]', { hasText: 'Перчатки' }).locator('.inv-item__name').click();
+    await page.click('.sheet [data-action="inv-take-all"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Всего 35 · на складе 35');
+    const asked = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
+    expect(asked.length === 1 && /вернуть на склад всё, что на руках \(4 шт\.\)/.test(asked[0].args[0]),
+      'не спросили: ' + JSON.stringify(asked));
     data.after = norm(await text(page, '#inventoryList'));
   },
 

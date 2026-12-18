@@ -82,7 +82,7 @@ def take_back(
 ):
     """Вернуть на склад: часть или всё, от человека или от всех."""
     return svc.take_back(db, actor=actor, item_id=item_id,
-                         user_id=data.user_id, qty=data.qty)
+                         user_id=data.user_id, qty=data.qty, everyone=data.all)
 
 
 @router.post("/{item_id}/restock", response_model=InventoryOut)

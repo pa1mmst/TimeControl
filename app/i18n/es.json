@@ -94,6 +94,8 @@
   "err_client_not_found": "Cliente no encontrado",
   "err_location_not_found": "Campo no encontrado",
   "err_item_not_found": "Artículo no encontrado",
+  "err_inventory_conflict": "Alguien acaba de cambiar este objeto. Inténtelo de nuevo",
+  "err_item_name_taken": "El objeto «{name}» ya está en la lista",
   "err_item_name_empty": "Escriba qué objeto es",
   "err_inventory_not_enough_stock": "«{item}»: en almacén solo hay {have}, y hacen falta {need}",
   "err_inventory_not_enough_person": "«{item}»: {name} solo tiene {have}, y hacen falta {need}",

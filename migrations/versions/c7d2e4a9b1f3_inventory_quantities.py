@@ -7,9 +7,11 @@ New model:
 - inventory_items: name, notes, stock (pieces in the store);
 - inventory_holdings: item_id, user_id, qty (> 0), one row per item and person.
 
-Upgrade: old rows with the same name (trimmed, case-insensitive) become one item
-(the smallest id is kept); a row with no holder adds 1 to stock, a row with a holder
-adds 1 to that person's holding. Distinct notes are joined with "; ".
+Upgrade: old rows with the same name (spaces tidied, case-insensitive) AND the same notes
+become one item (the smallest id is kept); rows whose notes differ stay separate items, so
+nothing that told pieces apart is lost. A row with no holder adds 1 to stock, a row with a
+holder adds 1 to that person's holding (a holder id with no user row goes to stock).
+A blank name becomes "(без названия)".
 Downgrade: every piece becomes a row again (stock -> rows without holder, holdings ->
 rows with that holder); the item keeps its id on its first row. Items with no pieces
 at all (everything written off) are dropped: the old model had no way to keep them.
@@ -32,8 +34,15 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-def _merge_key(name: str | None) -> str:
-    return " ".join((name or "").split()).casefold()
+BLANK_NAME = "(без названия)"
+
+
+def _tidy(name: str | None) -> str:
+    return " ".join((name or "").split()) or BLANK_NAME
+
+
+def _merge_key(name: str | None, notes: str | None) -> tuple[str, str]:
+    return _tidy(name).casefold(), (notes or "").strip()
 
 
 def upgrade() -> None:
@@ -43,23 +52,23 @@ def upgrade() -> None:
         "SELECT id, name, holder_id, notes FROM inventory_items ORDER BY id"
     )).fetchall()
 
-    # keep_id -> {"stock": n, "holdings": {user_id: n}, "notes": [..]}
+    users = {r[0] for r in conn.execute(sa.text("SELECT id FROM users")).fetchall()}
+
+    # keep_id -> {"name": .., "notes": .., "stock": n, "holdings": {user_id: n}}
     items: dict[int, dict] = {}
-    keep_of: dict[str, int] = {}
+    keep_of: dict[tuple[str, str], int] = {}
     dropped: list[int] = []
     for row_id, name, holder_id, notes in rows:
-        key = _merge_key(name)
+        key = _merge_key(name, notes)
         keep = keep_of.setdefault(key, row_id)
         if keep != row_id:
             dropped.append(row_id)
-        item = items.setdefault(keep, {"stock": 0, "holdings": {}, "notes": []})
-        if holder_id is None:
+        item = items.setdefault(keep, {"name": _tidy(name), "notes": (notes or "").strip() or None,
+                                       "stock": 0, "holdings": {}})
+        if holder_id is None or holder_id not in users:
             item["stock"] += 1
         else:
             item["holdings"][holder_id] = item["holdings"].get(holder_id, 0) + 1
-        note = (notes or "").strip()
-        if note and note not in item["notes"]:
-            item["notes"].append(note)
 
     # Table rebuild first (SQLite batch: copy -> drop -> rename), while nothing
     # references inventory_items yet: holdings are created afterwards.
@@ -86,8 +95,9 @@ def upgrade() -> None:
         conn.execute(sa.text("DELETE FROM inventory_items WHERE id = :id"), {"id": row_id})
     for keep, item in items.items():
         conn.execute(
-            sa.text("UPDATE inventory_items SET stock = :stock, notes = :notes WHERE id = :id"),
-            {"stock": item["stock"], "notes": "; ".join(item["notes"]) or None, "id": keep},
+            sa.text("UPDATE inventory_items SET name = :name, stock = :stock, notes = :notes "
+                    "WHERE id = :id"),
+            {"name": item["name"], "stock": item["stock"], "notes": item["notes"], "id": keep},
         )
         for user_id, qty in item["holdings"].items():
             conn.execute(

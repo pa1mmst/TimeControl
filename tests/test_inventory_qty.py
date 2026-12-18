@@ -144,8 +144,13 @@ def test_return_part_all_and_everyone(client, crew):
     r = client.post(f"/api/inventory/{it['id']}/return", headers=_h(boss),
                     json={"user_id": ids["Fatima"], "qty": 9})
     assert r.status_code == 400
-    # «Забрать у всех»
-    it = client.post(f"/api/inventory/{it['id']}/return", headers=_h(boss), json={}).json()
+    # пустой запрос — не «у всех»; «Забрать у всех» — только явно
+    assert client.post(f"/api/inventory/{it['id']}/return", headers=_h(boss),
+                       json={}).status_code == 400
+    assert client.post(f"/api/inventory/{it['id']}/return", headers=_h(boss),
+                       json={"all": True, "user_id": ids["Juan"]}).status_code == 400
+    it = client.post(f"/api/inventory/{it['id']}/return", headers=_h(boss),
+                     json={"all": True}).json()
     assert it["holders"] == [] and it["stock"] == 25 == it["total"]
 
 
@@ -168,6 +173,11 @@ def test_restock_write_off_rename_delete(client, crew):
     r = client.patch(f"/api/inventory/{it['id']}", headers=_h(boss),
                      json={"name": "Секатор Felco", "notes": "красные ручки"})
     assert r.json()["name"] == "Секатор Felco" and r.json()["notes"] == "красные ручки"
+    # переименовать в уже существующее имя — нельзя (иначе «докупили» попадёт не туда)
+    other = client.post("/api/inventory", json={"name": "Ведро"}, headers=_h(boss)).json()
+    r = client.patch(f"/api/inventory/{other['id']}", headers=_h(boss), json={"name": "секатор felco"})
+    assert r.status_code == 409
+    client.delete(f"/api/inventory/{other['id']}", headers=_h(boss))
     # что у человека на руках — карточка и «Мой инвентарь» видят количество
     s = client.get(f"/api/users/{ids['Juan']}/summary", headers=_h(boss)).json()
     assert s["inventory"] == [{"id": it["id"], "name": "Секатор Felco", "qty": 2}]
@@ -218,9 +228,12 @@ def test_migration_merges_pieces_and_back(tmp_path):
         (1, "Секатор", 1, None),
         (2, "Лестница", None, "3 м"),
         (3, "секатор ", 1, "Felco"),
-        (4, "Секатор", 2, None),
+        (4, " Секатор", 2, ""),
         (5, "Секатор", None, "Felco"),
         (6, "Секатор", None, None),
+        (7, "Лестница", 2, "5 м"),     # другая заметка — отдельный предмет, не сливаем
+        (8, "Секатор", 99, None),      # человека нет в базе — на склад
+        (9, "  ", None, None),         # пустое имя
     ])
     con.commit()
     con.close()
@@ -228,10 +241,11 @@ def test_migration_merges_pieces_and_back(tmp_path):
     _alembic(db, "upgrade", "head")
     con = sqlite3.connect(db)
     items = con.execute("SELECT id, name, notes, stock FROM inventory_items ORDER BY id").fetchall()
-    assert items == [(1, "Секатор", "Felco", 2), (2, "Лестница", "3 м", 1)]
+    assert items == [(1, "Секатор", None, 2), (2, "Лестница", "3 м", 1), (3, "секатор", "Felco", 1),
+                     (7, "Лестница", "5 м", 0), (9, "(без названия)", None, 1)]
     hold = con.execute("SELECT item_id, user_id, qty FROM inventory_holdings "
                        "ORDER BY item_id, user_id").fetchall()
-    assert hold == [(1, 1, 2), (1, 2, 1)]
+    assert hold == [(1, 1, 1), (1, 2, 1), (3, 1, 1), (7, 2, 1)]
     cols = [r[1] for r in con.execute("PRAGMA table_info(inventory_items)")]
     assert "holder_id" not in cols and "stock" in cols
     # база держит правила: штук не меньше нуля, у человека — больше нуля, без дублей
@@ -241,17 +255,18 @@ def test_migration_merges_pieces_and_back(tmp_path):
         with pytest.raises(sqlite3.IntegrityError):
             con.execute(bad)
     # предмет, у которого не осталось ни одной штуки
-    con.execute("INSERT INTO inventory_items (id, name, stock) VALUES (9, 'Пусто', 0)")
+    con.execute("INSERT INTO inventory_items (id, name, stock) VALUES (20, 'Пусто', 0)")
     con.commit()
     con.close()
 
     _alembic(db, "downgrade", "b3c1d7e9f016")
     con = sqlite3.connect(db)
-    rows = con.execute("SELECT name, holder_id, notes FROM inventory_items "
-                       "ORDER BY name, holder_id IS NOT NULL, holder_id").fetchall()
+    rows = con.execute("SELECT name, holder_id, notes FROM inventory_items").fetchall()
     con.close()
-    assert sorted(rows, key=lambda r: (r[0], r[1] or 0)) == sorted([
-        ("Лестница", None, "3 м"),
-        ("Секатор", None, "Felco"), ("Секатор", None, "Felco"),
-        ("Секатор", 1, "Felco"), ("Секатор", 1, "Felco"), ("Секатор", 2, "Felco"),
-    ], key=lambda r: (r[0], r[1] or 0))
+    key = lambda r: (r[0], r[1] or 0, r[2] or "")
+    assert sorted(rows, key=key) == sorted([
+        ("Секатор", None, None), ("Секатор", None, None), ("Секатор", 1, None), ("Секатор", 2, None),
+        ("секатор", None, "Felco"), ("секатор", 1, "Felco"),
+        ("Лестница", None, "3 м"), ("Лестница", 2, "5 м"),
+        ("(без названия)", None, None),
+    ], key=key)
