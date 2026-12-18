@@ -133,6 +133,9 @@ module.exports = (SEED) => ({
       'ушедшему показана подсказка, как войти');
     await page.evaluate(() => window.__tgPress('BackButton'));
     await waitVisible(page, '#teamList [data-user-id]');
+    // список перерисовывается после свежего запроса — ждём его, а не первый кадр
+    await page.waitForFunction((id) => !document.querySelector('#teamList [data-user-id="' + id + '"]'),
+      SEED.worker2.id, { timeout: 4000 }).catch(() => {});
     expect(await page.locator('#teamList [data-user-id="' + SEED.worker2.id + '"]').count() === 0,
       'ушедший остался в списке');
     const gone = norm(await text(page, '#teamInactive summary'));
