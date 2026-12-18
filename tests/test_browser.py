@@ -541,7 +541,7 @@ def test_t19_client_add_places(app):
     app.run("t19_client_add_places")
     rows = app.query("SELECT l.name FROM locations l JOIN clients c ON c.id = l.client_id "
                      "WHERE c.name=?", "Rosa Martínez")
-    assert rows == [("Kiwis, parcela 9",)], rows
+    assert rows == [("Kiwis, campo 9",)], rows
 
 
 def test_t19_client_edit(app):

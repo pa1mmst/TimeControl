@@ -32,6 +32,14 @@ OLD_TERMS = {
     r"[Зз]акрыть период": "Закрыть расчёт",
     r"[Уу]чётчик": "роли нет (решение владельца 15.11.2026)",
     r"[Сс]водк": "Деньги / Отчёты",
+    r"[Уу]част(ок|к)": "Поле (владелец, доска #19)",
+    r"[Лл]окаци": "Поле (владелец, доска #19)",
+}
+
+# То же для украинского и испанского (доска #19: «Поле» — uk «поле», es «campo»).
+OLD_TERMS_OTHER = {
+    "uk": {r"[Дд]ілянк": "поле", r"[Лл]окаці": "поле"},
+    "es": {r"[Pp]arcela": "campo", r"[Uu]bicaci": "campo"},
 }
 
 
@@ -70,3 +78,19 @@ def test_index_html_uses_new_terms():
 
 def test_bot_texts_use_new_terms():
     assert _hits(BOT_RU) == []
+
+
+def test_field_word_in_uk_and_es():
+    """«Участок» / «локация» стали «Поле» во всех языках: и в Mini App, и в боте."""
+    app_all = json.loads((ROOT / "webapp" / "i18n.json").read_text(encoding="utf-8"))
+    used = _used_ru_texts().keys()
+    out = []
+    for lang, terms in OLD_TERMS_OTHER.items():
+        bot = json.loads((ROOT / "app" / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        texts = {f"app {k}": v for k, v in app_all[lang].items() if k in used}
+        texts.update({f"bot {k}": v for k, v in bot.items()})
+        for key, text in texts.items():
+            for pattern, should in terms.items():
+                if re.search(pattern, text):
+                    out.append(f"{lang} {key}: «{text}» — нужно: {should}")
+    assert out == []

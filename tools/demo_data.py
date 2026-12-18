@@ -68,15 +68,15 @@ WORKERS = [
 ]
 
 # (ключ, заказчик, заметка, [(ключ места, место, адрес)])
-# Заказчик — просто человек; место — культура и номер участка.
+# Заказчик — просто человек; место — культура и номер поля (владелец, #19: «поле» — campo).
 CLIENTS = [
     ("antonio", "Antonio Pérez Lloret", "Mandarinas y kakis", [
-        ("mandarinas", "Mandarinas, parcela 3", "Camino del Río, 12"),
-        ("kakis", "Kakis, parcela 5", "Camino del Río, 14"),
+        ("mandarinas", "Mandarinas, campo 3", "Camino del Río, 12"),
+        ("kakis", "Kakis, campo 5", "Camino del Río, 14"),
     ]),
     ("manuel", "Manuel Ruiz Navarro", "Kiwis", [
-        ("kiwis1", "Kiwis, parcela 1", "Carretera de la Sierra, km 4"),
-        ("kiwis2", "Kiwis, parcela 2", "Carretera de la Sierra, km 6"),
+        ("kiwis1", "Kiwis, campo 1", "Carretera de la Sierra, km 4"),
+        ("kiwis2", "Kiwis, campo 2", "Carretera de la Sierra, km 6"),
     ]),
 ]
 
@@ -112,7 +112,7 @@ def plan_tasks(today: date) -> list[TaskPlan]:
                  mon - timedelta(weeks=4), mon - timedelta(weeks=2, days=2),
                  ["taras", "oksana", "ahmed", "youssef"],
                  hours_from=mon - timedelta(weeks=4), hours_to=mon - timedelta(weeks=2, days=2),
-                 description="Recoger a mano y dejar las cajas al borde de la parcela."),
+                 description="Recoger a mano y dejar las cajas al borde del campo."),
         TaskPlan("kiwi_weeding", "Desbroce de kiwis", "manuel", ["kiwis2"], "done",
                  mon - timedelta(weeks=3, days=-1), mon - timedelta(weeks=3, days=-3),
                  ["bohdan", "fatima", "juan"],  # не те, кто на сборе киви в эти дни
@@ -174,7 +174,7 @@ DEMO_NAMES_BY_KIND: dict[str, frozenset[str]] = {
 }
 DEMO_NAMES = frozenset().union(*DEMO_NAMES_BY_KIND.values())
 
-# Прежний набор (доска #12, по-русски): seed его больше не создаёт, но status / remove /
+# Прежние наборы (доска #12, по-русски; места #14 «parcela N» до #19): seed их не создаёт, но status / remove /
 # reseed его узнают и убирают — по тем же правилам, что и нынешний.
 LEGACY_NAMES_BY_KIND: dict[str, frozenset[str]] = {
     "user": frozenset([
@@ -185,6 +185,8 @@ LEGACY_NAMES_BY_KIND: dict[str, frozenset[str]] = {
     "location": frozenset([
         "Мандариновый сад, участок 3", "Теплица №2", "Оливковая роща, участок А",
         "Виноградник у реки",
+        # набор #14 до переименования «parcela» -> «campo» (доска #19)
+        "Mandarinas, parcela 3", "Kakis, parcela 5", "Kiwis, parcela 1", "Kiwis, parcela 2",
     ]),
     "task": frozenset([
         "Сбор оливок, участок А", "Обрезка персиковых деревьев", "Посадка рассады клубники",

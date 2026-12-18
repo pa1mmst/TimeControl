@@ -448,7 +448,8 @@ def test_names_follow_owner_wishes():
     # Прежний набор #12 целиком (его remove / reseed убирают с прода)
     old = demo_data.LEGACY_NAMES_BY_KIND
     assert [len(old[k]) for k in ("user", "client", "location", "task", "inventory")] == [
-        6, 2, 4, 8, 3]
+        6, 2, 8, 8, 3]
+    assert "Kiwis, parcela 1" in old["location"]  # #14 до «campo»: reseed на проде узнаёт и их
     assert "Ящики для урожая (20 шт.)" in old["inventory"]  # без хозяина — не отловится иначе
     # Ни одно имя нынешнего набора не совпадает с прежним
     for kind, names in demo_data.DEMO_NAMES_BY_KIND.items():
