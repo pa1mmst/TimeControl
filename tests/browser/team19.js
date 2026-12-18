@@ -198,21 +198,21 @@ module.exports = (SEED) => ({
     await page.click('#clSubmit');
     await waitVisible(page, '#clientEditForm #ceNewLoc');
     expect(await page.inputValue('#ceName') === 'Rosa Martínez', 'открылась не та шторка');
-    await page.fill('#ceNewLoc', 'Kakis, parcela 7');
+    await page.fill('#ceNewLoc', 'Kakis, campo 7');
     await page.press('#ceNewLoc', 'Enter');
-    await waitText(page, '#ceLocations', 'Kakis, parcela 7');
+    await waitText(page, '#ceLocations', 'Kakis, campo 7');
     expect(await page.locator('.sheet #clientEditForm').count() === 1, 'Enter закрыл шторку');
-    await page.fill('#ceNewLoc', 'Kiwis, parcela 9');
+    await page.fill('#ceNewLoc', 'Kiwis, campo 9');
     await page.click('#ceAddLoc');
-    await waitText(page, '#ceLocations', 'Kiwis, parcela 9');
+    await waitText(page, '#ceLocations', 'Kiwis, campo 9');
     await page.click('#ceLocations [data-loc-del]');   // первый по алфавиту: Kakis
     await page.waitForFunction(() => !/Kakis/.test(document.getElementById('ceLocations').innerText),
       null, { timeout: 4000 });
     const asked = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
-    expect(asked.length === 1 && /Kakis, parcela 7/.test(asked[0].args[0]), 'не спросили: ' + JSON.stringify(asked));
+    expect(asked.length === 1 && /Kakis, campo 7/.test(asked[0].args[0]), 'не спросили: ' + JSON.stringify(asked));
     // список под шторкой уже знает участок
     data.list = norm(await text(page, '#clientsList'));
-    expect(data.list.includes('Rosa Martínez') && data.list.includes('Kiwis, parcela 9'), 'список: ' + data.list);
+    expect(data.list.includes('Rosa Martínez') && data.list.includes('Kiwis, campo 9'), 'список: ' + data.list);
   },
 
   // Заказчик: поменять имя и заметку (базу проверяет pytest); удаление участка можно отменить.

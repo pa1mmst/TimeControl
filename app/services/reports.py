@@ -161,7 +161,7 @@ def client_report(
     entries = q.options(*_ENTRY_OPTIONS).all()
     per_location: dict[str, object] = {}
     for e in entries:
-        key = e.location.name if e.location else "(без локации)"
+        key = e.location.name if e.location else "(без поля)"
         per_location[key] = per_location.get(key, 0) + e.hours
 
     return {

@@ -106,6 +106,6 @@ def test_new_error_texts_in_user_language():
     assert t_plain("uk", "err_assign_first", ids=[3, 5]) == \
         "Спочатку призначте на завдання працівників: [3, 5]"
     assert t_plain("es", "err_location_foreign", id=7) == \
-        "La ubicación 7 no existe o pertenece a otro cliente"
+        "El campo 7 no existe o pertenece a otro cliente"
     assert t_plain("es", "err_last_manager") == "No se puede desactivar al último responsable activo"
 
