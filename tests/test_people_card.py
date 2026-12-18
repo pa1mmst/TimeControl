@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from app.db import SessionLocal
-from app.models import InventoryItem, Lang, User
+from app.models import InventoryHolding, InventoryItem, Lang, User
 from tests.conftest import init_for, seed_manager
 
 
@@ -21,7 +21,7 @@ def people(fresh_db):
              phone="+34 600 000 001", is_active=True, tg_id=None)
     db.add(w)
     db.commit()
-    db.add(InventoryItem(name="Escalera", holder_id=w.id))
+    db.add(InventoryItem(name="Escalera", stock=1, holdings=[InventoryHolding(user_id=w.id, qty=2)]))
     db.commit()
     worker = {"id": w.id, "name": w.name}
     db.close()
@@ -34,7 +34,7 @@ def test_summary_has_card_fields(client, people):
     assert s.status_code == 200, s.text
     s = s.json()
     assert (s["lang"], s["phone"], s["has_telegram"]) == ("es", "+34 600 000 001", False)
-    assert [i["name"] for i in s["inventory"]] == ["Escalera"]
+    assert [(i["name"], i["qty"]) for i in s["inventory"]] == [("Escalera", 2)]
     me = client.get(f"/api/users/{boss['id']}/summary", headers=init_for(boss)).json()
     assert me["has_telegram"] is True and me["phone"] is None
 

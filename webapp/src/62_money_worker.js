@@ -48,7 +48,8 @@
             '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
             ((m.inventory || []).length
                 ? m.inventory.map((i) =>
-                    '<div class="row-line"><span>' + escapeHtml(i.name) + '</span></div>').join('')
+                    '<div class="row-line"><span>' + escapeHtml(i.name) + '</span>' +
+                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: i.qty })) + '</span></div>').join('')
                 : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>');
         showScreen('money');
     }

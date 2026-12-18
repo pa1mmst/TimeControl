@@ -70,16 +70,7 @@
                     closeSheet();
                     openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
                 }
-                else if (action === 'assign-item') openAssignSheet(parseInt(id, 10));
-                else if (action === 'assign-to') {
-                    assignTo(parseInt(btn.getAttribute('data-item'), 10),
-                        parseInt(btn.getAttribute('data-user'), 10));
-                }
-                else if (action === 'return-item') returnItem(parseInt(id, 10));
-                else if (action === 'item-writeoff') writeOffItem(parseInt(id, 10));
-                else if (action === 'inv-open-person') {
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
-                }
+                else if (action.indexOf('inv-') === 0) onInvAction(action, btn);
                 else if (action === 'tw-lang') pickTwLang(btn.getAttribute('data-plang'));
                 else if (action === 'person-give-item') {
                     giveItemFromCard(parseInt(btn.getAttribute('data-item'), 10),
@@ -110,10 +101,10 @@
                 openUserSummary(parseInt(userCard.getAttribute('data-user-id'), 10));
                 return;
             }
-            // Касание по предмету инвентаря — его шторка «кому выдать»
+            // Касание по предмету инвентаря — его шторка: сколько, у кого, выдать, докупили
             const itemCard = ev.target.closest('[data-item-id]');
             if (itemCard) {
-                openAssignSheet(parseInt(itemCard.getAttribute('data-item-id'), 10));
+                openItemSheet(parseInt(itemCard.getAttribute('data-item-id'), 10));
                 return;
             }
             const clientCard = ev.target.closest('[data-client-id]');

@@ -254,9 +254,20 @@ module.exports = (SEED) => {
     await page.waitForFunction(() => /Секатор №3/.test(document.getElementById('inventoryList').innerText),
       null, { timeout: 5000 });
     await checkLang(page, lang, 'Инвентарь', data);
-    await page.click('#inventoryList [data-action="assign-item"]');
-    await waitVisible(page, '.sheet [data-action="assign-to"]');
-    await checkLang(page, lang, 'Инвентарь: выдать', data);
+    await page.click('#inventoryList [data-action="inv-holding"]');
+    await waitVisible(page, '.sheet [data-testid="holding-sheet"]');
+    await checkLang(page, lang, 'Инвентарь: у человека', data);
+    await page.click('.sheet [data-testid="hold-pass"]');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
+    await checkLang(page, lang, 'Инвентарь: передать', data);
+    await closeAnySheet(page);
+    await page.locator('#inventoryList [data-testid="inv-card"] .inv-item__name').first().click();
+    await waitVisible(page, '.sheet [data-testid="item-sheet"]');
+    await checkLang(page, lang, 'Инвентарь: предмет', data);
+    await closeAnySheet(page);
+    await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+    await waitVisible(page, '#inventoryList [data-testid="inv-group"]');
+    await checkLang(page, lang, 'Инвентарь: у кого что', data);
     await closeAnySheet(page);
     await page.click('#btnAddItem');
     await waitVisible(page, '#invAddForm');
@@ -326,9 +337,10 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerMenu(page, 'open-team', '#screenTeam #teamList [data-user-id]');
       await page.click('#teamSegment [data-team-tab="inventory"]');
-      await waitVisible(page, '#inventoryList [data-action="assign-item"]');
-      await page.click('#inventoryList [data-action="assign-item"]');
-      await page.click('.sheet [data-action="assign-to"][data-user="' + SEED.worker2.id + '"]');
+      await waitVisible(page, '#inventoryList [data-action="inv-view"]');
+      await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+      await page.click('#inventoryList [data-action="inv-pass"][data-user="' + SEED.worker.id + '"]');
+      await page.click('.sheet [data-action="inv-give-one"][data-user="' + SEED.worker2.id + '"]');
       await page.waitForFunction(() => /Олег Иванов/.test(document.getElementById('inventoryList').innerText),
         null, { timeout: 5000 });
       data.afterAssign = await text(page, '#inventoryList');
@@ -339,11 +351,13 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerMenu(page, 'open-team', '#screenTeam #teamList [data-user-id]');
       await page.click('#teamSegment [data-team-tab="inventory"]');
-      await waitVisible(page, '#inventoryList [data-action="return-item"]');
-      await page.click('#inventoryList [data-action="return-item"]');
+      await waitVisible(page, '#inventoryList [data-action="inv-view"]');
+      await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+      await waitVisible(page, '#inventoryList [data-action="inv-return-all"]');
+      await page.click('#inventoryList [data-action="inv-return-all"]');
       await page.waitForFunction(() => /на складе/i.test(document.getElementById('inventoryList').innerText),
         null, { timeout: 5000 });
-      expect(await page.locator('#inventoryList [data-action="return-item"]').count() === 0,
+      expect(await page.locator('#inventoryList [data-action="inv-return-all"]').count() === 0,
         'после возврата осталась кнопка возврата');
       data.afterReturn = await text(page, '#inventoryList');
     },

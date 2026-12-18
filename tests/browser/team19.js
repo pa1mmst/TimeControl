@@ -1,7 +1,7 @@
 // Доска #19: «Люди» · Заказчики · Инвентарь — понятно новичку.
 // Одно касание по человеку — сразу карточка; всё про человека правится в ней;
-// заказчик: добавить, участки без prompt(), удалить с вопросом; инвентарь «у кого что»,
-// выдать / передать — два касания, добавить — шторка. Подключаются из scenarios.js;
+// заказчик: добавить, поля без prompt(), удалить с вопросом; инвентарь с количеством:
+// выдать бригаде одним действием, вернуть / передать часть, добавить — шторка. Подключаются из scenarios.js;
 // что записалось в базу, проверяет pytest (tests/test_browser.py, раздел «Доска #19»).
 'use strict';
 const { openApp, visibleScreens, text, norm, expect } = require('./harness');
@@ -235,87 +235,204 @@ module.exports = (SEED) => ({
     await waitText(page, '#clientsList', 'Поле 3');
   },
 
-  // Инвентарь «у кого что»: группа по человеку; добавить сразу на человека — 2 шага;
-  // передать — кнопка + человек; на склад — одна кнопка.
+  // Передать одну штуку — два касания («Передать» -> человек); на склад — одно.
+  // Новый предмет: название + сколько -> «Сохранить», и сразу «Кому выдать?».
   async t19_inventory_flow(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page, 'inventory');
-    const groups = await page.$$eval('#inventoryList [data-testid="inv-group"]',
-      (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
-    data.groups = groups;
-    expect(groups.length === 1 && /Пётр Сидоров/.test(groups[0]) && /Секатор №3/.test(groups[0]),
-      'группы: ' + JSON.stringify(groups));
-    // добавить: «Добавить предмет» -> название + кому -> «Сохранить»
+    const card = norm(await text(page, '#inventoryList [data-testid="inv-card"]'));
+    expect(/Секатор №3/.test(card) && /Всего 1 · на складе 0/.test(card) && /Пётр Сидоров 1/.test(card),
+      'карточка предмета: ' + card);
+    // «У кого что»: Пётр — Секатор №3; «Передать» -> Иван (одна штука — без подтверждения)
+    await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+    await waitText(page, '#inventoryList', 'Пётр Сидоров');
+    await page.click('#inventoryList [data-action="inv-pass"][data-user="' + SEED.worker.id + '"]');
+    await waitVisible(page, '.sheet [data-action="inv-give-one"]');
+    const who = norm(await text(page, '.sheet'));
+    expect(who.includes('Кому передать?'), 'в шторке нет «Кому передать?»: ' + who);
+    expect(await page.locator('.sheet [data-action="inv-give-one"][data-user="' + SEED.worker.id + '"]').count() === 0,
+      'в списке «кому» есть тот, у кого предмет сейчас');
+    await page.click('.sheet [data-action="inv-give-one"][data-user="' + SEED.worker3.id + '"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Иван Петров');
+    // добавить «Лестница», 1 шт. -> сразу «Кому выдать?» -> Олег
     await page.click('#btnAddItem');
     await waitVisible(page, '#invAddForm');
     await page.fill('#invName', 'Лестница');
-    await page.selectOption('#invHolder', String(SEED.worker2.id));
     await page.click('#invSubmit');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
+    expect(norm(await text(page, '.sheet')).includes('Оставить на складе'), 'нет «Оставить на складе»');
+    await page.click('.sheet [data-action="inv-give-one"][data-user="' + SEED.worker2.id + '"]');
     await waitNoSheet(page);
     await waitText(page, '#inventoryList', 'Олег Иванов');
-    // передать «Секатор №3» Ивану: «Передать» -> Иван
-    const row = page.locator('#inventoryList .inv-item', { hasText: 'Секатор №3' });
-    await row.locator('[data-action="assign-item"]').click();
-    await waitVisible(page, '.sheet [data-action="assign-to"]');
-    const who = norm(await text(page, '.sheet'));
-    expect(who.includes('Кому передать?'), 'в шторке нет «Кому передать?»: ' + who);
-    expect(await page.locator('.sheet [data-action="assign-to"][data-user="' + SEED.worker.id + '"]').count() === 0,
-      'в списке «кому» есть тот, у кого предмет сейчас');
-    await page.click('.sheet [data-action="assign-to"][data-user="' + SEED.worker3.id + '"]');
-    await waitNoSheet(page);
-    await waitText(page, '#inventoryList', 'Иван Петров');
-    // «Лестница» — на склад одной кнопкой
-    await page.locator('#inventoryList .inv-item', { hasText: 'Лестница' })
-      .locator('[data-action="return-item"]').click();
-    await waitText(page, '#inventoryList', 'На складе');
+    // у Олега «Лестница» — на склад одной кнопкой
+    await page.click('#inventoryList [data-action="inv-return-all"][data-user="' + SEED.worker2.id + '"]');
+    await page.waitForFunction(() => !/Олег Иванов/.test(document.getElementById('inventoryList').innerText),
+      null, { timeout: 4000 });
     data.after = norm(await text(page, '#inventoryList'));
   },
 
-  // Карточка человека: «Выдать предмет» -> предмет; «На склад» у предмета на руках;
-  // «Списать» из шторки предмета — с вопросом.
+  // Купили партию: 30 перчаток -> по 2 всем на «Поливе» одним действием; то же имя — «докупили».
+  async t19_inventory_batch_crew(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await openTeam(page, 'inventory');
+    await page.click('#btnAddItem');
+    await waitVisible(page, '#invAddForm');
+    await page.fill('#invName', 'Перчатки (пары)');
+    await page.fill('#invAddQty', '30');
+    await page.click('#invSubmit');
+    await waitVisible(page, '.sheet [data-testid="give-ok"]');
+    await waitText(page, '.sheet [data-testid="give-have"]', 'Сейчас на складе: 30 шт.');
+    // бригада на сегодня — кнопкой (из дня руководителя); «Всем» — только работники
+    await page.waitForSelector('.sheet [data-testid="give-group"]', { timeout: 6000 });
+    const groups = await page.$$eval('.sheet [data-testid="give-group"], .sheet [data-testid="give-all"]',
+      (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    data.groups = groups;
+    expect(groups.some((g) => /Всем на «Полив»: 2 человека/.test(g)), 'нет кнопки бригады: ' + groups);
+    expect(groups.some((g) => /^Всем: 3 человека/.test(g)), '«Всем» не 3 работника: ' + groups);
+    expect(await page.locator('.sheet [data-testid="give-ok"]').isDisabled(), 'никого не отметили, а «Выдать» нажимается');
+    await page.locator('.sheet [data-testid="give-group"]', { hasText: 'Полив' }).click();
+    await page.click('.sheet [data-qty-step="1"][data-for="invEach"]');
+    await waitText(page, '.sheet [data-testid="give-ok"]', 'Выдать по 2 шт. — 2 человека, всего 4');
+    await page.click('.sheet [data-testid="give-ok"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Всего 30 · на складе 26');
+    // то же имя ещё раз — к нему же
+    await page.click('#btnAddItem');
+    await page.fill('#invName', 'перчатки (ПАРЫ)');
+    await page.fill('#invAddQty', '5');
+    await page.click('#invSubmit');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
+    await page.click('.sheet [data-action="close-sheet"]');
+    await waitText(page, '#inventoryList', 'Всего 35 · на складе 31');
+    data.after = norm(await text(page, '#inventoryList'));
+  },
+
+  // Нескольким людям по N: не хватает — кнопка не нажимается и сказано, сколько есть.
+  async t19_inventory_several_short(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await openTeam(page, 'inventory');
+    await page.click('#btnAddItem');
+    await page.fill('#invName', 'Ведро');
+    await page.fill('#invAddQty', '3');
+    await page.click('#invSubmit');
+    await waitVisible(page, '.sheet [data-testid="give-ok"]');
+    for (const w of [SEED.worker, SEED.worker2, SEED.worker3]) {
+      await page.click('.sheet [data-action="inv-pick"][data-user="' + w.id + '"]');
+    }
+    await page.fill('#invEach', '2');
+    await page.dispatchEvent('#invEach', 'input');
+    await waitText(page, '.sheet', 'Не хватает: есть 3 шт., а нужно 6');
+    expect(await page.locator('.sheet [data-testid="give-ok"]').isDisabled(), 'кнопка «Выдать» нажимается');
+    await page.click('.sheet [data-qty-step="-1"][data-for="invEach"]');
+    await waitText(page, '.sheet [data-testid="give-ok"]', 'Выдать по 1 шт. — 3 человека, всего 3');
+    await page.click('.sheet [data-testid="give-ok"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Всего 3 · на складе 0');
+    // со склада выдавать нечего — вместо «Выдать» «Докупили»
+    const card = page.locator('#inventoryList [data-testid="inv-card"]', { hasText: 'Ведро' });
+    expect(await card.locator('[data-action="inv-restock"]').count() === 1, 'нет «Докупили» у пустого склада');
+    data.after = norm(await text(page, '#inventoryList'));
+  },
+
+  // У человека 4 шт.: вернуть 1, передать 2 другому, списать последнюю (с вопросом).
+  async t19_inventory_part(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await openTeam(page, 'inventory');
+    const card = '#inventoryList [data-testid="inv-card"]:has-text("Секатор Felco")';
+    await page.locator(card).locator('[data-action="inv-holding"][data-user="' + SEED.worker.id + '"]').click();
+    await waitVisible(page, '.sheet [data-testid="holding-sheet"]');
+    await waitText(page, '.sheet', 'Пётр Сидоров: на руках 4 шт.');
+    await page.fill('#invHoldQty', '1');
+    await page.dispatchEvent('#invHoldQty', 'input');
+    await waitText(page, '.sheet [data-testid="hold-back"]', 'Вернуть на склад: 1 шт.');
+    await page.click('.sheet [data-testid="hold-back"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Всего 9 · на складе 6');
+    // передать 2 Олегу
+    await page.locator(card).locator('[data-action="inv-holding"][data-user="' + SEED.worker.id + '"]').click();
+    await waitText(page, '.sheet', 'на руках 3 шт.');
+    await page.click('.sheet [data-qty-step="-1"][data-for="invHoldQty"]');
+    await page.click('.sheet [data-testid="hold-pass"]');
+    await waitVisible(page, '.sheet [data-testid="give-ok"]');
+    await page.click('.sheet [data-action="inv-pick"][data-user="' + SEED.worker2.id + '"]');
+    await waitText(page, '.sheet [data-testid="give-ok"]', 'Передать по 2 шт. — 1 человек, всего 2');
+    await page.click('.sheet [data-testid="give-ok"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Олег Иванов 2');
+    // последняя штука у Петра: «Списать» — «нет» оставляет, «да» списывает
+    await page.locator(card).locator('[data-action="inv-holding"][data-user="' + SEED.worker.id + '"]').click();
+    await waitVisible(page, '.sheet [data-testid="hold-broke"]');
+    await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click('.sheet [data-testid="hold-broke"]');
+    await page.waitForTimeout(400);
+    expect(await page.locator('.sheet [data-testid="hold-broke"]').count() === 1, 'шторка закрылась без «да»');
+    await page.evaluate(() => { window.__tgConfirmAnswer = true; });
+    await page.click('.sheet [data-testid="hold-broke"]');
+    await waitNoSheet(page);
+    await page.locator(card).locator('[data-action="inv-holding"][data-user="' + SEED.worker.id + '"]')
+      .waitFor({ state: 'detached', timeout: 4000 });
+    await waitText(page, '#inventoryList', 'Всего 8 · на складе 6');
+    data.after = norm(await text(page, '#inventoryList'));
+  },
+
+  // Карточка человека: «Выдать предмет» -> предмет (1 шт.); «На склад» у предмета на руках;
+  // в шторке предмета «Списать со склада» N шт. и «Удалить предмет» — с вопросом.
   async t19_inventory_card_and_writeoff(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page, 'inventory');
-    // добавим на склад «Ведро»
+    // на склад «Ведро», 2 шт.: после «Сохранить» — «Кому выдать?», «Оставить на складе»
     await page.click('#btnAddItem');
     await waitVisible(page, '#invAddForm');
     await page.fill('#invName', 'Ведро');
+    await page.fill('#invAddQty', '2');
     await page.click('#invSubmit');
+    await waitVisible(page, '.sheet [data-testid="give-sheet"]');
+    await page.click('.sheet [data-action="close-sheet"]');
     await waitText(page, '#inventoryList', 'Ведро');
-    // имя в группе «у кого что» -> карточка Петра; «назад» — снова «Инвентарь»
+    // имя в «У кого что» -> карточка Петра; «назад» — снова «Инвентарь»
+    await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
     await page.click('#inventoryList [data-action="inv-open-person"][data-user="' + SEED.worker.id + '"]');
     await waitVisible(page, '#userSummaryBody [data-testid="person-inventory"]');
     await waitText(page, '#userSummaryBody', 'Пётр Сидоров');
     await page.evaluate(() => window.__tgPress('BackButton'));
     await waitVisible(page, '#inventoryList .inv-item');
     expect(await page.locator('#teamInvBlock').isVisible(), '«назад» вернул не в «Инвентарь»');
-    // карточка Олега: выдать «Ведро»
+    // карточка Олега: выдать «Ведро» (одна штука)
     await page.click('#teamSegment [data-team-tab="people"]');
     await openCard(page, SEED.worker2.id);
     await page.click('#userSummaryBody [data-action="person-give"]');
     await waitVisible(page, '.sheet [data-action="person-give-item"]');
     await page.locator('.sheet [data-action="person-give-item"]', { hasText: 'Ведро' }).click();
     await waitNoSheet(page);
-    await waitText(page, '#userSummaryBody [data-testid="person-inventory"]', 'Ведро');
+    await waitText(page, '#userSummaryBody [data-testid="person-inventory"]', 'Ведро 1 шт.');
     // карточка Петра: «Секатор №3» — на склад
     await page.evaluate(() => window.__tgPress('BackButton'));
     await openCard(page, SEED.worker.id);
     await page.click('#userSummaryBody [data-action="person-item-return"]');
     await waitText(page, '#userSummaryBody [data-testid="person-inventory"]', 'Инвентаря на руках нет');
-    // «Списать» «Секатор №3» из шторки предмета
+    // «Ведро»: списать со склада 1 шт.
     await page.evaluate(() => window.__tgPress('BackButton'));
     await waitVisible(page, '#teamList [data-user-id]');
     await page.click('#teamSegment [data-team-tab="inventory"]');
-    await waitText(page, '#inventoryList', 'Секатор №3');
-    await page.locator('#inventoryList .inv-item', { hasText: 'Секатор №3' }).locator('.inv-item__name').click();
-    await waitVisible(page, '.sheet [data-action="item-writeoff"]');
-    // «нет» — предмет остаётся
+    await page.click('#inventoryList [data-action="inv-view"][data-view="items"]');
+    await waitText(page, '#inventoryList', 'Ведро');
+    await page.locator('#inventoryList [data-testid="inv-card"]', { hasText: 'Ведро' }).locator('.inv-item__name').click();
+    await page.click('.sheet [data-action="inv-writeoff-stock"]');
+    await waitVisible(page, '.sheet [data-testid="qty-ok"]');
+    await waitText(page, '.sheet [data-testid="qty-ok"]', 'Списать 1 шт.');
+    await page.click('.sheet [data-testid="qty-ok"]');
+    await waitNoSheet(page);
+    await waitText(page, '#inventoryList', 'Всего 1 · на складе 0');
+    // «Секатор №3» — удалить из списка; «нет» оставляет
+    await page.locator('#inventoryList [data-testid="inv-card"]', { hasText: 'Секатор №3' }).locator('.inv-item__name').click();
+    await waitVisible(page, '.sheet [data-action="inv-delete"]');
     await page.evaluate(() => { window.__tgConfirmAnswer = false; });
-    await page.click('.sheet [data-action="item-writeoff"]');
-    await page.waitForTimeout(500);
-    expect(await page.locator('.sheet [data-action="item-writeoff"]').count() === 1, 'шторка закрылась без «да»');
+    await page.click('.sheet [data-action="inv-delete"]');
+    await page.waitForTimeout(400);
+    expect(await page.locator('.sheet [data-action="inv-delete"]').count() === 1, 'шторка закрылась без «да»');
     await page.evaluate(() => { window.__tgConfirmAnswer = true; });
-    await page.click('.sheet [data-action="item-writeoff"]');
+    await page.click('.sheet [data-action="inv-delete"]');
     await waitNoSheet(page);
     await page.waitForFunction(() => !/Секатор №3/.test(document.getElementById('inventoryList').innerText),
       null, { timeout: 4000 });

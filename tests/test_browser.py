@@ -222,14 +222,15 @@ def test_sweep(app, scenario):
 
 def test_manager_inventory_handover(app):
     app.run("manager_inventory_handover")
-    rows = app.query("SELECT holder_id FROM inventory_items WHERE name=?", "Секатор №3")
-    assert rows == [(app.seed["worker2"]["id"],)], rows
+    rows = app.query("SELECT h.user_id, h.qty FROM inventory_holdings h JOIN inventory_items i "
+                     "ON i.id = h.item_id WHERE i.name=?", "Секатор №3")
+    assert rows == [(app.seed["worker2"]["id"], 1)], rows
 
 
 def test_manager_inventory_return(app):
     app.run("manager_inventory_return")
-    rows = app.query("SELECT holder_id FROM inventory_items WHERE name=?", "Секатор №3")
-    assert rows == [(None,)], rows
+    assert app.query("SELECT stock FROM inventory_items WHERE name=?", "Секатор №3") == [(1,)]
+    assert app.query("SELECT COUNT(*) FROM inventory_holdings") == [(0,)]
 
 
 def _water_entry(app):
@@ -551,14 +552,51 @@ def test_t19_client_edit(app):
         "Поле 1 (север)", "Поле 2", "Поле 3"]
 
 
+def _inv(app) -> dict:
+    """{предмет: (на складе, {user_id: штук})} из базы."""
+    out = {name: (stock, {}) for name, stock in app.query("SELECT name, stock FROM inventory_items")}
+    for name, uid, qty in app.query(
+            "SELECT i.name, h.user_id, h.qty FROM inventory_holdings h "
+            "JOIN inventory_items i ON i.id = h.item_id"):
+        out[name][1][uid] = qty
+    return out
+
+
 def test_t19_inventory_flow(app):
     app.run("t19_inventory_flow")
     s = app.seed
-    rows = dict(app.query("SELECT name, holder_id FROM inventory_items"))
-    assert rows == {"Секатор №3": s["worker3"]["id"], "Лестница": None}, rows
+    assert _inv(app) == {"Секатор №3": (0, {s["worker3"]["id"]: 1}), "Лестница": (1, {})}
+
+
+def test_t19_inventory_batch_crew(app):
+    app.run("t19_inventory_batch_crew")
+    s = app.seed
+    assert _inv(app) == {
+        "Секатор №3": (0, {s["worker"]["id"]: 1}),
+        "Перчатки (пары)": (31, {s["worker"]["id"]: 2, s["worker2"]["id"]: 2}),
+    }
+    # выдача бригаде — одна запись в журнале
+    gives = app.query("SELECT new_value FROM audit_log WHERE entity='inventory' AND field='give'")
+    assert len(gives) == 1 and "×2" in gives[0][0], gives
+
+
+def test_t19_inventory_several_short(app):
+    app.run("t19_inventory_several_short")
+    s = app.seed
+    assert _inv(app)["Ведро"] == (0, {s[k]["id"]: 1 for k in ("worker", "worker2", "worker3")})
+
+
+def test_t19_inventory_part(app):
+    s = app.seed
+    app.execute("INSERT INTO inventory_items (id, name, stock) VALUES (50, 'Секатор Felco', 5)")
+    app.execute("INSERT INTO inventory_holdings (item_id, user_id, qty) VALUES (50, ?, 4)",
+                s["worker"]["id"])
+    app.run("t19_inventory_part")
+    assert _inv(app)["Секатор Felco"] == (6, {s["worker2"]["id"]: 2})
+    offs = app.query("SELECT old_value FROM audit_log WHERE entity='inventory' AND field='write_off'")
+    assert offs == [("Пётр Сидоров ×1",)], offs
 
 
 def test_t19_inventory_card_and_writeoff(app):
     app.run("t19_inventory_card_and_writeoff")
-    rows = dict(app.query("SELECT name, holder_id FROM inventory_items"))
-    assert rows == {"Ведро": app.seed["worker2"]["id"]}, rows
+    assert _inv(app) == {"Ведро": (0, {app.seed["worker2"]["id"]: 1})}

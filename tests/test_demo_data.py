@@ -54,7 +54,7 @@ def real():
                     rate_snapshot=Decimal("10.00"), entered_by=worker.id),
         m.Advance(user_id=worker.id, amount=Decimal(30), date=date(2026, 11, 2),
                   created_by=boss.id),
-        m.InventoryItem(name="Тачка", holder_id=worker.id),
+        m.InventoryItem(name="Тачка", holdings=[m.InventoryHolding(user_id=worker.id, qty=1)]),
         m.AuditLog(actor_id=boss.id, entity="users", entity_id=worker.id,
                    field="hourly_rate", old_value="9", new_value="10"),
     ])
@@ -288,7 +288,8 @@ def _link_real_advance_by_demo(db, s, real):
 
 
 def _link_real_inventory_held_by_demo(db, s, real):
-    return [m.InventoryItem(name="Реальный секатор", holder_id=s.users[0])]
+    return [m.InventoryItem(name="Реальный секатор",
+                            holdings=[m.InventoryHolding(user_id=s.users[0], qty=1)])]
 
 
 def _link_demo_location_in_real_task(db, s, real):
@@ -438,7 +439,7 @@ def test_names_follow_owner_wishes():
     for p in demo_data.plan_tasks(today):
         texts += [p.title] + ([p.description] if p.description else [])
     texts += [c for _, _, _, c in demo_data.plan_advances(today)]
-    texts += [n for n, _ in demo_data.INVENTORY]
+    texts += [n for n, _, _ in demo_data.INVENTORY]
     assert not [t for t in texts if cyrillic.search(t)]
     titles = " ".join(p.title.lower() for p in demo_data.plan_tasks(today))
     assert all(crop in titles for crop in ("mandarinas", "kiwis", "kakis"))
@@ -448,7 +449,7 @@ def test_names_follow_owner_wishes():
     # Прежний набор #12 целиком (его remove / reseed убирают с прода)
     old = demo_data.LEGACY_NAMES_BY_KIND
     assert [len(old[k]) for k in ("user", "client", "location", "task", "inventory")] == [
-        6, 2, 8, 8, 3]
+        6, 2, 8, 8, 4]
     assert "Kiwis, parcela 1" in old["location"]  # #14 до «campo»: reseed на проде узнаёт и их
     assert "Ящики для урожая (20 шт.)" in old["inventory"]  # без хозяина — не отловится иначе
     # Ни одно имя нынешнего набора не совпадает с прежним
@@ -481,7 +482,7 @@ def _seed_legacy_12(db, boss_id=None):
                     rate_snapshot=Decimal("12.50"), entered_by=u.id),
         m.Advance(user_id=u.id, amount=Decimal(150), date=date(2026, 12, 2),
                   comment="На продукты", created_by=u.id),
-        m.InventoryItem(name="Секатор Felco №2", holder_id=u.id),
+        m.InventoryItem(name="Секатор Felco №2", holdings=[m.InventoryHolding(user_id=u.id, qty=1)]),
     ])
     db.commit()
 

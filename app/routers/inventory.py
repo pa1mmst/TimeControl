@@ -1,18 +1,25 @@
-"""Инвентарь (SPEC п.20): предмет + у кого. Без истории движения.
+"""Инвентарь с количеством (SPEC п.20, доска #19): сколько на складе, у кого сколько.
 
 Все эндпоинты — только для руководителя (аудит, п.1–3, п.6):
 router-level dependency require_manager_dep; actor из подписанного initData.
-Изменения фиксируются в журнале (log_change).
+Логика и журнал — app/services/inventory.py.
 """
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import require_manager_dep
-from app.errors import AppError
-from app.models import InventoryItem, User
-from app.schemas import InventoryCreate, InventoryOut, InventoryUpdate
-from app.services.audit import log_change
+from app.models import User
+from app.schemas import (
+    InventoryCreate,
+    InventoryGive,
+    InventoryOut,
+    InventoryQty,
+    InventoryReturn,
+    InventoryUpdate,
+    InventoryWriteOff,
+)
+from app.services import inventory as svc
 
 router = APIRouter(
     prefix="/api/inventory",
@@ -21,44 +28,24 @@ router = APIRouter(
 )
 
 
-def _check_holder(holder_id: int | None, db: Session):
-    if holder_id is not None:
-        u = db.get(User, holder_id)
-        if not u or not u.is_active:
-            raise AppError(404, "err_worker_not_found_or_inactive")
+class InventoryCreated(InventoryOut):
+    merged: bool  # такое имя уже было — штуки добавлены к нему («докупили»)
 
 
-@router.post("", response_model=InventoryOut)
+@router.get("", response_model=list[InventoryOut])
+def list_items(db: Session = Depends(get_db)):
+    return svc.list_items(db)
+
+
+@router.post("", response_model=InventoryCreated)
 def create_item(
     data: InventoryCreate,
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    _check_holder(data.holder_id, db)
-    item = InventoryItem(**data.model_dump())
-    db.add(item)
-    db.flush()
-    log_change(
-        db, actor_id=actor.id, entity="inventory", entity_id=item.id,
-        field="created", old_value=None, new_value=item.name,
-    )
-    db.commit()
-    db.refresh(item)
-    return item
-
-
-@router.get("", response_model=list[InventoryOut])
-def list_items(
-    holder_id: int | None = None,
-    on_stock: bool = False,   # ?on_stock=true — только склад
-    db: Session = Depends(get_db),
-):
-    q = db.query(InventoryItem)
-    if on_stock:
-        q = q.filter(InventoryItem.holder_id.is_(None))
-    elif holder_id:
-        q = q.filter(InventoryItem.holder_id == holder_id)
-    return q.order_by(InventoryItem.name).all()
+    """Новый предмет: qty штук на склад (или все — holder_id). То же имя — докупили."""
+    return svc.add_item(db, actor=actor, name=data.name, qty=data.qty,
+                        holder_id=data.holder_id, notes=data.notes)
 
 
 @router.patch("/{item_id}", response_model=InventoryOut)
@@ -68,25 +55,57 @@ def update_item(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    """Переименовать, передать другому человеку или вернуть на склад
-    (прислать "holder_id": null)."""
-    item = db.get(InventoryItem, item_id)
-    if not item:
-        raise AppError(404, "err_item_not_found")
-    payload = data.model_dump(exclude_unset=True)
-    if "holder_id" in payload:
-        _check_holder(payload["holder_id"], db)
-    for field, value in payload.items():
-        old = getattr(item, field)
-        if str(old) != str(value):
-            log_change(
-                db, actor_id=actor.id, entity="inventory", entity_id=item.id,
-                field=field, old_value=old, new_value=value,
-            )
-            setattr(item, field, value)
-    db.commit()
-    db.refresh(item)
-    return item
+    """Переименовать или поменять заметку. Количество — через give/return/…"""
+    fields = set(data.model_dump(exclude_unset=True))
+    return svc.update_item(db, actor=actor, item_id=item_id, name=data.name,
+                           notes=data.notes, fields=fields)
+
+
+@router.post("/{item_id}/give", response_model=InventoryOut)
+def give(
+    item_id: int,
+    data: InventoryGive,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Выдать со склада (или передать от человека) каждому по qty — одним действием."""
+    return svc.give(db, actor=actor, item_id=item_id, user_ids=data.user_ids,
+                    qty=data.qty, from_user_id=data.from_user_id)
+
+
+@router.post("/{item_id}/return", response_model=InventoryOut)
+def take_back(
+    item_id: int,
+    data: InventoryReturn,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Вернуть на склад: часть или всё, от человека или от всех."""
+    return svc.take_back(db, actor=actor, item_id=item_id,
+                         user_id=data.user_id, qty=data.qty)
+
+
+@router.post("/{item_id}/restock", response_model=InventoryOut)
+def restock(
+    item_id: int,
+    data: InventoryQty,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Докупили: qty штук на склад."""
+    return svc.restock(db, actor=actor, item_id=item_id, qty=data.qty)
+
+
+@router.post("/{item_id}/write-off", response_model=InventoryOut)
+def write_off(
+    item_id: int,
+    data: InventoryWriteOff,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Списать qty штук (сломаны или потеряны) со склада или у человека."""
+    return svc.write_off(db, actor=actor, item_id=item_id, qty=data.qty,
+                         from_user_id=data.from_user_id)
 
 
 @router.delete("/{item_id}")
@@ -95,15 +114,6 @@ def delete_item(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    """Списать предмет (сломался/потерян). История по SPEC п.20 не нужна."""
-    item = db.get(InventoryItem, item_id)
-    if not item:
-        raise AppError(404, "err_item_not_found")
-    name = item.name
-    db.delete(item)
-    log_change(
-        db, actor_id=actor.id, entity="inventory", entity_id=item_id,
-        field="deleted", old_value=name, new_value=None,
-    )
-    db.commit()
+    """Убрать предмет из списка совсем (со всеми штуками)."""
+    svc.delete_item(db, actor=actor, item_id=item_id)
     return {"ok": True}

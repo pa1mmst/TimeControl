@@ -22,7 +22,6 @@ from app.errors import AppError
 from app.models import (
     AuditLog,
     DayAssignment,
-    InventoryItem,
     Lang,
     Payout,
     PayoutStatus,
@@ -33,6 +32,7 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.services import inventory as inventory_svc
 from app.services import payroll as payroll_service
 from app.tz import today_local
 
@@ -109,13 +109,8 @@ def _money_for(db: Session, user: User, start: date) -> dict:
 
 
 def _inventory(db: Session, user_id: int) -> list[dict]:
-    return [
-        {"id": i.id, "name": i.name}
-        for i in db.query(InventoryItem)
-        .filter(InventoryItem.holder_id == user_id)
-        .order_by(InventoryItem.name)
-        .all()
-    ]
+    """Что на руках: [{id, name, qty}] (доска #19: с количеством)."""
+    return inventory_svc.held_by(db, user_id)
 
 
 def _reporter_ids_by_task(task_ids: list[int], db: Session) -> dict[int, set[int]]:

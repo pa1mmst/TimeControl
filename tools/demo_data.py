@@ -155,11 +155,15 @@ def plan_advances(today: date) -> list[tuple[str, str, date, str]]:
     ]
 
 
-# (предмет, у кого; None — на складе)
+# (предмет, штук на складе, {у кого: сколько}) — закупают партией и раздают бригаде (#19)
 INVENTORY = [
-    ("Tijeras de podar Felco n.º 2", "taras"),
-    ("Escalera de 3 m", "ahmed"),
-    ("Cajas para fruta (20 uds.)", None),
+    ("Tijeras de podar Felco n.º 2", 15,
+     {"taras": 1, "ahmed": 1, "youssef": 1, "fatima": 1, "juan": 1}),
+    ("Guantes de trabajo (pares)", 22,
+     {k: 1 for k in ("taras", "oksana", "bohdan", "ahmed", "youssef", "fatima", "juan",
+                     "fernando")}),
+    ("Escalera de 3 m", 1, {"ahmed": 1}),
+    ("Cajas para fruta", 60, {}),
 ]
 
 
@@ -170,7 +174,7 @@ DEMO_NAMES_BY_KIND: dict[str, frozenset[str]] = {
     "client": frozenset(name for _, name, _, _ in CLIENTS),
     "location": frozenset(lname for _, _, _, locs in CLIENTS for _, lname, _ in locs),
     "task": frozenset(p.title for p in plan_tasks(date(2026, 1, 5))),
-    "inventory": frozenset(name for name, _ in INVENTORY),
+    "inventory": frozenset(name for name, _, _ in INVENTORY),
 }
 DEMO_NAMES = frozenset().union(*DEMO_NAMES_BY_KIND.values())
 
@@ -195,6 +199,7 @@ LEGACY_NAMES_BY_KIND: dict[str, frozenset[str]] = {
     ]),
     "inventory": frozenset([
         "Секатор Felco №2", "Лестница садовая 3 м", "Ящики для урожая (20 шт.)",
+        "Cajas para fruta (20 uds.)",  # #14, до количества (#19)
     ]),
 }
 
@@ -271,6 +276,7 @@ def collect(db) -> DemoSet:
         AuditLog,
         Client,
         DayAssignment,
+        InventoryHolding,
         InventoryItem,
         Location,
         Payout,
@@ -375,9 +381,10 @@ def collect(db) -> DemoSet:
             s.conflicts.append(f"аванс #{adv.id} реальному человеку выдан демо-человеком")
     s.payouts = [p.id for p in db.query(Payout).all() if p.user_id in users]
 
-    for i in db.query(InventoryItem).all():
-        if i.id not in inv and i.holder_id in users:
-            s.conflicts.append(f"реальный инвентарь #{i.id} «{i.name}» у демо-человека")
+    for h in db.query(InventoryHolding).all():
+        if h.item_id not in inv and h.user_id in users:
+            s.conflicts.append(f"реальный инвентарь #{h.item_id} «{h.item.name}» "
+                               "у демо-человека")
     for ar in db.query(AccessRequest).all():
         if ar.decided_by in users:
             s.conflicts.append(f"заявку #{ar.id} решил демо-человек")
@@ -420,6 +427,7 @@ def seed(db, today: date) -> dict[str, int]:
     from app.models import (
         Advance,
         Client,
+        InventoryHolding,
         InventoryItem,
         Lang,
         Location,
@@ -483,9 +491,9 @@ def seed(db, today: date) -> dict[str, int]:
         for wkey, amount, d, comment in advances:
             add(Advance(user_id=people[wkey].id, amount=Decimal(amount), date=d,
                         comment=comment, created_by=author.id))
-        for name, holder in INVENTORY:
-            add(InventoryItem(name=demo(name),
-                              holder_id=people[holder].id if holder else None))
+        for name, stock, holders in INVENTORY:
+            add(InventoryItem(name=demo(name), stock=stock, holdings=[
+                InventoryHolding(user_id=people[k].id, qty=n) for k, n in holders.items()]))
         db.commit()
     except BaseException:
         db.rollback()
@@ -505,6 +513,7 @@ def remove(db, dry_run: bool = False) -> DemoSet:
         AuditLog,
         Client,
         DayAssignment,
+        InventoryHolding,
         InventoryItem,
         Location,
         Payout,
@@ -536,6 +545,7 @@ def remove(db, dry_run: bool = False) -> DemoSet:
             (Task, Task.id, s.tasks),
             (Advance, Advance.id, s.advances),
             (Payout, Payout.id, s.payouts),
+            (InventoryHolding, InventoryHolding.item_id, s.inventory),
             (InventoryItem, InventoryItem.id, s.inventory),
             (Location, Location.id, s.locations),
             (Client, Client.id, s.clients),
