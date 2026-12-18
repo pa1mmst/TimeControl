@@ -312,22 +312,53 @@ class PayoutStatusUpdate(BaseModel):
 
 
 class InventoryCreate(BaseModel):
-    name: str
-    holder_id: int | None = None   # null = на складе
+    name: str = Field(min_length=1, max_length=160)
+    qty: int = Field(default=1, ge=1, le=100_000)   # сколько штук купили
+    holder_id: int | None = None   # null = на склад; иначе все штуки — этому человеку
     notes: str | None = None
 
 
 class InventoryUpdate(BaseModel):
-    name: str | None = None
-    holder_id: int | None = None   # прислать null = вернуть на склад
+    name: str | None = Field(default=None, min_length=1, max_length=160)
     notes: str | None = None
 
 
-class InventoryOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class InventoryGive(BaseModel):
+    """Выдать / передать: каждому из user_ids по qty штук."""
+    user_ids: list[int] = Field(min_length=1, max_length=500)
+    qty: int = Field(default=1, ge=1, le=100_000)
+    from_user_id: int | None = None   # null = со склада, иначе — от этого человека
 
+
+class InventoryReturn(BaseModel):
+    """На склад: от user_id (qty=null — всё, что у него) или от всех — только с all=true
+    (пустой user_id сам по себе не значит «у всех»)."""
+    user_id: int | None = None
+    qty: int | None = Field(default=None, ge=1, le=100_000)
+    all: bool = False
+
+
+class InventoryQty(BaseModel):
+    qty: int = Field(ge=1, le=100_000)
+
+
+class InventoryWriteOff(BaseModel):
+    qty: int = Field(ge=1, le=100_000)
+    from_user_id: int | None = None   # null = со склада
+
+
+class InventoryHolderOut(BaseModel):
+    user_id: int
+    name: str
+    qty: int
+    is_active: bool
+
+
+class InventoryOut(BaseModel):
     id: int
     name: str
-    holder_id: int | None
-    holder: UserShort | None
     notes: str | None
+    stock: int          # на складе
+    given: int          # у людей
+    total: int          # всего
+    holders: list[InventoryHolderOut]

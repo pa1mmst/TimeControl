@@ -214,7 +214,7 @@
             sheet.querySelector('[data-testid="person-rate"]').textContent =
                 fmtMoney(s.rate) + '/' + t('hoursUnit') +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
-                    s.inventory.map((i) => i.name).join(', ') : '');
+                    s.inventory.map(invLine).join(', ') : '');
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
                 fmtMoney(s.to_pay_period);
             if (num(s.carried)) {

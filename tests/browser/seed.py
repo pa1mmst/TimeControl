@@ -65,7 +65,8 @@ with Session(engine) as s:
     # Аванс Петру сегодня: 20,00 €. К выплате Петру = 50,00 − 20,00 = 30,00 €.
     add(m.Advance(user_id=w1.id, amount=Decimal("20.00"), date=today,
                   comment="seed", created_by=mgr.id))
-    add(m.InventoryItem(name="Секатор №3", holder_id=w1.id))
+    add(m.InventoryItem(name="Секатор №3", stock=0,
+                        holdings=[m.InventoryHolding(user_id=w1.id, qty=1)]))
     s.commit()
 
     print(json.dumps({

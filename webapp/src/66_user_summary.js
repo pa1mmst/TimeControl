@@ -76,7 +76,9 @@
             '<div data-testid="person-inventory">' +
             ((s.inventory || []).length
                 ? s.inventory.map((i) =>
-                    '<div class="row-line"><span class="row-line__name">' + escapeHtml(i.name) + '</span>' +
+                    '<div class="row-line"><button type="button" class="row-line__name inv-item__tap" ' +
+                    'data-action="person-item-open" data-id="' + i.id + '">' + escapeHtml(i.name) + '</button>' +
+                    '<span class="inv-qty">' + escapeHtml(t('invPcs', { n: i.qty })) + '</span>' +
                     '<button type="button" class="btn btn-small" data-action="person-item-return" data-id="' +
                     i.id + '">' + escapeHtml(t('invToStock')) + '</button></div>').join('')
                 : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>') +
@@ -106,7 +108,14 @@
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
         if (action === 'person-edit') { openUserEdit(s); return; }
-        if (action === 'person-give') { openGiveSheet(s); return; }
+        if (action === 'person-give') { openGiveToPerson(s); return; }
+        if (action === 'person-item-open') {
+            // часть вернуть, передать, списать — шторка «у одного человека» из инвентаря
+            const itemId = parseInt(btn.getAttribute('data-id'), 10);
+            try { state.inventory = await api.getInventory(); } catch (err) { toast(err.message, 'error'); return; }
+            openHoldingSheet(itemId, s.id);
+            return;
+        }
         // остальное идёт на сервер: двойное касание не шлёт второй запрос и второй вопрос
         if (state.personBusy) return;
         state.personBusy = true;
@@ -127,12 +136,13 @@
             } else if (action === 'person-item-return') {
                 const id = parseInt(btn.getAttribute('data-id'), 10);
                 const item = (s.inventory || []).find((i) => i.id === id);
-                await api.updateItem(id, { holder_id: null });
+                await api.returnItem(id, { user_id: s.id });
                 state.inventory = null;
-                toast(t('invReturned', { item: item ? item.name : '' }), 'success');
+                toast(t('invReturnedN', { item: item ? item.name : '', n: item ? item.qty : '', name: s.name }),
+                    'success');
                 await refreshUserSummary();
             } else if (action === 'person-deactivate') {
-                const items = (s.inventory || []).map((i) => i.name).join(', ');
+                const items = (s.inventory || []).map(invLine).join(', ');
                 const msg = t('personDeactivateConfirm', { name: s.name }) +
                     (items ? ' ' + t('personDeactivateItems', { items: items }) : '');
                 if (!(await askConfirm(msg))) return;
@@ -153,8 +163,8 @@
         }
     }
 
-    // «Выдать предмет» из карточки: одно касание по предмету — он у этого человека.
-    async function openGiveSheet(s) {
+    // «Выдать предмет» из карточки: касание по предмету со склада — одна штука этому человеку.
+    async function openGiveToPerson(s) {
         const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
         let items;
         try {
@@ -165,34 +175,30 @@
             return;
         }
         state.inventory = items;
-        // сначала со склада, потом то, что сейчас у других
-        const other = items.filter((i) => i.holder_id !== s.id)
-            .sort((a, b) => (a.holder_id ? 1 : 0) - (b.holder_id ? 1 : 0));
+        const onStock = items.filter((i) => i.stock > 0);
         sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="give-sheet">' +
             '<div class="card-title sheet__title">' + escapeHtml(t('invGiveTo', { name: s.name })) + '</div>' +
-            (other.length
+            (onStock.length
                 ? '<p class="screen-message">' + escapeHtml(t('invPickItem')) + '</p>' +
-                  '<div class="list">' + other.map((i) =>
+                  '<div class="list">' + onStock.map((i) =>
                     '<button class="row-line row-line--btn" data-action="person-give-item" data-item="' + i.id +
                     '" data-user="' + s.id + '"><span class="row-line__name">' + escapeHtml(i.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(i.holder
-                        ? t('invAt', { name: i.holder.name }) : t('onStock')) + '</span></button>').join('') +
+                    '<span class="row-line__meta">' + escapeHtml(t('invInStock', { n: i.stock })) +
+                    '</span></button>').join('') +
                   '</div>'
                 : '<p class="screen-message">' + escapeHtml(t('invNothingToGive')) + '</p>') +
             '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('cancel')) +
             '</button></div>';
     }
 
-    async function giveItemFromCard(itemId, userId) {
-        const item = (state.inventory || []).find((i) => i.id === itemId);
-        const s = state.summary;
-        try {
-            await api.updateItem(itemId, { holder_id: userId });
+    function giveItemFromCard(itemId, userId) {
+        invRun(async () => {
+            const item = (state.inventory || []).find((i) => i.id === itemId);
+            const s = state.summary;
+            await api.giveItem(itemId, { user_ids: [userId], qty: 1 });
             closeSheet();
             state.inventory = null;
             toast(t('invMoved', { item: item ? item.name : '', name: s ? s.name : '' }), 'success');
             await refreshUserSummary();
-        } catch (err) {
-            toast(err.message, 'error');
-        }
+        });
     }

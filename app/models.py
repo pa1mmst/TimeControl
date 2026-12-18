@@ -14,6 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    CheckConstraint,
     Enum,
     ForeignKey,
     Index,
@@ -79,8 +80,9 @@ class User(Base):
     work_entries: Mapped[list["WorkEntry"]] = relationship(
         back_populates="user", foreign_keys="WorkEntry.user_id"
     )
-    inventory: Mapped[list["InventoryItem"]] = relationship(
-        back_populates="holder"
+    # что у человека на руках (доска #19: с количеством)
+    inventory: Mapped[list["InventoryHolding"]] = relationship(
+        back_populates="user"
     )
 
 
@@ -310,15 +312,37 @@ class Payout(Base):
 # ---------- Инвентарь ----------
 
 class InventoryItem(Base):
-    """Простейший учёт: предмет + у кого. holder_id = NULL значит "на складе"."""
+    """Предмет инвентаря с количеством (доска #19): stock — штук на складе,
+    у кого сколько — InventoryHolding. Всего = stock + сумма у людей."""
     __tablename__ = "inventory_items"
+    __table_args__ = (CheckConstraint("stock >= 0", name="ck_inventory_stock"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(160))
-    holder_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     notes: Mapped[str | None] = mapped_column(Text)
+    stock: Mapped[int] = mapped_column(default=0, server_default="0")
 
-    holder: Mapped["User"] = relationship(back_populates="inventory")
+    holdings: Mapped[list["InventoryHolding"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan",
+        order_by="InventoryHolding.id",
+    )
+
+
+class InventoryHolding(Base):
+    """Сколько штук предмета на руках у человека (qty > 0; 0 — строки нет)."""
+    __tablename__ = "inventory_holdings"
+    __table_args__ = (
+        UniqueConstraint("item_id", "user_id", name="uq_holding_item_user"),
+        CheckConstraint("qty > 0", name="ck_holding_qty"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("inventory_items.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    qty: Mapped[int]
+
+    item: Mapped["InventoryItem"] = relationship(back_populates="holdings")
+    user: Mapped["User"] = relationship(back_populates="inventory")
 
 
 # ---------- Заявки на доступ ----------

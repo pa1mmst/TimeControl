@@ -101,6 +101,18 @@
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },
         createItem(body) { return this.request('/inventory', { method: 'POST', body: body }); },
+        giveItem(itemId, body) {
+            return this.request('/inventory/' + entry_id(itemId) + '/give', { method: 'POST', body: body });
+        },
+        returnItem(itemId, body) {
+            return this.request('/inventory/' + entry_id(itemId) + '/return', { method: 'POST', body: body });
+        },
+        restockItem(itemId, body) {
+            return this.request('/inventory/' + entry_id(itemId) + '/restock', { method: 'POST', body: body });
+        },
+        writeOffItem(itemId, body) {
+            return this.request('/inventory/' + entry_id(itemId) + '/write-off', { method: 'POST', body: body });
+        },
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
         },

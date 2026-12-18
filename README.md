@@ -34,7 +34,7 @@ Telegram-бот и Telegram Mini App.
 - `deploy/` — примеры конфигурации продакшена (Caddyfile: rate-limit, security headers).
 - `.github/` — CI (ruff → сборка фронта `--check` → pytest → pip-audit) и Dependabot (ежемесячные обновления зависимостей).
 - `migrations/` — Alembic: `alembic upgrade head` создаёт/обновляет схему
-  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58` + расстановка по дням `b3c1d7e9f016`); URL базы —
+  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58` + расстановка по дням `b3c1d7e9f016` + инвентарь с количеством `c7d2e4a9b1f3`); URL базы —
   из `app.db` (окружение), не из `alembic.ini`.
 - `alembic.ini` — конфиг Alembic (пути скриптов; URL базы берётся из окружения).
 
