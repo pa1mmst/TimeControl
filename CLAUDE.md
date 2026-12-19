@@ -12,7 +12,9 @@ Telegram-бот и Telegram Mini App (`webapp/`). Языки интерфейс�
 - Требования: `SPEC.md`. Текущий план интерфейса: `TimeControl-Mini-App-v4-.md`.
 - Где мы сейчас и что дальше: `STATUS.md` — обновлять после каждого шага.
 - Найденные проблемы и их статус: `AUDIT.md`.
-- Уроки прошлых задач: `docs/solutions/` — читать перед планированием.
+- Уроки прошлых задач: `docs/solutions/` — по файлу на урок, с YAML-заголовком
+  (формат в `docs/solutions/README.md`); нужны при планировании, а также при правке
+  или отладке области, о которой там есть урок.
 - Планы задач: `docs/plans/`.
 
 ## Команды (Windows, из корня проекта)
@@ -27,22 +29,22 @@ Telegram-бот и Telegram Mini App (`webapp/`). Языки интерфейс�
    Владелец утверждает план до начала кода.
 2. **Работа** — в отдельной ветке или worktree, с тестами.
 3. **Ревью** — автоматическое ревью перед коммитом.
-4. **Закрепление** — если задача выявила ошибку, ловушку или неверное
-   предположение, записать урок в `docs/solutions/` (или правило сюда, в CLAUDE.md,
-   или тест). Задачи, которые прошли как запланировано, не записывать.
+4. **Закрепление** — урок задачи закрепляется по правилу ниже (тест, правило
+   в CLAUDE.md или файл в `docs/solutions/`).
 Если установлен плагин compound-engineering: `/ce-plan`, `/ce-work`,
 `/ce-code-review`, `/ce-compound`.
 
+After a solved, verified problem, automatically invoke the `ce-compound` skill with `mode:non-interactive` at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need it. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Capture at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
+
+Write every report, summary, or handoff to the user through the `ce-noslop` skill. This applies when you are the top-level agent writing to the user, not when you are a subagent reporting to its caller. Do not apply it to code, config, verbatim quotes, or text the user asked to post as written.
+
 ## Правила проекта (выведены из прошлых этапов, см. STATUS.md и AUDIT.md)
-- Деньги — `Decimal`, никогда не `float`. Колонки Numeric.
-- Дата «сегодня» — `today_local()` из `app/tz.py` (Europe/Madrid), не `date.today()`.
-- Тексты бота экранируются централизованно в `app/bot/i18n.py` (`t()`);
-  ручные f-строки с данными пользователя — через `html.escape`.
-- Схема базы меняется только через миграцию Alembic, не правкой таблиц вручную.
-- Отправка в Telegram не должна блокировать бизнес-операцию (fire-and-forget).
+- `CODING_STANDARDS.md` — правила кода (деньги, даты, гонки, доступ, аудит, тексты).
+  Читать перед тем, как писать или проверять код; обновлять, когда изменение вводит
+  новое правило или отменяет старое.
+- `REVIEW.md` — как проводится ревью и что считается важной находкой. Читать перед ревью.
 - `webapp/app.js` (более 3000 строк) не разбивать на модули без браузерных проверок —
   отложено сознательно из-за риска регрессий.
-- Новые строки интерфейса добавлять сразу на трёх языках (ru/uk/es).
 
 ## Чего не делать без явного согласия владельца
 - Не деплоить и не подключаться к продакшен-серверу (ssh, git pull на сервере).
