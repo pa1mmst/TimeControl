@@ -30,3 +30,20 @@ jobs:
           out=$(ssh -o BatchMode=yes surface@2.28.76.31 "$SHA")
           echo "$out"
           echo "$out" | grep -q '"ok": "true"'
+          # the server must say it moved to exactly this commit
+          echo "$out" | grep -q "\"to\": \"$SHA\"" || { echo "::error::server deployed a different commit, expected $SHA"; exit 1; }
+
+      - name: Check production now runs this commit
+        # /version reports the commit the running process started from, so a missed restart shows the old one
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          got=""
+          for i in $(seq 1 12); do
+            got=$(curl -fsS -m 10 https://timecontrol.duckdns.org/version | jq -r '.commit // empty' || true)
+            echo "attempt $i: production runs ${got:-unknown}"
+            if [ "$got" = "$SHA" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::production runs ${got:-unknown}, expected $SHA"
+          exit 1
