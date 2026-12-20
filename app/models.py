@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -375,6 +376,48 @@ class AccessRequest(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     decided_at: Mapped[datetime | None]
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+# ---------- Приглашения по ссылке (доска #24) ----------
+
+class Invite(Base):
+    """
+    Одноразовая ссылка `t.me/<бот>?start=<token>` для заранее заведённого
+    человека. Ссылка сама не привязывает: бот ещё сверяет номер телефона
+    (services/invites.py). Строки не удаляются.
+    """
+    __tablename__ = "invites"
+    __table_args__ = (
+        # у человека не больше одной неиспользованной и неотменённой ссылки
+        Index("uq_invite_pending_user", "user_id", unique=True,
+              sqlite_where=text("used_at IS NULL AND revoked_at IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    used_tg_id: Mapped[int | None]
+    revoked_at: Mapped[datetime | None]
+
+    user: Mapped["User"] = relationship(foreign_keys=[user_id])
+
+
+class InviteOpening(Base):
+    """
+    Какой Telegram какую ссылку открыл последней: номер он присылает отдельным
+    сообщением, в котором кода уже нет.
+    """
+    __tablename__ = "invite_openings"
+
+    tg_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    invite_id: Mapped[int] = mapped_column(ForeignKey("invites.id"))
+    # руководителю уже сказали, что номер не тот (не повторять на каждое нажатие)
+    manager_told: Mapped[bool] = mapped_column(default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 # ---------- Аудит ----------

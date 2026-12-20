@@ -14,6 +14,7 @@ fire-and-forget: при остановке сервера неотправлен
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -61,6 +62,33 @@ def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> b
         return False
     _executor.submit(_post_send_message, chat_id, text, reply_markup)
     return True
+
+
+# Имя бота нужно для ссылок-приглашений t.me/<имя>?start=… (доска #24).
+# BOT_USERNAME необязателен: без него имя спрашиваем у Telegram и запоминаем.
+_bot_username = os.getenv("BOT_USERNAME", "").lstrip("@") or None
+
+
+def bot_username() -> str | None:
+    """Имя бота без @ или None, если узнать не получилось."""
+    global _bot_username
+    if _bot_username or not BOT_TOKEN:
+        return _bot_username
+    try:
+        r = _client.post(f"{_API}/getMe")
+        _bot_username = r.json()["result"]["username"]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+        # без текста исключения: в нём может оказаться адрес с токеном
+        log.warning("getMe failed: %s", type(e).__name__)
+    return _bot_username
+
+
+def mini_app_url() -> str | None:
+    """https-адрес Mini App (/app на том же сервере, что и webhook)."""
+    parts = urlsplit(WEBHOOK_URL)
+    if parts.scheme != "https" or not parts.netloc:
+        return None
+    return f"https://{parts.netloc}/app"
 
 
 def setup_webhook() -> None:

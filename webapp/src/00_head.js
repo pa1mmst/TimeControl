@@ -50,6 +50,9 @@
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
+        teamWaiting: false, // в «Людях» показаны только те, кто ещё не зашёл
+        invite: null,       // открытая шторка приглашения (67_invite.js)
+        inviteBusy: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 

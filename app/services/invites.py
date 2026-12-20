@@ -1,0 +1,228 @@
+"""Приглашения по ссылке (доска #24).
+
+Ссылка `https://t.me/<бот>?start=<код>` сама по себе никого не привязывает
+(владелец, Telegram 20.12.2026): открыть приложение может только тот аккаунт,
+номер которого совпал с номером, записанным руководителем. Поэтому после
+«Старт» бот просит «Отправить мой номер», а здесь запоминается, кто какую
+ссылку открыл.
+
+Ссылка одноразовая, живёт INVITE_DAYS дней, её можно отменить и выпустить
+заново. У человека не больше одной неиспользованной и неотменённой ссылки
+(частичный уникальный индекс в БД).
+"""
+import secrets
+from datetime import UTC, datetime, timedelta
+
+import segno
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.errors import AppError
+from app.models import Invite, InviteOpening, User
+from app.services.audit import log_change
+
+INVITE_DAYS = 7
+# Сколько последних цифр номера сравниваем (страна пишется по-разному).
+PHONE_DIGITS = 9
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def normalize_phone(phone: str | None) -> str:
+    return "".join(ch for ch in phone or "" if ch.isdigit())[-PHONE_DIGITS:]
+
+
+def is_live(invite: Invite, at: datetime | None = None) -> bool:
+    """Ссылку ещё можно использовать: не использована, не отменена, не просрочена."""
+    return (invite.used_at is None and invite.revoked_at is None
+            and invite.expires_at > (at or now_utc()))
+
+
+def can_be_invited(user: User) -> bool:
+    return user.is_active and not user.is_manager and user.tg_id is None
+
+
+def qr_data_uri(link: str) -> str:
+    """QR-код ссылки картинкой для <img>; белый фон читается и в тёмной теме."""
+    return segno.make(link, error="m", micro=False).svg_data_uri(
+        scale=6, border=4, dark="#000", light="#fff",
+    )
+
+
+def find_by_token(db: Session, token: str) -> Invite | None:
+    return db.execute(select(Invite).where(Invite.token == token)).scalar_one_or_none()
+
+
+def _pending(db: Session, user_id: int) -> Invite | None:
+    """Неиспользованная и неотменённая ссылка человека (может быть просроченной)."""
+    return db.execute(
+        select(Invite).where(Invite.user_id == user_id,
+                             Invite.used_at.is_(None),
+                             Invite.revoked_at.is_(None))
+    ).scalar_one_or_none()
+
+
+def states(db: Session, users: list[User]) -> dict[int, str]:
+    """user_id -> joined (вошёл) | invited | expired | none. Один запрос."""
+    waiting = [u.id for u in users if u.tg_id is None]
+    pending: dict[int, Invite] = {}
+    if waiting:
+        rows = db.execute(
+            select(Invite).where(Invite.user_id.in_(waiting),
+                                 Invite.used_at.is_(None),
+                                 Invite.revoked_at.is_(None))
+        ).scalars()
+        pending = {i.user_id: i for i in rows}
+    at = now_utc()
+    out = {}
+    for u in users:
+        if u.tg_id is not None:
+            out[u.id] = "joined"
+        elif u.id in pending:
+            out[u.id] = "invited" if is_live(pending[u.id], at) else "expired"
+        else:
+            out[u.id] = "none"
+    return out
+
+
+def check_can_invite(user: User) -> None:
+    if not user.is_active:
+        raise AppError(400, "err_invite_inactive")
+    if user.is_manager:
+        raise AppError(400, "err_invite_manager")
+    if user.tg_id is not None:
+        raise AppError(409, "err_invite_joined")
+    if len(normalize_phone(user.phone)) < PHONE_DIGITS:
+        raise AppError(400, "err_invite_phone")
+
+
+def get_or_create(db: Session, *, actor: User, user: User, renew: bool = False) -> Invite:
+    """Действующая ссылка человека; новой она становится при renew или просрочке.
+
+    Повторный вызов (двойное нажатие, второй телефон) отдаёт ту же ссылку.
+    """
+    check_can_invite(user)
+    user_id = user.id
+    current = _pending(db, user_id)
+    if current is not None:
+        if is_live(current) and not renew:
+            return current
+        current.revoked_at = now_utc()
+        db.flush()
+    created = now_utc()
+    invite = Invite(
+        user_id=user_id, token=secrets.token_urlsafe(16), created_by=actor.id,
+        created_at=created, expires_at=created + timedelta(days=INVITE_DAYS),
+    )
+    db.add(invite)
+    log_change(db, actor_id=actor.id, entity="users", entity_id=user_id,
+               field="invite", old_value=None, new_value="created")
+    try:
+        db.commit()
+    except IntegrityError:
+        # Второй запрос успел раньше: отдаём его ссылку, а не 500.
+        db.rollback()
+        current = _pending(db, user_id)
+        if current is None:
+            raise AppError(409, "err_invite_conflict")
+        return current
+    return invite
+
+
+def revoke(db: Session, *, actor: User, user: User) -> None:
+    res = db.execute(
+        update(Invite)
+        .where(Invite.user_id == user.id, Invite.used_at.is_(None),
+               Invite.revoked_at.is_(None))
+        .values(revoked_at=now_utc())
+    )
+    if res.rowcount:
+        log_change(db, actor_id=actor.id, entity="users", entity_id=user.id,
+                   field="invite", old_value="created", new_value="revoked")
+    db.commit()
+
+
+def disconnect_telegram(db: Session, *, actor: User, user: User) -> None:
+    """«Отключить Telegram»: вошёл не тот или человек сменил аккаунт."""
+    if actor.id == user.id:
+        raise AppError(400, "err_tg_off_self")
+    if user.tg_id is None:
+        return
+    log_change(db, actor_id=actor.id, entity="users", entity_id=user.id,
+               field="tg_id", old_value=user.tg_id, new_value=None)
+    user.tg_id = None
+    db.commit()
+
+
+def remember_opening(db: Session, *, tg_id: int, invite: Invite) -> None:
+    """Этот Telegram открыл эту ссылку и сейчас пришлёт номер."""
+    opening = db.get(InviteOpening, tg_id)
+    if opening is None:
+        db.add(InviteOpening(tg_id=tg_id, invite_id=invite.id))
+    elif opening.invite_id != invite.id:
+        opening.invite_id = invite.id
+        opening.manager_told = False
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()  # тот же «Старт» пришёл дважды — запись уже есть
+
+
+def opened_invite(db: Session, tg_id: int) -> tuple[InviteOpening, Invite] | None:
+    """Ещё действующая ссылка, которую открывал этот Telegram."""
+    opening = db.get(InviteOpening, tg_id)
+    if opening is None:
+        return None
+    invite = db.get(Invite, opening.invite_id)
+    if invite is None or not is_live(invite) or not can_be_invited(invite.user):
+        return None
+    return opening, invite
+
+
+def link_telegram(
+    db: Session, *, user_id: int, tg_id: int, invite_id: int | None = None,
+) -> bool:
+    """Привязать Telegram к человеку (номер уже проверен). False — опоздали.
+
+    С invite_id ссылка гасится условным UPDATE, поэтому сработать она может
+    только один раз. Остальные ссылки человека после входа тоже не работают.
+    """
+    at = now_utc()
+    used = {"used_at": at, "used_tg_id": tg_id}
+    if invite_id is not None:
+        res = db.execute(
+            update(Invite)
+            .where(Invite.id == invite_id, Invite.used_at.is_(None),
+                   Invite.revoked_at.is_(None), Invite.expires_at > at)
+            .values(**used)
+        )
+        if res.rowcount != 1:
+            db.rollback()
+            return False
+    try:
+        res = db.execute(
+            update(User)
+            .where(User.id == user_id, User.tg_id.is_(None), User.is_active.is_(True))
+            .values(tg_id=tg_id)
+        )
+    except IntegrityError:  # этот Telegram уже у другого человека
+        db.rollback()
+        return False
+    if res.rowcount != 1:
+        db.rollback()
+        return False
+    db.execute(
+        update(Invite)
+        .where(Invite.user_id == user_id, Invite.used_at.is_(None),
+               Invite.revoked_at.is_(None))
+        .values(**used)
+    )
+    db.execute(delete(InviteOpening).where(InviteOpening.tg_id == tg_id))
+    log_change(db, actor_id=user_id, entity="users", entity_id=user_id,
+               field="tg_id", old_value=None, new_value=tg_id,
+               reason="invite" if invite_id is not None else "phone")
+    db.commit()
+    return True

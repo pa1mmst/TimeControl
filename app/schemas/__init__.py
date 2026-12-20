@@ -45,6 +45,20 @@ class UserOut(BaseModel):
     is_manager: bool
     is_active: bool
     created_at: datetime
+    # joined (вошёл) | invited | expired | none — считает роутер (доска #24)
+    invite_state: str = "none"
+
+
+class InviteRequest(BaseModel):
+    renew: bool = False  # выпустить новую ссылку вместо действующей
+
+
+class InviteOut(BaseModel):
+    link: str
+    qr: str            # картинка QR-кода (data:image/svg+xml)
+    message: str       # текст приглашения на языке человека, без ссылки
+    phone: str
+    valid_until: date
 
 
 # ---------- Заказчики ----------

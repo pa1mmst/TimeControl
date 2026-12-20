@@ -52,6 +52,9 @@
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
+        teamWaiting: false, // в «Людях» показаны только те, кто ещё не зашёл
+        invite: null,       // открытая шторка приглашения (67_invite.js)
+        inviteBusy: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 
@@ -321,7 +324,29 @@
             "teamEmpty": "Пока никого нет. Нажмите «Добавить человека»",
             "teamInactive": "Больше не работают: {n}",
             "personLang": "Язык человека",
-            "workerPhoneHint": "По этому номеру бот узнает человека, когда он войдёт",
+            "workerPhoneHint": "По этому номеру бот узнает человека: войти можно только с Telegram на этом номере",
+            "workerPhoneShort": "Номер неполный — нужно не меньше 9 цифр",
+            "inviteTitle": "Приглашение для {name}",
+            "inviteScan": "Пусть наведёт камеру телефона на код — или отправьте ссылку.",
+            "inviteSend": "Отправить приглашение",
+            "inviteCopy": "Скопировать",
+            "inviteCopied": "Скопировано",
+            "inviteCopyFailed": "Не получилось скопировать — выделите ссылку пальцем",
+            "inviteUntil": "Ссылка действует до {date} и срабатывает один раз. Войти можно только с Telegram на номере {phone}.",
+            "inviteRenew": "Новая ссылка",
+            "inviteRevoke": "Отменить ссылку",
+            "inviteKillConfirm": "Эта ссылка перестанет работать, даже если вы её уже отправили. Продолжить?",
+            "inviteRenewed": "Новая ссылка готова",
+            "inviteRevoked": "Ссылка отменена",
+            "inviteState.invited": "Приглашён, ещё не зашёл",
+            "inviteState.expired": "Приглашение истекло",
+            "inviteState.none": "Ещё не зашёл",
+            "teamFilterAll": "Все",
+            "teamFilterWaiting": "Ещё не зашли: {n}",
+            "personInviteHint": "Отправьте приглашение: человек откроет ссылку и подтвердит свой номер.",
+            "personTgOff": "Отключить Telegram",
+            "personTgOffConfirm": "Отключить Telegram у {name}? Приложение перестанет открываться с этого аккаунта. Если номер в карточке — его, он сможет войти снова.",
+            "personTgOffDone": "Telegram отключён",
             "personAdded": "Добавлен(а): {name}",
             "personGoneNote": "Больше не работает — в списках не показывается",
             "personNoPhone": "не указан",
@@ -660,7 +685,29 @@
             "teamEmpty": "Поки нікого немає. Натисніть «Додати людину»",
             "teamInactive": "Більше не працюють: {n}",
             "personLang": "Мова людини",
-            "workerPhoneHint": "За цим номером бот упізнає людину, коли вона увійде",
+            "workerPhoneHint": "За цим номером бот упізнає людину: увійти можна лише з Telegram на цьому номері",
+            "workerPhoneShort": "Номер неповний — потрібно не менше 9 цифр",
+            "inviteTitle": "Запрошення для {name}",
+            "inviteScan": "Нехай наведе камеру телефона на код — або надішліть посилання.",
+            "inviteSend": "Надіслати запрошення",
+            "inviteCopy": "Скопіювати",
+            "inviteCopied": "Скопійовано",
+            "inviteCopyFailed": "Не вдалося скопіювати — виділіть посилання пальцем",
+            "inviteUntil": "Посилання діє до {date} і спрацьовує один раз. Увійти можна лише з Telegram на номері {phone}.",
+            "inviteRenew": "Нове посилання",
+            "inviteRevoke": "Скасувати посилання",
+            "inviteKillConfirm": "Це посилання перестане працювати, навіть якщо ви його вже надіслали. Продовжити?",
+            "inviteRenewed": "Нове посилання готове",
+            "inviteRevoked": "Посилання скасовано",
+            "inviteState.invited": "Запрошений, ще не зайшов",
+            "inviteState.expired": "Запрошення минуло",
+            "inviteState.none": "Ще не зайшов",
+            "teamFilterAll": "Усі",
+            "teamFilterWaiting": "Ще не зайшли: {n}",
+            "personInviteHint": "Надішліть запрошення: людина відкриє посилання і підтвердить свій номер.",
+            "personTgOff": "Відключити Telegram",
+            "personTgOffConfirm": "Відключити Telegram у {name}? Застосунок перестане відкриватися з цього акаунта. Якщо номер у картці — її, вона зможе увійти знову.",
+            "personTgOffDone": "Telegram відключено",
             "personAdded": "Додано: {name}",
             "personGoneNote": "Більше не працює — у списках не показується",
             "personNoPhone": "не вказано",
@@ -999,7 +1046,29 @@
             "teamEmpty": "Aún no hay nadie. Pulse «Añadir persona»",
             "teamInactive": "Ya no trabajan: {n}",
             "personLang": "Idioma de la persona",
-            "workerPhoneHint": "Con este número el bot reconocerá a la persona al entrar",
+            "workerPhoneHint": "Con este número el bot reconoce a la persona: solo se entra con el Telegram de este número",
+            "workerPhoneShort": "El número está incompleto: hacen falta al menos 9 cifras",
+            "inviteTitle": "Invitación para {name}",
+            "inviteScan": "Que apunte la cámara del móvil al código, o envíe el enlace.",
+            "inviteSend": "Enviar invitación",
+            "inviteCopy": "Copiar",
+            "inviteCopied": "Copiado",
+            "inviteCopyFailed": "No se pudo copiar: seleccione el enlace con el dedo",
+            "inviteUntil": "El enlace vale hasta {date} y funciona una sola vez. Solo se puede entrar con el Telegram del número {phone}.",
+            "inviteRenew": "Enlace nuevo",
+            "inviteRevoke": "Anular enlace",
+            "inviteKillConfirm": "Este enlace dejará de funcionar, aunque ya lo haya enviado. ¿Continuar?",
+            "inviteRenewed": "El enlace nuevo está listo",
+            "inviteRevoked": "Enlace anulado",
+            "inviteState.invited": "Invitado, aún no ha entrado",
+            "inviteState.expired": "La invitación caducó",
+            "inviteState.none": "Aún no ha entrado",
+            "teamFilterAll": "Todos",
+            "teamFilterWaiting": "Sin entrar: {n}",
+            "personInviteHint": "Envíe la invitación: la persona abre el enlace y confirma su número.",
+            "personTgOff": "Desconectar Telegram",
+            "personTgOffConfirm": "¿Desconectar el Telegram de {name}? La aplicación dejará de abrirse desde esa cuenta. Si el número de la ficha es el suyo, podrá volver a entrar.",
+            "personTgOffDone": "Telegram desconectado",
             "personAdded": "Añadido/a: {name}",
             "personGoneNote": "Ya no trabaja — no aparece en las listas",
             "personNoPhone": "no indicado",
@@ -1505,6 +1574,16 @@
             return this.request('/tasks/' + entry_id(taskId), { method: 'PATCH', body: body });
         },
         createUser(body) { return this.request('/users', { method: 'POST', body: body }); },
+        createInvite(userId, renew) {
+            return this.request('/users/' + entry_id(userId) + '/invite',
+                { method: 'POST', body: { renew: !!renew } });
+        },
+        revokeInvite(userId) {
+            return this.request('/users/' + entry_id(userId) + '/invite', { method: 'DELETE' });
+        },
+        disconnectTelegram(userId) {
+            return this.request('/users/' + entry_id(userId) + '/telegram', { method: 'DELETE' });
+        },
         updateUser(userId, body) {
             return this.request('/users/' + entry_id(userId), { method: 'PATCH', body: body });
         },
@@ -2593,13 +2672,27 @@
         state.teamTab = null;
         setTeamTab(tab || 'people');
         try {
-            const all = await api.getUsersAll();
-            state.users = all.filter((u) => u.is_active);
-            state.usersInactive = all.filter((u) => !u.is_active);
-            renderTeam();
+            await fetchPeople();
         } catch (err) {
             setList('teamList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
         }
+    }
+
+    async function fetchPeople() {
+        const all = await api.getUsersAll();
+        state.users = all.filter((u) => u.is_active);
+        state.usersInactive = all.filter((u) => !u.is_active);
+        renderTeam();
+    }
+
+    // Обновить список под закрытой шторкой; не вышло — остаётся прежний.
+    async function reloadPeople() {
+        try { await fetchPeople(); } catch (err) { toast(err.message, 'error'); }
+    }
+
+    // Работает, но в приложение ещё не заходил.
+    function isWaiting(u) {
+        return u.is_active && !!u.invite_state && u.invite_state !== 'joined';
     }
 
     function setTeamTab(tab) {
@@ -2637,6 +2730,8 @@
             '<div class="row-line">' + avatarHtml(u.id, u.name) +
             '<span class="row-line__name">' + escapeHtml(u.name) +
             (u.is_manager ? '<span class="person-row__role">' + escapeHtml(t('role.manager')) + '</span>' : '') +
+            (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
+                escapeHtml(t('inviteState.' + u.invite_state)) + '</span>' : '') +
             '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
             '<span class="chev" aria-hidden="true">›</span>' +
@@ -2648,8 +2743,12 @@
         const gone = state.usersInactive || [];
         const q = state.teamQuery || '';
         syncSearch('teamSearch', users.length, q);
-        const shown = users.filter((u) => matchesQuery(u.name, q));
-        const goneShown = gone.filter((u) => matchesQuery(u.name, q));
+        const waiting = users.filter(isWaiting).length;
+        if (!waiting) state.teamWaiting = false;
+        renderTeamFilter(waiting);
+        const only = state.teamWaiting;
+        const shown = users.filter((u) => matchesQuery(u.name, q) && (!only || isWaiting(u)));
+        const goneShown = only ? [] : gone.filter((u) => matchesQuery(u.name, q));
         if (!users.length) {
             setList('teamList', '<div class="empty"><div class="empty__text">' +
                 escapeHtml(t('teamEmpty')) + '</div></div>');
@@ -2667,6 +2766,27 @@
                   '<div class="list">' + goneShown.map(personRowHtml).join('') + '</div></details>'
                 : '';
         }
+    }
+
+    // «Все | Ещё не зашли» — только когда есть кого ждать.
+    function renderTeamFilter(waiting) {
+        const box = $('#teamFilter');
+        if (!box) return;
+        box.hidden = !waiting;
+        const chip = (value, label) => {
+            const on = (value === 'waiting') === state.teamWaiting;
+            return '<button type="button" class="chip' + (on ? ' chip--on' : '') +
+                '" data-action="team-filter" data-value="' + value + '" aria-pressed="' + on + '">' +
+                escapeHtml(label) + '</button>';
+        };
+        box.innerHTML = waiting
+            ? chip('all', t('teamFilterAll')) + chip('waiting', t('teamFilterWaiting', { n: waiting }))
+            : '';
+    }
+
+    function pickTeamFilter(value) {
+        state.teamWaiting = value === 'waiting';
+        renderTeam();
     }
 
     // Выбор языка человека в форме: RU · ES · UK, один подсвечен.
@@ -2716,18 +2836,26 @@
         errEl.hidden = true;
         const name = $('#twName').value.trim();
         if (!name) return;
+        const phone = $('#twPhone').value.trim();
+        if (phone && phone.replace(/\D/g, '').length < 9) {
+            errEl.textContent = t('workerPhoneShort');
+            errEl.hidden = false;
+            return;
+        }
         const btn = $('#twSubmit');
         btn.disabled = true;
         try {
-            await api.createUser({
+            const person = await api.createUser({
                 name: name,
-                phone: $('#twPhone').value.trim() || null,
+                phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
                 hourly_rate: $('#twRate').value ? $('#twRate').value : '0'
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            loadTeam(); // и поиск очищен — новый человек виден
+            await loadTeam(); // и поиск очищен — новый человек виден
+            // с телефоном — сразу приглашение: QR и «Отправить»
+            if (phone) openInviteSheet(person.id, name);
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;
@@ -4724,11 +4852,9 @@
             '<span class="row-line__meta">' +
             escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
             '<div class="row-line"><span>Telegram</span>' +
-            '<span class="row-line__meta">' +
-            escapeHtml(s.has_telegram ? t('personTgYes') : t('personTgNo')) + '</span></div>' +
-            // как войти — только тому, кто работает и ещё не вошёл; без телефона бот его не узнает
-            (s.has_telegram || !s.is_active ? '' : '<p class="form-hint" data-testid="person-tg-hint">' +
-                escapeHtml(s.phone ? t('personTgHint', { bot: bot }) : t('personTgNoPhone')) + '</p>') +
+            '<span class="row-line__meta" data-testid="person-tg-state">' +
+            escapeHtml(telegramStateText(s)) + '</span></div>' +
+            telegramActionsHtml(s, isSelf, bot) +
             '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
             escapeHtml(t('personEdit')) + '</button>' +
             '</div>' +
@@ -4766,12 +4892,36 @@
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
     }
 
+    function telegramStateText(s) {
+        if (s.has_telegram) return t('personTgYes');
+        if (s.is_active && (s.invite_state === 'invited' || s.invite_state === 'expired')) {
+            return t('inviteState.' + s.invite_state);
+        }
+        return t('personTgNo');
+    }
+
+    // Как войти тому, кто ещё не вошёл (работнику — приглашение), и «Отключить Telegram».
+    function telegramActionsHtml(s, isSelf, bot) {
+        if (s.has_telegram) {
+            return isSelf ? '' : '<button type="button" class="btn btn--ghost btn--block" ' +
+                'data-action="person-tg-off">' + escapeHtml(t('personTgOff')) + '</button>';
+        }
+        if (!s.is_active) return '';
+        const hint = (text) => '<p class="form-hint" data-testid="person-tg-hint">' + escapeHtml(text) + '</p>';
+        if (!s.phone) return hint(t('personTgNoPhone'));
+        if (s.is_manager) return hint(t('personTgHint', { bot: bot }));
+        return hint(t('personInviteHint')) +
+            '<button type="button" class="btn btn--primary btn--block" data-action="person-invite">' +
+            escapeHtml(t('inviteSend')) + '</button>';
+    }
+
     // Действия карточки (data-action="person-…"), разводит 80_events.js
     async function onPersonAction(action, btn) {
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
         if (action === 'person-edit') { openUserEdit(s); return; }
         if (action === 'person-give') { openGiveToPerson(s); return; }
+        if (action === 'person-invite') { openInviteSheet(s.id, s.name); return; }
         if (action === 'person-item-open') {
             // часть вернуть, передать, списать — шторка «у одного человека» из инвентаря
             const itemId = parseInt(btn.getAttribute('data-id'), 10);
@@ -4803,6 +4953,12 @@
                 state.inventory = null;
                 toast(t('invReturnedN', { item: item ? item.name : '', n: item ? item.qty : '', name: s.name }),
                     'success');
+                await refreshUserSummary();
+            } else if (action === 'person-tg-off') {
+                if (!(await askConfirm(t('personTgOffConfirm', { name: s.name })))) return;
+                await api.disconnectTelegram(s.id);
+                state.users = null;
+                toast(t('personTgOffDone'), 'success');
                 await refreshUserSummary();
             } else if (action === 'person-deactivate') {
                 const items = (s.inventory || []).map(invLine).join(', ');
@@ -4865,6 +5021,155 @@
             await refreshUserSummary();
         });
     }
+    /* ========================================================
+     * 19g. Приглашение по ссылке (доска #24): QR и отправка.
+     *      Ссылка сама не пускает: в боте человек ещё подтверждает номер.
+     * ======================================================== */
+    function openInviteSheet(userId, name) {
+        const inv = { userId: userId, data: null };
+        state.invite = inv;
+        openSheet(
+            '<div data-testid="invite-sheet">' +
+            '<div class="card-title sheet__title">' + escapeHtml(t('inviteTitle', { name: name })) + '</div>' +
+            '<div id="inviteBody"><p class="screen-message">' + escapeHtml(t('loading')) + '</p></div>' +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
+            escapeHtml(t('close')) + '</button></div>',
+            () => { if (state.invite === inv) state.invite = null; refreshAfterInvite(); });
+        return loadInvite(false);
+    }
+
+    // Под шторкой — список или карточка: состояние «приглашён» в них уже новое.
+    function refreshAfterInvite() {
+        if (!$('#screenUserSummary').hidden) refreshUserSummary();
+        else if (!$('#screenTeam').hidden) reloadPeople();
+    }
+
+    async function loadInvite(renew) {
+        const inv = state.invite;
+        if (!inv) return false;
+        try {
+            const data = await api.createInvite(inv.userId, renew);
+            if (state.invite !== inv) return false; // шторку уже закрыли
+            inv.data = data;
+            renderInvite(data);
+            return true;
+        } catch (err) {
+            if (state.invite !== inv) return false;
+            if (inv.data) toast(err.message, 'error'); // прежняя ссылка остаётся на экране
+            else $('#inviteBody').innerHTML = '<p class="form-error" data-testid="invite-error">' +
+                escapeHtml(err.message) + '</p>';
+            return false;
+        }
+    }
+
+    function inviteText(d) { return d.message + '\n' + d.link; }
+
+    function renderInvite(d) {
+        const btn = (action, cls, label) => '<button type="button" class="btn ' + cls +
+            '" data-action="' + action + '">' + escapeHtml(label) + '</button>';
+        const sms = 'sms:' + d.phone.replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(inviteText(d));
+        $('#inviteBody').innerHTML =
+            '<img class="invite-qr" data-testid="invite-qr" alt="QR" src="' + escapeHtml(d.qr) + '">' +
+            '<p class="form-hint invite-center">' + escapeHtml(t('inviteScan')) + '</p>' +
+            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
+            '<div class="invite-ways">' +
+            btn('invite-telegram', 'btn--ghost', 'Telegram') +
+            btn('invite-whatsapp', 'btn--ghost', 'WhatsApp') +
+            '<a class="btn btn--ghost" data-testid="invite-sms" href="' + escapeHtml(sms) + '">SMS</a>' +
+            btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
+            '</div>' +
+            '<p class="invite-link" data-testid="invite-link">' + escapeHtml(d.link) + '</p>' +
+            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
+                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
+            '<div class="invite-ways">' +
+            btn('invite-renew', 'btn--ghost', t('inviteRenew')) +
+            btn('invite-revoke', 'btn--ghost', t('inviteRevoke')) +
+            '</div>';
+    }
+
+    function openExternal(url, inTelegram) {
+        const open = tg && (inTelegram ? tg.openTelegramLink : tg.openLink);
+        if (open) open.call(tg, url);
+        else window.open(url, '_blank');
+    }
+
+    function shareViaTelegram(d) {
+        openExternal('https://t.me/share/url?url=' + encodeURIComponent(d.link) +
+            '&text=' + encodeURIComponent(d.message), true);
+    }
+
+    // Номер в wa.me — только в международном виде; иначе WhatsApp даст выбрать контакт.
+    function whatsappNumber(phone) {
+        const raw = phone.trim();
+        const digits = raw.replace(/\D/g, '');
+        if (raw.charAt(0) === '+') return digits;
+        return raw.indexOf('00') === 0 ? digits.slice(2) : '';
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch (err) { /* нет доступа к буферу — пробуем по-старому */ }
+        const area = document.createElement('textarea');
+        area.value = text;
+        document.body.appendChild(area);
+        area.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+        area.remove();
+        return ok;
+    }
+
+    // Кнопки шторки (data-action="invite-…"), разводит 80_events.js
+    async function onInviteAction(action) {
+        const inv = state.invite;
+        const d = inv && inv.data;
+        if (!d) return;
+        if (action === 'invite-share') {
+            if (!navigator.share) { shareViaTelegram(d); return; }
+            try {
+                await navigator.share({ text: inviteText(d) });
+            } catch (err) {
+                if (!err || err.name !== 'AbortError') shareViaTelegram(d);
+            }
+        } else if (action === 'invite-telegram') {
+            shareViaTelegram(d);
+        } else if (action === 'invite-whatsapp') {
+            openExternal('https://wa.me/' + whatsappNumber(d.phone) + '?text=' +
+                encodeURIComponent(inviteText(d)), false);
+        } else if (action === 'invite-copy') {
+            if (await copyText(inviteText(d))) toast(t('inviteCopied'), 'success');
+            else toast(t('inviteCopyFailed'), 'error');
+        } else if (action === 'invite-renew' || action === 'invite-revoke') {
+            await replaceInvite(inv, action === 'invite-renew');
+        }
+    }
+
+    // «Новая ссылка» и «Отменить»: старая перестаёт работать, поэтому спрашиваем.
+    async function replaceInvite(inv, renew) {
+        if (state.inviteBusy) return;
+        state.inviteBusy = true;
+        const buttons = document.querySelectorAll(
+            '#inviteBody [data-action="invite-renew"], #inviteBody [data-action="invite-revoke"]');
+        buttons.forEach((b) => { b.disabled = true; });
+        try {
+            if (!(await askConfirm(t('inviteKillConfirm'))) || state.invite !== inv) return;
+            if (renew) {
+                if (await loadInvite(true)) toast(t('inviteRenewed'), 'success');
+            } else {
+                await api.revokeInvite(inv.userId);
+                if (state.invite === inv) closeSheet();
+                toast(t('inviteRevoked'), 'success');
+            }
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally {
+            state.inviteBusy = false;
+            buttons.forEach((b) => { b.disabled = false; });
+        }
+    }
+
     /* ========================================================
      * 20. Events
      * ======================================================== */
@@ -4944,6 +5249,8 @@
                         parseInt(btn.getAttribute('data-user'), 10));
                 }
                 else if (action.indexOf('person-') === 0) onPersonAction(action, btn);
+                else if (action.indexOf('invite-') === 0) onInviteAction(action);
+                else if (action === 'team-filter') pickTeamFilter(btn.getAttribute('data-value'));
                 return;
             }
 

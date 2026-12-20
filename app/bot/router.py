@@ -1,5 +1,6 @@
 """
-Webhook бота: привязка аккаунта по номеру телефона + аварийный ввод часов.
+Webhook бота: привязка аккаунта по номеру телефона (в том числе по
+ссылке-приглашению, `/start <код>`) + аварийный ввод часов.
 
 Сценарий ввода (для учётчика без интернета в Mini App, SPEC п.22):
   - человек пишет боту число: "8" или "7.5" — часы за СЕГОДНЯ;
@@ -20,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t
-from app.bot.telegram import WEBHOOK_SECRET, send_message
+from app.bot.telegram import WEBHOOK_SECRET, mini_app_url, send_message
 from app.db import get_db
 from app.models import (
     AccessRequest,
@@ -31,6 +32,7 @@ from app.models import (
     TaskStatus,
     User,
 )
+from app.services import invites
 from app.services import work_entries as svc
 from app.services.work_entries import WorkEntryError
 from app.tz import today_local
@@ -158,32 +160,121 @@ def _handle_hours(db: Session, user: User, text: str) -> str | dict:
         return t(user.lang, "entry_error", detail=e.render(user.lang))
 
 
-# ---------- привязка аккаунта по телефону ----------
+# ---------- привязка аккаунта по телефону и по приглашению ----------
 
-def _normalize_phone(phone: str) -> str:
-    return "".join(ch for ch in phone if ch.isdigit())[-9:]  # последние 9 цифр
+# ответ бота: текст и клавиатура под ним (или None)
+Reply = tuple[str, dict | None]
 
 
-def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> str:
+def _client_lang(from_user: dict) -> str:
+    """Язык незнакомца — по языку его Telegram."""
+    code = (from_user.get("language_code") or "ru")[:2]
+    return code if code in ("ru", "uk", "es") else "ru"
+
+
+def _user_by_tg(db: Session, tg_id: int) -> User | None:
+    return db.execute(select(User).where(User.tg_id == tg_id)).scalar_one_or_none()
+
+
+def _open_app_keyboard(lang) -> dict | None:
+    url = mini_app_url()
+    if not url:
+        return None
+    return {"inline_keyboard": [[{"text": t(lang, "open_app_btn"),
+                                  "web_app": {"url": url}}]]}
+
+
+def _welcome(user: User) -> Reply:
+    return t(user.lang, "linked_ok", name=user.name), _open_app_keyboard(user.lang)
+
+
+def _tg_label(from_user: dict) -> str:
+    """Как человек называется в Telegram — чтобы руководитель узнал его."""
+    name = " ".join(p for p in (from_user.get("first_name"),
+                                from_user.get("last_name")) if p) or "—"
+    username = from_user.get("username")
+    return f"{name} (@{username})" if username else name
+
+
+def _tell_managers(db: Session, key: str, **kwargs) -> None:
+    managers = db.execute(
+        select(User).where(User.is_manager.is_(True), User.is_active.is_(True),
+                           User.tg_id.is_not(None))
+    ).scalars().all()
+    for m in managers:
+        send_message(m.tg_id, t(m.lang, key, **kwargs))
+
+
+def _handle_invite_start(db: Session, tg_id: int, token: str, from_user: dict) -> Reply:
+    """`/start <код>`: сама ссылка не привязывает — просим номер и помним код."""
+    sender = _user_by_tg(db, tg_id)
+    invite = invites.find_by_token(db, token)
+    usable = (invite is not None and invites.is_live(invite)
+              and invites.can_be_invited(invite.user))
+    if sender is not None:
+        if not sender.is_active:
+            return t(sender.lang, "webapp_deactivated"), None
+        if usable:  # чужая ссылка: не гасим, она ещё нужна хозяину
+            return t(sender.lang, "invite_other_person", name=sender.name), None
+        return (t(sender.lang, "already_linked", name=sender.name),
+                _open_app_keyboard(sender.lang))
+    if not usable:
+        lang = _client_lang(from_user)
+        return t(lang, "invite_dead"), _contact_keyboard(lang)
+    lang = invite.user.lang
+    invites.remember_opening(db, tg_id=tg_id, invite=invite)
+    return t(lang, "invite_ask_contact"), _contact_keyboard(lang)
+
+
+def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> Reply:
     # Привязать можно только СВОЙ контакт
     if contact.get("user_id") != tg_id:
-        return t("ru", "contact_not_found")
-    incoming = _normalize_phone(contact.get("phone_number", ""))
+        return t("ru", "contact_not_found"), None
+    linked = _user_by_tg(db, tg_id)
+    if linked is not None:  # второй раз тот же Telegram не привязываем
+        if not linked.is_active:
+            return t(linked.lang, "webapp_deactivated"), None
+        return t(linked.lang, "already_linked", name=linked.name), None
+
+    incoming = invites.normalize_phone(contact.get("phone_number", ""))
+    opened = invites.opened_invite(db, tg_id)
+    if opened and incoming:
+        invite = opened[1]
+        person = invite.user
+        if invites.normalize_phone(person.phone) == incoming:
+            if not invites.link_telegram(db, user_id=person.id, tg_id=tg_id,
+                                         invite_id=invite.id):
+                return t(_client_lang(from_user), "invite_dead"), None
+            _tell_managers(db, "mgr_invite_joined", name=person.name,
+                           tg_name=_tg_label(from_user))
+            return _welcome(person)
     if incoming:
-        for u in db.execute(
+        waiting = db.execute(
             select(User).where(User.is_active.is_(True),
                                User.tg_id.is_(None),
                                User.phone.is_not(None))
-        ).scalars():
-            if _normalize_phone(u.phone) == incoming:
-                u.tg_id = tg_id
-                db.commit()
-                return t(u.lang, "linked_ok", name=u.name)
+        ).scalars().all()
+        for u in waiting:
+            if invites.normalize_phone(u.phone) == incoming:
+                if invites.link_telegram(db, user_id=u.id, tg_id=tg_id):
+                    return _welcome(u)
+                break
+    if opened:
+        # Пришли по приглашению, а номер не тот: не привязываем и не создаём заявку.
+        opening, invite = opened
+        person = invite.user
+        lang = person.lang
+        if not opening.manager_told:
+            opening.manager_told = True
+            db.commit()
+            _tell_managers(db, "mgr_invite_wrong_phone", name=person.name,
+                           tg_name=_tg_label(from_user),
+                           phone=contact.get("phone_number") or "—")
+        return t(lang, "invite_wrong_phone"), None
 
     # Телефона нет среди users — поток заявки (SPEC §12/§28):
     # человек сам делится номером, руководитель одобряет.
-    lang = (from_user.get("language_code") or "ru")[:2]
-    lang = lang if lang in ("ru", "uk", "es") else "ru"
+    lang = _client_lang(from_user)
     name = (contact.get("first_name") or from_user.get("first_name")
             or from_user.get("username") or t(lang, "no_name"))
     phone = contact.get("phone_number") or ""
@@ -194,7 +285,7 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
             AccessRequest.status == AccessRequestStatus.pending)
     ).scalar_one_or_none()
     if existing:
-        return t(lang, "request_pending")
+        return t(lang, "request_pending"), None
 
     req = AccessRequest(tg_id=tg_id, name=name, phone=phone, lang=lang)
     db.add(req)
@@ -224,7 +315,7 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
                   username=username_part),
                 reply_markup=kb,
             )
-    return t(lang, "request_sent")
+    return t(lang, "request_sent"), None
 
 
 def _contact_keyboard(lang) -> dict:
@@ -378,7 +469,15 @@ def telegram_webhook(
     tg_id = msg["from"]["id"]
 
     if msg.get("contact"):
-        send_message(chat_id, _handle_contact(db, tg_id, msg["contact"], msg["from"]))
+        reply, markup = _handle_contact(db, tg_id, msg["contact"], msg["from"])
+        send_message(chat_id, reply, reply_markup=markup)
+        return {"ok": True}
+
+    text = (msg.get("text") or "").strip()
+    command, _, payload = text.partition(" ")
+    if command == "/start" and payload.strip():
+        reply, markup = _handle_invite_start(db, tg_id, payload.strip(), msg["from"])
+        send_message(chat_id, reply, reply_markup=markup)
         return {"ok": True}
 
     user = db.execute(
@@ -387,13 +486,11 @@ def telegram_webhook(
 
     if user is None:
         # незнакомец: просим телефон (язык пока неизвестен — по языку клиента TG)
-        lang = (msg["from"].get("language_code") or "ru")[:2]
-        lang = lang if lang in ("ru", "uk", "es") else "ru"
+        lang = _client_lang(msg["from"])
         send_message(chat_id, t(lang, "ask_contact"),
                      reply_markup=_contact_keyboard(lang))
         return {"ok": True}
 
-    text = (msg.get("text") or "").strip()
     if text.startswith("/start"):
         send_message(chat_id, t(user.lang, "already_linked", name=user.name))
     else:

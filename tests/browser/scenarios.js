@@ -252,6 +252,7 @@ Object.assign(scenarios, require('./money')(SEED));
 Object.assign(scenarios, require('./day')(SEED));
 // Доска #19: «Люди» · Заказчики · Инвентарь — одно касание до карточки, «у кого что».
 Object.assign(scenarios, require('./team19')(SEED));
+Object.assign(scenarios, require('./invite24')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

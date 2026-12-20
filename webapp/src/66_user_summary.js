@@ -61,11 +61,9 @@
             '<span class="row-line__meta">' +
             escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
             '<div class="row-line"><span>Telegram</span>' +
-            '<span class="row-line__meta">' +
-            escapeHtml(s.has_telegram ? t('personTgYes') : t('personTgNo')) + '</span></div>' +
-            // как войти — только тому, кто работает и ещё не вошёл; без телефона бот его не узнает
-            (s.has_telegram || !s.is_active ? '' : '<p class="form-hint" data-testid="person-tg-hint">' +
-                escapeHtml(s.phone ? t('personTgHint', { bot: bot }) : t('personTgNoPhone')) + '</p>') +
+            '<span class="row-line__meta" data-testid="person-tg-state">' +
+            escapeHtml(telegramStateText(s)) + '</span></div>' +
+            telegramActionsHtml(s, isSelf, bot) +
             '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
             escapeHtml(t('personEdit')) + '</button>' +
             '</div>' +
@@ -103,12 +101,36 @@
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
     }
 
+    function telegramStateText(s) {
+        if (s.has_telegram) return t('personTgYes');
+        if (s.is_active && (s.invite_state === 'invited' || s.invite_state === 'expired')) {
+            return t('inviteState.' + s.invite_state);
+        }
+        return t('personTgNo');
+    }
+
+    // Как войти тому, кто ещё не вошёл (работнику — приглашение), и «Отключить Telegram».
+    function telegramActionsHtml(s, isSelf, bot) {
+        if (s.has_telegram) {
+            return isSelf ? '' : '<button type="button" class="btn btn--ghost btn--block" ' +
+                'data-action="person-tg-off">' + escapeHtml(t('personTgOff')) + '</button>';
+        }
+        if (!s.is_active) return '';
+        const hint = (text) => '<p class="form-hint" data-testid="person-tg-hint">' + escapeHtml(text) + '</p>';
+        if (!s.phone) return hint(t('personTgNoPhone'));
+        if (s.is_manager) return hint(t('personTgHint', { bot: bot }));
+        return hint(t('personInviteHint')) +
+            '<button type="button" class="btn btn--primary btn--block" data-action="person-invite">' +
+            escapeHtml(t('inviteSend')) + '</button>';
+    }
+
     // Действия карточки (data-action="person-…"), разводит 80_events.js
     async function onPersonAction(action, btn) {
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
         if (action === 'person-edit') { openUserEdit(s); return; }
         if (action === 'person-give') { openGiveToPerson(s); return; }
+        if (action === 'person-invite') { openInviteSheet(s.id, s.name); return; }
         if (action === 'person-item-open') {
             // часть вернуть, передать, списать — шторка «у одного человека» из инвентаря
             const itemId = parseInt(btn.getAttribute('data-id'), 10);
@@ -140,6 +162,12 @@
                 state.inventory = null;
                 toast(t('invReturnedN', { item: item ? item.name : '', n: item ? item.qty : '', name: s.name }),
                     'success');
+                await refreshUserSummary();
+            } else if (action === 'person-tg-off') {
+                if (!(await askConfirm(t('personTgOffConfirm', { name: s.name })))) return;
+                await api.disconnectTelegram(s.id);
+                state.users = null;
+                toast(t('personTgOffDone'), 'success');
                 await refreshUserSummary();
             } else if (action === 'person-deactivate') {
                 const items = (s.inventory || []).map(invLine).join(', ');
