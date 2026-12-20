@@ -19,7 +19,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
-from app.models import Invite, InviteOpening, User
+from app.models import (
+    AccessRequest,
+    AccessRequestStatus,
+    Invite,
+    InviteOpening,
+    User,
+)
 from app.services.audit import log_change
 
 INVITE_DAYS = 7
@@ -31,8 +37,26 @@ def now_utc() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def normalize_phone(phone: str | None) -> str:
-    return "".join(ch for ch in phone or "" if ch.isdigit())[-PHONE_DIGITS:]
+def phone_digits(phone: str | None) -> str:
+    return "".join(ch for ch in phone or "" if ch.isdigit())
+
+
+def phones_match(written: str | None, telegram: str | None) -> bool:
+    """Номер, записанный руководителем, и номер аккаунта Telegram — один и тот же?
+
+    С кодом страны («+34…», «0034…») сравниваются все цифры: у испанских и
+    украинских номеров бывают одинаковые последние девять. Без кода —
+    последние PHONE_DIGITS цифр.
+    """
+    ours, theirs = phone_digits(written), phone_digits(telegram)
+    if not ours or not theirs:
+        return False
+    text = (written or "").strip()
+    if text.startswith("+"):
+        return ours == theirs
+    if text.startswith("00"):
+        return ours[2:] == theirs
+    return ours[-PHONE_DIGITS:] == theirs[-PHONE_DIGITS:]
 
 
 def is_live(invite: Invite, at: datetime | None = None) -> bool:
@@ -95,7 +119,7 @@ def check_can_invite(user: User) -> None:
         raise AppError(400, "err_invite_manager")
     if user.tg_id is not None:
         raise AppError(409, "err_invite_joined")
-    if len(normalize_phone(user.phone)) < PHONE_DIGITS:
+    if len(phone_digits(user.phone)) < PHONE_DIGITS:
         raise AppError(400, "err_invite_phone")
 
 
@@ -133,6 +157,12 @@ def get_or_create(db: Session, *, actor: User, user: User, renew: bool = False) 
 
 
 def revoke(db: Session, *, actor: User, user: User) -> None:
+    revoke_pending(db, actor=actor, user=user)
+    db.commit()
+
+
+def revoke_pending(db: Session, *, actor: User, user: User) -> None:
+    """Отменить неиспользованную ссылку человека. Коммит делает вызывающий код."""
     res = db.execute(
         update(Invite)
         .where(Invite.user_id == user.id, Invite.used_at.is_(None),
@@ -142,7 +172,6 @@ def revoke(db: Session, *, actor: User, user: User) -> None:
     if res.rowcount:
         log_change(db, actor_id=actor.id, entity="users", entity_id=user.id,
                    field="invite", old_value="created", new_value="revoked")
-    db.commit()
 
 
 def disconnect_telegram(db: Session, *, actor: User, user: User) -> None:
@@ -221,6 +250,13 @@ def link_telegram(
         .values(**used)
     )
     db.execute(delete(InviteOpening).where(InviteOpening.tg_id == tg_id))
+    # Заявка этого Telegram больше не нужна: человек уже вошёл.
+    db.execute(
+        update(AccessRequest)
+        .where(AccessRequest.tg_id == tg_id,
+               AccessRequest.status == AccessRequestStatus.pending)
+        .values(status=AccessRequestStatus.approved, decided_at=at)
+    )
     log_change(db, actor_id=user_id, entity="users", entity_id=user_id,
                field="tg_id", old_value=None, new_value=tg_id,
                reason="invite" if invite_id is not None else "phone")

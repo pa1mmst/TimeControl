@@ -151,7 +151,7 @@
   "invite_wrong_phone": "Esta invitación es para otro número, hable con el responsable. Cuando corrijan el número, abra el enlace otra vez.",
   "invite_other_person": "Ya está en el sistema, {name}. Esta invitación es para otra persona.",
   "open_app_btn": "📲 Abrir la aplicación",
-  "mgr_invite_joined": "✅ {name} ha entrado con la invitación.\nTelegram: {tg_name}\n\nSi no es la persona correcta, abra su ficha en «Personas» y pulse «Desconectar Telegram».",
+  "mgr_invite_joined": "✅ {name} ha entrado con la invitación.\nTelegram: {tg_name}\n\nSi no es la persona correcta: primero corrija el teléfono en su ficha en «Personas» y después pulse «Desconectar Telegram».",
   "mgr_invite_wrong_phone": "⚠️ La invitación para {name} se abrió con otro número. No se ha dado acceso.\nTelegram: {tg_name}\nNúmero: {phone}\n\nSi es la misma persona, corrija el teléfono en su ficha y que abra el enlace otra vez.",
   "invite_message": "{name}, esta es una invitación a la aplicación de horas y dinero.\n1) Instale Telegram con el número {phone}.\n2) Abra el enlace y pulse «Iniciar».\n3) Pulse «📱 Enviar mi número».",
   "err_invite_no_bot": "No se pudo obtener el nombre del bot. Inténtelo de nuevo en un minuto",

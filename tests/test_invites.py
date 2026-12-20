@@ -390,6 +390,109 @@ def test_single_use_under_race(client, boss):
                                          invite_id=invite_id)
 
 
+# ---------- номер с кодом страны ----------
+
+@pytest.mark.parametrize("written, telegram, same", [
+    ("+34 671 234 567", "34671234567", True),
+    ("0034 671 234 567", "+34671234567", True),
+    ("671 234 567", "34671234567", True),      # без кода страны
+    ("067 123 45 67", "380671234567", True),
+    ("+38 (067) 123-45-67", "380671234567", True),
+    ("+34 671 234 567", "380671234567", False),  # те же 9 цифр, другая страна
+    ("+34 671 234 567", "34671234568", False),
+    ("", "34671234567", False),
+])
+def test_phones_match(written, telegram, same):
+    assert invites.phones_match(written, telegram) is same
+
+
+def test_same_digits_other_country_gets_nothing(client, boss):
+    person = add_person(client, boss, phone="+34 671 999 001")
+    token = token_of(invite(client, boss, person))
+    tg = new_tg()
+    tg_start(client, tg, token)
+    tg_contact(client, tg, "380671999001")
+    assert db_user(person["id"]).tg_id is None
+
+
+def test_forwarded_contact_is_refused(client, boss, fake_telegram):
+    person = add_person(client, boss)
+    tg = new_tg()
+    r = client.post("/bot/webhook", headers=H, json={"message": {
+        "chat": {"id": tg}, "from": {"id": tg, "language_code": "ru"},
+        "forward_date": 1700000000,
+        "contact": {"user_id": tg, "phone_number": person["phone"]}}})
+    assert r.status_code == 200
+    assert asks_for_contact(to(fake_telegram, tg)[-1])
+    assert db_user(person["id"]).tg_id is None
+
+
+# ---------- заявки и приглашения вместе ----------
+
+def requests_of(tg_id):
+    with SessionLocal() as db:
+        return db.query(AccessRequest).filter(AccessRequest.tg_id == tg_id).all()
+
+
+def press(client, action, req_id):
+    r = client.post("/bot/webhook", headers=H, json={"callback_query": {
+        "id": "x", "from": {"id": BOSS_TG}, "data": f"acc:{action}:{req_id}"}})
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("action", ["approve", "reject"])
+def test_old_request_is_closed_after_joining(client, boss, fake_telegram, action):
+    tg, phone = new_tg(), new_phone()
+    tg_contact(client, tg, phone)  # пришёл раньше, чем его добавили
+    req_id = requests_of(tg)[0].id
+    person = add_person(client, boss, phone=phone)
+    tg_start(client, tg, token_of(invite(client, boss, person)))
+    tg_contact(client, tg, phone)
+    assert requests_of(tg)[0].status.value == "approved"
+    fake_telegram.sent.clear()
+    press(client, action, req_id)  # старая кнопка: ни 500, ни второго человека
+    assert to(fake_telegram, tg) == []
+    with SessionLocal() as db:
+        assert db.query(User).filter(User.tg_id == tg).one().id == person["id"]
+
+
+def test_request_again_after_disconnect(client, boss):
+    tg, phone = new_tg(), new_phone()
+    tg_contact(client, tg, phone)
+    press(client, "approve", requests_of(tg)[0].id)
+    with SessionLocal() as db:
+        user_id = db.query(User).filter(User.tg_id == tg).one().id
+    client.patch(f"/api/users/{user_id}", json={"phone": new_phone()}, headers=init_for(boss))
+    client.delete(f"/api/users/{user_id}/telegram", headers=init_for(boss))
+    tg_contact(client, tg, phone)  # раньше здесь был бы 500
+    rows = requests_of(tg)
+    assert len(rows) == 1 and rows[0].status.value == "pending"
+
+
+def test_rejected_person_is_told_so(client, boss, fake_telegram):
+    tg, phone = new_tg(), new_phone()
+    tg_contact(client, tg, phone)
+    press(client, "reject", requests_of(tg)[0].id)
+    fake_telegram.sent.clear()
+    tg_contact(client, tg, phone)
+    assert "отклонена" in to(fake_telegram, tg)[-1][1]
+    assert to(fake_telegram, BOSS_TG) == []
+
+
+@pytest.mark.parametrize("how", ["delete", "patch"])
+def test_deactivation_revokes_link(client, boss, how):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    url = f"/api/users/{person['id']}"
+    if how == "delete":
+        client.delete(url, headers=init_for(boss))
+    else:
+        client.patch(url, json={"is_active": False}, headers=init_for(boss))
+    client.patch(url, json={"is_active": True}, headers=init_for(boss))
+    assert db_invite(token).revoked_at is not None
+    assert state_of(client, boss, person) == "none"
+
+
 # ---------- отключить Telegram ----------
 
 def test_disconnect_telegram(client, boss):

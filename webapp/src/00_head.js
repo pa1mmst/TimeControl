@@ -53,6 +53,7 @@
         teamWaiting: false, // в «Людях» показаны только те, кто ещё не зашёл
         invite: null,       // открытая шторка приглашения (67_invite.js)
         inviteBusy: false,
+        inviteSharing: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 

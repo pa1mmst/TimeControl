@@ -55,6 +55,7 @@
         teamWaiting: false, // в «Людях» показаны только те, кто ещё не зашёл
         invite: null,       // открытая шторка приглашения (67_invite.js)
         inviteBusy: false,
+        inviteSharing: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 
@@ -324,7 +325,7 @@
             "teamEmpty": "Пока никого нет. Нажмите «Добавить человека»",
             "teamInactive": "Больше не работают: {n}",
             "personLang": "Язык человека",
-            "workerPhoneHint": "По этому номеру бот узнает человека: войти можно только с Telegram на этом номере",
+            "workerPhoneHint": "По этому номеру бот узнает человека: войти можно только с Telegram на этом номере. Пишите с кодом страны: +34…, +380…",
             "workerPhoneShort": "Номер неполный — нужно не меньше 9 цифр",
             "inviteTitle": "Приглашение для {name}",
             "inviteScan": "Пусть наведёт камеру телефона на код — или отправьте ссылку.",
@@ -345,7 +346,7 @@
             "teamFilterWaiting": "Ещё не зашли: {n}",
             "personInviteHint": "Отправьте приглашение: человек откроет ссылку и подтвердит свой номер.",
             "personTgOff": "Отключить Telegram",
-            "personTgOffConfirm": "Отключить Telegram у {name}? Приложение перестанет открываться с этого аккаунта. Если номер в карточке — его, он сможет войти снова.",
+            "personTgOffConfirm": "Отключить Telegram у {name}? Приложение перестанет открываться с этого аккаунта. Если вошёл не тот человек, сначала исправьте телефон в карточке: с тем же номером он войдёт снова.",
             "personTgOffDone": "Telegram отключён",
             "personAdded": "Добавлен(а): {name}",
             "personGoneNote": "Больше не работает — в списках не показывается",
@@ -685,7 +686,7 @@
             "teamEmpty": "Поки нікого немає. Натисніть «Додати людину»",
             "teamInactive": "Більше не працюють: {n}",
             "personLang": "Мова людини",
-            "workerPhoneHint": "За цим номером бот упізнає людину: увійти можна лише з Telegram на цьому номері",
+            "workerPhoneHint": "За цим номером бот упізнає людину: увійти можна лише з Telegram на цьому номері. Пишіть з кодом країни: +34…, +380…",
             "workerPhoneShort": "Номер неповний — потрібно не менше 9 цифр",
             "inviteTitle": "Запрошення для {name}",
             "inviteScan": "Нехай наведе камеру телефона на код — або надішліть посилання.",
@@ -706,7 +707,7 @@
             "teamFilterWaiting": "Ще не зайшли: {n}",
             "personInviteHint": "Надішліть запрошення: людина відкриє посилання і підтвердить свій номер.",
             "personTgOff": "Відключити Telegram",
-            "personTgOffConfirm": "Відключити Telegram у {name}? Застосунок перестане відкриватися з цього акаунта. Якщо номер у картці — її, вона зможе увійти знову.",
+            "personTgOffConfirm": "Відключити Telegram у {name}? Застосунок перестане відкриватися з цього акаунта. Якщо увійшла не та людина, спершу виправте телефон у картці: з тим самим номером вона увійде знову.",
             "personTgOffDone": "Telegram відключено",
             "personAdded": "Додано: {name}",
             "personGoneNote": "Більше не працює — у списках не показується",
@@ -1046,7 +1047,7 @@
             "teamEmpty": "Aún no hay nadie. Pulse «Añadir persona»",
             "teamInactive": "Ya no trabajan: {n}",
             "personLang": "Idioma de la persona",
-            "workerPhoneHint": "Con este número el bot reconoce a la persona: solo se entra con el Telegram de este número",
+            "workerPhoneHint": "Con este número el bot reconoce a la persona: solo se entra con el Telegram de este número. Escríbalo con el prefijo: +34…, +380…",
             "workerPhoneShort": "El número está incompleto: hacen falta al menos 9 cifras",
             "inviteTitle": "Invitación para {name}",
             "inviteScan": "Que apunte la cámara del móvil al código, o envíe el enlace.",
@@ -1067,7 +1068,7 @@
             "teamFilterWaiting": "Sin entrar: {n}",
             "personInviteHint": "Envíe la invitación: la persona abre el enlace y confirma su número.",
             "personTgOff": "Desconectar Telegram",
-            "personTgOffConfirm": "¿Desconectar el Telegram de {name}? La aplicación dejará de abrirse desde esa cuenta. Si el número de la ficha es el suyo, podrá volver a entrar.",
+            "personTgOffConfirm": "¿Desconectar el Telegram de {name}? La aplicación dejará de abrirse desde esa cuenta. Si ha entrado otra persona, corrija antes el teléfono en la ficha: con el mismo número volverá a entrar.",
             "personTgOffDone": "Telegram desconectado",
             "personAdded": "Añadido/a: {name}",
             "personGoneNote": "Ya no trabaja — no aparece en las listas",
@@ -2853,9 +2854,11 @@
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            await loadTeam(); // и поиск очищен — новый человек виден
-            // с телефоном — сразу приглашение: QR и «Отправить»
+            const reload = loadTeam(); // и поиск очищен — новый человек виден
+            // с телефоном — сразу приглашение: QR и «Отправить» (не дожидаясь списка,
+            // чтобы шторка не выскочила поверх того, что открыли потом)
             if (phone) openInviteSheet(person.id, name);
+            await reload;
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;
@@ -5128,10 +5131,14 @@
         if (!d) return;
         if (action === 'invite-share') {
             if (!navigator.share) { shareViaTelegram(d); return; }
+            if (state.inviteSharing) return; // двойное касание: окно уже открыто
+            state.inviteSharing = true;
             try {
                 await navigator.share({ text: inviteText(d) });
             } catch (err) {
                 if (!err || err.name !== 'AbortError') shareViaTelegram(d);
+            } finally {
+                state.inviteSharing = false;
             }
         } else if (action === 'invite-telegram') {
             shareViaTelegram(d);

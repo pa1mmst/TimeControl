@@ -103,6 +103,9 @@ def update_user(
                 field=field, old_value=old, new_value=value,
             )
             setattr(user, field, value)
+    if data.is_active is False:
+        # старая ссылка не должна ожить, если человека потом вернут в список
+        invites.revoke_pending(db, actor=actor, user=user)
     db.commit()
     db.refresh(user)
     _with_state(db, user)
@@ -140,6 +143,7 @@ def deactivate_user(
         db, actor_id=actor.id, entity="users", entity_id=user.id,
         field="is_active", old_value=old_active, new_value=False,
     )
+    invites.revoke_pending(db, actor=actor, user=user)
     db.commit()
     db.refresh(user)
     _with_state(db, user)

@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t
@@ -226,24 +227,32 @@ def _handle_invite_start(db: Session, tg_id: int, token: str, from_user: dict) -
     return t(lang, "invite_ask_contact"), _contact_keyboard(lang)
 
 
+def _already_linked(user: User) -> Reply:
+    if not user.is_active:
+        return t(user.lang, "webapp_deactivated"), None
+    return t(user.lang, "already_linked", name=user.name), None
+
+
 def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> Reply:
     # Привязать можно только СВОЙ контакт
     if contact.get("user_id") != tg_id:
         return t("ru", "contact_not_found"), None
     linked = _user_by_tg(db, tg_id)
     if linked is not None:  # второй раз тот же Telegram не привязываем
-        if not linked.is_active:
-            return t(linked.lang, "webapp_deactivated"), None
-        return t(linked.lang, "already_linked", name=linked.name), None
+        return _already_linked(linked)
 
-    incoming = invites.normalize_phone(contact.get("phone_number", ""))
+    incoming = contact.get("phone_number") or ""
     opened = invites.opened_invite(db, tg_id)
-    if opened and incoming:
+    if opened:
         invite = opened[1]
         person = invite.user
-        if invites.normalize_phone(person.phone) == incoming:
+        if invites.phones_match(person.phone, incoming):
             if not invites.link_telegram(db, user_id=person.id, tg_id=tg_id,
                                          invite_id=invite.id):
+                # тот же контакт пришёл дважды — первый уже привязал
+                linked = _user_by_tg(db, tg_id)
+                if linked is not None:
+                    return _already_linked(linked)
                 return t(_client_lang(from_user), "invite_dead"), None
             _tell_managers(db, "mgr_invite_joined", name=person.name,
                            tg_name=_tg_label(from_user))
@@ -255,7 +264,7 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
                                User.phone.is_not(None))
         ).scalars().all()
         for u in waiting:
-            if invites.normalize_phone(u.phone) == incoming:
+            if invites.phones_match(u.phone, incoming):
                 if invites.link_telegram(db, user_id=u.id, tg_id=tg_id):
                     return _welcome(u)
                 break
@@ -279,17 +288,29 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
             or from_user.get("username") or t(lang, "no_name"))
     phone = contact.get("phone_number") or ""
 
-    existing = db.execute(
-        select(AccessRequest).where(
-            AccessRequest.tg_id == tg_id,
-            AccessRequest.status == AccessRequestStatus.pending)
+    linked = _user_by_tg(db, tg_id)  # пока разбирались, уже мог войти
+    if linked is not None:
+        return _already_linked(linked)
+    # У одного Telegram одна строка заявки (tg_id уникален).
+    req = db.execute(
+        select(AccessRequest).where(AccessRequest.tg_id == tg_id)
     ).scalar_one_or_none()
-    if existing:
+    if req is None:
+        req = AccessRequest(tg_id=tg_id, name=name, phone=phone, lang=lang)
+        db.add(req)
+    elif req.status == AccessRequestStatus.pending:
         return t(lang, "request_pending"), None
-
-    req = AccessRequest(tg_id=tg_id, name=name, phone=phone, lang=lang)
-    db.add(req)
-    db.commit()
+    elif req.status == AccessRequestStatus.rejected:
+        return t(lang, "rejected_info"), None
+    else:  # одобряли раньше, потом Telegram отключили — спрашиваем заново
+        req.name, req.phone, req.lang = name, phone, lang
+        req.status = AccessRequestStatus.pending
+        req.decided_at = req.decided_by = None
+    try:
+        db.commit()
+    except IntegrityError:  # тот же контакт пришёл дважды
+        db.rollback()
+        return t(lang, "request_pending"), None
 
     # уведомить всех активных руководителей с кнопками решения
     username = from_user.get("username")
@@ -398,6 +419,15 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
         return
 
+    if _user_by_tg(db, req.tg_id) is not None:
+        # этот Telegram уже вошёл другим путём — решать нечего
+        req.status = AccessRequestStatus.approved
+        req.decided_at = datetime.now(UTC).replace(tzinfo=None)
+        req.decided_by = manager.id
+        db.commit()
+        _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
+        return
+
     if action == "approve":
         user = User(
             tg_id=req.tg_id, name=req.name, phone=req.phone,
@@ -468,6 +498,11 @@ def telegram_webhook(
     chat_id = msg["chat"]["id"]
     tg_id = msg["from"]["id"]
 
+    if msg.get("contact") and (msg.get("forward_origin") or msg.get("forward_date")):
+        # пересланная визитка может нести старый номер: нужна кнопка «Отправить мой номер»
+        lang = _client_lang(msg["from"])
+        send_message(chat_id, t(lang, "ask_contact"), reply_markup=_contact_keyboard(lang))
+        return {"ok": True}
     if msg.get("contact"):
         reply, markup = _handle_contact(db, tg_id, msg["contact"], msg["from"])
         send_message(chat_id, reply, reply_markup=markup)

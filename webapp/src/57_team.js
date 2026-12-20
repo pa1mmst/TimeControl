@@ -196,9 +196,11 @@
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            await loadTeam(); // и поиск очищен — новый человек виден
-            // с телефоном — сразу приглашение: QR и «Отправить»
+            const reload = loadTeam(); // и поиск очищен — новый человек виден
+            // с телефоном — сразу приглашение: QR и «Отправить» (не дожидаясь списка,
+            // чтобы шторка не выскочила поверх того, что открыли потом)
             if (phone) openInviteSheet(person.id, name);
+            await reload;
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;

@@ -105,10 +105,14 @@
         if (!d) return;
         if (action === 'invite-share') {
             if (!navigator.share) { shareViaTelegram(d); return; }
+            if (state.inviteSharing) return; // двойное касание: окно уже открыто
+            state.inviteSharing = true;
             try {
                 await navigator.share({ text: inviteText(d) });
             } catch (err) {
                 if (!err || err.name !== 'AbortError') shareViaTelegram(d);
+            } finally {
+                state.inviteSharing = false;
             }
         } else if (action === 'invite-telegram') {
             shareViaTelegram(d);
