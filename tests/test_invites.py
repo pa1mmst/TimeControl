@@ -407,9 +407,22 @@ def test_single_use_under_race(client, boss):
     ("(+34) 671 234 567", "380671234567", False),
     ("Tel. +34 671 234 567", "380671234567", False),
     ("\u202a+34 671 234 567\u202c", "380671234567", False),
+    ("+067 123 45 67", "380671234567", True),        # «+» без кода страны
+    ("+612 345 678", "34612345678", True),
 ])
 def test_phones_match(written, telegram, same):
     assert invites.phones_match(written, telegram) is same
+
+
+@pytest.mark.parametrize("written, full", [
+    ("+380 (0)67 123 45 67", "380671234567"),
+    ("(+34) 671 234 567", "34671234567"),
+    ("0034 671 234 567", "34671234567"),
+    ("671 234 567", ""),
+    ("+067 123 45 67", ""),
+])
+def test_international_digits(written, full):
+    assert invites.international_digits(written) == full
 
 
 def test_same_digits_other_country_gets_nothing(client, boss):

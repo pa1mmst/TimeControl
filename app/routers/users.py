@@ -172,6 +172,7 @@ def create_invite(
         qr=invites.qr_data_uri(link),
         message=t_plain(user.lang, "invite_message", name=user.name, phone=user.phone),
         phone=user.phone,
+        phone_intl=invites.international_digits(user.phone),
         valid_until=invite.expires_at.replace(tzinfo=UTC).astimezone(TZ).date(),
     )
 

@@ -49,6 +49,22 @@ def _drop_trunk_zero(digits: str) -> str:
     return digits
 
 
+def international_digits(phone: str | None) -> str:
+    """Цифры номера с кодом страны («+34…», «0034…») или "", если кода нет.
+
+    «+» перед номером без кода («+067…», «+612 345 678») кодом не считается:
+    код страны не начинается с 0 и номер с ним длиннее PHONE_DIGITS цифр.
+    """
+    digits = phone_digits(phone)
+    # «+» перед первой цифрой: «(+34) …», «Tel. +34 …»
+    plus = re.match(r"[^\d+]*\+", phone or "")
+    if plus and not digits.startswith("0") and len(digits) > PHONE_DIGITS:
+        return _drop_trunk_zero(digits)
+    if digits.startswith("00"):
+        return _drop_trunk_zero(digits[2:])
+    return ""
+
+
 def phones_match(written: str | None, telegram: str | None) -> bool:
     """Номер, записанный руководителем, и номер аккаунта Telegram — один и тот же?
 
@@ -59,11 +75,9 @@ def phones_match(written: str | None, telegram: str | None) -> bool:
     ours, theirs = phone_digits(written), phone_digits(telegram)
     if not ours or not theirs:
         return False
-    # «+» перед первой цифрой («(+34) …», «Tel. +34 …») или префикс «00»
-    if re.match(r"[^\d+]*\+", written):
-        return _drop_trunk_zero(ours) == theirs
-    if ours.startswith("00"):
-        return _drop_trunk_zero(ours[2:]) == theirs
+    full = international_digits(written)
+    if full:
+        return full == theirs
     return ours[-PHONE_DIGITS:] == theirs[-PHONE_DIGITS:]
 
 

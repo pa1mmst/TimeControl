@@ -58,6 +58,7 @@ class InviteOut(BaseModel):
     qr: str            # картинка QR-кода (data:image/svg+xml)
     message: str       # текст приглашения на языке человека, без ссылки
     phone: str
+    phone_intl: str    # цифры с кодом страны для wa.me и sms:, "" — кода нет
     valid_until: date
 
 

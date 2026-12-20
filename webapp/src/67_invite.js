@@ -44,7 +44,8 @@
     function renderInvite(d) {
         const btn = (action, cls, label) => '<button type="button" class="btn ' + cls +
             '" data-action="' + action + '">' + escapeHtml(label) + '</button>';
-        const sms = 'sms:' + d.phone.replace(/[^\d+]/g, '') + '?&body=' + encodeURIComponent(inviteText(d));
+        const to = d.phone_intl ? '+' + d.phone_intl : d.phone.replace(/\D/g, '');
+        const sms = 'sms:' + to + '?&body=' + encodeURIComponent(inviteText(d));
         $('#inviteBody').innerHTML =
             '<img class="invite-qr" data-testid="invite-qr" alt="QR" src="' + escapeHtml(d.qr) + '">' +
             '<p class="form-hint invite-center">' + escapeHtml(t('inviteScan')) + '</p>' +
@@ -73,14 +74,6 @@
     function shareViaTelegram(d) {
         openExternal('https://t.me/share/url?url=' + encodeURIComponent(d.link) +
             '&text=' + encodeURIComponent(d.message), true);
-    }
-
-    // Номер в wa.me — только в международном виде; иначе WhatsApp даст выбрать контакт.
-    function whatsappNumber(phone) {
-        const raw = phone.trim();
-        const digits = raw.replace(/\D/g, '');
-        if (raw.charAt(0) === '+') return digits;
-        return raw.indexOf('00') === 0 ? digits.slice(2) : '';
     }
 
     async function copyText(text) {
@@ -117,7 +110,7 @@
         } else if (action === 'invite-telegram') {
             shareViaTelegram(d);
         } else if (action === 'invite-whatsapp') {
-            openExternal('https://wa.me/' + whatsappNumber(d.phone) + '?text=' +
+            openExternal('https://wa.me/' + d.phone_intl + '?text=' +
                 encodeURIComponent(inviteText(d)), false);
         } else if (action === 'invite-copy') {
             if (await copyText(inviteText(d))) toast(t('inviteCopied'), 'success');
