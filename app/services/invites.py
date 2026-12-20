@@ -255,12 +255,16 @@ def opened_invite(db: Session, tg_id: int) -> tuple[InviteOpening, Invite] | Non
     return opening, invite
 
 
+def _has_account(db: Session, tg_id: int) -> bool:
+    return db.execute(select(User.id).where(User.tg_id == tg_id)).first() is not None
+
+
 def open_in_app(db: Session, *, tg_id: int, token: str) -> str:
     """Приложение открыл ещё не вошедший человек: joined | waiting | dead | none.
 
     token — код из ссылки (start_param); без него — ссылка, открытая раньше.
     """
-    if db.execute(select(User.id).where(User.tg_id == tg_id)).first():
+    if _has_account(db, tg_id):
         return "joined"
     if token:
         invite = find_by_token(db, token)
@@ -277,11 +281,12 @@ def open_in_app(db: Session, *, tg_id: int, token: str) -> str:
 
 def app_state(db: Session, tg_id: int) -> str:
     """Что стало с номером, который приложение попросило прислать боту."""
-    if db.execute(select(User.id).where(User.tg_id == tg_id)).first():
+    if _has_account(db, tg_id):
         return "joined"
     opened = opened_invite(db, tg_id)
     if opened is None:
-        return "dead"
+        # webhook мог привязать человека между двумя запросами
+        return "joined" if _has_account(db, tg_id) else "dead"
     return "wrong_phone" if opened[0].wrong_phone else "waiting"
 
 

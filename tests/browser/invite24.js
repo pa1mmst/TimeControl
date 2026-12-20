@@ -97,6 +97,7 @@ module.exports = (SEED) => ({
     await boss.page.fill('#twName', 'Нина Новая');
     await boss.page.fill('#twRate', '11');
     await boss.page.fill('#twPhone', '+34 600 111 222');
+    await boss.page.click('#twLang [data-plang="es"]');
     await boss.page.click('#twSubmit');
     await boss.page.waitForSelector('.sheet [data-testid="invite-link"]', { state: 'attached', timeout: 6000 });
     const token = (await boss.page.textContent('.sheet [data-testid="invite-link"]')).split('startapp=')[1];
@@ -107,8 +108,10 @@ module.exports = (SEED) => ({
     // окно «Поделиться» открывается само
     const asked = () => page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'requestContact').length);
     expect(await asked() === 1, 'номер не спросили сразу');
+    // экран — на языке из карточки (es), хотя Telegram у человека русский
+    await waitText(page, '#screenInvite', 'Le han invitado');
     const words = await text(page, '#screenInvite');
-    expect(!/Старт|отправить/i.test(words), 'лишние слова: ' + words);
+    expect(!/Start|Iniciar|enviar/i.test(words), 'лишние слова: ' + words);
 
     // то, что сделает Telegram: контакт уходит боту, приложение получает «да»
     const share = async (phone) => {
@@ -128,7 +131,7 @@ module.exports = (SEED) => ({
     await page.click('#btnJoinShare');
     await page.waitForFunction(() => window.__tgCalls.filter((c) => c.name === 'requestContact').length === 2);
     await share('+34 699 999 999');
-    await waitText(page, '#joinText', 'для другого номера');
+    await waitText(page, '#joinText', 'para otro número');
 
     await page.click('#btnJoinShare');
     await page.waitForFunction(() => window.__tgCalls.filter((c) => c.name === 'requestContact').length === 3);

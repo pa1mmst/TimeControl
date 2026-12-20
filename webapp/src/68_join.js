@@ -8,10 +8,19 @@
     // false — приглашения нет, показать обычный экран «вы не в системе».
     async function openJoin() {
         let data;
-        try { data = await api.inviteOpen(); } catch (err) { return false; }
+        try {
+            data = await api.inviteOpen();
+        } catch (err) {
+            renderError(err.message); // «Повторить», а не «вы не в системе»
+            return true;
+        }
         if (data.state === 'joined') { await enterApp(); return true; }
         if (data.state !== 'waiting' && data.state !== 'dead') return false;
         state.join = { botLink: data.bot_link, busy: false, waiting: false };
+        if (data.lang) {
+            state.lang = normalizeLang(data.lang);
+            applyI18n();
+        }
         showScreen('invite');
         if (data.state === 'dead') {
             renderJoin(t('joinDead'));

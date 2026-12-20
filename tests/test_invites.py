@@ -127,7 +127,7 @@ def test_create_returns_link_qr_and_message(client, boss):
     assert body["qr"].startswith("data:image/svg+xml")
     assert body["phone"] == person["phone"]
     # текст — на языке человека, без ссылки (её добавляет приложение)
-    assert person["name"] in body["message"] and "«Compartir»" in body["message"]
+    assert person["name"] in body["message"] and "«Compartir»" in body["message"] and "de abajo" in body["message"]
     row = db_invite(token)
     assert row.expires_at - row.created_at == timedelta(days=invites.INVITE_DAYS)
     assert state_of(client, boss, person) == "invited"
@@ -227,16 +227,19 @@ def app_state(client, tg_id, token=""):
 
 def test_link_opens_the_app_when_bot_has_main_app(client, boss, monkeypatch):
     monkeypatch.setattr(users_mod, "bot_has_main_app", lambda: True)
-    body = invite(client, boss, add_person(client, boss)).json()
+    person = add_person(client, boss)
+    body = invite(client, boss, person).json()
     assert body["link"].startswith("https://t.me/farm_bot?startapp=")
+    assert "de abajo" not in body["message"]  # приложение открывается сразу
 
 
 def test_app_open_then_share_links(client, boss):
     person = add_person(client, boss)
     token = token_of(invite(client, boss, person))
     tg = new_tg()
-    assert app_open(client, tg, token) == {
-        "state": "waiting", "bot_link": f"https://t.me/farm_bot?start={token}"}
+    assert app_open(client, tg, token) == {  # язык — из карточки, не из Telegram
+        "state": "waiting", "lang": "es",
+        "bot_link": f"https://t.me/farm_bot?start={token}"}
     assert db_user(person["id"]).tg_id is None  # открытие ещё не пускает
     assert app_state(client, tg, token) == "waiting"
     tg_contact(client, tg, person["phone"])  # requestContact шлёт контакт боту
@@ -274,9 +277,9 @@ def test_app_dead_link_and_no_link(client, boss):
     token = token_of(invite(client, boss, person))
     expire(token)
     tg = new_tg()
-    assert app_open(client, tg, token) == {"state": "dead", "bot_link": None}
+    assert app_open(client, tg, token) == {"state": "dead", "lang": None, "bot_link": None}
     assert app_open(client, tg, "net-takogo-koda")["state"] == "dead"
-    assert app_open(client, tg) == {"state": "none", "bot_link": None}
+    assert app_open(client, tg) == {"state": "none", "lang": None, "bot_link": None}
 
 
 def test_app_invite_needs_telegram_signature(client, boss):

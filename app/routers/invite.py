@@ -35,14 +35,16 @@ def open_invite(signed: tuple[int, str] = Depends(_signed), db: Session = Depend
     """Открыли приложение по приглашению: запомнить ссылку перед «Поделиться»."""
     tg_id, token = signed
     state = invites.open_in_app(db, tg_id=tg_id, token=token)
-    bot_link = None
-    if state == "waiting":
+    bot_link = lang = None
+    current = invites.opened_invite(db, tg_id) if state == "waiting" else None
+    if current:
+        invite = current[1]
+        lang = invite.user.lang  # экран — на языке человека, не его Telegram
         # запасной путь для старого Telegram: тот же код в чате бота
         bot = bot_username()
-        current = invites.opened_invite(db, tg_id)
-        if bot and current:
-            bot_link = f"https://t.me/{bot}?start={current[1].token}"
-    return {"state": state, "bot_link": bot_link}
+        if bot:
+            bot_link = f"https://t.me/{bot}?start={invite.token}"
+    return {"state": state, "lang": lang, "bot_link": bot_link}
 
 
 @router.get("/state")

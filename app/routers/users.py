@@ -174,7 +174,10 @@ def create_invite(
     return InviteOut(
         link=link,
         qr=invites.qr_data_uri(link),
-        message=t_plain(user.lang, "invite_message", name=user.name, phone=user.phone),
+        # через чат бота есть ещё один шаг — кнопка Telegram внизу экрана
+        message=t_plain(user.lang,
+                        "invite_message" if param == "startapp" else "invite_message_bot",
+                        name=user.name, phone=user.phone),
         phone=user.phone,
         phone_intl=invites.international_digits(user.phone),
         valid_until=invite.expires_at.replace(tzinfo=UTC).astimezone(TZ).date(),
