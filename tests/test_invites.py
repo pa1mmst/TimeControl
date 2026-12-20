@@ -401,6 +401,12 @@ def test_single_use_under_race(client, boss):
     ("+34 671 234 567", "380671234567", False),  # те же 9 цифр, другая страна
     ("+34 671 234 567", "34671234568", False),
     ("", "34671234567", False),
+    ("+380 067 123 45 67", "380671234567", True),   # лишний домашний 0
+    ("00380 067 123 45 67", "380671234567", True),
+    ("(+34) 671 234 567", "34671234567", True),
+    ("(+34) 671 234 567", "380671234567", False),
+    ("Tel. +34 671 234 567", "380671234567", False),
+    ("\u202a+34 671 234 567\u202c", "380671234567", False),
 ])
 def test_phones_match(written, telegram, same):
     assert invites.phones_match(written, telegram) is same

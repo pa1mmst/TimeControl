@@ -498,7 +498,8 @@ def telegram_webhook(
     chat_id = msg["chat"]["id"]
     tg_id = msg["from"]["id"]
 
-    if msg.get("contact") and (msg.get("forward_origin") or msg.get("forward_date")):
+    forwarded = msg.get("forward_origin") or msg.get("forward_date")
+    if msg.get("contact") and forwarded and _user_by_tg(db, tg_id) is None:
         # пересланная визитка может нести старый номер: нужна кнопка «Отправить мой номер»
         lang = _client_lang(msg["from"])
         send_message(chat_id, t(lang, "ask_contact"), reply_markup=_contact_keyboard(lang))

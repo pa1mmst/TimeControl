@@ -10,6 +10,7 @@
 заново. У человека не больше одной неиспользованной и неотменённой ссылки
 (частичный уникальный индекс в БД).
 """
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -41,6 +42,13 @@ def phone_digits(phone: str | None) -> str:
     return "".join(ch for ch in phone or "" if ch.isdigit())
 
 
+def _drop_trunk_zero(digits: str) -> str:
+    """«+380 067 …» — частая запись: домашний 0 после кода Украины лишний."""
+    if digits.startswith("3800") and len(digits) == 13:
+        return "380" + digits[4:]
+    return digits
+
+
 def phones_match(written: str | None, telegram: str | None) -> bool:
     """Номер, записанный руководителем, и номер аккаунта Telegram — один и тот же?
 
@@ -51,11 +59,11 @@ def phones_match(written: str | None, telegram: str | None) -> bool:
     ours, theirs = phone_digits(written), phone_digits(telegram)
     if not ours or not theirs:
         return False
-    text = (written or "").strip()
-    if text.startswith("+"):
-        return ours == theirs
-    if text.startswith("00"):
-        return ours[2:] == theirs
+    # «+» перед первой цифрой («(+34) …», «Tel. +34 …») или префикс «00»
+    if re.match(r"[^\d+]*\+", written):
+        return _drop_trunk_zero(ours) == theirs
+    if ours.startswith("00"):
+        return _drop_trunk_zero(ours[2:]) == theirs
     return ours[-PHONE_DIGITS:] == theirs[-PHONE_DIGITS:]
 
 
