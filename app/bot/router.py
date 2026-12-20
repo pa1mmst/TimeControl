@@ -263,11 +263,12 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
                                User.tg_id.is_(None),
                                User.phone.is_not(None))
         ).scalars().all()
-        for u in waiting:
-            if invites.phones_match(u.phone, incoming):
-                if invites.link_telegram(db, user_id=u.id, tg_id=tg_id):
-                    return _welcome(u)
-                break
+        matches = [u for u in waiting if invites.phones_match(u.phone, incoming)]
+        # номер с кодом страны точнее; без кода — только если подходит один человек
+        sure = ([u for u in matches if invites.international_digits(u.phone)]
+                or (matches if len(matches) == 1 else []))
+        if sure and invites.link_telegram(db, user_id=sure[0].id, tg_id=tg_id):
+            return _welcome(sure[0])
     if opened:
         # Пришли по приглашению, а номер не тот: не привязываем и не создаём заявку.
         opening, invite = opened

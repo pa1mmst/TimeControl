@@ -49,8 +49,15 @@ def _drop_trunk_zero(digits: str) -> str:
     return digits
 
 
+def _has_country_code(digits: str) -> bool:
+    """Код Украины или Испании набран без «+»: таких длинных домашних номеров нет."""
+    return ((len(digits) == 12 and digits.startswith("380"))
+            or (len(digits) == 13 and digits.startswith("3800"))
+            or (len(digits) == 11 and digits.startswith(("346", "347", "348", "349"))))
+
+
 def international_digits(phone: str | None) -> str:
-    """Цифры номера с кодом страны («+34…», «0034…») или "", если кода нет.
+    """Цифры номера с кодом страны («+34…», «0034…», «380…») или "", если кода нет.
 
     «+» перед номером без кода («+067…», «+612 345 678») кодом не считается:
     код страны не начинается с 0 и номер с ним длиннее PHONE_DIGITS цифр.
@@ -62,6 +69,8 @@ def international_digits(phone: str | None) -> str:
         return _drop_trunk_zero(digits)
     if digits.startswith("00"):
         return _drop_trunk_zero(digits[2:])
+    if _has_country_code(digits):
+        return _drop_trunk_zero(digits)
     return ""
 
 
@@ -206,6 +215,16 @@ def disconnect_telegram(db: Session, *, actor: User, user: User) -> None:
                field="tg_id", old_value=user.tg_id, new_value=None)
     user.tg_id = None
     db.commit()
+
+
+def forget_wrong_phone_notice(db: Session, *, user: User) -> None:
+    """Номер в карточке исправили: о новом несовпадении сказать руководителю снова."""
+    db.execute(
+        update(InviteOpening)
+        .where(InviteOpening.invite_id.in_(
+            select(Invite.id).where(Invite.user_id == user.id)))
+        .values(manager_told=False)
+    )
 
 
 def remember_opening(db: Session, *, tg_id: int, invite: Invite) -> None:

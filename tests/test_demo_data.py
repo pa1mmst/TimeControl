@@ -3,7 +3,7 @@
 Главное: remove удаляет только демо-записи, реальные строки остаются байт-в-байт,
 а при привязке реальных данных к демо не удаляется ничего.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -123,6 +123,15 @@ def test_seed_status_remove_keeps_real_data(real, client):
     # dry-run ничего не удаляет
     demo_data.remove(db, dry_run=True)
     assert _snapshot(db) == after_seed
+
+    # демо-человека пригласили по ссылке и открыли её (доска #24)
+    person = demo_data.collect(db).users[0]
+    link = m.Invite(user_id=person, token="demo-invite", created_by=real["boss"],
+                    expires_at=datetime(2030, 1, 1))
+    db.add(link)
+    db.flush()
+    db.add(m.InviteOpening(tg_id=555, invite_id=link.id))
+    db.commit()
 
     demo_data.remove(db)
     assert demo_data.collect(db).empty()

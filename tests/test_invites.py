@@ -409,6 +409,10 @@ def test_single_use_under_race(client, boss):
     ("\u202a+34 671 234 567\u202c", "380671234567", False),
     ("+067 123 45 67", "380671234567", True),        # «+» без кода страны
     ("+612 345 678", "34612345678", True),
+    ("34 671 234 567", "380671234567", False),       # код страны без «+»
+    ("380 67 123 45 67", "34671234567", False),
+    ("380 067 123 45 67", "380671234567", True),
+    ("34 671 234 567", "34671234567", True),
 ])
 def test_phones_match(written, telegram, same):
     assert invites.phones_match(written, telegram) is same
@@ -432,6 +436,31 @@ def test_same_digits_other_country_gets_nothing(client, boss):
     tg_start(client, tg, token)
     tg_contact(client, tg, "380671999001")
     assert db_user(person["id"]).tg_id is None
+
+
+def test_manager_told_again_after_phone_correction(client, boss, fake_telegram):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    tg = new_tg()
+    tg_start(client, tg, token)
+    tg_contact(client, tg, new_phone())
+    client.patch(f"/api/users/{person['id']}", json={"phone": new_phone()},
+                 headers=init_for(boss))
+    fake_telegram.sent.clear()
+    tg_start(client, tg, token)
+    tg_contact(client, tg, new_phone())  # исправили, но снова не тот
+    assert len(to(fake_telegram, BOSS_TG)) == 1
+
+
+@pytest.mark.parametrize("second, linked", [("+380 67 555 00 11", 1), ("067 555 00 12", None)])
+def test_phone_login_picks_only_a_sure_match(client, boss, second, linked):
+    digits = "675550011" if linked is not None else "675550012"
+    people = [add_person(client, boss, phone=f"{digits[:2]} {digits[2:]}"),
+              add_person(client, boss, phone=second)]
+    tg = new_tg()
+    tg_contact(client, tg, "380" + digits)
+    got = [i for i, p in enumerate(people) if db_user(p["id"]).tg_id == tg]
+    assert got == ([] if linked is None else [linked])
 
 
 def test_forwarded_contact_is_refused(client, boss, fake_telegram):
