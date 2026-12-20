@@ -31,8 +31,17 @@ Telegram-бот и Telegram Mini App (`webapp/`). Языки интерфейс�
 3. **Ревью** — автоматическое ревью перед коммитом.
 4. **Закрепление** — урок задачи закрепляется по правилу ниже (тест, правило
    в CLAUDE.md или файл в `docs/solutions/`).
-Если установлен плагин compound-engineering: `/ce-plan`, `/ce-work`,
-`/ce-code-review`, `/ce-compound`.
+**Обязательно для каждой задачи с доски** (агенты работают сами, владелец только
+утверждает план и мерж):
+1. `/ce-plan` — короткий план простым языком отправить владельцу на утверждение
+   (комментарием в тикете; ответы владельца приходят от пользователя `telegram`)
+   и ждать ответа. Пока ждёшь — тикет в `external-block`. Без «да» код не писать.
+2. `/ce-work` — работа по утверждённому плану; ревью по `CODING_STANDARDS.md`
+   (и `REVIEW.md`) входит в этот шаг.
+3. `/ce-compound` — урок задачи по правилу ниже.
+
+Опечатки и мелкие правки текста — без плана, сразу `/ce-work`.
+PR в `master` не мержить без «да» владельца в Telegram: мерж в master сразу деплоит прод.
 
 After a solved, verified problem, automatically invoke the `ce-compound` skill with `mode:non-interactive` at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need it. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Capture at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
 
