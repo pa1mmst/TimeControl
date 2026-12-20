@@ -54,6 +54,7 @@
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
         teamWaiting: false, // в «Людях» показаны только те, кто ещё не зашёл
         invite: null,       // открытая шторка приглашения (67_invite.js)
+        join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
         inviteSharing: false,
         navStack: []        // стек экранов для Telegram BackButton
@@ -72,7 +73,7 @@
             "loading": "Загрузка...",
             "loginTitle": "Вход",
             "loginStep1": "Откройте @{bot}",
-            "loginStep2": "Нажмите «Отправить номер»",
+            "loginStep2": "Нажмите «Поделиться»",
             "loginStep3": "Дождитесь одобрения руководителя",
             "loginSubtitle": "Проверка данных пользователя...",
             "network.error": "Ошибка сети. Проверьте подключение.",
@@ -329,6 +330,15 @@
             "workerPhoneShort": "Номер неполный — нужно не меньше 9 цифр",
             "inviteTitle": "Приглашение для {name}",
             "inviteScan": "Пусть наведёт камеру телефона на код — или отправьте ссылку.",
+            "inviteMore": "Другие способы",
+            "joinTitle": "Вас пригласили",
+            "joinAsk": "Нажмите «Поделиться» — и всё.",
+            "joinShare": "Поделиться",
+            "joinWait": "Проверяем…",
+            "joinWrongPhone": "Это приглашение для другого номера. Обратитесь к руководителю.",
+            "joinDead": "Эта ссылка больше не работает. Попросите руководителя прислать новую.",
+            "joinFailed": "Не получилось. Нажмите ещё раз.",
+            "joinOld": "Нажмите «Открыть бота», потом кнопку внизу экрана.",
             "inviteSend": "Отправить приглашение",
             "inviteCopy": "Скопировать",
             "inviteCopied": "Скопировано",
@@ -344,7 +354,7 @@
             "inviteState.none": "Ещё не зашёл",
             "teamFilterAll": "Все",
             "teamFilterWaiting": "Ещё не зашли: {n}",
-            "personInviteHint": "Отправьте приглашение: человек откроет ссылку и подтвердит свой номер.",
+            "personInviteHint": "Отправьте приглашение: человек откроет ссылку и нажмёт «Поделиться».",
             "personTgOff": "Отключить Telegram",
             "personTgOffConfirm": "Отключить Telegram у {name}? Приложение перестанет открываться с этого аккаунта. Если вошёл не тот человек, сначала исправьте телефон в карточке: с тем же номером он войдёт снова.",
             "personTgOffDone": "Telegram отключён",
@@ -353,7 +363,7 @@
             "personNoPhone": "не указан",
             "personTgYes": "уже в боте",
             "personTgNo": "ещё не в боте",
-            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «📱 Отправить мой номер». Номер должен совпасть с телефоном выше.",
+            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «📱 Поделиться». Номер должен совпасть с телефоном выше.",
             "personEdit": "Изменить имя, ставку, телефон",
             "personDeactivate": "Отметить: больше не работает",
             "personDeactivateConfirm": "{name} больше не работает? Имя уйдёт из списков, часы и деньги сохранятся. Вернуть можно внизу вкладки «Люди».",
@@ -433,7 +443,7 @@
             "loading": "Завантаження...",
             "loginTitle": "Вхід",
             "loginStep1": "Відкрийте @{bot}",
-            "loginStep2": "Натисніть «Надіслати номер»",
+            "loginStep2": "Натисніть «Поділитися»",
             "loginStep3": "Дочекайтеся схвалення керівника",
             "loginSubtitle": "Перевірка даних користувача...",
             "network.error": "Помилка мережі. Перевірте з'єднання.",
@@ -690,6 +700,15 @@
             "workerPhoneShort": "Номер неповний — потрібно не менше 9 цифр",
             "inviteTitle": "Запрошення для {name}",
             "inviteScan": "Нехай наведе камеру телефона на код — або надішліть посилання.",
+            "inviteMore": "Інші способи",
+            "joinTitle": "Вас запросили",
+            "joinAsk": "Натисніть «Поділитися» — і все.",
+            "joinShare": "Поділитися",
+            "joinWait": "Перевіряємо…",
+            "joinWrongPhone": "Це запрошення для іншого номера. Зверніться до керівника.",
+            "joinDead": "Це посилання більше не працює. Попросіть керівника надіслати нове.",
+            "joinFailed": "Не вдалося. Натисніть ще раз.",
+            "joinOld": "Натисніть «Відкрити бота», потім кнопку внизу екрана.",
             "inviteSend": "Надіслати запрошення",
             "inviteCopy": "Скопіювати",
             "inviteCopied": "Скопійовано",
@@ -705,7 +724,7 @@
             "inviteState.none": "Ще не зайшов",
             "teamFilterAll": "Усі",
             "teamFilterWaiting": "Ще не зайшли: {n}",
-            "personInviteHint": "Надішліть запрошення: людина відкриє посилання і підтвердить свій номер.",
+            "personInviteHint": "Надішліть запрошення: людина відкриє посилання і натисне «Поділитися».",
             "personTgOff": "Відключити Telegram",
             "personTgOffConfirm": "Відключити Telegram у {name}? Застосунок перестане відкриватися з цього акаунта. Якщо увійшла не та людина, спершу виправте телефон у картці: з тим самим номером вона увійде знову.",
             "personTgOffDone": "Telegram відключено",
@@ -714,7 +733,7 @@
             "personNoPhone": "не вказано",
             "personTgYes": "вже в боті",
             "personTgNo": "ще не в боті",
-            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «📱 Надіслати мій номер». Номер має збігатися з телефоном вище.",
+            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «📱 Поділитися». Номер має збігатися з телефоном вище.",
             "personEdit": "Змінити ім’я, ставку, телефон",
             "personDeactivate": "Позначити: більше не працює",
             "personDeactivateConfirm": "{name} більше не працює? Ім’я зникне зі списків, години й гроші збережуться. Повернути можна внизу вкладки «Люди».",
@@ -794,7 +813,7 @@
             "loading": "Cargando...",
             "loginTitle": "Entrar",
             "loginStep1": "Abra @{bot}",
-            "loginStep2": "Pulse «Enviar número»",
+            "loginStep2": "Pulse «Compartir»",
             "loginStep3": "Espere la aprobación del responsable",
             "loginSubtitle": "Comprobando datos del usuario...",
             "network.error": "Error de red. Compruebe la conexión.",
@@ -1051,6 +1070,15 @@
             "workerPhoneShort": "El número está incompleto: hacen falta al menos 9 cifras",
             "inviteTitle": "Invitación para {name}",
             "inviteScan": "Que apunte la cámara del móvil al código, o envíe el enlace.",
+            "inviteMore": "Otras formas",
+            "joinTitle": "Le han invitado",
+            "joinAsk": "Pulse «Compartir» y listo.",
+            "joinShare": "Compartir",
+            "joinWait": "Comprobando…",
+            "joinWrongPhone": "Esta invitación es para otro número. Hable con el responsable.",
+            "joinDead": "Este enlace ya no funciona. Pida al responsable uno nuevo.",
+            "joinFailed": "No ha funcionado. Pulse otra vez.",
+            "joinOld": "Pulse «Abrir el bot» y después el botón de abajo.",
             "inviteSend": "Enviar invitación",
             "inviteCopy": "Copiar",
             "inviteCopied": "Copiado",
@@ -1066,7 +1094,7 @@
             "inviteState.none": "Aún no ha entrado",
             "teamFilterAll": "Todos",
             "teamFilterWaiting": "Sin entrar: {n}",
-            "personInviteHint": "Envíe la invitación: la persona abre el enlace y confirma su número.",
+            "personInviteHint": "Envíe la invitación: la persona abre el enlace y pulsa «Compartir».",
             "personTgOff": "Desconectar Telegram",
             "personTgOffConfirm": "¿Desconectar el Telegram de {name}? La aplicación dejará de abrirse desde esa cuenta. Si ha entrado otra persona, corrija antes el teléfono en la ficha: con el mismo número volverá a entrar.",
             "personTgOffDone": "Telegram desconectado",
@@ -1075,7 +1103,7 @@
             "personNoPhone": "no indicado",
             "personTgYes": "ya está en el bot",
             "personTgNo": "aún no está en el bot",
-            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «📱 Enviar mi número». El número debe coincidir con el teléfono de arriba.",
+            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «📱 Compartir». El número debe coincidir con el teléfono de arriba.",
             "personEdit": "Cambiar nombre, tarifa, teléfono",
             "personDeactivate": "Marcar: ya no trabaja",
             "personDeactivateConfirm": "¿{name} ya no trabaja? Saldrá de las listas; las horas y el dinero se guardan. Se puede recuperar al final de la pestaña «Personas».",
@@ -1575,6 +1603,9 @@
             return this.request('/tasks/' + entry_id(taskId), { method: 'PATCH', body: body });
         },
         createUser(body) { return this.request('/users', { method: 'POST', body: body }); },
+        // вход по приглашению: человек ещё не пользователь
+        inviteOpen() { return this.request('/invite/open', { method: 'POST' }); },
+        inviteState() { return this.request('/invite/state'); },
         createInvite(userId, renew) {
             return this.request('/users/' + entry_id(userId) + '/invite',
                 { method: 'POST', body: { renew: !!renew } });
@@ -1737,7 +1768,7 @@
     }
 
     function showScreen(name) {
-        if (['loading', 'login', 'error'].indexOf(name) === -1) navTrack(name);
+        if (['loading', 'login', 'error', 'invite'].indexOf(name) === -1) navTrack(name);
         else if (name !== 'loading') state.navStack = [];
         navSync();
         document.querySelectorAll('.screen').forEach((s) => {
@@ -5025,8 +5056,9 @@
         });
     }
     /* ========================================================
-     * 19g. Приглашение по ссылке (доска #24): QR и отправка.
-     *      Ссылка сама не пускает: в боте человек ещё подтверждает номер.
+     * 19g. Приглашение по ссылке (доска #24): одна кнопка «Отправить»,
+     *      остальное (QR, WhatsApp, SMS…) — в «Других способах».
+     *      Ссылка сама не пускает: человек ещё подтверждает номер.
      * ======================================================== */
     function openInviteSheet(userId, name) {
         const inv = { userId: userId, data: null };
@@ -5072,10 +5104,16 @@
             '" data-action="' + action + '">' + escapeHtml(label) + '</button>';
         const to = d.phone_intl ? '+' + d.phone_intl : d.phone.replace(/\D/g, '');
         const sms = 'sms:' + to + '?&body=' + encodeURIComponent(inviteText(d));
+        const more = $('#inviteBody .invite-more'); // новая ссылка не сворачивает
         $('#inviteBody').innerHTML =
+            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
+            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
+                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
+            '<details class="invite-more" data-testid="invite-more"' +
+            (more && more.open ? ' open' : '') + '>' +
+            '<summary>' + escapeHtml(t('inviteMore')) + '</summary>' +
             '<img class="invite-qr" data-testid="invite-qr" alt="QR" src="' + escapeHtml(d.qr) + '">' +
             '<p class="form-hint invite-center">' + escapeHtml(t('inviteScan')) + '</p>' +
-            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
             '<div class="invite-ways">' +
             btn('invite-telegram', 'btn--ghost', 'Telegram') +
             btn('invite-whatsapp', 'btn--ghost', 'WhatsApp') +
@@ -5083,12 +5121,10 @@
             btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
             '</div>' +
             '<p class="invite-link" data-testid="invite-link">' + escapeHtml(d.link) + '</p>' +
-            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
-                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
             '<div class="invite-ways">' +
             btn('invite-renew', 'btn--ghost', t('inviteRenew')) +
             btn('invite-revoke', 'btn--ghost', t('inviteRevoke')) +
-            '</div>';
+            '</div></details>';
     }
 
     function openExternal(url, inTelegram) {
@@ -5171,6 +5207,95 @@
     }
 
     /* ========================================================
+     * 19h. Вход по приглашению (доска #24): ссылка открыла приложение,
+     *      человек жмёт «Поделиться» — и всё. Номер Telegram отправляет
+     *      боту, сверяет его сервер; приложение только ждёт ответа.
+     * ======================================================== */
+    const JOIN_POLLS = 15; // раз в секунду после «Поделиться»
+
+    // false — приглашения нет, показать обычный экран «вы не в системе».
+    async function openJoin() {
+        let data;
+        try { data = await api.inviteOpen(); } catch (err) { return false; }
+        if (data.state === 'joined') { await enterApp(); return true; }
+        if (data.state !== 'waiting' && data.state !== 'dead') return false;
+        state.join = { botLink: data.bot_link, busy: false, waiting: false };
+        showScreen('invite');
+        if (data.state === 'dead') {
+            renderJoin(t('joinDead'));
+        } else {
+            renderJoin(t('joinAsk'), true);
+            askPhone(); // окно «Поделиться» сразу; кнопка — если его закрыли
+        }
+        return true;
+    }
+
+    function renderJoin(message, share, bot) {
+        $('#joinText').textContent = message;
+        $('#btnJoinShare').hidden = !share;
+        $('#btnJoinBot').hidden = !bot;
+    }
+
+    function askPhone() {
+        // старый Telegram не умеет спросить номер из приложения — тогда через бота
+        if (!(tg && tg.requestContact && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'))) {
+            renderJoin(t('joinOld'), false, true);
+            return;
+        }
+        try {
+            tg.requestContact((shared) => {
+                if (shared) waitForJoin();
+                else renderJoin(t('joinAsk'), true);
+            });
+        } catch (err) {
+            waitForJoin(); // окно уже открыто — ждём, что из него придёт
+        }
+    }
+
+    // Кнопка «Поделиться»: сервер забывает прошлый «не тот номер», потом окно.
+    async function retryJoin() {
+        const join = state.join;
+        if (!join || join.busy || join.waiting) return;
+        join.busy = true;
+        try {
+            const data = await api.inviteOpen();
+            if (data.state === 'joined') await enterApp();
+            else if (data.state === 'waiting') askPhone();
+            else renderJoin(t('joinDead'));
+        } catch (err) {
+            renderJoin(t('joinFailed'), true, true);
+        } finally {
+            join.busy = false;
+        }
+    }
+
+    async function waitForJoin() {
+        const join = state.join;
+        if (!join || join.waiting) return;
+        join.waiting = true;
+        renderJoin(t('joinWait'));
+        try {
+            for (let i = 0; i < JOIN_POLLS; i++) {
+                let now = 'waiting';
+                try { now = (await api.inviteState()).state; } catch (err) { /* спросим ещё */ }
+                if (now === 'joined') { await enterApp(); return; }
+                if (now === 'wrong_phone') { renderJoin(t('joinWrongPhone'), true); return; }
+                if (now === 'dead') { renderJoin(t('joinDead')); return; }
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+            renderJoin(t('joinFailed'), true, true);
+        } finally {
+            join.waiting = false;
+        }
+    }
+
+    function openJoinBot() {
+        const url = (state.join && state.join.botLink) ||
+            'https://t.me/' + CONFIG.botUsername.replace('@', '');
+        if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+        else window.open(url, '_blank');
+    }
+    /* ========================================================
      * 20. Events
      * ======================================================== */
     function bindEvents() {
@@ -5205,6 +5330,10 @@
                 else window.open(url, '_blank');
             });
         }
+
+        // Вход по приглашению (68_join.js)
+        $('#btnJoinShare').addEventListener('click', retryJoin);
+        $('#btnJoinBot').addEventListener('click', openJoinBot);
 
         // Делегированные клики по data-action
         document.addEventListener('click', (ev) => {
@@ -5481,11 +5610,17 @@
             return;
         }
 
+        await enterApp();
+    }
+
+    // Кто я → свой экран. Зовётся при запуске и после входа по приглашению.
+    async function enterApp() {
         try {
             state.user = await api.getMe();
         } catch (err) {
             // 401 с кодом: понятное сообщение вместо «Проверка данных...»
             if (err.code === 'not_registered') {
+                if (await openJoin()) return;
                 renderError(t('webapp_not_registered'), 'not_registered');
             } else if (err.code === 'deactivated') {
                 renderError(t('webapp_deactivated'), 'deactivated');

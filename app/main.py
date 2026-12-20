@@ -19,6 +19,7 @@ from app.routers import (
     clients,
     day,
     inventory,
+    invite,
     miniapp,
     payroll,
     reports,
@@ -47,6 +48,7 @@ app = FastAPI(
 
 app.add_exception_handler(AppError, app_error_handler)
 app.include_router(miniapp.router)
+app.include_router(invite.router)  # вход по приглашению: ещё не пользователь (#24)
 app.include_router(users.router)
 app.include_router(clients.router)
 app.include_router(tasks.router)

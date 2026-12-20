@@ -408,8 +408,8 @@ class Invite(Base):
 
 class InviteOpening(Base):
     """
-    Какой Telegram какую ссылку открыл последней: номер он присылает отдельным
-    сообщением, в котором кода уже нет.
+    Какой Telegram какую ссылку открыл последней (в боте или в приложении):
+    номер он присылает отдельным сообщением, в котором кода уже нет.
     """
     __tablename__ = "invite_openings"
 
@@ -417,6 +417,8 @@ class InviteOpening(Base):
     invite_id: Mapped[int] = mapped_column(ForeignKey("invites.id"))
     # руководителю уже сказали, что номер не тот (не повторять на каждое нажатие)
     manager_told: Mapped[bool] = mapped_column(default=False, server_default="0")
+    # последний присланный номер не подошёл — приложение показывает это человеку
+    wrong_phone: Mapped[bool] = mapped_column(default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

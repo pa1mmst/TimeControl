@@ -1,6 +1,7 @@
     /* ========================================================
-     * 19g. Приглашение по ссылке (доска #24): QR и отправка.
-     *      Ссылка сама не пускает: в боте человек ещё подтверждает номер.
+     * 19g. Приглашение по ссылке (доска #24): одна кнопка «Отправить»,
+     *      остальное (QR, WhatsApp, SMS…) — в «Других способах».
+     *      Ссылка сама не пускает: человек ещё подтверждает номер.
      * ======================================================== */
     function openInviteSheet(userId, name) {
         const inv = { userId: userId, data: null };
@@ -46,10 +47,16 @@
             '" data-action="' + action + '">' + escapeHtml(label) + '</button>';
         const to = d.phone_intl ? '+' + d.phone_intl : d.phone.replace(/\D/g, '');
         const sms = 'sms:' + to + '?&body=' + encodeURIComponent(inviteText(d));
+        const more = $('#inviteBody .invite-more'); // новая ссылка не сворачивает
         $('#inviteBody').innerHTML =
+            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
+            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
+                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
+            '<details class="invite-more" data-testid="invite-more"' +
+            (more && more.open ? ' open' : '') + '>' +
+            '<summary>' + escapeHtml(t('inviteMore')) + '</summary>' +
             '<img class="invite-qr" data-testid="invite-qr" alt="QR" src="' + escapeHtml(d.qr) + '">' +
             '<p class="form-hint invite-center">' + escapeHtml(t('inviteScan')) + '</p>' +
-            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
             '<div class="invite-ways">' +
             btn('invite-telegram', 'btn--ghost', 'Telegram') +
             btn('invite-whatsapp', 'btn--ghost', 'WhatsApp') +
@@ -57,12 +64,10 @@
             btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
             '</div>' +
             '<p class="invite-link" data-testid="invite-link">' + escapeHtml(d.link) + '</p>' +
-            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
-                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
             '<div class="invite-ways">' +
             btn('invite-renew', 'btn--ghost', t('inviteRenew')) +
             btn('invite-revoke', 'btn--ghost', t('inviteRevoke')) +
-            '</div>';
+            '</div></details>';
     }
 
     function openExternal(url, inTelegram) {

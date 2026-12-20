@@ -53,6 +53,7 @@ def upgrade() -> None:
         sa.Column("tg_id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("invite_id", sa.Integer(), nullable=False),
         sa.Column("manager_told", sa.Boolean(), server_default="0", nullable=False),
+        sa.Column("wrong_phone", sa.Boolean(), server_default="0", nullable=False),
         sa.Column("created_at", sa.DateTime(), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["invite_id"], ["invites.id"]),
         sa.PrimaryKeyConstraint("tg_id"),

@@ -1,10 +1,11 @@
 """Приглашения по ссылке (доска #24).
 
-Ссылка `https://t.me/<бот>?start=<код>` сама по себе никого не привязывает
-(владелец, Telegram 20.12.2026): открыть приложение может только тот аккаунт,
-номер которого совпал с номером, записанным руководителем. Поэтому после
-«Старт» бот просит «Отправить мой номер», а здесь запоминается, кто какую
-ссылку открыл.
+Ссылка сама по себе никого не привязывает (владелец, Telegram 20.12.2026):
+открыть приложение может только тот аккаунт, номер которого совпал с номером,
+записанным руководителем. Ссылка `t.me/<бот>?startapp=<код>` открывает
+приложение, оно просит «Поделиться» номером, и Telegram присылает контакт
+боту. Без главного Mini App (или на старом Telegram) — `?start=<код>` и та же
+кнопка в чате бота. Здесь запоминается, кто какую ссылку открыл.
 
 Ссылка одноразовая, живёт INVITE_DAYS дней, её можно отменить и выпустить
 заново. У человека не больше одной неиспользованной и неотменённой ссылки
@@ -232,13 +233,15 @@ def remember_opening(db: Session, *, tg_id: int, invite: Invite) -> None:
     opening = db.get(InviteOpening, tg_id)
     if opening is None:
         db.add(InviteOpening(tg_id=tg_id, invite_id=invite.id))
-    elif opening.invite_id != invite.id:
-        opening.invite_id = invite.id
-        opening.manager_told = False
+    else:
+        opening.wrong_phone = False  # новая попытка
+        if opening.invite_id != invite.id:
+            opening.invite_id = invite.id
+            opening.manager_told = False
     try:
         db.commit()
     except IntegrityError:
-        db.rollback()  # тот же «Старт» пришёл дважды — запись уже есть
+        db.rollback()  # то же открытие пришло дважды — запись уже есть
 
 
 def opened_invite(db: Session, tg_id: int) -> tuple[InviteOpening, Invite] | None:
@@ -250,6 +253,36 @@ def opened_invite(db: Session, tg_id: int) -> tuple[InviteOpening, Invite] | Non
     if invite is None or not is_live(invite) or not can_be_invited(invite.user):
         return None
     return opening, invite
+
+
+def open_in_app(db: Session, *, tg_id: int, token: str) -> str:
+    """Приложение открыл ещё не вошедший человек: joined | waiting | dead | none.
+
+    token — код из ссылки (start_param); без него — ссылка, открытая раньше.
+    """
+    if db.execute(select(User.id).where(User.tg_id == tg_id)).first():
+        return "joined"
+    if token:
+        invite = find_by_token(db, token)
+        if invite is None or not is_live(invite) or not can_be_invited(invite.user):
+            return "dead"
+    else:
+        opened = opened_invite(db, tg_id)
+        if opened is None:
+            return "none"
+        invite = opened[1]
+    remember_opening(db, tg_id=tg_id, invite=invite)
+    return "waiting"
+
+
+def app_state(db: Session, tg_id: int) -> str:
+    """Что стало с номером, который приложение попросило прислать боту."""
+    if db.execute(select(User.id).where(User.tg_id == tg_id)).first():
+        return "joined"
+    opened = opened_invite(db, tg_id)
+    if opened is None:
+        return "dead"
+    return "wrong_phone" if opened[0].wrong_phone else "waiting"
 
 
 def link_telegram(

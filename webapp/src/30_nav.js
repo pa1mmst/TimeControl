@@ -87,7 +87,7 @@
     }
 
     function showScreen(name) {
-        if (['loading', 'login', 'error'].indexOf(name) === -1) navTrack(name);
+        if (['loading', 'login', 'error', 'invite'].indexOf(name) === -1) navTrack(name);
         else if (name !== 'loading') state.navStack = [];
         navSync();
         document.querySelectorAll('.screen').forEach((s) => {

@@ -10,6 +10,7 @@ from datetime import timedelta
 import pytest
 
 import app.bot.router as bot_router_mod
+import app.routers.invite as invite_mod
 import app.routers.users as users_mod
 from app.bot.i18n import t
 from app.bot.telegram import WEBHOOK_SECRET
@@ -34,6 +35,8 @@ def boss(fresh_db):
 def stubs(monkeypatch, fake_telegram):
     """Имя бота и адрес Mini App без обращения к Telegram."""
     monkeypatch.setattr(users_mod, "bot_username", lambda: "farm_bot")
+    monkeypatch.setattr(users_mod, "bot_has_main_app", lambda: False)
+    monkeypatch.setattr(invite_mod, "bot_username", lambda: "farm_bot")
     monkeypatch.setattr(bot_router_mod, "mini_app_url", lambda: APP_URL)
     fake_telegram.sent.clear()
 
@@ -124,7 +127,7 @@ def test_create_returns_link_qr_and_message(client, boss):
     assert body["qr"].startswith("data:image/svg+xml")
     assert body["phone"] == person["phone"]
     # текст — на языке человека, без ссылки (её добавляет приложение)
-    assert person["name"] in body["message"] and "Iniciar" in body["message"]
+    assert person["name"] in body["message"] and "«Compartir»" in body["message"]
     row = db_invite(token)
     assert row.expires_at - row.created_at == timedelta(days=invites.INVITE_DAYS)
     assert state_of(client, boss, person) == "invited"
@@ -204,6 +207,86 @@ def test_only_manager(client, boss):
         assert getattr(client, method)(url, **kwargs).status_code == 401
 
 
+# ---------- вход из приложения (ссылка открывает Mini App) ----------
+
+def signed(tg_id, start_param=""):
+    return {"X-Telegram-Init-Data": make_init_data(tg_id, start_param)}
+
+
+def app_open(client, tg_id, token=""):
+    r = client.post("/api/invite/open", headers=signed(tg_id, token))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def app_state(client, tg_id, token=""):
+    r = client.get("/api/invite/state", headers=signed(tg_id, token))
+    assert r.status_code == 200, r.text
+    return r.json()["state"]
+
+
+def test_link_opens_the_app_when_bot_has_main_app(client, boss, monkeypatch):
+    monkeypatch.setattr(users_mod, "bot_has_main_app", lambda: True)
+    body = invite(client, boss, add_person(client, boss)).json()
+    assert body["link"].startswith("https://t.me/farm_bot?startapp=")
+
+
+def test_app_open_then_share_links(client, boss):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    tg = new_tg()
+    assert app_open(client, tg, token) == {
+        "state": "waiting", "bot_link": f"https://t.me/farm_bot?start={token}"}
+    assert db_user(person["id"]).tg_id is None  # открытие ещё не пускает
+    assert app_state(client, tg, token) == "waiting"
+    tg_contact(client, tg, person["phone"])  # requestContact шлёт контакт боту
+    assert app_state(client, tg, token) == "joined"
+    assert db_user(person["id"]).tg_id == tg
+    assert app_open(client, tg, token)["state"] == "joined"
+
+
+def test_app_forwarded_link_wrong_number(client, boss):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    tg = new_tg()
+    app_open(client, tg, token)
+    tg_contact(client, tg, new_phone())
+    assert app_state(client, tg, token) == "wrong_phone"
+    assert db_user(person["id"]).tg_id is None
+    assert db_invite(token).used_at is None
+    # новая попытка начинается чистой; открытие без кода помнит ссылку
+    assert app_open(client, tg)["state"] == "waiting"
+    assert app_state(client, tg) == "waiting"
+
+
+def test_app_someone_elses_contact_does_not_link(client, boss):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    tg = new_tg()
+    app_open(client, tg, token)
+    tg_contact(client, tg, person["phone"], owner_id=new_tg())
+    assert app_state(client, tg, token) == "waiting"
+    assert db_user(person["id"]).tg_id is None
+
+
+def test_app_dead_link_and_no_link(client, boss):
+    person = add_person(client, boss)
+    token = token_of(invite(client, boss, person))
+    expire(token)
+    tg = new_tg()
+    assert app_open(client, tg, token) == {"state": "dead", "bot_link": None}
+    assert app_open(client, tg, "net-takogo-koda")["state"] == "dead"
+    assert app_open(client, tg) == {"state": "none", "bot_link": None}
+
+
+def test_app_invite_needs_telegram_signature(client, boss):
+    token = token_of(invite(client, boss, add_person(client, boss)))
+    forged = make_init_data(new_tg()) + "&start_param=" + token
+    for headers in ({"X-Telegram-Init-Data": forged}, {}):
+        assert client.post("/api/invite/open", headers=headers).status_code in (401, 422)
+        assert client.get("/api/invite/state", headers=headers).status_code in (401, 422)
+
+
 # ---------- бот ----------
 
 def test_start_alone_does_not_link(client, boss, fake_telegram):
@@ -213,7 +296,7 @@ def test_start_alone_does_not_link(client, boss, fake_telegram):
     tg_start(client, tg, token)
     reply = to(fake_telegram, tg)[-1]
     assert asks_for_contact(reply)
-    assert "Enviar mi número" in reply[1]  # язык человека, не клиента Telegram
+    assert "Compartir" in reply[1]  # язык человека, не клиента Telegram
     assert person["name"] not in reply[1]  # до проверки номера имя не раскрываем
     assert db_user(person["id"]).tg_id is None
     assert db_invite(token).used_at is None

@@ -14,8 +14,11 @@ Telegram-бот и Telegram Mini App.
   людей по работам на день (`day_assignments`), часы всем / одному, «как вчера».
 - `app/services/invites.py` — приглашение по ссылке и QR (`POST/DELETE /api/users/{id}/invite`,
   `DELETE /api/users/{id}/telegram`; таблицы `invites`, `invite_openings`). Ссылка
-  `t.me/<бот>?start=<код>` сама не привязывает: бот просит номер и пускает только
-  Telegram с тем номером, что записал руководитель. QR рисует `segno`.
+  `t.me/<бот>?startapp=<код>` открывает Mini App, тот просит «Поделиться» номером
+  (`app/routers/invite.py`); сама ссылка не привязывает — пускает только Telegram с тем
+  номером, что записал руководитель. Нужен главный Mini App бота (BotFather → Bot Settings →
+  Configure Mini App, адрес `…/app`); без него ссылка `?start=<код>` ведёт в чат бота.
+  QR рисует `segno`.
 - `webapp/` — Mini App (`index.html`, `app.js`, `styles.css`), отдаётся на `/` и `/app`.
   Исходники фронта — `webapp/src/*.js` (фрагменты одного IIFE по экранам, склеиваются
   по порядку имён) и `webapp/i18n.json` (тексты ru/uk/es). `webapp/app.js` из них
@@ -58,6 +61,7 @@ venv\Scripts\uvicorn app.main:app --reload
 | `BOT_TOKEN` | токен Telegram-бота; без него бот и проверка входа из Telegram не работают |
 | `BOT_WEBHOOK_URL` | публичный адрес для вебхука бота (без него вебхук не ставится; из него же берётся адрес Mini App для кнопки «Открыть приложение») |
 | `BOT_USERNAME` | необязательно: имя бота для ссылок-приглашений; без него спрашивается у Telegram |
+| `BOT_MAIN_APP` | необязательно: `1`/`0` — открывает ли ссылка сразу приложение; без него спрашивается у Telegram |
 | `BOT_WEBHOOK_SECRET` | секрет для проверки запросов от Telegram |
 | `DATABASE_URL` / `DB_PATH` | база данных; по умолчанию `sqlite:///./agrowork.db` |
 

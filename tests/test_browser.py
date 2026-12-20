@@ -77,7 +77,7 @@ def app(tmp_path):
     db_path = tmp_path / "browser.db"
     env = dict(os.environ, DATABASE_URL=f"sqlite:///{db_path.as_posix()}",
                BOT_TOKEN=BOT_TOKEN, BOT_WEBHOOK_SECRET="test", ENV="test",
-               BOT_USERNAME="test_farm_bot")  # ссылки-приглашения без getMe
+               BOT_USERNAME="test_farm_bot", BOT_MAIN_APP="1")  # ссылки-приглашения без getMe
     env.pop("BOT_WEBHOOK_URL", None)
     seed_out = subprocess.run(
         [sys.executable, str(BROWSER_DIR / "seed.py")],
@@ -616,3 +616,9 @@ def test_invite24_flow(app):
     assert len(invites) == 2 and all(u is None and r is not None for u, r in invites), invites
     assert app.query("SELECT tg_id FROM users WHERE id=?",
                      app.seed["worker2"]["id"]) == [(None,)]
+
+
+def test_invite24_join(app):
+    result = app.run("invite24_join")
+    rows = app.query("SELECT tg_id FROM users WHERE name=?", "Нина Новая")
+    assert rows == [(result["data"]["tg"],)], rows

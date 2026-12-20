@@ -166,7 +166,7 @@ module.exports = (SEED) => ({
     await page.click('#teamAddForm [data-plang="es"]');
     await page.click('#twSubmit');
     // с телефоном сразу открывается приглашение (доска #24) — закрываем
-    await waitVisible(page, '.sheet [data-testid="invite-qr"]');
+    await waitVisible(page, '.sheet [data-action="invite-share"]');
     await page.click('.sheet [data-action="close-sheet"]');
     await waitNoSheet(page);
     await waitText(page, '#teamList', 'Lucía Romero');

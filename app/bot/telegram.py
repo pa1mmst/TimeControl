@@ -64,23 +64,45 @@ def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> b
     return True
 
 
-# Имя бота нужно для ссылок-приглашений t.me/<имя>?start=… (доска #24).
-# BOT_USERNAME необязателен: без него имя спрашиваем у Telegram и запоминаем.
+# Для ссылок-приглашений нужны имя бота и то, включён ли у него главный Mini App
+# (BotFather → Configure Mini App): тогда ссылка открывает приложение сразу (доска #24).
+# BOT_USERNAME и BOT_MAIN_APP=1/0 необязательны: без них спрашиваем у Telegram.
 _bot_username = os.getenv("BOT_USERNAME", "").lstrip("@") or None
+_main_app_env = os.getenv("BOT_MAIN_APP", "")
+_has_main_app = _main_app_env == "1"
+
+
+def _ask_bot() -> None:
+    global _bot_username, _has_main_app
+    if not BOT_TOKEN:
+        return
+    try:
+        r = _client.post(f"{_API}/getMe")
+        me = r.json()["result"]
+        _bot_username = me["username"]
+        if not _main_app_env:
+            _has_main_app = bool(me.get("has_main_web_app"))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+        # без текста исключения: в нём может оказаться адрес с токеном
+        log.warning("getMe failed: %s", type(e).__name__)
 
 
 def bot_username() -> str | None:
     """Имя бота без @ или None, если узнать не получилось."""
-    global _bot_username
-    if _bot_username or not BOT_TOKEN:
-        return _bot_username
-    try:
-        r = _client.post(f"{_API}/getMe")
-        _bot_username = r.json()["result"]["username"]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
-        # без текста исключения: в нём может оказаться адрес с токеном
-        log.warning("getMe failed: %s", type(e).__name__)
+    if not _bot_username:
+        _ask_bot()
     return _bot_username
+
+
+def bot_has_main_app() -> bool:
+    """Открывает ли t.me/<бот>?startapp=… приложение.
+
+    «Нет» не запоминаем: владелец может включить Mini App в BotFather, пока
+    сервер работает.
+    """
+    if not _has_main_app and not _main_app_env:
+        _ask_bot()
+    return _has_main_app
 
 
 def mini_app_url() -> str | None:

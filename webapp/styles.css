@@ -1328,6 +1328,8 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .team-filter { margin-bottom: 10px; }
 .invite-qr { display: block; width: min(240px, 70vw); height: auto; margin: 8px auto; border-radius: 12px; }
 .invite-center { text-align: center; }
+.invite-more > summary { cursor: pointer; text-align: center; color: var(--muted); font-size: 14px; padding: 12px 0; }
+.join-text { font-size: 18px; }
 .invite-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .invite-ways .btn { justify-content: center; text-align: center; text-decoration: none; height: auto; min-height: 44px; }
 .invite-link { margin: 8px 0 0; font-size: 13px; color: var(--muted); word-break: break-all; user-select: all; -webkit-user-select: all; }

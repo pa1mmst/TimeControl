@@ -34,6 +34,10 @@
             });
         }
 
+        // Вход по приглашению (68_join.js)
+        $('#btnJoinShare').addEventListener('click', retryJoin);
+        $('#btnJoinBot').addEventListener('click', openJoinBot);
+
         // Делегированные клики по data-action
         document.addEventListener('click', (ev) => {
             const btn = ev.target.closest('[data-action]');

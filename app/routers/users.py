@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t_plain
-from app.bot.telegram import bot_username
+from app.bot.telegram import bot_has_main_app, bot_username
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
@@ -168,7 +168,9 @@ def create_invite(
     if not bot:
         raise AppError(503, "err_invite_no_bot")
     invite = invites.get_or_create(db, actor=actor, user=user, renew=data.renew)
-    link = f"https://t.me/{bot}?start={invite.token}"
+    # startapp открывает приложение сразу; без главного Mini App — через чат бота
+    param = "startapp" if bot_has_main_app() else "start"
+    link = f"https://t.me/{bot}?{param}={invite.token}"
     return InviteOut(
         link=link,
         qr=invites.qr_data_uri(link),
