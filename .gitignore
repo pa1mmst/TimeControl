@@ -106,5 +106,6 @@ _manager_crash_test.js
 # npm (браузерные тесты ставят playwright локально)
 node_modules/
 
-# Рабочие копии агентов Claude Code
+# Claude Code: локальные настройки и рабочие копии агентов
+.claude/settings.local.json
 .claude/worktrees/

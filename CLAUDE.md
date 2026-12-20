@@ -1,0 +1,53 @@
+# CLAUDE.md — инструкции для агентов в проекте TimeControl (AgroWork)
+
+Этот файл читается в начале каждой сессии. Держать коротким: только то, что агенту
+нужно знать всегда. Подробности — в README.md, SPEC.md, STATUS.md.
+
+## Что это за проект
+Учёт рабочих часов и выплат для сельхоз-бригад: FastAPI + SQLite (Alembic),
+Telegram-бот и Telegram Mini App (`webapp/`). Языки интерфейса: ru / uk / es.
+Владелец проекта не программист: общается через Telegram и проверяет планы, а не код.
+
+## Где что лежит
+- Требования: `SPEC.md`. Текущий план интерфейса: `TimeControl-Mini-App-v4-.md`.
+- Где мы сейчас и что дальше: `STATUS.md` — обновлять после каждого шага.
+- Найденные проблемы и их статус: `AUDIT.md`.
+- Уроки прошлых задач: `docs/solutions/` — по файлу на урок, с YAML-заголовком
+  (формат в `docs/solutions/README.md`); нужны при планировании, а также при правке
+  или отладке области, о которой там есть урок.
+- Планы задач: `docs/plans/`.
+
+## Команды (Windows, из корня проекта)
+- Тесты: `venv\Scripts\python -m pytest -q`
+- Линтер: `venv\Scripts\ruff check app tests`
+- Проверка JS: `node --check webapp/app.js`
+- Запуск: `venv\Scripts\uvicorn app.main:app --reload` → http://127.0.0.1:8000/health
+Задача считается готовой только когда тесты и ruff проходят (так же проверяет CI).
+
+## Как работаем (compound engineering)
+1. **План** — сначала план простым языком (что меняем, зачем, как проверим).
+   Владелец утверждает план до начала кода.
+2. **Работа** — в отдельной ветке или worktree, с тестами.
+3. **Ревью** — автоматическое ревью перед коммитом.
+4. **Закрепление** — урок задачи закрепляется по правилу ниже (тест, правило
+   в CLAUDE.md или файл в `docs/solutions/`).
+Если установлен плагин compound-engineering: `/ce-plan`, `/ce-work`,
+`/ce-code-review`, `/ce-compound`.
+
+After a solved, verified problem, automatically invoke the `ce-compound` skill with `mode:non-interactive` at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need it. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Capture at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
+
+Write every report, summary, or handoff to the user through the `ce-noslop` skill. This applies when you are the top-level agent writing to the user, not when you are a subagent reporting to its caller. Do not apply it to code, config, verbatim quotes, or text the user asked to post as written.
+
+## Правила проекта (выведены из прошлых этапов, см. STATUS.md и AUDIT.md)
+- `CODING_STANDARDS.md` — правила кода (деньги, даты, гонки, доступ, аудит, тексты).
+  Читать перед тем, как писать или проверять код; обновлять, когда изменение вводит
+  новое правило или отменяет старое.
+- `REVIEW.md` — как проводится ревью и что считается важной находкой. Читать перед ревью.
+- `webapp/app.js` (более 3000 строк) не разбивать на модули без браузерных проверок —
+  отложено сознательно из-за риска регрессий.
+
+## Чего не делать без явного согласия владельца
+- Не деплоить и не подключаться к продакшен-серверу (ssh, git pull на сервере).
+- Не пушить в ветку, с которой деплоится прод, и не мержить PR.
+- Не читать и не менять `.env`, не выводить токены и секреты.
+- Не удалять базы `*.db` и бэкапы.
