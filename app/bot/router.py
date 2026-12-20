@@ -282,7 +282,7 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
                            phone=contact.get("phone_number") or "—")
         return t(lang, "invite_wrong_phone"), None
 
-    # Телефона нет среди users — поток заявки (SPEC §12/§28):
+    # Телефона нет среди users (или без кода страны подходят несколько) — поток заявки (SPEC §12/§28):
     # человек сам делится номером, руководитель одобряет.
     lang = _client_lang(from_user)
     name = (contact.get("first_name") or from_user.get("first_name")
