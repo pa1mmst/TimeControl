@@ -1166,6 +1166,8 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-summary__closed { font-size: 14px; margin-top: 8px; font-weight: 600; color: var(--text); }
 .pay-list { margin-bottom: 12px; }
 .pay-person { text-align: left; }
+.pay-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pay-row__sum { font-weight: 800; font-size: 20px; white-space: nowrap; }
 .pay-item { display: flex; flex-direction: column; gap: 6px; }
 .pay-item .pay-one { min-height: 44px; }
 .pay-list .pay-item + .pay-item { margin-top: 4px; }
