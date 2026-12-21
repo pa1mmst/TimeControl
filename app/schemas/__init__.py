@@ -342,6 +342,11 @@ class PayrollPay(BaseModel):
     expected: dict[int, Money]
 
 
+class WeekStartIn(BaseModel):
+    """С какого дня недели считаем расчёт: 0 — понедельник … 6 — воскресенье."""
+    week_start: int = Field(ge=0, le=6)
+
+
 class PayoutOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

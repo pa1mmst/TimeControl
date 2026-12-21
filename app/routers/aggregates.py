@@ -266,11 +266,14 @@ def me_history(
 
 @router.get("/api/me/money")
 def me_money(
+    week: date | None = None,
     db: Session = Depends(get_db),
     me: User = Depends(require_actor),
 ):
     start = _open_period_start(db, me.id)
     money = _money_for(db, me, start)
+    # Доска #29: деньги по неделям — показанная неделя и список прошлых.
+    money["week"] = payroll_service.money_json(payroll_service.worker_weeks(db, me.id, week))
     money["inventory"] = _inventory(db, me.id)
     return money
 
@@ -474,6 +477,8 @@ def user_summary(
         "advances_period": money["advances"],
         "to_pay_period": money["to_pay"],
         "carried": money["carried"],
+        # Доска #29: неделя человека (текущая) и долг за прошлые недели.
+        "week": payroll_service.money_json(payroll_service.worker_weeks(db, user.id, None)),
         "inventory": _inventory(db, user.id),
         "last_entries": [
             {

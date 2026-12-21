@@ -136,13 +136,13 @@ module.exports = (SEED) => {
   // П. 4: у работника подпись денег честная: «К выплате» + с какого дня (не «за декабрь»).
   async fix_worker_pay_label(data) {
     const period = await workerPayCard(data);
-    expect(period === 'Расчётов ещё не было: за всё время', 'период без расчётов: ' + period);
+    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'период без расчётов: ' + period);
   },
 
   // То же после расчёта (pytest добавил расчёт по вчера): период — с последнего расчёта.
   async fix_worker_pay_label_after_close(data) {
     const period = await workerPayCard(data);
-    expect(/^С \d{1,2} \S+, ещё не выплачено$/.test(period), 'период после расчёта: ' + period);
+    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'период после расчёта: ' + period);
   },
 
   // П. 5 и 19: карточка человека — «Статус: Активен», а не «Роль: Активен»;
@@ -156,7 +156,7 @@ module.exports = (SEED) => {
     const card = norm(await text(page, '#userSummaryBody .card'));
     data.card = card;
     expect(card.includes('Статус') && !card.includes('Роль'), 'карточка: ' + card);
-    expect(/Расчётов ещё не было|С последнего расчёта/.test(await text(page, '#userSummaryBody')),
+    expect(/Неделя \d/.test(await text(page, '#userSummaryBody')),
       'в карточке нет понятного периода');
     await gotoTab(page, 'team', '#screenTeam');
     await waitVisible(page, '#teamList [data-user-id="' + SEED.worker.id + '"]');

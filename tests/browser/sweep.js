@@ -588,75 +588,44 @@ module.exports = (SEED) => {
 
     /* ---------- Руководитель: Деньги ---------- */
 
-    // Периоды «Прошлый месяц» и обратно «Этот месяц».
+    // Деньги по неделям: открывается текущая, листать некуда; начало недели меняется настройкой.
     async manager_money_periods(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'money');
       await waitVisible(page, '#screenMoney [data-testid="pay-row"]');
-      const ready = (k) => page.waitForFunction((p) => {
-        const b = document.querySelector('#screenMoney [data-period="' + p + '"]');
-        return b && b.classList.contains('is-active') && !document.querySelector('#payTable .skeleton');
-      }, k, { timeout: 5000 });
-      const sinceLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
-      // «Этот месяц» — отчёт за даты: те же люди и суммы, но закрывать расчёт отсюда нельзя.
-      await page.click('#screenMoney [data-period="month"]');
-      await ready('month');
-      const monthLabel = await text(page, '#screenMoney [data-testid="pay-period"]');
-      data.labels = [sinceLabel, monthLabel];
-      expect(monthLabel && monthLabel !== sinceLabel, 'период не сменился: ' + monthLabel);
-      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог месяца не 90,00 €');
-      expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
-        'в отчёте за месяц есть кнопки выплаты');
-      // «Свой»: даты выбираются; вчерашний день пуст, сегодня — Пётр.
-      await page.click('#screenMoney [data-period="custom"]');
-      await ready('custom');
-      await waitVisible(page, '#payFrom');
-      const y = new Date(SEED.today + 'T00:00:00');
-      y.setDate(y.getDate() - 1);
-      const yIso = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' +
-        String(y.getDate()).padStart(2, '0');
-      await page.fill('#payFrom', yIso);
-      await page.fill('#payTo', yIso);
-      await page.dispatchEvent('#payTo', 'change');
-      await page.waitForFunction(() => /нет часов/.test(document.getElementById('payTable').innerText),
+      const label = () => text(page, '#screenMoney [data-testid="pay-period"]');
+      const thisWeek = await label();
+      data.labels = [thisWeek];
+      // Раньше этой недели записей нет — назад листать некуда, вперёд тоже.
+      expect(await page.locator('#screenMoney [data-testid="week-prev"]').isDisabled(), 'стрелка назад активна без записей');
+      expect(await page.locator('#screenMoney [data-testid="week-next"]').isDisabled(), 'стрелка вперёд активна');
+      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог недели не 90,00 €');
+      // Начало недели меняется настройкой; сумма та же.
+      await page.selectOption('#weekStart', '6');
+      await page.waitForFunction(() => document.getElementById('weekStart') &&
+        document.getElementById('weekStart').value === '6' && !document.querySelector('#payTable .skeleton'),
         null, { timeout: 5000 });
-      await page.fill('#payTo', SEED.today);
-      await page.dispatchEvent('#payTo', 'change');
-      await page.waitForFunction(() => /Пётр/.test(document.getElementById('payTable').innerText),
-        null, { timeout: 5000 });
-      await page.click('#screenMoney [data-period="since"]');
-      await ready('since');
-      expect(await text(page, '#screenMoney [data-testid="pay-period"]') === sinceLabel,
-        'после возврата на «С последнего расчёта» период не вернулся');
-      expect(await page.locator('#payFrom').count() === 0, 'поля «Свой» остались');
+      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'),
+        'после смены начала недели итог не 90,00 €');
     },
 
-    // После «Отметить всем»: «С последнего расчёта» — 0 и строка о выплате,
-    // а отчёт «Этот месяц» по-прежнему показывает заработанное за месяц.
+    // После «Отметить всем»: неделя — 0 и никому ничего не должны.
     async manager_money_since_close(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'money');
       await waitVisible(page, '#screenMoney [data-action="pay-all"]');
       await page.click('[data-action="pay-all"]');
-      await waitVisible(page, '#screenMoney [data-testid="pay-closed"]');
+      await page.waitForFunction(() => {
+        const b = document.querySelector('#screenMoney .pay-summary__big');
+        return b && b.textContent.trim().startsWith('0,00');
+      }, null, { timeout: 6000 });
       const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').length);
       expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
-      const label = await text(page, '#screenMoney [data-testid="pay-period"]');
-      data.label = label;
-      expect(/\d/.test(label), 'у периода «С последнего расчёта» нет дат: ' + label);
       const body = await text(page, '#payTable');
-      expect(!body.includes('90,00 € ·') && body.includes('Последний расчёт'), 'после выплаты: ' + body);
-      await page.click('#screenMoney [data-period="month"]');
-      await page.waitForFunction(() => /90,00/.test(
-        (document.querySelector('#screenMoney [data-testid="pay-total"]') || {}).textContent || ''),
-        null, { timeout: 5000 });
-      for (const p of ['custom', 'since', 'month']) {
-        await page.click('#screenMoney [data-period="' + p + '"]');
-        await page.waitForFunction((k) => {
-          const b = document.querySelector('#screenMoney [data-period="' + k + '"]');
-          return b && b.classList.contains('is-active') && !document.querySelector('#payTable .skeleton');
-        }, p, { timeout: 5000 });
-      }
+      data.body = body;
+      expect(/выплачено \d\d\.\d\d/.test(body), 'у людей нет статуса «выплачено»: ' + body);
+      expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
+        'после выплаты остались кнопки');
     },
 
     /* ---------- Работник: офлайн-очередь ---------- */

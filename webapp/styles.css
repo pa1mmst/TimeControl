@@ -1385,3 +1385,16 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .invite-ways--three .btn { font-size: 14px; }
 .invite-link { margin: 8px 0 0; font-size: 13px; color: var(--muted); word-break: break-all; user-select: all; -webkit-user-select: all; }
 [data-testid="invite-sheet"] > .btn--block { margin-top: 8px; }
+
+/* --- Доска #29: деньги по неделям --- */
+.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; }
+.week-nav__btn {
+  min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border, rgba(127,127,127,.35));
+  background: transparent; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer;
+}
+.week-nav__btn:disabled { opacity: .3; cursor: default; }
+.week-nav__title { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.week-nav__label { font-weight: 600; font-size: 17px; }
+.week-nav__sub { font-size: 13px; }
+.pay-person__notes { color: var(--text); }
+.week-start { margin-top: 16px; }

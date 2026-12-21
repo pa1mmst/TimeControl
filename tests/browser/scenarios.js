@@ -56,7 +56,7 @@ const scenarios = {
         tab + ': вкладка не подсвечена');
       const body = await text(page, screen);
       expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
-      expect(await page.locator(screen + ' button:not([data-lang]):visible').count() === 0,
+      expect(await page.locator(screen + ' button:not([data-lang]):not(.week-nav__btn):visible').count() === 0,
         tab + ': есть кнопки, кроме языка');
       expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
         tab + ': горизонтальная прокрутка');
@@ -123,7 +123,7 @@ const scenarios = {
     await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
     const last = await text(worker, '[data-testid="pay-last"]');
     data.last = last;
-    expect(last.includes('120,00 €') && last.includes('выплачено ✓'), 'у работника: ' + last);
+    expect(/выплачено \d\d\.\d\d ✓/.test(last), 'у работника: ' + last);
   },
 
   // Руководитель расставил день без этого человека, часов за сегодня нет.
@@ -224,12 +224,10 @@ const scenarios = {
     expect(total.includes('К выплате всем') && total.includes('90,00 €'), 'итог: ' + total);
     expect(total.includes('10 ч') && total.includes('110,00 €') && total.includes('20,00 €'),
       'под итогом нет часов, заработка и авансов: ' + total);
-    expect(period.includes('Расчётов ещё не было'), 'период до первого расчёта: ' + period);
-    expect(await page.locator('#screenMoney [data-period="since"].is-active').count() === 1,
-      'по умолчанию не «С последнего расчёта»');
-    for (const sel of ['[data-period="month"]', '[data-period="custom"]']) {
-      expect(await page.locator('#screenMoney ' + sel).count() === 1, 'нет кнопки периода ' + sel);
-    }
+    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'экран открылся не на неделе: ' + period);
+    expect(await page.locator('#screenMoney [data-testid="week-next"]').isDisabled(),
+      'дальше текущей недели листать можно');
+    expect(await page.locator('#screenMoney [data-testid="week-prev"]').count() === 1, 'нет стрелки назад');
     // Без часов и долга (Иван, сама Анна) — свёрнуты в «Остальные».
     const rest = norm(await text(page, '#screenMoney .pay-rest summary'));
     data.rest = rest;
@@ -287,7 +285,10 @@ const scenarios = {
     await page.click('.bottom-nav__item[data-nav-target="money"]');
     await page.waitForSelector('#screenMoney [data-action="pay-all"]', { timeout: 5000 });
     await page.click('[data-action="pay-all"]');
-    await page.waitForSelector('#screenMoney [data-testid="pay-closed"]', { timeout: 5000 });
+    await page.waitForFunction(() => {
+      const b = document.querySelector('#screenMoney .pay-summary__big');
+      return b && b.textContent.trim().startsWith('0,00');
+    }, null, { timeout: 5000 });
     const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
     data.calls = calls;
     expect(calls.length === 1, 'не было ровно одного showConfirm: ' + JSON.stringify(calls));
@@ -298,13 +299,12 @@ const scenarios = {
     data.total = total;
     const big = norm(await text(page, '#screenMoney .pay-summary__big'));
     expect(big === '0,00 €', 'итог после выплаты: ' + big);
-    expect(total.includes('Последний расчёт') && total.includes('90,00 €'), 'нет строки о выплате: ' + total);
     expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
       'после выплаты остались кнопки');
     expect(await page.locator('#screenMoney [data-testid="pay-unpaid"]').count() === 0,
       'выплаченное показано как «не отдано»');
     const body = norm(await text(page, '#payTable'));
-    expect(body.includes('Сейчас никому ничего не должны'), 'после выплаты: ' + body);
+    expect(/выплачено \d\d\.\d\d/.test(body), 'у людей нет статуса «выплачено»: ' + body);
   },
 
   // «Выплатить» одному часть суммы: остаток остаётся долгом, работник видит
@@ -335,8 +335,8 @@ const scenarios = {
     const card = norm(await text(worker, '#todayPayCard'));
     data.card = card;
     expect(card.includes('К выплате') && card.includes('20,00 €'), 'остаток у работника: ' + card);
-    expect(/10,00 € · выплачено ✓/.test(card), 'нет «выплачено»: ' + card);
-    expect(!/С \d/.test(card), 'подпись периода с завтрашней даты: ' + card);
+    expect(/^Неделя /.test(norm(await text(worker, '#todayPayCard [data-testid="pay-period"]'))),
+      'нет подписи недели: ' + card);
   },
 
   // П. 6: «Отчёты» открываются с «Деньги» руководителя (☰ больше нет), экран называется

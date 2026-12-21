@@ -24,6 +24,7 @@ from app.schemas import (
     PayrollClose,
     PayrollPay,
     PayrollRow,
+    WeekStartIn,
 )
 from app.services import payroll as payroll_service
 
@@ -125,6 +126,22 @@ def preview(start: date, end: date, db: Session = Depends(get_db)):
 def owed(db: Session = Depends(get_db)):
     """Сколько должны каждому сейчас (с поправками задним числом) + последний расчёт."""
     return payroll_service.owed_overview(db)
+
+
+@router.get("/weeks")
+def weeks(week: date | None = None, db: Session = Depends(get_db)):
+    """«Деньги» за неделю (любая дата внутри неё; по умолчанию текущая) + долг за прошлые."""
+    return payroll_service.money_json(payroll_service.weekly_overview(db, week))
+
+
+@router.put("/week-start")
+def set_week_start(
+    data: WeekStartIn,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """С какого дня недели считаем (0 — понедельник … 6 — воскресенье)."""
+    return {"start_day": payroll_service.set_week_start(db, data.week_start, actor.id)}
 
 
 @router.post("/close", response_model=list[PayoutOut])
