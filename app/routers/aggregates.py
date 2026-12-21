@@ -157,6 +157,23 @@ def me_today(
         today,
     ).all()
 
+    # Часы за сегодня видны всегда, даже если работа уже не «идёт сегодня»
+    # (закрыта, срок вышел) — иначе записанное руководителем пропадает с экрана (доска #30).
+    my_task_ids = [
+        tid for (tid,) in db.query(WorkEntry.task_id)
+        .filter(WorkEntry.user_id == me.id, WorkEntry.work_date == today, WorkEntry.hours > 0)
+        .all()
+    ]
+    shown = {t.id for t in tasks}
+    extra_ids = [tid for tid in my_task_ids if tid not in shown]
+    if extra_ids:
+        tasks = sorted(
+            tasks + db.query(Task)
+            .options(selectinload(Task.locations), selectinload(Task.client))
+            .filter(Task.id.in_(extra_ids))
+            .all(),
+            key=lambda t: t.id,
+        )
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)
     # Руководитель поставил человека на работу сегодня (доска #16): показываем
@@ -194,7 +211,11 @@ def me_today(
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),
             "is_reporter": me.id in reporters.get(t.id, set()),
         })
-    return {"date": today, "tasks": out}
+    return {
+        "date": today,
+        "tasks": out,
+        "hours_today": sum((o["my_hours_today"] for o in out), Decimal(0)),
+    }
 
 
 # ---------- 2. Моя история ----------

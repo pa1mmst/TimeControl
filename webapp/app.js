@@ -183,6 +183,7 @@
             "navMoney": "Деньги",
             "todayTitle": "Сегодня",
             "todayNoTasks": "Сегодня работы нет",
+            "todayHoursLabel": "Записано сегодня",
             "hint.dismiss": "Понятно",
             "hint.m1": "Утром нажмите «Назначить работу», вечером — «Записать часы за сегодня».",
             "payRowEarned": "Заработано",
@@ -556,6 +557,7 @@
             "navMoney": "Гроші",
             "todayTitle": "Сьогодні",
             "todayNoTasks": "Сьогодні роботи немає",
+            "todayHoursLabel": "Записано сьогодні",
             "hint.dismiss": "Зрозуміло",
             "hint.m1": "Зранку натисніть «Призначити роботу», увечері — «Записати години за сьогодні».",
             "payRowEarned": "Зароблено",
@@ -929,6 +931,7 @@
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
             "todayNoTasks": "Hoy no hay trabajo",
+            "todayHoursLabel": "Registrado hoy",
             "hint.dismiss": "Entendido",
             "hint.m1": "Por la mañana pulse «Asignar trabajo»; por la tarde, «Registrar las horas de hoy».",
             "payRowEarned": "Ganado",
@@ -3806,6 +3809,24 @@
         return null;
     }
 
+    // Приложение открыли снова (Telegram держит его свёрнутым): без нажатий подтянуть
+    // свежее — часы, которые руководитель записал, пока оно было закрыто (доска #30).
+    async function refreshWorkerOnShow() {
+        if (document.visibilityState !== 'visible' || isManager()) return;
+        if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+        try {
+            const fresh = await api.meToday();
+            if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+            state.meToday = fresh;
+            $('#todayBody').innerHTML =
+                '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
+            renderOfflineBanner();
+        } catch (err) {
+            return; // тихо: на экране остаётся то, что было
+        }
+        loadWorkerData();
+    }
+
     function renderToday() {
         $('#todayBody').innerHTML =
             '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
@@ -3850,6 +3871,12 @@
                         : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+                // Часы, которые руководитель записал за сегодня (доска #30).
+                (num(tk.my_hours_today) > 0
+                    ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
+                      escapeHtml(t('todayHoursLabel')) + '</span><span class="wk-strong">' +
+                      escapeHtml(fmtHoursUnit(tk.my_hours_today)) + '</span></div>'
+                    : '') +
                 (tk.client_name
                     ? fact(t('todayCustomer'),
                         '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')
@@ -5743,6 +5770,7 @@
                 renderOfflineBanner();
                 syncQueue();
                 window.addEventListener('online', () => { syncQueue(); });
+                document.addEventListener('visibilitychange', refreshWorkerOnShow);
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

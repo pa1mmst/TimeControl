@@ -73,6 +73,7 @@
                 renderOfflineBanner();
                 syncQueue();
                 window.addEventListener('online', () => { syncQueue(); });
+                document.addEventListener('visibilitychange', refreshWorkerOnShow);
             }
         } catch (err) {
             renderError(err.message || t('network.error'));
