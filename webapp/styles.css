@@ -1377,9 +1377,11 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .team-filter { margin-bottom: 10px; }
 .invite-qr { display: block; width: min(240px, 70vw); height: auto; margin: 8px auto; border-radius: 12px; }
 .invite-center { text-align: center; }
-.invite-more > summary { cursor: pointer; text-align: center; color: var(--muted); font-size: 14px; padding: 12px 0; }
+.invite-hint { margin: 8px 0 0; font-size: 17px; line-height: 1.35; }
 .join-text { font-size: 18px; }
 .invite-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-.invite-ways .btn { justify-content: center; text-align: center; text-decoration: none; height: auto; min-height: 44px; }
+.invite-ways .btn { height: auto; min-height: 48px; padding: 8px 10px; line-height: 1.2; text-align: center; }
+.invite-ways--three { grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+.invite-ways--three .btn { font-size: 14px; }
 .invite-link { margin: 8px 0 0; font-size: 13px; color: var(--muted); word-break: break-all; user-select: all; -webkit-user-select: all; }
 [data-testid="invite-sheet"] > .btn--block { margin-top: 8px; }
