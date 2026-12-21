@@ -15,6 +15,12 @@ def test_version_endpoint_reports_running_commit(client):
     assert r.json() == {"commit": RUNNING_COMMIT}
 
 
+def test_version_keeps_startup_commit(client, monkeypatch):
+    """Коммит берётся из памяти процесса, а не с диска: иначе пропущенный перезапуск не виден."""
+    monkeypatch.setattr("app.main.RUNNING_COMMIT", SHA_A)
+    assert client.get("/version").json() == {"commit": SHA_A}
+
+
 def test_running_commit_matches_git_head():
     root = Path(__file__).resolve().parent.parent
     head = subprocess.run(["git", "rev-parse", "HEAD"], check=False, cwd=root, capture_output=True, text=True)
@@ -44,6 +50,13 @@ def test_packed_ref(tmp_path):
     assert read_commit(root) == SHA_B
 
 
+def test_loose_ref_wins_over_packed(tmp_path):
+    root = _repo(tmp_path, "ref: refs/heads/master")
+    (root / ".git" / "refs" / "heads" / "master").write_text(SHA_A + "\n", encoding="utf-8")
+    (root / ".git" / "packed-refs").write_text(f"{SHA_B} refs/heads/master\n", encoding="utf-8")
+    assert read_commit(root) == SHA_A
+
+
 def test_detached_head(tmp_path):
     assert read_commit(_repo(tmp_path, SHA_A)) == SHA_A
 
@@ -66,4 +79,6 @@ def test_unknown_is_none(tmp_path):
     assert read_commit(_repo(tmp_path / "x", "ref: refs/heads/missing")) is None
     root = _repo(tmp_path / "y", "ref: refs/heads/master")
     (root / ".git" / "refs" / "heads" / "master").write_text("garbage\n", encoding="utf-8")
+    assert read_commit(root) is None
+    (root / ".git" / "HEAD").write_bytes(b"\xff\xfe")  # не UTF-8
     assert read_commit(root) is None

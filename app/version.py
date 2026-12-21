@@ -52,7 +52,7 @@ def read_commit(root: Path = _ROOT) -> str | None:
                 parts = line.split()
                 if len(parts) == 2 and parts[1] == ref and _SHA.match(parts[0]):
                     return parts[0]
-    except OSError:
+    except (OSError, UnicodeError):  # битый файл — не повод не запускать приложение
         return None
     return None
 

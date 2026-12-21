@@ -27,7 +27,8 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          out=$(ssh -o BatchMode=yes surface@2.28.76.31 "$SHA")
+          # on failure the shell (bash -e) would stop before the echo: print the server's reason first
+          out=$(ssh -o BatchMode=yes surface@2.28.76.31 "$SHA") || { echo "$out"; exit 1; }
           echo "$out"
           echo "$out" | grep -q '"ok": "true"'
           # the server must say it moved to exactly this commit
