@@ -186,7 +186,8 @@
                   escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
                   '</div>'
                 : '') +
-            (lp
+            // Ноль и минус никто не выдаёт: статуса «выплачено / нет» у них нет.
+            (lp && num(lp.amount) > 0
                 ? '<div class="wk-status" data-testid="pay-last">' +
                   escapeHtml(t('payLast', { d: fmtDayMonth(lp.date) })) + ':<br><b>' +
                   escapeHtml(fmtMoney(lp.amount) + ' · ' + t('payout.' + lp.status) +
