@@ -196,6 +196,29 @@ def test_parts_on_different_days_are_not_added_up_for_the_worker(client, world):
     assert (last["date"], D(last["amount"])) == (TODAY.isoformat(), 20)
 
 
+def test_money_handed_over_at_once_is_shown_as_one_sum(client, world):
+    """У Аны есть часы за сегодня, у Боба нет: их периоды кончаются в разные дни."""
+    w = world
+    assert _pay(client, w, {"ana": 80, "bob": 30}, {"ana": 80, "bob": 30}).status_code == 200
+    last = _owed(client, w)["last_close"]
+    assert (last["date"], D(last["net"])) == (TODAY.isoformat(), 110)
+
+
+def test_two_payments_the_same_day_are_one_sum_for_the_worker(client, world):
+    """Выплата, потом вечерние часы и ещё выплата: работник видит всё, что получил."""
+    w = world
+    db = SessionLocal()
+    db.get(User, w["bob"]).tg_id = TG_ANA + 1
+    db.commit()
+    db.close()
+    assert _pay(client, w, {"bob": 30}, {"bob": 30}).status_code == 200
+    _hours(w, "bob", TODAY, 6)
+    assert _pay(client, w, {"bob": 60}, {"bob": 60}).status_code == 200
+    r = client.get("/api/me/money", headers={"X-Telegram-Init-Data": make_init_data(TG_ANA + 1)})
+    last = r.json()["last_payout"]
+    assert (last["date"], D(last["amount"])) == (TODAY.isoformat(), 90)
+
+
 def test_late_hours_after_payment_are_owed(client, world):
     w = world
     assert _pay(client, w, {"bob": 30}, {"bob": 30}).status_code == 200

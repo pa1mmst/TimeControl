@@ -23,7 +23,6 @@ from app.models import (
     AuditLog,
     DayAssignment,
     Lang,
-    Payout,
     PayoutStatus,
     Task,
     TaskAssignment,
@@ -71,36 +70,14 @@ def _money_for(db: Session, user: User, start: date) -> dict:
     расчётов (carried — их доля в to_pay); hours — часы открытого периода.
     """
     owed = payroll_service.owed_for_user(db, user.id)
-    last_payout = (
-        db.query(Payout)
-        .filter(Payout.user_id == user.id)
-        .order_by(Payout.period_end.desc(), Payout.id.desc())
-        .first()
-    )
-    # Два расчёта в один день (второй — поправки) показываем одной суммой;
-    # «выплачено» — только если выплачены оба.
-    same_day = (
-        db.query(Payout)
-        .filter(Payout.user_id == user.id, Payout.period_end == last_payout.period_end)
-        .all()
-        if last_payout
-        else []
-    )
+    # Всё, что отдали (или рассчитали) в последний такой день, — одной суммой;
+    # «выплачено» — только если выплачено всё.
+    last_day, same_day = payroll_service.last_payout_day(db, user.id)
     last_amount = sum((Decimal(p.net) for p in same_day), Decimal(0))
     unpaid = [p for p in same_day if p.status != PayoutStatus.paid]
     # Деньги уже отданы, а осталась только поправка в ноль или минус — выплаты не ждут.
     nothing_left = len(unpaid) < len(same_day) and sum(Decimal(p.net) for p in unpaid) <= 0
     last_status = PayoutStatus.paid if not unpaid or nothing_left else unpaid[0].status
-    last_date = last_payout.period_end if last_payout else None
-    # Отдали — показываем день, когда отдали, и только то, что отдали в этот день:
-    # две части в разные дни могут закрывать один и тот же период (доска #27).
-    if last_status == PayoutStatus.paid and last_payout and last_payout.paid_at:
-        last_date = last_payout.paid_at.date()
-        last_amount = sum(
-            (Decimal(p.net) for p in same_day
-             if not p.paid_at or p.paid_at.date() == last_date),
-            Decimal(0),
-        )
     return {
         "period_start": start,
         "hours": owed["hours"],
@@ -111,11 +88,11 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         "rate": Decimal(user.hourly_rate).quantize(Decimal("0.01")),
         "last_payout": (
             {
-                "date": last_date,
+                "date": last_day,
                 "amount": Decimal(last_amount).quantize(Decimal("0.01")),
                 "status": last_status,
             }
-            if last_payout
+            if same_day
             else None
         ),
     }

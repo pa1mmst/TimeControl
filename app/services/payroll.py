@@ -18,7 +18,7 @@ import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -225,14 +225,11 @@ def owed_overview(db: Session) -> dict:
         for k in ("hours", "gross", "advances_total", "net", "carried")
     }
     last_end = last_close_end(db)
+    day, same_day = last_payout_day(db)
     last_close = None
-    if last_end is not None:
-        cnt, net = (
-            db.query(func.count(Payout.id), func.coalesce(func.sum(Payout.net), 0))
-            .filter(Payout.period_end == last_end)
-            .one()
-        )
-        last_close = {"date": last_end, "count": cnt, "net": _q(net)}
+    if day is not None:
+        net = sum((Decimal(p.net) for p in same_day), ZERO)
+        last_close = {"date": day, "count": len(same_day), "net": _q(net)}
     # Подпись периода: самый ранний открытый среди тех, кому что-то должны.
     period_start = None
     floor = ledger_floor(db)
@@ -248,6 +245,28 @@ def owed_overview(db: Session) -> dict:
         "last_close": last_close,
         "unpaid": unpaid_payouts(db),
     }
+
+
+def last_payout_day(db: Session, user_id: int | None = None) -> tuple[date | None, list[Payout]]:
+    """Последняя выдача или расчёт и все payouts того же дня.
+
+    День выплаты — когда отдали деньги (её period_end бывает раньше), день общего
+    расчёта — его period_end. Группировать по period_end нельзя: выданное за один
+    раз разошлось бы по разным дням (доска #27).
+    """
+    payments = set(db.scalars(
+        select(AuditLog.entity_id)
+        .where(AuditLog.entity == "payouts", AuditLog.field == PAYMENT_FIELD)
+    ))
+    q = db.query(Payout)
+    if user_id is not None:
+        q = q.filter(Payout.user_id == user_id)
+    days = [(p.paid_at.date() if p.id in payments and p.paid_at else p.period_end, p)
+            for p in q.order_by(Payout.id)]
+    if not days:
+        return None, []
+    last = max(day for day, _ in days)
+    return last, [p for day, p in days if day == last]
 
 
 def unpaid_payouts(db: Session) -> list[dict]:
