@@ -37,19 +37,19 @@
             '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
-            '<p class="muted my-hours">' + escapeHtml(openPeriodText(s.period_start)) + '</p>' +
+            '<p class="muted my-hours">' + escapeHtml(weekLabel(s.week)) + '</p>' +
             '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.hours_period)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.week.hours)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.earned_period)) + '</span>' +
+            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.week.gross)) + '</span>' +
             '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
             '</div>' +
             '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
             escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
             escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
-            (num(s.carried)
-                ? '<p class="pay-note muted">' + escapeHtml(t('moneyCarriedNote', {
-                    sum: (num(s.carried) > 0 ? '+' : '') + fmtMoney(s.carried) })) + '</p>'
+            (num(s.week.debt_before) > 0
+                ? '<p class="pay-note muted" data-testid="summary-debt">' +
+                  escapeHtml(t('weekDebtNote', { sum: fmtMoney(s.week.debt_before) })) + '</p>'
                 : '') +
             // Данные человека: всё, что можно поменять, — тут же
             '<div class="card" data-testid="person-data">' +

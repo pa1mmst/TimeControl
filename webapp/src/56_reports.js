@@ -106,9 +106,8 @@
 
     /* ---------- Выплаты (вкладка, только руководитель) ---------- */
     async function renderPayoutsTab(body) {
-        const d = new Date();
-        const start = isoOf(new Date(d.getFullYear(), d.getMonth(), 1));
-        const end = isoOf(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+        // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
+        const [start, end] = weekRange();
         body.innerHTML =
             periodPickerHtml(start, end) +
             '<div class="form-row">' +

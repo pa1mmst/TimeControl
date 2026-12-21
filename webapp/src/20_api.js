@@ -136,7 +136,8 @@
         payPreview(start, end) {
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
-        payOwed() { return this.request('/payroll/owed'); },
+        payWeeks(week) { return this.request('/payroll/weeks' + (week ? '?week=' + week : '')); },
+        setWeekStart(body) { return this.request('/payroll/week-start', { method: 'PUT', body: body }); },
         setPayoutStatus(payoutId, body) {
             return this.request('/payroll/payouts/' + entry_id(payoutId), { method: 'PATCH', body: body });
         },
@@ -150,7 +151,7 @@
             if (to) p.push('date_to=' + to);
             return this.request('/me/history' + (p.length ? '?' + p.join('&') : ''));
         },
-        meMoney() { return this.request('/me/money'); },
+        meMoney(week) { return this.request('/me/money' + (week ? '?week=' + week : '')); },
         // День руководителя (доска #16)
         day() { return this.request('/day'); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },

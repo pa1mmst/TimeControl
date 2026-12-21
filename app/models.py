@@ -422,6 +422,16 @@ class InviteOpening(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+# ---------- Настройки (доска #29) ----------
+
+class Setting(Base):
+    """Настройка приложения «ключ — значение». Пока одна: week_start (расчёт по неделям)."""
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))
+
+
 # ---------- Аудит ----------
 
 class AuditLog(Base):

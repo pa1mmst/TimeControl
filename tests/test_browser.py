@@ -449,6 +449,27 @@ def test_money_late_hours_go_to_next_payroll(app):
         (app.seed["worker"]["id"], 30.0), (app.seed["worker2"]["id"], 90.0)], rows
 
 
+def _old_week_hours(app):
+    """Олегу 2 ч (20,00 €) ровно неделю назад — это всегда прошлая неделя."""
+    s = app.seed
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, date(?, '-7 day'), '2.00', '10.00', 'hourly', ?)",
+        s["worker2"]["id"], s["task_harvest"], s["today"], s["manager"]["id"])
+
+
+def test_money_week_step_and_pay_old_week(app):
+    _old_week_hours(app)
+    app.run("money_week_step")
+    rows = app.query("SELECT user_id, net, status FROM payouts")
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [(app.seed["worker2"]["id"], 20.0, "paid")], rows
+
+
+def test_money_week_worker_sees_debt_and_history(app):
+    _old_week_hours(app)
+    app.run("money_week_worker")
+
+
 def test_money_late_hours_worker_sees_correction(app):
     _close_yesterday_and_add_late_hours(app)
     app.run("money_late_hours_worker")

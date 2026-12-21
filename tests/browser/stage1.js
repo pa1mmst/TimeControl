@@ -186,7 +186,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
       data[k] = tx;
       expect(tx.includes(label) && tx.includes(sum), 'pay-' + k + ': ждём «' + label + '» и «' + sum + '», есть: ' + tx);
     }
-    expect(await page.locator('#screenMyMoney [data-testid="pay-negative-note"]').count() === 0,
+    expect(await page.locator('#screenMyMoney [data-testid="pay-ahead"]').count() === 0,
       'пояснение про минус при плюсовом остатке');
   },
 
@@ -195,9 +195,9 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const { page } = await openApp(SEED.worker.tg_id);
     await workerTab(page, 'my-money');
     await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
-    const note = await text(page, '#screenMyMoney [data-testid="pay-negative-note"]');
+    const note = await text(page, '#screenMyMoney [data-testid="pay-ahead"]');
     data.note = note;
-    expect(note.includes('Аванс больше заработка на 70,00 €'), 'нет пояснения про минус: ' + note);
+    expect(note.includes('выдано вперёд 70,00 €'), 'нет пояснения про минус: ' + note);
     const color = await page.$eval('#screenMyMoney [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
     data.color = color;
     expect(!isRed(color), 'строка «К выплате» красная: ' + color);

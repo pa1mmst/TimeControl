@@ -9,13 +9,6 @@
         return [isoOf(mon), isoOf(sun)];
     }
 
-    function monthRange() {
-        const d = new Date();
-        const first = new Date(d.getFullYear(), d.getMonth(), 1);
-        const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-        return [isoOf(first), isoOf(last)];
-    }
-
     function isoOf(d) {
         return d.getFullYear() + '-' +
             String(d.getMonth() + 1).padStart(2, '0') + '-' +

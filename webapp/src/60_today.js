@@ -19,6 +19,7 @@
         if (state.view !== 'loading') return;
         state.meHist = null;
         state.money = null;
+        state.myWeek = null;
         state.meHistError = '';
         state.moneyError = '';
         state.histShown = HOURS_FIRST;
@@ -41,16 +42,37 @@
             state.meHistError = err.message;
             renderMyHours();
         });
-        api.meMoney().then((m) => {
-            if (seq !== state.workerSeq) return;
+        loadMyMoney();
+    }
+
+    // Деньги за показанную неделю; листание недель грузит только их, часы не трогает.
+    function loadMyMoney() {
+        const seq = ++state.moneySeq;
+        api.meMoney(state.myWeek).then((m) => {
+            if (seq !== state.moneySeq) return;
             state.money = m;
             state.moneyError = '';
             renderMyMoney();
         }).catch((err) => {
-            if (seq !== state.workerSeq || state.money) return;
+            if (seq !== state.moneySeq) return;
+            if (state.money) {
+                // Не загрузилась другая неделя — остаёмся на показанной.
+                const wk = state.money.week;
+                state.myWeek = wk && !wk.is_current ? wk.week_start : null;
+                toast(err.message, 'error');
+                return;
+            }
             state.moneyError = err.message;
             renderMyMoney();
         });
+    }
+
+    // Шаг считается от недели, которую уже запросили: два быстрых нажатия — две недели.
+    function stepMyWeek(dir) {
+        const wk = state.money && state.money.week;
+        if (!wk) return;
+        state.myWeek = addDaysIso(state.myWeek || wk.week_start, dir * 7);
+        loadMyMoney();
     }
 
     // Вкладка работника: «Сегодня» перечитывается целиком, остальные открываются
@@ -123,11 +145,6 @@
     }
 
     // «1 декабря»
-    function fmtDayMonth(iso) {
-        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
-            { day: 'numeric', month: 'long' });
-    }
-
     function hoursRowHtml(r) {
         // «Было» сервер отдаёт только если часы сейчас другие (руководитель исправил).
         const changed = r.hours_was === null || r.hours_was === undefined ? ''
@@ -175,43 +192,39 @@
             items.innerHTML = html;
             return;
         }
-        // Суммы — за открытый период (с последнего расчёта), а не за месяц.
-        // Без расчётов сервер отдаёт 1970-01-01 («за всё время»).
-        // Сразу после выплаты открытый период начинается завтра — подпись не нужна.
-        const period = !m.period_start || m.period_start < '2000-01-01' ? t('periodAll')
-            : m.period_start > todayIso() ? ''
-                : t('paySince', { d: fmtDayMonth(m.period_start) });
+        // Доска #29: деньги по неделям. Неделя — со стрелками, долг за прошлые недели
+        // отдельной строкой, ниже — прошлые недели со статусом.
+        const wk = m.week;
         const row = (k, label, value) =>
             '<div class="wk-row" data-testid="pay-' + k + '"><span>' + escapeHtml(label) +
             '</span><span class="wk-num wk-num--sm">' + escapeHtml(value) + '</span></div>';
-        const lp = m.last_payout;
+        const st = weekStatusText(wk);
+        const history = wk.history || [];
         slot.innerHTML = wkCard(
+            weekNavHtml(wk, 'wk-week') +
             '<div class="wk-topay" data-testid="pay-topay">' +
             '<span class="wk-label">' + escapeHtml(t('payRowToPay')) + '</span>' +
-            '<span class="wk-sum' + (num(m.to_pay) < 0 ? ' wk-sum--minus' : '') + '">' +
-            escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
-            '<span class="wk-label" data-testid="pay-period">' + escapeHtml(period) + '</span></div>' +
-            row('earned', t('payRowEarned'), fmtMoney(m.earned)) +
+            '<span class="wk-sum">' + escapeHtml(fmtMoney(wk.to_pay)) + '</span></div>' +
+            row('earned', t('payRowEarned'), fmtMoney(wk.gross)) +
             row('advances', t('payRowAdvances'),
-                (num(m.advances) > 0 ? '−' : '') + fmtMoney(m.advances)) +
-            (num(m.to_pay) < 0
-                ? '<div class="wk-note" data-testid="pay-negative-note">' +
-                  escapeHtml(t('payNegativeNote', { sum: fmtMoney(Math.abs(num(m.to_pay))) })) + '</div>'
+                (num(wk.advances) > 0 ? '−' : '') + fmtMoney(wk.advances)) +
+            (num(wk.debt_before) > 0 ? row('debt', t('weekDebtRow'), fmtMoney(wk.debt_before)) : '') +
+            (num(wk.ahead) > 0
+                ? '<div class="wk-note" data-testid="pay-ahead">' +
+                  escapeHtml(t('weekAhead', { sum: fmtMoney(wk.ahead) })) + '</div>'
                 : '') +
-            // Часы и авансы задним числом в закрытом расчёте переходят в этот (доска #11).
-            (num(m.carried)
-                ? '<div class="wk-note" data-testid="pay-carried">' +
-                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
-                  '</div>'
-                : '') +
-            // Ноль и минус никто не выдаёт: статуса «выплачено / нет» у них нет.
-            (lp && num(lp.amount) > 0
-                ? '<div class="wk-status" data-testid="pay-last">' +
-                  escapeHtml(t('payLast', { d: fmtDayMonth(lp.date) })) + ':<br><b>' +
-                  escapeHtml(fmtMoney(lp.amount) + ' · ' + t('payout.' + lp.status) +
-                      (lp.status === 'paid' ? ' ✓' : '')) +
-                  '</b></div>'
-                : ''));
+            (st ? '<div class="wk-status" data-testid="pay-last"><b>' + escapeHtml(st) +
+                  (wk.status === 'paid' ? ' ✓' : '') + '</b></div>' : '')) +
+            (history.length
+                ? '<div class="card wk-card" data-testid="pay-history">' +
+                  '<div class="card-title">' + escapeHtml(t('weekHistoryTitle')) + '</div>' +
+                  history.map((h) =>
+                      '<div class="wk-row" data-testid="pay-history-row"><span>' +
+                      escapeHtml(fmtWeekRange(h.start, h.end)) + '<br><span class="muted">' +
+                      escapeHtml(weekStatusText(h)) + '</span></span>' +
+                      '<span class="wk-num wk-num--sm">' + escapeHtml(fmtMoney(h.net)) +
+                      '</span></div>').join('') + '</div>'
+                : '');
         const inventory = m.inventory || [];
         items.innerHTML = inventory.length
             ? wkCard(inventory.map((i) =>
