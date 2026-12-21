@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Экран работника — прототип</title>
+<meta name="claude:search" content="Clickable phone mockup of a single worker screen in a farm time-tracking app: today's job, my hours, my money and tools I hold. Big text, language switch RU, ES, UK, demo data.">
+<style>
+:root{
+  --bg:#fff; --surface:#F6F7F8; --line:#E3E6E9; --accent:#15803D; --text:#111827;
+  --muted:#4B5563; --warn:#92400E; --warn-bg:#FEF3C7;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,"SF Pro Text",Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+  font-size:19px;line-height:1.35;font-variant-numeric:tabular-nums}
+main{max-width:460px;margin:0 auto;padding:12px 16px 32px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.date{color:var(--muted);font-size:17px}
+.date:first-letter{text-transform:uppercase}
+.lang{display:flex;background:var(--surface);border-radius:12px;padding:3px}
+.lang button{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--muted);
+  min-width:44px;min-height:40px;border-radius:9px;cursor:pointer}
+.lang button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+h2{font-size:25px;margin:22px 0 10px}
+.card{background:var(--surface);border-radius:18px;padding:16px}
+.job{font-size:24px;font-weight:700;line-height:1.25}
+.fact{margin-top:12px}
+.label{display:block;color:var(--muted);font-size:16px}
+.big{font-weight:600}
+.map{display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:14px;
+  background:var(--accent);color:#fff;border-radius:14px;font-weight:700;text-decoration:none}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .left{min-width:0}
+.row .day{font-weight:600}
+.row .place{color:var(--muted);font-size:16px}
+.row .num{font-size:24px;font-weight:700;white-space:nowrap}
+.changed{margin-top:6px;background:var(--warn-bg);color:var(--warn);border-radius:10px;
+  padding:6px 10px;font-size:16px;font-weight:600}
+.topay{text-align:center;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.topay .sum{display:block;font-size:44px;font-weight:800;color:var(--accent);line-height:1.1;margin-top:4px}
+.money .row .num{font-size:21px}
+.older{margin-top:8px;min-height:48px;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--muted);font-weight:600}
+.status{margin-top:12px;border-radius:12px;background:#fff;padding:10px 12px;font-size:17px}
+.proto{margin-top:36px;border-top:2px dashed var(--line);padding-top:12px;color:var(--muted);font-size:14px}
+.proto button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;
+  min-height:40px;padding:0 12px;margin-right:6px;cursor:pointer;color:var(--text)}
+.proto button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="date" id="date"></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="es">ES</button>
+      <button type="button" data-lang="uk">UK</button>
+    </div>
+  </div>
+  <div id="screen"></div>
+
+  <div class="proto">
+    Это прототип, данные демо. Кнопки ниже только для показа, в приложении их нет.<br><br>
+    <button type="button" data-state="work">Есть работа</button>
+    <button type="button" data-state="free">Работы нет</button>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var T = {
+    ru: {
+      date: 'понедельник, 21 декабря', today: 'Сегодня', noWork: 'Сегодня работы нет',
+      customer: 'Заказчик', field: 'Поле', map: 'Открыть карту', with: 'С вами',
+      hours: 'Мои часы', h: 'ч', changed: 'Руководитель изменил: было 8 ч, стало 6 ч',
+      money: 'Мои деньги', toPay: 'К выплате', since: 'С 1 декабря, ещё не выплачено',
+      earned: 'Заработано', advance: 'Авансы', last: 'Прошлый расчёт, 30 ноября', paid: 'выплачено ✓',
+      items: 'У меня на руках', pcs: 'шт.',
+      days: ['сб, 19 декабря', 'пт, 18 декабря', 'чт, 17 декабря', 'ср, 16 декабря', 'вт, 15 декабря'], older: 'Показать раньше'
+    },
+    es: {
+      date: 'lunes, 21 de diciembre', today: 'Hoy', noWork: 'Hoy no hay trabajo',
+      customer: 'Cliente', field: 'Campo', map: 'Abrir el mapa', with: 'Contigo',
+      hours: 'Mis horas', h: 'h', changed: 'El responsable lo cambió: antes 8 h, ahora 6 h',
+      money: 'Mi dinero', toPay: 'A pagar', since: 'Desde el 1 de diciembre, sin pagar',
+      earned: 'Ganado', advance: 'Adelantos', last: 'Última cuenta, 30 de noviembre', paid: 'pagado ✓',
+      items: 'Tengo en mano', pcs: 'ud.',
+      days: ['sáb, 19 de diciembre', 'vie, 18 de diciembre', 'jue, 17 de diciembre', 'mié, 16 de diciembre', 'mar, 15 de diciembre'], older: 'Ver días anteriores'
+    },
+    uk: {
+      date: 'понеділок, 21 грудня', today: 'Сьогодні', noWork: 'Сьогодні роботи немає',
+      customer: 'Замовник', field: 'Поле', map: 'Відкрити карту', with: 'З вами',
+      hours: 'Мої години', h: 'год', changed: 'Керівник змінив: було 8 год, стало 6 год',
+      money: 'Мої гроші', toPay: 'До виплати', since: 'З 1 грудня, ще не виплачено',
+      earned: 'Зароблено', advance: 'Аванси', last: 'Минулий розрахунок, 30 листопада', paid: 'виплачено ✓',
+      items: 'У мене на руках', pcs: 'шт.',
+      days: ['сб, 19 грудня', 'пт, 18 грудня', 'чт, 17 грудня', 'ср, 16 грудня', 'вт, 15 грудня'], older: 'Показати раніше'
+    }
+  };
+  var HOURS = [[8, 'Mandarinas, campo 3'], [6, 'Mandarinas, campo 3', true], [8, 'Mandarinas, campo 3'],
+               [9, 'Kakis, campo 5'], [8, 'Kakis, campo 5']];
+  var lang = 'ru';
+  var state = location.hash === '#free' ? 'free' : 'work';
+  if (location.hash === '#es' || location.hash === '#uk') lang = location.hash.slice(1);
+
+  function money(n) {
+    var s = Math.abs(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+    return (n < 0 ? '−' : '') + s + '\u00a0€';
+  }
+
+  function render() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.getElementById('date').textContent = t.date;
+
+    var today = state === 'free'
+      ? '<div class="card"><div class="job">' + t.noWork + '</div></div>'
+      : '<div class="card">' +
+        '<div class="job">Recogida de mandarinas</div>' +
+        '<div class="fact"><span class="label">' + t.customer + '</span><span class="big">Antonio Pérez Lloret</span></div>' +
+        '<div class="fact"><span class="label">' + t.field + '</span><span class="big">Mandarinas, campo 3</span><br>Camino del Río, 12</div>' +
+        '<a class="map" href="https://www.google.com/maps/search/?api=1&query=Camino+del+R%C3%ADo+12" target="_blank" rel="noopener">📍 ' + t.map + '</a>' +
+        '<div class="fact"><span class="label">' + t.with + '</span>Ahmed Benali, Youssef El Amrani, Fatima Zahra Idrissi, Juan García</div>' +
+        '</div>';
+
+    var hours = HOURS.map(function (r, i) {
+      return '<div class="row"><div class="left"><div class="day">' + t.days[i] + '</div>' +
+        '<div class="place">' + r[1] + '</div>' +
+        (r[2] ? '<div class="changed">' + t.changed + '</div>' : '') +
+        '</div><div class="num">' + r[0] + ' ' + t.h + '</div></div>';
+    }).join('');
+
+    var cash =
+      '<div class="card money">' +
+      '<div class="topay"><span class="label">' + t.toPay + '</span><span class="sum">' + money(1250) + '</span>' +
+      '<span class="label">' + t.since + '</span></div>' +
+      '<div class="row"><span>' + t.earned + '</span><span class="num">' + money(1400) + '</span></div>' +
+      '<div class="row"><span>' + t.advance + '</span><span class="num">' + money(-150) + '</span></div>' +
+      '<div class="status">' + t.last + ':<br><b>' + money(1180) + ' · ' + t.paid + '</b></div>' +
+      '</div>';
+
+    var items =
+      '<div class="card">' +
+      '<div class="row"><span>Tijeras de podar Felco n.º 2</span><span class="num">1 ' + t.pcs + '</span></div>' +
+      '<div class="row"><span>Guantes de trabajo (pares)</span><span class="num">2 ' + t.pcs + '</span></div>' +
+      '</div>';
+
+    document.getElementById('screen').innerHTML =
+      '<h2>' + t.today + '</h2>' + today +
+      '<h2>' + t.hours + '</h2><div class="card">' + hours + '<div class="older">' + t.older + '</div></div>' +
+      '<h2>' + t.money + '</h2>' + cash +
+      '<h2>' + t.items + '</h2>' + items;
+
+    document.querySelectorAll('[data-lang]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-lang') === lang);
+    });
+    document.querySelectorAll('[data-state]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-state') === state);
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    if (b.hasAttribute('data-lang')) lang = b.getAttribute('data-lang');
+    if (b.hasAttribute('data-state')) state = b.getAttribute('data-state');
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
