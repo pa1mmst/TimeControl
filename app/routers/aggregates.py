@@ -87,8 +87,10 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         else []
     )
     last_amount = sum((Decimal(p.net) for p in same_day), Decimal(0))
-    unpaid = [p.status for p in same_day if p.status != PayoutStatus.paid]
-    last_status = unpaid[0] if unpaid else PayoutStatus.paid
+    unpaid = [p for p in same_day if p.status != PayoutStatus.paid]
+    # Деньги уже отданы, а осталась только поправка в ноль или минус — выплаты не ждут.
+    nothing_left = len(unpaid) < len(same_day) and sum(Decimal(p.net) for p in unpaid) <= 0
+    last_status = PayoutStatus.paid if not unpaid or nothing_left else unpaid[0].status
     return {
         "period_start": start,
         "hours": owed["hours"],

@@ -80,3 +80,40 @@ def test_3_marking_twice_writes_the_journal_once(client, world):
 def test_4_worker_sees_paid(client, world):
     r = client.get("/api/me/money", headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)})
     assert r.json()["last_payout"]["status"] == "paid"
+
+
+def test_5_closes_from_before_the_button_are_not_listed(client, world):
+    """Старые расчёты (отметить было нечем) не висят «не отданными»."""
+    db = SessionLocal()
+    db.add(Payout(user_id=world["ana"], period_start=TODAY - timedelta(days=40),
+                  period_end=TODAY - timedelta(days=30), gross=Decimal(70),
+                  advances_total=Decimal(0), net=Decimal(70), status=PayoutStatus.accrued))
+    db.commit()
+    db.close()
+    assert _unpaid(client, world) == []
+
+
+def test_6_newer_closes_stay_listed_until_marked(client, world):
+    db = SessionLocal()
+    for days_ago, net in ((10, "15"), (0, "25")):
+        db.add(Payout(user_id=world["ana"], period_start=TODAY - timedelta(days=days_ago + 1),
+                      period_end=TODAY - timedelta(days=days_ago), gross=Decimal(net),
+                      advances_total=Decimal(0), net=Decimal(net), status=PayoutStatus.accrued))
+    db.commit()
+    db.close()
+    assert [Decimal(str(u["net"])) for u in _unpaid(client, world)] == [25, 15]
+
+
+def test_7_minus_correction_after_payment_is_not_waiting(client, world):
+    """Отдали, потом поправка в минус в тот же день: работник не «ждёт выплату»."""
+    for u in _unpaid(client, world):
+        for payout_id in u["ids"]:
+            assert _mark(client, payout_id, init_for(world["boss"])).status_code == 200
+    db = SessionLocal()
+    db.add(Payout(user_id=world["ana"], period_start=TODAY, period_end=TODAY,
+                  gross=Decimal(0), advances_total=Decimal(5), net=Decimal(-5),
+                  status=PayoutStatus.accrued))
+    db.commit()
+    db.close()
+    r = client.get("/api/me/money", headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)})
+    assert r.json()["last_payout"]["status"] == "paid"

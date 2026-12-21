@@ -238,11 +238,26 @@ def unpaid_payouts(db: Session) -> list[dict]:
 
     Два расчёта в один день (второй — поправки) — одна сумма, как на экране
     работника. Ноль и минус отдавать нечего.
+
+    До доски #27 отметить выплату было нечем, и все старые расчёты числятся
+    невыплаченными. Чтобы по ним не заплатили второй раз, показываем последний
+    расчёт и всё, начиная с самого раннего, где «Выплачено» уже нажимали.
     """
+    last_end = last_close_end(db)
+    if last_end is None:
+        return []
+    first_marked = (
+        db.query(func.min(Payout.period_end))
+        .filter(Payout.status == PayoutStatus.paid)
+        .scalar()
+    )
     found = (
         db.query(Payout, User.name)
         .join(User, User.id == Payout.user_id)
-        .filter(Payout.status != PayoutStatus.paid)
+        .filter(
+            Payout.status != PayoutStatus.paid,
+            Payout.period_end >= min(first_marked or last_end, last_end),
+        )
         .order_by(Payout.period_end.desc(), User.name, Payout.id)
         .all()
     )
