@@ -623,18 +623,34 @@ def weekly_by_user(
         start = week_start_of(day, week_start)
         return per_user.setdefault(uid, {}).setdefault(start, _new_week(start))
 
+    # Сумма «часы × ставка» может иметь больше двух знаков: округляем один раз на неделю,
+    # а не на день, и добираем копейки до того же итога, что считает счёт (см. ниже).
+    raw_gross: dict[tuple[int, date], Decimal] = {}
     for uid, day, hours, gross in work:
         w = week_of(uid, day)
         w["hours"] += _q(hours)
-        w["gross"] += _q(gross)
+        key = (uid, w["start"])
+        raw_gross[key] = raw_gross.get(key, Decimal(0)) + Decimal(str(gross or 0))
     for uid, day, amount in advs:
         week_of(uid, day)["advances"] += _q(amount)
+
+    gross_total = dict(scoped(db.query(
+        WorkEntry.user_id, func.sum(WorkEntry.hours * WorkEntry.rate_snapshot)),
+        WorkEntry.user_id, WorkEntry.work_date).group_by(WorkEntry.user_id).all())
 
     result = {}
     for uid in set(per_user) | set(payouts):
         weeks = per_user.setdefault(uid, {})
         weeks.setdefault(cur, _new_week(cur))
         ordered = [weeks[k] for k in sorted(weeks)]
+        for w in ordered:
+            w["gross"] = _q(raw_gross.get((uid, w["start"]), 0))
+        # Округление по неделям может разойтись с округлением всей суммы на копейку-две:
+        # разницу кладём в последнюю неделю с заработком, чтобы итог сошёлся со счётом.
+        paid_weeks = [w for w in ordered if w["gross"] or w["hours"]]
+        if paid_weeks:
+            diff = _q(gross_total.get(uid)) - sum((w["gross"] for w in ordered), ZERO)
+            paid_weeks[-1]["gross"] = _q(paid_weeks[-1]["gross"] + diff)
         for w in ordered:
             w["net"] = _q(w["gross"] - w["advances"])
         credit = sum((-w["net"] for w in ordered if w["net"] < 0), ZERO)
@@ -693,10 +709,13 @@ def person_week(data: dict, start: date) -> dict:
     """Строка человека за неделю start: сама неделя, долг до неё и сколько платить."""
     shown = next((w for w in data["weeks"] if w["start"] == start), None) or _new_week(start)
     debt = _q(sum((w["remaining"] for w in data["weeks"] if w["start"] < start), ZERO))
+    # Платить можно не больше, чем должны сейчас: старая отрицательная выплата и выдача
+    # вперёд вместе могут показать долг там, где по счёту уже переплата.
+    to_pay = min(_q(shown["remaining"] + debt), max(data["owed"], ZERO))
     return {
         "hours": shown["hours"], "gross": shown["gross"], "advances": shown["advances"],
         "net": shown["net"], "remaining": shown["remaining"], "debt_before": debt,
-        "to_pay": _q(shown["remaining"] + debt),
+        "to_pay": to_pay,
         "status": shown["status"], "paid_on": shown["paid_on"],
         "ahead": data["ahead"], "owed_now": data["owed"],
     }

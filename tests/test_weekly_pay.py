@@ -52,10 +52,10 @@ def world(client, fresh_db):
     return w
 
 
-def hours(w, who, day, h):
+def hours(w, who, day, h, rate=10):
     db = SessionLocal()
     db.add(WorkEntry(user_id=w[who], task_id=w["task"], work_date=day, hours=D(h),
-                     rate_snapshot=D(10), entered_by=w["boss"]["id"]))
+                     rate_snapshot=D(rate), entered_by=w["boss"]["id"]))
     db.commit()
     db.close()
 
@@ -91,6 +91,25 @@ def weeks(w, who, today=TODAY, ws=0):
     # R11: остатки по неделям минус «выдано вперёд» = «должны сейчас» из счёта.
     assert data["owed"] == owed
     return data, {x["start"]: x for x in data["weeks"]}
+
+
+def test_cents_of_fractional_hours_still_match_the_ledger(world):
+    """7,25 ч по 13,33 €: сумма за день — 96,6425; по неделям до копейки так же, как в счёте."""
+    for i in range(7):
+        hours(world, "ana", MON + timedelta(days=i - 6), "7.25", "13.33")
+    data, _ = weeks(world, "ana", today=MON)   # weeks() сверяет с owed_by_user
+    assert sum(w["gross"] for w in data["weeks"]) == data["owed"]
+    # «Выплатить» за неделю не упирается в копейку: сумма совпадает с «должны сейчас»
+    assert svc.person_week(data, svc.week_start_of(MON))["to_pay"] == data["owed"]
+
+
+def test_overpay_with_old_negative_payout_never_offers_more_than_owed(world):
+    hours(world, "ana", MON, 5)                                  # 50
+    payout(world, "ana", -30, paid=False, day=date(2026, 12, 20))
+    payout(world, "ana", 100, day=date(2026, 12, 22))
+    data, _ = weeks(world, "ana")
+    assert data["owed"] < 0
+    assert svc.person_week(data, MON)["to_pay"] == D(0)
 
 
 def test_sunday_and_monday_are_different_weeks(world):
@@ -349,7 +368,8 @@ def test_random_histories_always_match_the_ledger(world):
                 taken = db.query(WorkEntry).filter(WorkEntry.work_date == day).count()
                 db.close()
                 if not taken:
-                    hours(world, who, day, rng.randint(1, 10))
+                    hours(world, who, day, rng.choice([1, 2.5, "7.25", 8]),
+                          rng.choice([10, "13.33", "11.17"]))
             else:
                 advance(world, who, day, rng.randint(5, 150))
         for _ in range(rng.randint(0, 3)):

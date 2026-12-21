@@ -48,8 +48,9 @@
 
     // «выплачено 22.12» / «ожидает» / «рассчитано» / «закрыта авансом»; пустая неделя — без статуса.
     function weekStatusText(r) {
-        if (r.status === 'paid') return t('weekStatusPaid', { d: fmtDdMm(r.paid_on) });
-        return r.status === 'none' ? '' : t('weekStatus.' + r.status);
+        if (r.status === 'paid' && r.paid_on) return t('weekStatusPaid', { d: fmtDdMm(r.paid_on) });
+        if (r.status === 'none') return '';
+        return t('weekStatus.' + (r.status === 'paid' ? 'settled' : r.status));
     }
 
     function signedMoney(v) {

@@ -1850,13 +1850,6 @@
         return [isoOf(mon), isoOf(sun)];
     }
 
-    function monthRange() {
-        const d = new Date();
-        const first = new Date(d.getFullYear(), d.getMonth(), 1);
-        const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-        return [isoOf(first), isoOf(last)];
-    }
-
     function isoOf(d) {
         return d.getFullYear() + '-' +
             String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -3781,16 +3774,24 @@
             state.moneyError = '';
             renderMyMoney();
         }).catch((err) => {
-            if (seq !== state.moneySeq || state.money) return;
+            if (seq !== state.moneySeq) return;
+            if (state.money) {
+                // Не загрузилась другая неделя — остаёмся на показанной.
+                const wk = state.money.week;
+                state.myWeek = wk && !wk.is_current ? wk.week_start : null;
+                toast(err.message, 'error');
+                return;
+            }
             state.moneyError = err.message;
             renderMyMoney();
         });
     }
 
+    // Шаг считается от недели, которую уже запросили: два быстрых нажатия — две недели.
     function stepMyWeek(dir) {
         const wk = state.money && state.money.week;
         if (!wk) return;
-        state.myWeek = addDaysIso(wk.week_start, dir * 7);
+        state.myWeek = addDaysIso(state.myWeek || wk.week_start, dir * 7);
         loadMyMoney();
     }
 
@@ -3864,11 +3865,6 @@
     }
 
     // «1 декабря»
-    function fmtDayMonth(iso) {
-        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
-            { day: 'numeric', month: 'long' });
-    }
-
     function hoursRowHtml(r) {
         // «Было» сервер отдаёт только если часы сейчас другие (руководитель исправил).
         const changed = r.hours_was === null || r.hours_was === undefined ? ''
@@ -4028,8 +4024,9 @@
 
     // «выплачено 22.12» / «ожидает» / «рассчитано» / «закрыта авансом»; пустая неделя — без статуса.
     function weekStatusText(r) {
-        if (r.status === 'paid') return t('weekStatusPaid', { d: fmtDdMm(r.paid_on) });
-        return r.status === 'none' ? '' : t('weekStatus.' + r.status);
+        if (r.status === 'paid' && r.paid_on) return t('weekStatusPaid', { d: fmtDdMm(r.paid_on) });
+        if (r.status === 'none') return '';
+        return t('weekStatus.' + (r.status === 'paid' ? 'settled' : r.status));
     }
 
     function signedMoney(v) {

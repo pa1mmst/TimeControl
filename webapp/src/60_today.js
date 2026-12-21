@@ -54,16 +54,24 @@
             state.moneyError = '';
             renderMyMoney();
         }).catch((err) => {
-            if (seq !== state.moneySeq || state.money) return;
+            if (seq !== state.moneySeq) return;
+            if (state.money) {
+                // Не загрузилась другая неделя — остаёмся на показанной.
+                const wk = state.money.week;
+                state.myWeek = wk && !wk.is_current ? wk.week_start : null;
+                toast(err.message, 'error');
+                return;
+            }
             state.moneyError = err.message;
             renderMyMoney();
         });
     }
 
+    // Шаг считается от недели, которую уже запросили: два быстрых нажатия — две недели.
     function stepMyWeek(dir) {
         const wk = state.money && state.money.week;
         if (!wk) return;
-        state.myWeek = addDaysIso(wk.week_start, dir * 7);
+        state.myWeek = addDaysIso(state.myWeek || wk.week_start, dir * 7);
         loadMyMoney();
     }
 
@@ -137,11 +145,6 @@
     }
 
     // «1 декабря»
-    function fmtDayMonth(iso) {
-        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
-            { day: 'numeric', month: 'long' });
-    }
-
     function hoursRowHtml(r) {
         // «Было» сервер отдаёт только если часы сейчас другие (руководитель исправил).
         const changed = r.hours_was === null || r.hours_was === undefined ? ''
