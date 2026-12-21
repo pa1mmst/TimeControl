@@ -236,3 +236,21 @@ def test_payment_does_not_hide_an_old_unpaid_close(client, world):
     db.close()
     assert _pay(client, w, {"ana": 80}, {"ana": 80}).status_code == 200
     assert [(u["name"], D(u["net"])) for u in _owed(client, w)["unpaid"]] == [("Bob", 30)]
+
+
+def test_hours_backdated_before_the_first_payment_are_owed(client, world):
+    """Первая запись в payouts — выплата, а не расчёт: старых «уже посчитанных»
+    дней нет, и часы любым прошлым числом не пропадают."""
+    w = world
+    assert _pay(client, w, {"bob": 30}, {"bob": 30}).status_code == 200
+    _hours(w, "ana", OLD - timedelta(days=1), 2)
+    _hours(w, "bob", OLD - timedelta(days=1), 4)
+    o = _owed(client, w)
+    assert D(o["by"][w["ana"]]["net"]) == 100  # 120 часами − 20 аванса
+    assert D(o["by"][w["bob"]]["net"]) == 40
+    # Общий расчёт после выплаты ничего не отрезает и не уводит в минус.
+    r = client.post("/api/payroll/close", json={
+        "period_end": TODAY.isoformat(), "expected": {str(w["ana"]): "100", str(w["bob"]): "40"},
+    }, headers=init_for(w["boss"]))
+    assert r.status_code in (200, 201), r.text
+    assert all(D(row["net"]) == 0 for row in _owed(client, w)["by"].values())

@@ -10,7 +10,8 @@
   исправленные задним числом внутри уже закрытого расчёта, попадают в следующий
   расчёт (решение владельца 10.12.2026, доска #11, разбор п. 9). Схема не меняется.
 - «нижняя граница» счёта — начало самого первого закрытого расчёта: записи до неё
-  в счёт не входят, как и раньше (их никогда не рассчитывали);
+  в счёт не входят, как и раньше (их никогда не рассчитывали). Если первой в истории
+  была выплата по человеку, а не расчёт, границы нет: считается всё;
 - платить можно каждому по отдельности, в том числе часть суммы (доска #27): выплата —
   это payout «отдано N», остаток остаётся долгом. Открытый период у каждого свой.
 """
@@ -91,7 +92,18 @@ def last_close_end(db: Session) -> date | None:
 
 
 def ledger_floor(db: Session) -> date | None:
-    """Начало самого первого закрытого расчёта: раньше этой даты счёт не ведётся."""
+    """Начало самого первого закрытого расчёта: раньше этой даты счёт не ведётся.
+
+    None — расчётов не было или счёт открыла выплата по человеку (доска #27): тогда
+    ничего «уже посчитанного» нет, и часы задним числом не должны пропадать.
+    """
+    first_id = db.query(func.min(Payout.id)).scalar()
+    opened_by_payment = db.query(AuditLog.id).filter(
+        AuditLog.entity == "payouts", AuditLog.field == PAYMENT_FIELD,
+        AuditLog.entity_id == first_id,
+    ).first()
+    if opened_by_payment:
+        return None
     return db.query(func.min(Payout.period_start)).scalar()
 
 
@@ -232,8 +244,8 @@ def owed_overview(db: Session) -> dict:
         last_close = {"date": day, "count": len(same_day), "net": _q(net)}
     # Подпись периода: самый ранний открытый среди тех, кому что-то должны.
     period_start = None
-    floor = ledger_floor(db)
-    if floor is not None:
+    if last_end is not None:
+        floor = ledger_floor(db) or _earliest_date(db) or last_end
         starts = open_starts(db)
         owing = [starts.get(r["user_id"], floor) for r in rows if r["open"]]
         period_start = min(owing) if owing else last_end + timedelta(days=1)
@@ -414,8 +426,8 @@ def pay(
         if any(not ZERO < _q(v) <= owed[uid]["net"] for uid, v in amounts.items()):
             raise AppError(400, "err_pay_amount")
 
-        # Первая в истории запись задаёт нижнюю границу счёта для всех, поэтому
-        # начинается с самой ранней записи вообще, а не этого человека.
+        # Начало периода первой выплаты — с самой ранней записи вообще: это только
+        # подпись, границу счёта выплата не задаёт (см. ledger_floor).
         floor = ledger_floor(db) or _earliest_date(db) or today
         starts = open_starts(db)
         paid_at = datetime.now(TZ).replace(tzinfo=None)
