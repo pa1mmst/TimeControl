@@ -108,6 +108,12 @@
                         : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+                // Часы, которые руководитель записал за сегодня (доска #30).
+                (num(tk.my_hours_today) > 0
+                    ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
+                      escapeHtml(t('todayHoursLabel')) + '</span><span class="wk-strong">' +
+                      escapeHtml(fmtHoursUnit(tk.my_hours_today)) + '</span></div>'
+                    : '') +
                 (tk.client_name
                     ? fact(t('todayCustomer'),
                         '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')

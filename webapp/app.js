@@ -180,6 +180,7 @@
             "navMoney": "Деньги",
             "todayTitle": "Сегодня",
             "todayNoTasks": "Сегодня работы нет",
+            "todayHoursLabel": "Записано сегодня",
             "hint.dismiss": "Понятно",
             "hint.m1": "Утром нажмите «Назначить работу», вечером — «Записать часы за сегодня».",
             "payRowEarned": "Заработано",
@@ -552,6 +553,7 @@
             "navMoney": "Гроші",
             "todayTitle": "Сьогодні",
             "todayNoTasks": "Сьогодні роботи немає",
+            "todayHoursLabel": "Записано сьогодні",
             "hint.dismiss": "Зрозуміло",
             "hint.m1": "Зранку натисніть «Призначити роботу», увечері — «Записати години за сьогодні».",
             "payRowEarned": "Зароблено",
@@ -924,6 +926,7 @@
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
             "todayNoTasks": "Hoy no hay trabajo",
+            "todayHoursLabel": "Registrado hoy",
             "hint.dismiss": "Entendido",
             "hint.m1": "Por la mañana pulse «Asignar trabajo»; por la tarde, «Registrar las horas de hoy».",
             "payRowEarned": "Ganado",
@@ -3836,6 +3839,12 @@
                         : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+                // Часы, которые руководитель записал за сегодня (доска #30).
+                (num(tk.my_hours_today) > 0
+                    ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
+                      escapeHtml(t('todayHoursLabel')) + '</span><span class="wk-strong">' +
+                      escapeHtml(fmtHoursUnit(tk.my_hours_today)) + '</span></div>'
+                    : '') +
                 (tk.client_name
                     ? fact(t('todayCustomer'),
                         '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')
