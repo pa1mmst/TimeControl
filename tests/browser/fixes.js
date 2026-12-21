@@ -3,7 +3,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   Пётр, Олег и Иван назначены на «Сбор урожая — томаты», часов там нет.
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, workerTab, text, norm, expect } = require('./harness');
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -28,6 +28,7 @@ async function sheetVsControls(page) {
 module.exports = (SEED) => {
   async function workerPayCard(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-money');
     await waitVisible(page, '#todayPayCard [data-testid="pay-period"]');
     const card = norm(await text(page, '#todayPayCard'));
     data.card = card;

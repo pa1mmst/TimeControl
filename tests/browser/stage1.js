@@ -2,7 +2,7 @@
 // Сид (tests/browser/seed.py): Пётр (worker) и Олег (worker2) сегодня отметились на «Поливе»
 // (4 ч и 6 ч), Иван (worker3) назначен на «Сбор урожая — томаты» и сегодня часов не записал.
 'use strict';
-const { openApp, visibleScreens, text, norm, expect } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect } = require('./harness');
 
 const ROLE_WORDS = /Сотрудник|Руководитель|Пользователь|Работник/;
 
@@ -174,27 +174,29 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // Три строки денег с подписями; без пояснения про минус, если минуса нет.
   async worker_today_money(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
     const rows = {
       earned: ['Заработано', '50,00 €'], advances: ['Авансы', '20,00 €'], topay: ['К выплате', '30,00 €'],
     };
     for (const [k, [label, sum]] of Object.entries(rows)) {
-      const tx = await text(page, '#screenToday [data-testid="pay-' + k + '"]');
+      const tx = await text(page, '#screenMyMoney [data-testid="pay-' + k + '"]');
       data[k] = tx;
       expect(tx.includes(label) && tx.includes(sum), 'pay-' + k + ': ждём «' + label + '» и «' + sum + '», есть: ' + tx);
     }
-    expect(await page.locator('#screenToday [data-testid="pay-negative-note"]').count() === 0,
+    expect(await page.locator('#screenMyMoney [data-testid="pay-negative-note"]').count() === 0,
       'пояснение про минус при плюсовом остатке');
   },
 
   // Аванс больше заработка: пояснение текстом, сумма обычным цветом (pytest добавляет аванс 100 €).
   async worker_today_negative(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
-    const note = await text(page, '#screenToday [data-testid="pay-negative-note"]');
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
+    const note = await text(page, '#screenMyMoney [data-testid="pay-negative-note"]');
     data.note = note;
     expect(note.includes('Аванс больше заработка на 70,00 €'), 'нет пояснения про минус: ' + note);
-    const color = await page.$eval('#screenToday [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
+    const color = await page.$eval('#screenMyMoney [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
     data.color = color;
     expect(!isRed(color), 'строка «К выплате» красная: ' + color);
   },
@@ -202,6 +204,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // Строка часов: день, поле (без поля — задание), часы крупно.
   async worker_history_format(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-hours');
     await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
     const rows = await page.$$eval('#myHours [data-testid="history-row"]',
       (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
@@ -351,8 +354,8 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await page.waitForTimeout(1200);
     await browser.close();
     ({ page } = await openApp(SEED.worker.tg_id, { lang: 'ru' }));
-    const head = await text(page, '#screenToday');
+    const head = await text(page, '#bottomNav');
     data.head = head.slice(0, 200);
-    expect(head.includes('Mis horas'), 'после перезапуска не испанский: ' + head.slice(0, 200));
+    expect(head.includes('Horas'), 'после перезапуска не испанский: ' + head.slice(0, 200));
   },
 });

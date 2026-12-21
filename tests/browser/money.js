@@ -3,7 +3,7 @@
 // (payouts Петру и Олегу за прошлые 30 дней) и задним числом записал Олегу 3 ч
 // позавчера (10,00 €/ч = 30,00 €), которых в том расчёте не было.
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, workerTab, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => ({
   async money_late_hours(data) {
@@ -34,6 +34,7 @@ module.exports = (SEED) => ({
   // Работник видит ту же сумму и пояснение про поправку на «Сегодня».
   async money_late_hours_worker(data) {
     const { page } = await openApp(SEED.worker2.tg_id);
+    await workerTab(page, 'my-money');
     await page.waitForSelector('#todayPayCard [data-testid="pay-carried"]', { state: 'visible', timeout: 6000 });
     const card = norm(await text(page, '#todayPayCard'));
     data.card = card;

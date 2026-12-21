@@ -176,6 +176,7 @@
             "itemName": "Что за предмет?",
             "pickHolder": "Кому выдать?",
             "inventoryEmpty": "Пока нет предметов. Нажмите «Добавить предмет»",
+            "navHours": "Часы",
             "navMoney": "Деньги",
             "todayTitle": "Сегодня",
             "todayNoTasks": "Сегодня работы нет",
@@ -531,6 +532,7 @@
             "itemName": "Що за предмет?",
             "pickHolder": "Кому видати?",
             "inventoryEmpty": "Поки немає предметів. Натисніть «Додати предмет»",
+            "navHours": "Години",
             "navMoney": "Гроші",
             "todayTitle": "Сьогодні",
             "todayNoTasks": "Сьогодні роботи немає",
@@ -886,6 +888,7 @@
             "itemName": "¿Qué objeto es?",
             "pickHolder": "¿A quién entregar?",
             "inventoryEmpty": "Aún no hay objetos. Pulse «Añadir objeto»",
+            "navHours": "Horas",
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
             "todayNoTasks": "Hoy no hay trabajo",
@@ -1641,25 +1644,24 @@
     }
 
     function renderNav() {
-        const manager = isManager();
-        // Работник — без вкладок (один экран). Руководитель: Сегодня · Задания ·
-        // Деньги · Люди (доска #11, шаг 6: без ☰).
+        // Одна нижняя панель на обе роли (доска #27), кнопки — свои у каждой:
+        // руководитель: Сегодня · Задания · Деньги · Люди (доска #11, шаг 6: без ☰);
+        // работник: Сегодня · Часы · Деньги · Инвентарь.
         document.body.classList.toggle('tg-back', hasTgBack());
+        const role = isManager() ? 'manager' : 'worker';
         const nav = $('#bottomNav');
-        if (nav) nav.hidden = !manager;
-        document.body.classList.toggle('no-nav', !manager);
+        if (nav) nav.hidden = false;
         document.querySelectorAll('.bottom-nav__item').forEach((btn) => {
-            btn.hidden = !manager; // все оставшиеся вкладки — только руководителю
+            btn.hidden = btn.getAttribute('data-nav-role') !== role;
         });
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
     const MANAGER_TABS = ['manager-dash', 'tasks', 'money', 'team'];
+    const WORKER_TABS = ['today', 'my-hours', 'my-money', 'my-items'];
 
     function isRootScreen(name) {
-        return isManager()
-            ? MANAGER_TABS.indexOf(name) !== -1
-            : name === 'today';
+        return (isManager() ? MANAGER_TABS : WORKER_TABS).indexOf(name) !== -1;
     }
 
     function navSync() {
@@ -1685,7 +1687,10 @@
 
     function rerenderScreen(name) {
         switch (name) {
-            case 'today': return loadToday();
+            case 'today':
+            case 'my-hours':
+            case 'my-money':
+            case 'my-items': return openWorkerTab(name);
             case 'manager-dash': return loadManagerDash();
             case 'day-job': renderDayJob(); showScreen(name); return null;
             case 'day-people': renderDayPeople(); showScreen(name); return null;
@@ -2250,6 +2255,7 @@
             if (state.inventory) renderInventory();
         }
         else if (v === 'today') renderToday();
+        else if (v.indexOf('my-') === 0) openWorkerTab(v);
         else if (v === 'money') renderMoney();
         else if (v === 'manager-dash') { closeSheet(); renderManagerDash(); }
         else if (v === 'reports') renderReportsBody();
@@ -3577,8 +3583,8 @@
     }
     /* ========================================================
      * 19a. ЭКРАН РАБОТНИКА (только работник; у руководителя — дашборд, 64_dash.js)
-     *      Доска #27: всё на одном экране, без вкладок и переходов —
-     *      «Сегодня», «Мои часы», «Мои деньги», «У меня на руках».
+     *      Доска #27: четыре вкладки внизу, той же панелью, что у руководителя —
+     *      «Сегодня», «Часы», «Деньги», «Инвентарь».
      *      Часы пишет руководитель; работник ничего не вводит.
      * ======================================================== */
     const HOURS_FIRST = 5;  // строк часов сразу
@@ -3589,44 +3595,56 @@
         try {
             state.meToday = await api.meToday();
         } catch (err) { renderError(err.message); return; }
-        // Часы и деньги догружаются сами и не задерживают «Сегодня».
-        // seq: ответ от прошлого захода не должен затереть свежий.
-        const seq = ++state.workerSeq;
         state.meHist = null;
         state.money = null;
         state.meHistError = '';
         state.moneyError = '';
         state.histShown = HOURS_FIRST;
         renderToday();
+        loadWorkerData();
+    }
+
+    // Часы и деньги догружаются сами и не задерживают экран. Уже показанное
+    // при обновлении не пропадает, пока не пришло новое.
+    function loadWorkerData() {
+        // seq: ответ от прошлого захода не должен затереть свежий.
+        const seq = ++state.workerSeq;
         api.meHistory().then((rows) => {
             if (seq !== state.workerSeq) return;
             state.meHist = rows;
+            state.meHistError = '';
             renderMyHours();
         }).catch((err) => {
-            if (seq !== state.workerSeq) return;
+            if (seq !== state.workerSeq || state.meHist) return;
             state.meHistError = err.message;
             renderMyHours();
         });
         api.meMoney().then((m) => {
             if (seq !== state.workerSeq) return;
             state.money = m;
+            state.moneyError = '';
             renderMyMoney();
         }).catch((err) => {
-            if (seq !== state.workerSeq) return;
+            if (seq !== state.workerSeq || state.money) return;
             state.moneyError = err.message;
             renderMyMoney();
         });
     }
 
+    // Вкладка работника: «Сегодня» перечитывается целиком, остальные открываются
+    // сразу с тем, что уже есть, и тихо обновляются.
+    function openWorkerTab(name) {
+        if (name === 'today') return loadToday();
+        renderMyHours();
+        renderMyMoney();
+        showScreen(name);
+        loadWorkerData();
+        return null;
+    }
+
     function renderToday() {
-        const body = $('#todayBody');
-        const h2 = (text) => '<h2 class="wk-h">' + escapeHtml(text) + '</h2>';
-        body.innerHTML =
-            '<p class="wk-offline" id="offlineBanner" hidden></p>' +
-            h2(t('todayTitle')) + todayJobsHtml() +
-            h2(t('myHours')) + '<div id="myHours"></div>' +
-            h2(t('myMoney')) + '<div id="todayPayCard"></div>' +
-            h2(t('myItems')) + '<div id="myItems"></div>';
+        $('#todayBody').innerHTML =
+            '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
         renderMyHours();
         renderMyMoney();
         renderOfflineBanner();
@@ -5127,7 +5145,7 @@
      * ======================================================== */
     function bindEvents() {
         if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
-        // Нижние вкладки руководителя: Сегодня · Задания · Деньги · Люди
+        // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
@@ -5135,6 +5153,7 @@
                 else if (target === 'money') loadMoney();
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
+                else openWorkerTab(target);
             });
         });
         // Язык: RU · ES · UK в заголовке «Сегодня» (и на вкладке «Люди»)

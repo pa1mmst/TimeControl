@@ -20,6 +20,7 @@
             if (state.inventory) renderInventory();
         }
         else if (v === 'today') renderToday();
+        else if (v.indexOf('my-') === 0) openWorkerTab(v);
         else if (v === 'money') renderMoney();
         else if (v === 'manager-dash') { closeSheet(); renderManagerDash(); }
         else if (v === 'reports') renderReportsBody();
