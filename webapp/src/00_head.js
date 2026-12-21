@@ -54,7 +54,6 @@
         invite: null,       // открытая шторка приглашения (67_invite.js)
         join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
-        inviteSharing: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 
