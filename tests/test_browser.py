@@ -159,6 +159,18 @@ def test_worker_no_work(app):
     app.run("worker_no_work")
 
 
+def test_worker_today_hours(app):
+    """Доска #30: часы, записанные руководителем, видны на «Сегодня» и «Часы»."""
+    s = app.seed
+    app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                s["today"], s["worker"]["id"], s["task_harvest"], s["manager"]["id"])
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '8.00', '12.50', 'hourly', ?)",
+        s["worker"]["id"], s["task_harvest"], s["today"], s["manager"]["id"])
+    app.run("worker_today_hours")
+
+
 def test_worker_changed_hours(app):
     s = app.seed
     for days in range(1, 8):

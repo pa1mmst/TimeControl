@@ -140,6 +140,24 @@ const scenarios = {
     expect((await text(page, '#myItems')).includes('Инвентаря на руках нет'), 'нет строки про инвентарь');
   },
 
+  // Доска #30: руководитель записал 8 ч на «Сборе урожая» (pytest) — на «Сегодня» у работы
+  // строка «Записано сегодня: 8 ч», у «Полива» (4 ч из сида) — своя; на «Часы» строки за сегодня.
+  async worker_today_hours(data) {
+    const { page } = await openApp(SEED.worker.tg_id);
+    await page.waitForSelector('#screenToday [data-testid="today-hours"]', { timeout: 6000 });
+    const cards = await page.$$eval('#screenToday .wk-card', (els) => els.map((e) => e.innerText));
+    data.cards = cards;
+    const card = (title) => norm(cards.find((c) => c.includes(title)) || '');
+    expect(card('Сбор урожая').includes('Записано сегодня') && card('Сбор урожая').includes('8 ч'),
+      'нет «Записано сегодня 8 ч» у «Сбора урожая»: ' + card('Сбор урожая'));
+    expect(card('Полив').includes('4 ч'), 'нет 4 ч у «Полива»: ' + card('Полив'));
+    await workerTab(page, 'my-hours');
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
+    const hist = norm(await text(page, '#myHours'));
+    data.hist = hist;
+    expect(hist.includes('8 ч') && hist.includes('4 ч'), 'на «Часы» нет сегодняшних 8 ч и 4 ч: ' + hist);
+  },
+
   // «Было 8 ч, стало 6 ч» и «Показать раньше» (pytest добавил записи за прошлые дни).
   async worker_changed_hours(data) {
     const { page } = await openApp(SEED.worker.tg_id);
