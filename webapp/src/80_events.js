@@ -34,6 +34,10 @@
             });
         }
 
+        // Вход по приглашению (68_join.js)
+        $('#btnJoinShare').addEventListener('click', retryJoin);
+        $('#btnJoinBot').addEventListener('click', openJoinBot);
+
         // Делегированные клики по data-action
         document.addEventListener('click', (ev) => {
             const btn = ev.target.closest('[data-action]');
@@ -77,6 +81,8 @@
                         parseInt(btn.getAttribute('data-user'), 10));
                 }
                 else if (action.indexOf('person-') === 0) onPersonAction(action, btn);
+                else if (action.indexOf('invite-') === 0) onInviteAction(action);
+                else if (action === 'team-filter') pickTeamFilter(btn.getAttribute('data-value'));
                 return;
             }
 

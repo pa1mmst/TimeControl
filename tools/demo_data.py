@@ -506,7 +506,7 @@ def seed(db, today: date) -> dict[str, int]:
 
 def remove(db, dry_run: bool = False) -> DemoSet:
     """Удаляет все демо-записи. При конфликтах — ничего не удаляет (SystemExit)."""
-    from sqlalchemy import delete
+    from sqlalchemy import delete, select
 
     from app.models import (
         Advance,
@@ -515,6 +515,8 @@ def remove(db, dry_run: bool = False) -> DemoSet:
         DayAssignment,
         InventoryHolding,
         InventoryItem,
+        Invite,
+        InviteOpening,
         Location,
         Payout,
         Task,
@@ -535,6 +537,7 @@ def remove(db, dry_run: bool = False) -> DemoSet:
     if dry_run:
         return s
     try:
+        invite_ids = list(db.scalars(select(Invite.id).where(Invite.user_id.in_(s.users))))
         steps = [
             (AuditLog, AuditLog.id, s.audit),
             (WorkEntry, WorkEntry.id, s.work_entries),
@@ -549,6 +552,9 @@ def remove(db, dry_run: bool = False) -> DemoSet:
             (InventoryItem, InventoryItem.id, s.inventory),
             (Location, Location.id, s.locations),
             (Client, Client.id, s.clients),
+            # приглашения демо-людей (доска #24): сначала открытия, потом ссылки
+            (InviteOpening, InviteOpening.invite_id, invite_ids),
+            (Invite, Invite.user_id, s.users),
             (User, User.id, s.users),
         ]
         for model, col, ids in steps:

@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=23">
+    <link rel="stylesheet" href="/app/static/styles.css?v=25">
 </head>
 <body>
 
@@ -42,6 +42,14 @@
                     <li id="loginStep3"></li>
                 </ol>
                 <button class="btn btn--primary" id="btnOpenBot" data-i18n="open_bot_btn" hidden>Открыть бота</button>
+            </section>
+
+            <!-- Экран: вход по приглашению (доска #24) — человек ещё не в системе -->
+            <section class="screen" id="screenInvite" data-screen-name="invite" hidden>
+                <h2 data-i18n="joinTitle">Вас пригласили</h2>
+                <p class="screen-message join-text" id="joinText"></p>
+                <button class="btn btn--primary btn--block btn--big" id="btnJoinShare" data-i18n="joinShare" hidden>Поделиться</button>
+                <button class="btn btn--outline btn--block btn--big" id="btnJoinBot" data-i18n="open_bot_btn" hidden>Открыть бота</button>
             </section>
 
             <!-- Экран: ошибка загрузки (сеть/сервер) -->
@@ -138,6 +146,7 @@
                 <div id="teamPeopleBlock">
                     <input type="search" class="search-field" id="teamSearch" data-search="team" hidden
                            data-i18n-placeholder="searchPh" autocomplete="off">
+                    <div class="chip-row team-filter" id="teamFilter" hidden></div>
                     <div class="list" id="teamList">
                         <!-- Люди: одно касание — карточка человека -->
                     </div>
@@ -350,7 +359,7 @@
     </script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=23"></script>
+    <script src="/app/static/app.js?v=25"></script>
 
 </body>
 </html>

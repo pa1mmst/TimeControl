@@ -15,12 +15,13 @@ try {
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:8077';
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 
-function signedInitData(user) {
+function signedInitData(user, startParam) {
   const pairs = [
     ['auth_date', String(Math.floor(Date.now() / 1000))],
     ['query_id', 'AAF' + Math.random().toString(36).slice(2, 10)],
     ['user', JSON.stringify(user)],
   ];
+  if (startParam) pairs.push(['start_param', startParam]);
   const dcs = pairs.map(([k, v]) => k + '=' + v).sort().join('\n');
   const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
   const hash = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
@@ -68,6 +69,8 @@ function tgStub(initData, user, colorScheme) {
       showPopup(p, cb) { log('showPopup', [p && p.message]); setTimeout(() => cb && cb(window.__tgConfirmAnswer ? 'ok' : null), 0); },
       openLink(u) { log('openLink', [u]); }, openTelegramLink(u) { log('openTelegramLink', [u]); },
       isVersionAtLeast() { return true; },
+      // окно «Поделиться»: сценарий отвечает через window.__tgShare(true|false)
+      requestContact(cb) { log('requestContact'); window.__tgShare = cb; },
     };
     window.Telegram = { WebApp: wa };
   })();`;
@@ -84,7 +87,7 @@ async function openApp(tgId, opts) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: 'ru-RU', timezoneId: 'Europe/Madrid' });
   await ctx.route('**/telegram-web-app.js', (r) =>
     r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stub */' }));
-  await ctx.addInitScript(tgStub(signedInitData(user), user, opts.colorScheme));
+  await ctx.addInitScript(tgStub(signedInitData(user, opts.startParam), user, opts.colorScheme));
   const page = await ctx.newPage();
   const errors = [];
   opened.push({ browser, errors });

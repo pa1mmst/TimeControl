@@ -33,6 +33,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services import inventory as inventory_svc
+from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.tz import today_local
 
@@ -467,6 +468,7 @@ def user_summary(
         "lang": user.lang,
         "phone": user.phone,
         "has_telegram": user.tg_id is not None,
+        "invite_state": invites_svc.states(db, [user])[user.id],
         "period_start": start,
         "hours_period": money["hours"],
         "earned_period": money["earned"],
