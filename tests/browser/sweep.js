@@ -109,18 +109,19 @@ async function closeAnySheet(page) {
 
 const OFFLINE_KEY = 'tc_offline_queue';
 
-async function recordOffline(page, taskId) {
-  await page.context().setOffline(true);
-  await page.click('[data-action="enter-hours"][data-id="' + taskId + '"]');
-  await page.click('#whQuick [data-wh="8"]');
-  await page.click('#whSave');
-  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 1,
-    OFFLINE_KEY, { timeout: 5000 });
+// Часы, записанные без сети прежней версией приложения, лежат в очереди телефона.
+async function queueHours(page, taskId, day) {
+  await page.evaluate(([k, id, d]) => {
+    localStorage.setItem(k, JSON.stringify([{
+      id: Date.now(), payload: { task_id: id, work_date: d, hours: '8.00' },
+      created_at: new Date().toISOString(),
+    }]));
+  }, [OFFLINE_KEY, taskId, day]);
 }
 
 const EXPECT = {
-  uk: { enter: 'Записати години', tasks: 'Завдання' },
-  es: { enter: 'Registrar horas', tasks: 'Tareas' },
+  uk: { hours: 'Мої години', tasks: 'Завдання' },
+  es: { hours: 'Mis horas', tasks: 'Tareas' },
 };
 
 module.exports = (SEED) => {
@@ -130,40 +131,12 @@ module.exports = (SEED) => {
     const { page } = await openApp(SEED.worker.tg_id);
     await page.click('#screenToday [data-lang-switch] [data-lang="' + lang + '"]');
     await page.waitForFunction((s) => {
-      const b = document.querySelector('[data-action="enter-hours"]');
-      return b && b.innerText.trim() === s;
-    }, EXPECT[lang].enter, { timeout: 6000 });
-    await page.waitForFunction(() => !document.querySelector('#todayHistList .skeleton'), null, { timeout: 5000 });
-    await checkLang(page, lang, 'Сегодня (с подсказками)', data);
-    await dismissHints(page);
-    await checkLang(page, lang, 'Сегодня', data);
-    // История и её сегменты
-    await page.click('#screenToday [data-action="open-history"]');
-    await waitVisible(page, '#historyList [data-testid="history-row"]');
-    await checkLang(page, lang, 'История', data);
-    await page.click('#histSegment [data-hist="custom"]');
-    await waitVisible(page, '#histCustomRange');
-    await checkLang(page, lang, 'История: свой период', data);
-    await page.evaluate(() => window.__tgPress('BackButton'));
-    await page.waitForSelector('#screenToday:not([hidden])', { timeout: 5000 });
-    // Деньги
-    await page.click('#workerMore [data-action="open-money"]');
-    await waitVisible(page, '#moneyBody .stat');
-    await checkLang(page, lang, 'Мои деньги', data);
-    await page.evaluate(() => window.__tgPress('BackButton'));
-    await page.waitForSelector('#screenToday:not([hidden])', { timeout: 5000 });
-    // Мой инвентарь
-    await page.click('#workerMore [data-action="open-inventory"]');
-    await page.waitForFunction(() => {
-      const e = document.querySelector('[data-testid="my-inventory"]');
-      return e && /Секатор/.test(e.innerText);
-    }, null, { timeout: 5000 });
-    await checkLang(page, lang, 'Мой инвентарь', data);
-    await page.click('[data-testid="my-inventory"] [data-action="close-sheet"]');
-    // Лист ввода часов
-    await page.click('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    await waitVisible(page, '#whQuick');
-    await checkLang(page, lang, 'Ввод часов', data);
+      const h = document.querySelector('#screenToday');
+      return h && h.innerText.indexOf(s) !== -1;
+    }, EXPECT[lang].hours, { timeout: 6000 });
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 5000 });
+    await page.waitForSelector('#myItems [data-testid="my-item"]', { timeout: 5000 });
+    await checkLang(page, lang, 'Экран работника', data);
   }
 
   async function langManager(data, lang) {
@@ -678,79 +651,29 @@ module.exports = (SEED) => {
       }
     },
 
-    /* ---------- Работник: история и деньги ---------- */
-
-    // «Вся история» с «Сегодня»: строки «дата · задание · место · N ч»; сегменты «Месяц» и «Свой».
-    async worker_history(data) {
-      const { page } = await openApp(SEED.worker.tg_id);
-      await page.click('#screenToday [data-action="open-history"]');
-      await waitVisible(page, '#historyList [data-testid="history-row"]');
-      const rows = await page.$$eval('#historyList [data-testid="history-row"]',
-        (els) => els.map((e) => e.innerText.trim().replace(/\s+/g, ' ')));
-      data.rows = rows;
-      expect(rows.length === 1, 'в истории Петра ждали 1 запись: ' + JSON.stringify(rows));
-      expect(/^\S.* · Полив · Поле 2 · 4 ч$/.test(rows[0]), 'формат строки истории: ' + rows[0]);
-      await page.click('#histSegment [data-hist="month"]');
-      await page.waitForFunction(() => {
-        const b = document.querySelector('#histSegment [data-hist="month"]');
-        return b && b.classList.contains('is-active') && !document.querySelector('#historyList .skeleton')
-          && document.querySelector('#historyList [data-testid="history-row"]');
-      }, null, { timeout: 5000 });
-      await page.click('#histSegment [data-hist="custom"]');
-      await page.fill('#histFrom', SEED.today);
-      await page.fill('#histTo', SEED.today);
-      await page.click('#histApply');
-      await page.waitForFunction(() => document.querySelector('#historyList [data-testid="history-row"]'),
-        null, { timeout: 5000 });
-      await page.fill('#histFrom', '2020-01-01');
-      await page.fill('#histTo', '2020-01-02');
-      await page.click('#histApply');
-      await page.waitForFunction(() => !document.querySelector('#historyList [data-testid="history-row"]')
-        && !document.querySelector('#historyList .skeleton'), null, { timeout: 5000 });
-      expect((await text(page, '#historyList')).length > 0, 'для пустого периода нет сообщения');
-    },
-
-    // «Мои деньги» с «Сегодня»: заработано, аванс, к выплате — всё с «€»; часы с «ч».
-    async worker_my_money(data) {
-      const { page } = await openApp(SEED.worker.tg_id);
-      await page.click('#workerMore [data-action="open-money"]');
-      await waitVisible(page, '#screenMoney #moneyBody .stat');
-      const stats = await page.$$eval('#moneyBody .stat',
-        (els) => els.map((e) => e.innerText.trim().replace(/\s+/g, ' ')));
-      data.stats = stats;
-      const joined = norm(stats.join(' | '));
-      for (const s of ['4 ч', '50,00 €', '20,00 €', '30,00 €']) {
-        expect(joined.includes(s), 'в «Мои деньги» нет «' + s + '»: ' + joined);
-      }
-      const body = await text(page, '#moneyBody');
-      expect(body.includes('12,50 €/ч'), 'нет ставки «12,50 €/ч»: ' + body);
-      expect(body.includes('Секатор №3'), 'нет инвентаря «Секатор №3»');
-      expect(!/\d\.\d\d(?!\d)/.test(body), 'есть число вида 0.00: ' + body);
-    },
-
     /* ---------- Работник: офлайн-очередь ---------- */
 
-    // Запись без сети -> плашка очереди -> сеть вернулась (событие online) -> очередь пуста (в БД ровно одна запись).
+    // Очередь с записью: без сети — плашка; сеть вернулась (событие online) — запись ушла.
     async worker_offline_queue(data) {
       const { page } = await openApp(SEED.worker.tg_id);
-      await recordOffline(page, SEED.task_harvest);
+      await page.context().setOffline(true);
+      await queueHours(page, SEED.task_harvest, SEED.today);
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.waitForSelector('#offlineBanner', { state: 'visible', timeout: 5000 });
       const banner = await text(page, '#offlineBanner');
       data.banner = banner;
-      expect(await page.isVisible('#offlineBanner') && /^⏳ 1 /.test(banner), 'нет плашки очереди: ' + banner);
-      expect(/8/.test(await text(page, '#screenToday')), 'на «Сегодня» не видно локально отмеченных 8 ч');
+      expect(/^⏳ 1 /.test(banner), 'нет плашки очереди: ' + banner);
       await page.context().setOffline(false);
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
         OFFLINE_KEY, { timeout: 6000 });
-      await page.waitForFunction(() => document.getElementById('offlineBanner').hidden, null, { timeout: 4000 });
+      await page.waitForFunction(() => {
+        const b = document.getElementById('offlineBanner');
+        return b && b.hidden;
+      }, null, { timeout: 4000 });
       // дубль (сервер ответит 409): очередь всё равно очищается, лишней записи нет
-      await page.evaluate(([k, taskId, day]) => {
-        localStorage.setItem(k, JSON.stringify([{
-          id: Date.now(), payload: { task_id: taskId, work_date: day, hours: '8.00' },
-          created_at: new Date().toISOString(),
-        }]));
-        window.dispatchEvent(new Event('online'));
-      }, [OFFLINE_KEY, SEED.task_harvest, SEED.today]);
+      await queueHours(page, SEED.task_harvest, SEED.today);
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
         OFFLINE_KEY, { timeout: 6000 });
     },
@@ -758,8 +681,7 @@ module.exports = (SEED) => {
     // То же, но очередь уходит при следующем запуске приложения (перезагрузка страницы).
     async worker_offline_reload(data) {
       const { page } = await openApp(SEED.worker.tg_id);
-      await recordOffline(page, SEED.task_harvest);
-      await page.context().setOffline(false);
+      await queueHours(page, SEED.task_harvest, SEED.today);
       await page.reload({ waitUntil: 'load' });
       await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
         OFFLINE_KEY, { timeout: 8000 });

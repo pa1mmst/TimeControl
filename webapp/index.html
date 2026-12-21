@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=25">
+    <link rel="stylesheet" href="/app/static/styles.css?v=26">
 </head>
 <body>
 
@@ -180,11 +180,9 @@
             <!-- Экран: сегодня (v4, работник/менеджер) -->
             <!-- Экран: работник — единственный главный экран (v5, §3.1) -->
             <section class="screen" id="screenToday" data-screen-name="today" hidden>
+                <!-- Доска #27: всё на одном экране; разделы рисует 60_today.js -->
                 <div class="screen-header">
-                    <div>
-                        <h2 data-i18n="todayTitle">Сегодня</h2>
-                        <div class="screen-date" data-screen-date></div>
-                    </div>
+                    <div class="screen-date" data-screen-date></div>
                     <!-- Язык — на виду (доска #11): RU · ES · UK -->
                     <div class="lang-switch" role="group" data-lang-switch>
                         <button type="button" class="lang-switch__btn" data-lang="ru">RU</button>
@@ -193,29 +191,6 @@
                     </div>
                 </div>
                 <div id="todayBody"></div>
-                <!-- Бывшее меню ☰ работника: деньги, инвентарь — прямо на экране (язык — в заголовке) -->
-                <div class="worker-more" id="workerMore">
-                    <button class="btn btn--ghost btn--block" data-action="open-money"><span data-i18n="myMoney">Мои деньги</span> ›</button>
-                    <button class="btn btn--ghost btn--block" data-action="open-inventory"><span data-i18n="myInventory">Мой инвентарь</span> ›</button>
-                </div>
-            </section>
-
-            <!-- Экран: история (v4) -->
-            <section class="screen" id="screenHistory" data-screen-name="history" hidden>
-                <h2 data-i18n="histTitle">История</h2>
-                <div class="segment" id="histSegment">
-                    <button class="segment__btn is-active" data-hist="week" data-i18n="histWeek">Неделя</button>
-                    <button class="segment__btn" data-hist="month" data-i18n="histMonth">Месяц</button>
-                    <button class="segment__btn" data-hist="custom" data-i18n="histCustom">Свой</button>
-                </div>
-                <div class="form-row" id="histCustomRange" hidden>
-                    <label class="form-field"><span class="form-label" data-i18n="payStart">Начало</span>
-                        <input type="date" id="histFrom"></label>
-                    <label class="form-field"><span class="form-label" data-i18n="payEnd">Конец</span>
-                        <input type="date" id="histTo"></label>
-                    <button class="btn btn--primary" id="histApply" data-i18n="histApply">Применить</button>
-                </div>
-                <div class="list" id="historyList"></div>
             </section>
 
             <!-- Экран: деньги (v4) -->
@@ -359,7 +334,7 @@
     </script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=25"></script>
+    <script src="/app/static/app.js?v=26"></script>
 
 </body>
 </html>

@@ -1,6 +1,6 @@
     /* ========================================================
-     * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель)
-     *     и лист «Мой инвентарь» (работник)
+     * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель). Работник видит
+     *     свои вещи на своём экране (60_today.js).
      *     Доска #19 (владелец 18.12.2026): с количеством. Закупают партией
      *     (20 секаторов) и выдают сразу бригаде.
      *     «Предметы» — у каждого: всего, на складе, у кого сколько.
@@ -8,31 +8,6 @@
      *     Выдать: «Выдать» → кому (бригада одним касанием) → «Выдать по N шт.».
      *     Одна штука — без подтверждения: касание по человеку и готово.
      * ======================================================== */
-    // «Мой инвентарь» с экрана «Сегодня» работника — лист снизу. /inventory доступен
-    // только руководителю, поэтому свой список берётся из /me/money.
-    async function loadInventoryMine() {
-        const sheet = openSheet('<div data-testid="my-inventory"><p class="screen-message">' +
-            escapeHtml(t('loading')) + '</p></div>');
-        try {
-            const mine = await api.meMoney();
-            const items = (mine && mine.inventory) || [];
-            const list = items.length
-                ? items.map((i) => '<div class="row-line"><span>' + escapeHtml(i.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: i.qty })) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>';
-            sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="my-inventory">' +
-                '<div class="card-title sheet__title">' + escapeHtml(t('myInventory')) + '</div>' +
-                list +
-                '<button class="btn btn--ghost btn--block" data-action="close-sheet">' +
-                escapeHtml(t('close')) + '</button></div>';
-        } catch (err) {
-            sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="my-inventory">' +
-                '<p class="screen-message">' + escapeHtml(err.message) + '</p>' +
-                '<button class="btn btn--ghost btn--block" data-action="close-sheet">' +
-                escapeHtml(t('close')) + '</button></div>';
-        }
-    }
-
     // «Секатор — 2 шт.» для строк (карточка человека, «Деньги»)
     function invLine(i) {
         return i.name + ' — ' + t('invPcs', { n: i.qty });

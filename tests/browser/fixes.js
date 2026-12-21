@@ -31,7 +31,7 @@ module.exports = (SEED) => {
     await waitVisible(page, '#todayPayCard [data-testid="pay-period"]');
     const card = norm(await text(page, '#todayPayCard'));
     data.card = card;
-    expect(card.includes('К выплате сейчас'), 'нет «К выплате сейчас»: ' + card);
+    expect(card.includes('К выплате'), 'нет «К выплате»: ' + card);
     expect(!/за (январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь)/i.test(card),
       'в подписи остался месяц: ' + card);
     const period = norm(await text(page, '#todayPayCard [data-testid="pay-period"]'));
@@ -132,7 +132,7 @@ module.exports = (SEED) => {
     expect(hint.includes('У всех уже есть часы'), 'подсказка: ' + hint);
   },
 
-  // П. 4: у работника подпись денег честная: «К выплате сейчас» + за какой период, без месяца.
+  // П. 4: у работника подпись денег честная: «К выплате» + с какого дня (не «за декабрь»).
   async fix_worker_pay_label(data) {
     const period = await workerPayCard(data);
     expect(period === 'Расчётов ещё не было: за всё время', 'период без расчётов: ' + period);
@@ -141,7 +141,7 @@ module.exports = (SEED) => {
   // То же после расчёта (pytest добавил расчёт по вчера): период — с последнего расчёта.
   async fix_worker_pay_label_after_close(data) {
     const period = await workerPayCard(data);
-    expect(period.startsWith('С последнего расчёта: с '), 'период после расчёта: ' + period);
+    expect(/^С \d{1,2} \S+, ещё не выплачено$/.test(period), 'период после расчёта: ' + period);
   },
 
   // П. 5 и 19: карточка человека — «Статус: Активен», а не «Роль: Активен»;

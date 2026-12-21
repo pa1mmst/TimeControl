@@ -77,7 +77,7 @@ h2{font-size:25px;margin:22px 0 10px}
   var T = {
     ru: {
       date: 'понедельник, 21 декабря', today: 'Сегодня', noWork: 'Сегодня работы нет',
-      customer: 'Заказчик', field: 'Поле', map: 'Открыть карту', with: 'С вами',
+      customer: 'Заказчик', field: 'Поле', map: 'Открыть карту',
       hours: 'Мои часы', h: 'ч', changed: 'Руководитель изменил: было 8 ч, стало 6 ч',
       money: 'Мои деньги', toPay: 'К выплате', since: 'С 1 декабря, ещё не выплачено',
       earned: 'Заработано', advance: 'Авансы', last: 'Прошлый расчёт, 30 ноября', paid: 'выплачено ✓',
@@ -86,7 +86,7 @@ h2{font-size:25px;margin:22px 0 10px}
     },
     es: {
       date: 'lunes, 21 de diciembre', today: 'Hoy', noWork: 'Hoy no hay trabajo',
-      customer: 'Cliente', field: 'Campo', map: 'Abrir el mapa', with: 'Contigo',
+      customer: 'Cliente', field: 'Campo', map: 'Abrir el mapa',
       hours: 'Mis horas', h: 'h', changed: 'El responsable lo cambió: antes 8 h, ahora 6 h',
       money: 'Mi dinero', toPay: 'A pagar', since: 'Desde el 1 de diciembre, sin pagar',
       earned: 'Ganado', advance: 'Adelantos', last: 'Última cuenta, 30 de noviembre', paid: 'pagado ✓',
@@ -95,7 +95,7 @@ h2{font-size:25px;margin:22px 0 10px}
     },
     uk: {
       date: 'понеділок, 21 грудня', today: 'Сьогодні', noWork: 'Сьогодні роботи немає',
-      customer: 'Замовник', field: 'Поле', map: 'Відкрити карту', with: 'З вами',
+      customer: 'Замовник', field: 'Поле', map: 'Відкрити карту',
       hours: 'Мої години', h: 'год', changed: 'Керівник змінив: було 8 год, стало 6 год',
       money: 'Мої гроші', toPay: 'До виплати', since: 'З 1 грудня, ще не виплачено',
       earned: 'Зароблено', advance: 'Аванси', last: 'Минулий розрахунок, 30 листопада', paid: 'виплачено ✓',
@@ -126,7 +126,6 @@ h2{font-size:25px;margin:22px 0 10px}
         '<div class="fact"><span class="label">' + t.customer + '</span><span class="big">Antonio Pérez Lloret</span></div>' +
         '<div class="fact"><span class="label">' + t.field + '</span><span class="big">Mandarinas, campo 3</span><br>Camino del Río, 12</div>' +
         '<a class="map" href="https://www.google.com/maps/search/?api=1&query=Camino+del+R%C3%ADo+12" target="_blank" rel="noopener">📍 ' + t.map + '</a>' +
-        '<div class="fact"><span class="label">' + t.with + '</span>Ahmed Benali, Youssef El Amrani, Fatima Zahra Idrissi, Juan García</div>' +
         '</div>';
 
     var hours = HOURS.map(function (r, i) {

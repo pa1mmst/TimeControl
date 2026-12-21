@@ -45,7 +45,11 @@
         reportsTab: 'summary',
         detailTask: null,   // задание в открытом листе
         heCtx: null,        // контекст экрана ввода часов
-        histRange: null,    // [from, to] для экрана История
+        meToday: null,      // экран работника: «Сегодня» (/me/today)
+        meHist: null,       //   часы (/me/history); money — деньги и вещи
+        meHistError: '', moneyError: '', // не загрузились — текст вместо блока
+        histShown: 0,       //   сколько строк часов показано
+        workerSeq: 0,       //   номер загрузки: старый ответ не затирает свежий
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
@@ -131,7 +135,6 @@
             "alreadyEntered": "уже внесено {n} ч",
             "today": "Сегодня",
             "hoursUnit": "ч",
-            "todayFixByManager": "Ошиблись? Исправить может руководитель.",
             "errorTitle": "Не удалось загрузить",
             "retry": "Повторить",
             "hoursBad": "Часы должны быть от 0.25 до 24",
@@ -175,35 +178,16 @@
             "inventoryEmpty": "Пока нет предметов. Нажмите «Добавить предмет»",
             "navMoney": "Деньги",
             "todayTitle": "Сегодня",
-            "todayNoTasks": "На сегодня заданий нет",
-            "todayEnterHours": "Записать часы",
-            "todayEntered": "Записано: {n} ч",
+            "todayNoTasks": "Сегодня работы нет",
             "hint.dismiss": "Понятно",
-            "hint.w1": "Нажмите «Записать часы», когда закончили работу.",
             "hint.m1": "Утром нажмите «Назначить работу», вечером — «Записать часы за сегодня».",
-            "todayHistoryTitle": "История",
-            "todayCoworkers": "С вами: {names}",
             "payRowEarned": "Заработано",
             "payRowAdvances": "Авансы",
             "payRowToPay": "К выплате",
             "payNegativeNote": "Аванс больше заработка на {sum}",
-            "allHistory": "Вся история",
             "myMoney": "Мои деньги",
-            "myInventory": "Мой инвентарь",
             "language": "Язык",
-            "hoursSheetTitle": "Сколько часов сегодня?",
-            "hoursMore": "…",
-            "hoursCustom": "Своя цифра",
-            "recorded": "Записано",
-            "offlineSaved": "Сохранено офлайн — отправим при появлении сети",
             "offlineQueued": "{n} записей ждут отправки",
-            "histTitle": "История",
-            "histWeek": "Неделя",
-            "histMonth": "Месяц",
-            "histCustom": "Свой",
-            "histApply": "Применить",
-            "histEmpty": "Записей за период нет",
-            "histCorrected": "Исправлено",
             "moneyTitle": "Деньги",
             "moneyPeriodMonth": "Этот месяц",
             "moneyEmptyPeriod": "За этот период нет часов и авансов",
@@ -218,11 +202,7 @@
             "moneyClosed": "Расчёт закрыт",
             "moneyHours": "Часы",
             "moneyEarned": "Заработано",
-            "moneyAdvances": "Аванс",
-            "moneyToPay": "К выплате",
             "moneyRate": "Ставка/час",
-            "moneyLastPayout": "Последняя выплата",
-            "moneyNoPayout": "Выплат ещё не было",
             "moneyInventory": "Инвентарь на руках",
             "moneyNoInventory": "Инвентаря на руках нет",
             "payout.accrued": "рассчитано",
@@ -243,7 +223,6 @@
             "sumTitle": "Карточка работника",
             "sumLastEntries": "Последние записи",
             "sumNoEntries": "Записей нет",
-            "payCardNow": "К выплате сейчас",
             "periodSince": "С последнего расчёта: с {d}",
             "periodAll": "Расчётов ещё не было: за всё время",
             "profile.status": "Статус",
@@ -436,7 +415,17 @@
             "invAddHint": "Купили партию — впишите, сколько всего. Потом сразу можно раздать.",
             "invAddedN": "Добавлено: {item}, {n} шт.",
             "invMerged": "«{item}» уже был — добавили {n} шт., на складе стало {stock}",
-            "invPassShort": "Передать"
+            "invPassShort": "Передать",
+            "todayCustomer": "Заказчик",
+            "todayField": "Поле",
+            "todayMap": "Открыть карту",
+            "myHours": "Мои часы",
+            "myHoursEmpty": "Часов пока нет",
+            "hoursChanged": "Руководитель изменил: было {was}, стало {now}",
+            "showOlder": "Показать раньше",
+            "myItems": "У меня на руках",
+            "paySince": "С {d}, ещё не выплачено",
+            "payLast": "Прошлый расчёт, {d}"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -501,7 +490,6 @@
             "alreadyEntered": "вже внесено {n} год",
             "today": "Сьогодні",
             "hoursUnit": "год",
-            "todayFixByManager": "Помилились? Виправити може керівник.",
             "errorTitle": "Не вдалося завантажити",
             "retry": "Повторити",
             "hoursBad": "Години мають бути від 0.25 до 24",
@@ -545,35 +533,16 @@
             "inventoryEmpty": "Поки немає предметів. Натисніть «Додати предмет»",
             "navMoney": "Гроші",
             "todayTitle": "Сьогодні",
-            "todayNoTasks": "На сьогодні завдань немає",
-            "todayEnterHours": "Записати години",
-            "todayEntered": "Записано: {n} год",
+            "todayNoTasks": "Сьогодні роботи немає",
             "hint.dismiss": "Зрозуміло",
-            "hint.w1": "Натисніть «Записати години», коли закінчили роботу.",
             "hint.m1": "Зранку натисніть «Призначити роботу», увечері — «Записати години за сьогодні».",
-            "todayHistoryTitle": "Історія",
-            "todayCoworkers": "З вами: {names}",
             "payRowEarned": "Зароблено",
             "payRowAdvances": "Аванси",
             "payRowToPay": "До виплати",
             "payNegativeNote": "Аванс більший за заробіток на {sum}",
-            "allHistory": "Вся історія",
             "myMoney": "Мої гроші",
-            "myInventory": "Мій інвентар",
             "language": "Мова",
-            "hoursSheetTitle": "Скільки годин сьогодні?",
-            "hoursMore": "…",
-            "hoursCustom": "Своя цифра",
-            "recorded": "Записано",
-            "offlineSaved": "Збережено офлайн — надішлемо, коли з’явиться мережа",
             "offlineQueued": "{n} записів чекають відправки",
-            "histTitle": "Історія",
-            "histWeek": "Тиждень",
-            "histMonth": "Місяць",
-            "histCustom": "Свій",
-            "histApply": "Застосувати",
-            "histEmpty": "Записів за період немає",
-            "histCorrected": "Виправлено",
             "moneyTitle": "Гроші",
             "moneyPeriodMonth": "Цей місяць",
             "moneyEmptyPeriod": "За цей період немає годин і авансів",
@@ -588,11 +557,7 @@
             "moneyClosed": "Розрахунок закрито",
             "moneyHours": "Години",
             "moneyEarned": "Зароблено",
-            "moneyAdvances": "Аванс",
-            "moneyToPay": "До виплати",
             "moneyRate": "Ставка/год",
-            "moneyLastPayout": "Остання виплата",
-            "moneyNoPayout": "Виплат ще не було",
             "moneyInventory": "Інвентар на руках",
             "moneyNoInventory": "Інвентарю на руках немає",
             "payout.accrued": "розраховано",
@@ -613,7 +578,6 @@
             "sumTitle": "Картка працівника",
             "sumLastEntries": "Останні записи",
             "sumNoEntries": "Записів немає",
-            "payCardNow": "До виплати зараз",
             "periodSince": "Від останнього розрахунку: з {d}",
             "periodAll": "Розрахунків ще не було: за весь час",
             "profile.status": "Статус",
@@ -806,7 +770,17 @@
             "invAddHint": "Купили партію — впишіть, скільки всього. Потім одразу можна роздати.",
             "invAddedN": "Додано: {item}, {n} шт.",
             "invMerged": "«{item}» уже був — додали {n} шт., на складі стало {stock}",
-            "invPassShort": "Передати"
+            "invPassShort": "Передати",
+            "todayCustomer": "Замовник",
+            "todayField": "Поле",
+            "todayMap": "Відкрити карту",
+            "myHours": "Мої години",
+            "myHoursEmpty": "Годин поки немає",
+            "hoursChanged": "Керівник змінив: було {was}, стало {now}",
+            "showOlder": "Показати раніше",
+            "myItems": "У мене на руках",
+            "paySince": "З {d}, ще не виплачено",
+            "payLast": "Минулий розрахунок, {d}"
         },
         "es": {
             "navTasks": "Tareas",
@@ -871,7 +845,6 @@
             "alreadyEntered": "ya registrado {n} h",
             "today": "Hoy",
             "hoursUnit": "h",
-            "todayFixByManager": "¿Error? Lo puede corregir el responsable.",
             "errorTitle": "No se pudo cargar",
             "retry": "Reintentar",
             "hoursBad": "Las horas deben ser de 0.25 a 24",
@@ -915,35 +888,16 @@
             "inventoryEmpty": "Aún no hay objetos. Pulse «Añadir objeto»",
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
-            "todayNoTasks": "No hay tareas para hoy",
-            "todayEnterHours": "Registrar horas",
-            "todayEntered": "Registrado: {n} h",
+            "todayNoTasks": "Hoy no hay trabajo",
             "hint.dismiss": "Entendido",
-            "hint.w1": "Pulse «Registrar horas» cuando termine el trabajo.",
             "hint.m1": "Por la mañana pulse «Asignar trabajo»; por la tarde, «Registrar las horas de hoy».",
-            "todayHistoryTitle": "Historial",
-            "todayCoworkers": "Con usted: {names}",
             "payRowEarned": "Ganado",
             "payRowAdvances": "Adelantos",
             "payRowToPay": "A pagar",
             "payNegativeNote": "El adelanto supera lo ganado en {sum}",
-            "allHistory": "Todo el historial",
             "myMoney": "Mi dinero",
-            "myInventory": "Mi inventario",
             "language": "Idioma",
-            "hoursSheetTitle": "¿Cuántas horas hoy?",
-            "hoursMore": "…",
-            "hoursCustom": "Cifra propia",
-            "recorded": "Registrado",
-            "offlineSaved": "Guardado sin conexión — se enviará cuando haya red",
             "offlineQueued": "{n} registros esperando envío",
-            "histTitle": "Historial",
-            "histWeek": "Semana",
-            "histMonth": "Mes",
-            "histCustom": "Propio",
-            "histApply": "Aplicar",
-            "histEmpty": "Sin registros en el período",
-            "histCorrected": "Corregido",
             "moneyTitle": "Dinero",
             "moneyPeriodMonth": "Este mes",
             "moneyEmptyPeriod": "No hay horas ni adelantos en este período",
@@ -958,11 +912,7 @@
             "moneyClosed": "Liquidación cerrada",
             "moneyHours": "Horas",
             "moneyEarned": "Ganado",
-            "moneyAdvances": "Adelanto",
-            "moneyToPay": "A pagar",
             "moneyRate": "Tarifa/hora",
-            "moneyLastPayout": "Último pago",
-            "moneyNoPayout": "Aún no hay pagos",
             "moneyInventory": "Inventario en mano",
             "moneyNoInventory": "Sin inventario en mano",
             "payout.accrued": "calculado",
@@ -983,7 +933,6 @@
             "sumTitle": "Ficha del trabajador",
             "sumLastEntries": "Últimos registros",
             "sumNoEntries": "Sin registros",
-            "payCardNow": "A pagar ahora",
             "periodSince": "Desde el último pago: desde el {d}",
             "periodAll": "Aún no hay pagos: todo el tiempo",
             "profile.status": "Estado",
@@ -1176,7 +1125,17 @@
             "invAddHint": "Si compró un lote, escriba cuántas en total. Luego podrá repartirlas.",
             "invAddedN": "Añadido: {item}, {n} uds.",
             "invMerged": "«{item}» ya existía: +{n} uds., ahora hay {stock} en almacén",
-            "invPassShort": "Pasar"
+            "invPassShort": "Pasar",
+            "todayCustomer": "Cliente",
+            "todayField": "Campo",
+            "todayMap": "Abrir el mapa",
+            "myHours": "Mis horas",
+            "myHoursEmpty": "Todavía no hay horas",
+            "hoursChanged": "El responsable lo cambió: antes {was}, ahora {now}",
+            "showOlder": "Ver días anteriores",
+            "myItems": "Tengo en mano",
+            "paySince": "Desde el {d}, sin pagar",
+            "payLast": "Última cuenta, {d}"
         }
     };
 
@@ -1370,7 +1329,8 @@
     }
 
     const hintsSeenMem = {};
-    function hintRole() { return isManager() ? 'manager' : 'worker'; }
+    // Подсказка только руководителю: у работника нажимать нечего (доска #27).
+    function hintRole() { return 'manager'; }
     function hintsSeen(role) {
         if (hintsSeenMem[role]) return true;
         try { return localStorage.getItem('hintsSeen:' + role) === '1'; } catch (e) { return false; }
@@ -1381,11 +1341,9 @@
     }
     // Одна строка подсказки над делом (доска #11, п. 16): работа видна с первого экрана.
     function hintsHtml() {
-        const role = hintRole();
-        if (hintsSeen(role)) return '';
-        const text = role === 'manager' ? t('hint.m1') : t('hint.w1');
+        if (hintsSeen(hintRole())) return '';
         return '<div class="hints hints--one" data-testid="hints">' +
-            '<p class="hint" data-testid="hint">' + escapeHtml(text) + '</p>' +
+            '<p class="hint" data-testid="hint">' + escapeHtml(t('hint.m1')) + '</p>' +
             '<button type="button" class="btn btn--ghost hints__ok" data-action="hint-dismiss">' +
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }
@@ -1409,7 +1367,9 @@
     }
 
     /* ========================================================
-     * 5b. v5: офлайн-очередь самоввода часов (SPEC §22)
+     * 5b. v5: офлайн-очередь самоввода часов (SPEC §22). Ввода часов у
+     * работника в приложении больше нет (доска #27), но часы, записанные
+     * раньше без сети, должны дойти: очередь только отправляется.
      * localStorage может быть недоступен (приватный режим) —
      * тогда очередь просто не работает, обычный путь.
      * ======================================================== */
@@ -1423,15 +1383,6 @@
     }
     function queueSave(arr) {
         try { localStorage.setItem(QUEUE_KEY, JSON.stringify(arr)); } catch (e) { /* нет storage */ }
-    }
-    function queueAdd(payload) {
-        const arr = queueLoad();
-        arr.push({
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            payload: payload,
-            created_at: new Date().toISOString()
-        });
-        queueSave(arr);
     }
     function queueGet() { return queueLoad(); }
     function queueRemove(id) {
@@ -1448,6 +1399,7 @@
        сеть недоступна → оставить и прекратить прогон */
     async function syncQueue() {
         if (!queueCount()) { renderOfflineBanner(); return; }
+        const before = queueCount();
         for (const it of queueGet()) {
             try {
                 await api.createEntry(it.payload);
@@ -1458,11 +1410,9 @@
             }
         }
         renderOfflineBanner();
-        if (state.view === 'today' && !isManager()) {
-            state.meToday = null;
-            state.money = null;
-            await loadToday();
-        }
+        // Перечитываем экран, только если что-то ушло: иначе без сети вместо
+        // уже показанного экрана появилась бы ошибка загрузки.
+        if (queueCount() < before && state.view === 'today' && !isManager()) await loadToday();
     }
 
     function renderOfflineBanner() {
@@ -1742,7 +1692,6 @@
             case 'day-hours': renderDayHours(); showScreen(name); return null;
             case 'tasks': return loadTasks();
             case 'money': return loadMoney();
-            case 'history': return loadHistory(state.histPreset || 'week');
             case 'team': return loadTeam(state.teamTab || 'people');
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
@@ -2277,112 +2226,6 @@
             btn.disabled = false;
             updateSaveState();
         }
-    }
-
-    /* ========================================================
-     * 13b. v5: ввод часов работника — bottom sheet (§3.4). Исправить
-     *      записанные часы может только руководитель (todayFixByManager).
-     * ======================================================== */
-    function openWorkerHoursSheet(taskId) {
-        const data = state.meToday;
-        const task = data && (data.tasks || []).find((tk) => tk.id === taskId);
-        if (!task) return;
-        let picked = '';
-
-        const sheet = openSheet(
-            '<h3 class="sheet__title">' + escapeHtml(t('hoursSheetTitle')) + '</h3>' +
-            '<div class="he-quick" id="whQuick">' +
-            ['4', '6', '8', '10', '12'].map((v) =>
-                '<button type="button" class="chip" data-wh="' + v + '">' + v + '</button>').join('') +
-            '<button type="button" class="chip" data-wh="more">' +
-            escapeHtml(t('hoursMore')) + '</button>' +
-            '</div>' +
-            '<div class="form-field" id="whCustomField" hidden>' +
-            '<span class="form-label">' + escapeHtml(t('hoursCustom')) + '</span>' +
-            '<input type="text" id="whCustom" inputmode="decimal" value="" placeholder="—">' +
-            '</div>' +
-            '<p class="form-error" id="whError" hidden></p>' +
-            '<button type="button" class="btn btn--primary btn--block" id="whSave">' +
-            escapeHtml(t('save')) + '</button>');
-
-        const errEl = sheet.querySelector('#whError');
-        const customField = sheet.querySelector('#whCustomField');
-        const custom = sheet.querySelector('#whCustom');
-        const save = sheet.querySelector('#whSave');
-
-        function value() {
-            const raw = (customField.hidden ? picked : custom.value.trim().replace(',', '.'));
-            return raw === '' ? 0 : parseFloat(raw);
-        }
-
-        sheet.querySelector('#whQuick').addEventListener('click', (ev) => {
-            const chip = ev.target.closest('[data-wh]');
-            if (!chip) return;
-            const v = chip.getAttribute('data-wh');
-            if (v === 'more') {
-                customField.hidden = false;
-                custom.focus();
-            } else {
-                customField.hidden = true;
-                picked = v;
-                custom.value = v;
-            }
-            sheet.querySelectorAll('#whQuick .chip').forEach((c) => {
-                c.classList.toggle('chip--on',
-                    c.getAttribute('data-wh') === v && v !== 'more');
-            });
-            save.disabled = !(value() > 0);
-        });
-        custom.addEventListener('input', () => {
-            save.disabled = !(value() > 0);
-        });
-
-        save.addEventListener('click', async () => {
-            errEl.hidden = true;
-            const hours = value();
-            if (!(hours > 0 && hours <= 24)) {
-                errEl.textContent = t('hoursBad');
-                errEl.hidden = false;
-                return;
-            }
-            save.disabled = true;
-            try {
-                const payload = {
-                    task_id: taskId, work_date: todayIso(),
-                    hours: hours.toFixed(2)
-                };
-                try {
-                    await api.createEntry(payload);
-                } catch (netErr) {
-                    if (isNetError(netErr)) {
-                        // SPEC §22: офлайн-запись — в очередь, уйдёт при появлении сети
-                        queueAdd(payload);
-                        closeSheet();
-                        toast(t('offlineSaved'), 'success');
-                        // Сети нет — с сервера перечитать нельзя (упадёт на
-                        // логин). Отмечаем часы локально, экран остаётся.
-                        const data = state.meToday;
-                        if (data && data.tasks) {
-                            const tk = data.tasks.find((x) => x.id === taskId);
-                            if (tk) tk.my_hours_today = num(tk.my_hours_today) + hours;
-                        }
-                        renderToday();
-                        renderOfflineBanner();
-                        return;
-                    }
-                    throw netErr;
-                }
-                closeSheet();
-                toast(t('recorded'), 'success');
-                state.meToday = null;
-                state.money = null;
-                await loadToday();
-            } catch (err) {
-                errEl.textContent = err.message || t('error');
-                errEl.hidden = false;
-                save.disabled = false;
-            }
-        });
     }
 
     /* ========================================================
@@ -3143,8 +2986,8 @@
         }
     }
     /* ========================================================
-     * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель)
-     *     и лист «Мой инвентарь» (работник)
+     * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель). Работник видит
+     *     свои вещи на своём экране (60_today.js).
      *     Доска #19 (владелец 18.12.2026): с количеством. Закупают партией
      *     (20 секаторов) и выдают сразу бригаде.
      *     «Предметы» — у каждого: всего, на складе, у кого сколько.
@@ -3152,31 +2995,6 @@
      *     Выдать: «Выдать» → кому (бригада одним касанием) → «Выдать по N шт.».
      *     Одна штука — без подтверждения: касание по человеку и готово.
      * ======================================================== */
-    // «Мой инвентарь» с экрана «Сегодня» работника — лист снизу. /inventory доступен
-    // только руководителю, поэтому свой список берётся из /me/money.
-    async function loadInventoryMine() {
-        const sheet = openSheet('<div data-testid="my-inventory"><p class="screen-message">' +
-            escapeHtml(t('loading')) + '</p></div>');
-        try {
-            const mine = await api.meMoney();
-            const items = (mine && mine.inventory) || [];
-            const list = items.length
-                ? items.map((i) => '<div class="row-line"><span>' + escapeHtml(i.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: i.qty })) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>';
-            sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="my-inventory">' +
-                '<div class="card-title sheet__title">' + escapeHtml(t('myInventory')) + '</div>' +
-                list +
-                '<button class="btn btn--ghost btn--block" data-action="close-sheet">' +
-                escapeHtml(t('close')) + '</button></div>';
-        } catch (err) {
-            sheet.innerHTML = '<div class="sheet__handle"></div><div data-testid="my-inventory">' +
-                '<p class="screen-message">' + escapeHtml(err.message) + '</p>' +
-                '<button class="btn btn--ghost btn--block" data-action="close-sheet">' +
-                escapeHtml(t('close')) + '</button></div>';
-        }
-    }
-
     // «Секатор — 2 шт.» для строк (карточка человека, «Деньги»)
     function invLine(i) {
         return i.name + ' — ' + t('invPcs', { n: i.qty });
@@ -3758,176 +3576,212 @@
         }
     }
     /* ========================================================
-     * 19a. СЕГОДНЯ (только работник; у руководителя — дашборд, 64_dash.js)
+     * 19a. ЭКРАН РАБОТНИКА (только работник; у руководителя — дашборд, 64_dash.js)
+     *      Доска #27: всё на одном экране, без вкладок и переходов —
+     *      «Сегодня», «Мои часы», «Мои деньги», «У меня на руках».
+     *      Часы пишет руководитель; работник ничего не вводит.
      * ======================================================== */
+    const HOURS_FIRST = 5;  // строк часов сразу
+    const HOURS_MORE = 10;  // сколько добавляет «Показать раньше»
+
     async function loadToday() {
         showScreen('loading');
         try {
             state.meToday = await api.meToday();
-            // v5: деньги для карточки «К выплате» (не блокирует экран)
-            api.meMoney().then((m) => {
-                state.money = m;
-                if (state.view === 'today') renderTodayPayCard();
-            }).catch(() => {});
-            renderToday();
-        } catch (err) { renderError(err.message); }
+        } catch (err) { renderError(err.message); return; }
+        // Часы и деньги догружаются сами и не задерживают «Сегодня».
+        // seq: ответ от прошлого захода не должен затереть свежий.
+        const seq = ++state.workerSeq;
+        state.meHist = null;
+        state.money = null;
+        state.meHistError = '';
+        state.moneyError = '';
+        state.histShown = HOURS_FIRST;
+        renderToday();
+        api.meHistory().then((rows) => {
+            if (seq !== state.workerSeq) return;
+            state.meHist = rows;
+            renderMyHours();
+        }).catch((err) => {
+            if (seq !== state.workerSeq) return;
+            state.meHistError = err.message;
+            renderMyHours();
+        });
+        api.meMoney().then((m) => {
+            if (seq !== state.workerSeq) return;
+            state.money = m;
+            renderMyMoney();
+        }).catch((err) => {
+            if (seq !== state.workerSeq) return;
+            state.moneyError = err.message;
+            renderMyMoney();
+        });
     }
 
     function renderToday() {
-        const data = state.meToday;
         const body = $('#todayBody');
-        if (!data || !data.tasks || !data.tasks.length) {
-            body.innerHTML = '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('todayNoTasks')) + '</div></div>' +
-                '<button class="btn btn--ghost btn--block" data-action="open-history">' +
-                escapeHtml(t('allHistory')) + ' ›</button>';
-            showScreen('today');
-            return;
-        }
-
-        // --- карточки заданий на сегодня ---
-        const cards = data.tasks.map((tk) => {
-            const entered = num(tk.my_hours_today) > 0;
-            const others = (tk.workers || []).filter((w) =>
-                !(state.user && w.user_id === state.user.id)).map((w) => w.name);
-            const coworkers = others.length
-                ? '<div class="today-coworkers" data-testid="coworkers">' +
-                  escapeHtml(t('todayCoworkers', { names: others.join(', ') })) + '</div>'
-                : '';
-            // Исправить записанные часы может только руководитель — у работника плашка.
-            const action = entered
-                ? '<div class="today-done today-done--plaque" data-testid="today-done">✓ ' +
-                  escapeHtml(t('todayEntered', { n: fmtHours(tk.my_hours_today) })) + '</div>' +
-                  '<p class="today-done__hint">' + escapeHtml(t('todayFixByManager')) + '</p>'
-                : '<button class="btn btn--primary btn--block card__enter" data-action="enter-hours" data-id="' + tk.id + '">' +
-                  escapeHtml(t('todayEnterHours')) + '</button>';
-            return '<div class="card">' +
-                '<div class="card-title">' + escapeHtml(tk.title) + '</div>' +
-                '<div class="card-sub"><span>' +
-                [tk.client_name, (tk.location_names || []).join(', ')]
-                    .filter(Boolean).map(escapeHtml).join(' · ') + '</span></div>' +
-                coworkers +
-                action +
-                '</div>';
-        }).join('');
-
-        body.innerHTML = hintsHtml() + '<div class="list">' + cards + '</div>' +
-            '<div id="todayPayCard"></div>' +
-            '<p class="card-sub" id="offlineBanner" hidden style="margin:8px 0"></p>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('todayHistoryTitle')) + '</h3>' +
-            '<div id="todayHistList"><div class="skeleton skeleton--card"></div></div>' +
-            '<button class="btn btn--ghost btn--block" data-action="open-history">' +
-            escapeHtml(t('allHistory')) + ' ›</button>';
-
-        renderTodayPayCard();
+        const h2 = (text) => '<h2 class="wk-h">' + escapeHtml(text) + '</h2>';
+        body.innerHTML =
+            '<p class="wk-offline" id="offlineBanner" hidden></p>' +
+            h2(t('todayTitle')) + todayJobsHtml() +
+            h2(t('myHours')) + '<div id="myHours"></div>' +
+            h2(t('myMoney')) + '<div id="todayPayCard"></div>' +
+            h2(t('myItems')) + '<div id="myItems"></div>';
+        renderMyHours();
+        renderMyMoney();
         renderOfflineBanner();
-        loadTodayHistory();
         showScreen('today');
     }
 
-    /* --- v5: карточка «К выплате» на главном экране работника --- */
-    function renderTodayPayCard() {
+    function wkCard(html) { return '<div class="card wk-card">' + html + '</div>'; }
+    function wkNote(text) { return wkCard('<div class="wk-note">' + escapeHtml(text) + '</div>'); }
+    const WK_SKELETON = '<div class="skeleton skeleton--card"></div>';
+
+    // Ссылка на карту: своя (только http/https), иначе поиск по адресу.
+    function mapHref(loc) {
+        const url = String(loc.map_url || '').trim();
+        if (/^https?:\/\//i.test(url)) return url;
+        const address = String(loc.address || '').trim();
+        return address
+            ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)
+            : '';
+    }
+
+    function todayJobsHtml() {
+        const tasks = (state.meToday && state.meToday.tasks) || [];
+        if (!tasks.length) {
+            return wkCard('<div class="wk-job" data-testid="no-work">' +
+                escapeHtml(t('todayNoTasks')) + '</div>');
+        }
+        const fact = (label, valueHtml) =>
+            '<div class="wk-fact"><span class="wk-label">' + escapeHtml(label) + '</span>' +
+            valueHtml + '</div>';
+        return tasks.map((tk) => {
+            const fields = (tk.locations || []).map((loc) => {
+                const href = mapHref(loc);
+                return fact(t('todayField'),
+                    '<span class="wk-strong">' + escapeHtml(loc.name) + '</span>' +
+                    (loc.address ? '<div>' + escapeHtml(loc.address) + '</div>' : '')) +
+                    (href
+                        ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
+                          escapeHtml(href) + '">📍 ' + escapeHtml(t('todayMap')) + '</a>'
+                        : '');
+            }).join('');
+            return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+                (tk.client_name
+                    ? fact(t('todayCustomer'),
+                        '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')
+                    : '') +
+                fields);
+        }).join('');
+    }
+
+    // «сб, 19 декабря»
+    function fmtDayLong(iso) {
+        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
+            { weekday: 'short', day: 'numeric', month: 'long' });
+    }
+
+    // «1 декабря»
+    function fmtDayMonth(iso) {
+        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
+            { day: 'numeric', month: 'long' });
+    }
+
+    function hoursRowHtml(r) {
+        // «Было» сервер отдаёт только если часы сейчас другие (руководитель исправил).
+        const changed = r.hours_was === null || r.hours_was === undefined ? ''
+            : '<div class="wk-changed" data-testid="hours-changed">' +
+              escapeHtml(t('hoursChanged', {
+                  was: fmtHoursUnit(r.hours_was), now: fmtHoursUnit(r.hours)
+              })) + '</div>';
+        return '<div class="wk-row" data-testid="history-row"><div>' +
+            '<div class="wk-day">' + escapeHtml(fmtDayLong(r.date)) + '</div>' +
+            '<div class="wk-place">' + escapeHtml(r.location || r.task_title || '') + '</div>' +
+            changed + '</div>' +
+            '<div class="wk-num">' + escapeHtml(fmtHoursUnit(r.hours)) + '</div></div>';
+    }
+
+    function renderMyHours() {
+        const box = $('#myHours');
+        if (!box) return;
+        const rows = state.meHist;
+        if (state.meHistError) box.innerHTML = wkNote(state.meHistError);
+        else if (!rows) box.innerHTML = WK_SKELETON;
+        else if (!rows.length) box.innerHTML = wkNote(t('myHoursEmpty'));
+        else {
+            box.innerHTML = wkCard(rows.slice(0, state.histShown).map(hoursRowHtml).join('') +
+                (rows.length > state.histShown
+                    ? '<button type="button" class="btn btn--outline btn--block wk-older" data-action="more-hours">' +
+                      escapeHtml(t('showOlder')) + '</button>'
+                    : ''));
+        }
+    }
+
+    function showMoreHours() {
+        state.histShown += HOURS_MORE;
+        renderMyHours();
+    }
+
+    // Деньги и вещи на руках приходят одним ответом (/me/money).
+    function renderMyMoney() {
         const slot = $('#todayPayCard');
-        if (!slot) return;
+        const items = $('#myItems');
+        if (!slot || !items) return;
         const m = state.money;
-        if (!m) { slot.innerHTML = ''; return; }
-        // Суммы — за открытый период (с последнего расчёта), а не за месяц:
-        // подпись говорит ровно это.
-        const row = (k, label, v) =>
-            '<div class="pay-row" data-testid="pay-' + k + '"><span class="pay-row__label">' +
-            escapeHtml(label) + '</span><span class="pay-row__sum">' +
-            escapeHtml(fmtMoney(v)) + '</span></div>';
-        slot.innerHTML =
-            '<div class="card card--tap" data-action="open-money" role="button" tabindex="0">' +
-            '<div class="card-sub"><span>' + escapeHtml(t('payCardNow')) + '</span></div>' +
-            '<div class="muted pay-period" data-testid="pay-period">' +
-            escapeHtml(openPeriodText(m.period_start)) + '</div>' +
-            row('earned', t('payRowEarned'), m.earned) +
-            row('advances', t('payRowAdvances'), m.advances) +
-            row('topay', t('payRowToPay'), m.to_pay) +
+        if (state.moneyError || !m) {
+            const html = state.moneyError ? wkNote(state.moneyError) : WK_SKELETON;
+            slot.innerHTML = html;
+            items.innerHTML = html;
+            return;
+        }
+        // Суммы — за открытый период (с последнего расчёта), а не за месяц.
+        // Без расчётов сервер отдаёт 1970-01-01 («за всё время»).
+        const period = m.period_start && m.period_start >= '2000-01-01'
+            ? t('paySince', { d: fmtDayMonth(m.period_start) })
+            : t('periodAll');
+        const row = (k, label, value) =>
+            '<div class="wk-row" data-testid="pay-' + k + '"><span>' + escapeHtml(label) +
+            '</span><span class="wk-num wk-num--sm">' + escapeHtml(value) + '</span></div>';
+        const lp = m.last_payout;
+        slot.innerHTML = wkCard(
+            '<div class="wk-topay" data-testid="pay-topay">' +
+            '<span class="wk-label">' + escapeHtml(t('payRowToPay')) + '</span>' +
+            '<span class="wk-sum' + (num(m.to_pay) < 0 ? ' wk-sum--minus' : '') + '">' +
+            escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
+            '<span class="wk-label" data-testid="pay-period">' + escapeHtml(period) + '</span></div>' +
+            row('earned', t('payRowEarned'), fmtMoney(m.earned)) +
+            row('advances', t('payRowAdvances'),
+                (num(m.advances) > 0 ? '−' : '') + fmtMoney(m.advances)) +
             (num(m.to_pay) < 0
-                ? '<div class="pay-note" data-testid="pay-negative-note">' +
+                ? '<div class="wk-note" data-testid="pay-negative-note">' +
                   escapeHtml(t('payNegativeNote', { sum: fmtMoney(Math.abs(num(m.to_pay))) })) + '</div>'
                 : '') +
             // Часы и авансы задним числом в закрытом расчёте переходят в этот (доска #11).
             (num(m.carried)
-                ? '<div class="pay-note" data-testid="pay-carried">' +
+                ? '<div class="wk-note" data-testid="pay-carried">' +
                   escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
                   '</div>'
                 : '') +
-            '</div>';
-    }
-
-    function historyRowHtml(r) {
-        const text = [fmtDateHuman(r.date), r.task_title, r.location, fmtHoursUnit(r.hours)]
-            .filter(Boolean).join(' · ');
-        return '<div class="history-row-wrap"><div class="history-row" data-testid="history-row">' +
-            escapeHtml(text) + '</div>' +
-            (r.corrected
-                ? '<div class="history-row__note" title="' + escapeHtml(r.corrected_reason || '') + '">' +
-                  escapeHtml(t('histCorrected')) + '</div>'
-                : '') + '</div>';
-    }
-
-    /* --- v5: последние ~5 записей истории на главном экране --- */
-    async function loadTodayHistory() {
-        const box = $('#todayHistList');
-        if (!box) return;
-        try {
-            const rows = await api.meHistory();
-            const recent = rows.slice(0, 5);
-            if (!recent.length) {
-                box.innerHTML = '<p class="screen-message">' +
-                    escapeHtml(t('histEmpty')) + '</p>';
-                return;
-            }
-            box.innerHTML = recent.map(historyRowHtml).join('');
-        } catch (err) {
-            box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
-        }
+            (lp
+                ? '<div class="wk-status" data-testid="pay-last">' +
+                  escapeHtml(t('payLast', { d: fmtDayMonth(lp.date) })) + ':<br><b>' +
+                  escapeHtml(fmtMoney(lp.amount) + ' · ' + t('payout.' + lp.status) +
+                      (lp.status === 'paid' ? ' ✓' : '')) +
+                  '</b></div>'
+                : ''));
+        const inventory = m.inventory || [];
+        items.innerHTML = inventory.length
+            ? wkCard(inventory.map((i) =>
+                '<div class="wk-row" data-testid="my-item"><span>' + escapeHtml(i.name) + '</span>' +
+                '<span class="wk-num wk-num--sm">' + escapeHtml(t('invPcs', { n: i.qty })) +
+                '</span></div>').join(''))
+            : wkNote(t('moneyNoInventory'));
     }
 
     /* ========================================================
-     * 19b. v4: ИСТОРИЯ (работник)
-     * ======================================================== */
-    async function loadHistory(preset) {
-        showScreen('history');
-        state.histPreset = preset || 'week';
-        document.querySelectorAll('#histSegment .segment__btn').forEach((b) => {
-            b.classList.toggle('is-active',
-                b.getAttribute('data-hist') === state.histPreset);
-        });
-        $('#histCustomRange').hidden = state.histPreset !== 'custom';
-        let from = null, to = null;
-        if (state.histPreset === 'week') {
-            const r = weekRange(); from = r[0]; to = r[1];
-        } else if (state.histPreset === 'month') {
-            const r = monthRange(); from = r[0]; to = r[1];
-        } else {
-            if (state.histRange) { from = state.histRange[0]; to = state.histRange[1]; }
-            else return; // ждём «Применить»
-        }
-        await refreshHistory(from, to);
-    }
-
-    async function refreshHistory(from, to) {
-        const box = $('#historyList');
-        box.innerHTML = '<div class="skeleton skeleton--card"></div>';
-        try {
-            const rows = await api.meHistory(from, to);
-            if (!rows.length) {
-                box.innerHTML = '<div class="empty"><div class="empty__text">' +
-                    escapeHtml(t('histEmpty')) + '</div></div>';
-                return;
-            }
-            box.innerHTML = '<div class="card">' + rows.map(historyRowHtml).join('') + '</div>';
-        } catch (err) {
-            box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
-        }
-    }
-
-    /* ========================================================
-     * 19c. v4: ДЕНЬГИ (работник)
+     * 19c. Вкладка «Деньги» руководителя (рисует 63_money_manager.js).
+     *      У работника деньги — прямо на его экране (60_today.js).
      * ======================================================== */
     async function loadMoney() {
         showScreen('loading');
@@ -3942,44 +3796,7 @@
         const body = $('#moneyBody');
         if (!m) { showScreen('money'); return; }
         // v5 §3.2: у руководителя «Деньги» — сводка по всем сотрудникам
-        if (isManager()) { renderMoneyManager(body); return; }
-        const lp = m.last_payout;
-        body.innerHTML =
-            '<p class="muted my-hours">' + escapeHtml(openPeriodText(m.period_start)) + '</p>' +
-            '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(m.hours)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.earned)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
-            '</div>' +
-            '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.advances)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyAdvances')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(m.to_pay)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyToPay')) + '</span></div>' +
-            '</div>' +
-            (num(m.carried)
-                ? '<p class="muted my-hours" data-testid="pay-carried">' +
-                  escapeHtml(t('moneyCarriedNote', { sum: (num(m.carried) > 0 ? '+' : '') + fmtMoney(m.carried) })) +
-                  '</p>'
-                : '') +
-            '<div class="card">' +
-            '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(m.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('moneyLastPayout')) + '</span>' +
-            (lp
-                ? '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(lp.date)) + ' · ' +
-                  escapeHtml(fmtMoney(lp.amount)) + ' · ' +
-                  escapeHtml(t('payout.' + lp.status)) + '</span>'
-                : '<span class="row-line__meta muted">' + escapeHtml(t('moneyNoPayout')) + '</span>') +
-            '</div></div>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
-            ((m.inventory || []).length
-                ? m.inventory.map((i) =>
-                    '<div class="row-line"><span>' + escapeHtml(i.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: i.qty })) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('moneyNoInventory')) + '</p>');
-        showScreen('money');
+        renderMoneyManager(body);
     }
 
     /* --- Доска #11, шаг 2: «Деньги» руководителя — список людей, «должны сейчас» --- */
@@ -5357,13 +5174,12 @@
                 else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
-                else if (action === 'enter-hours') {
-                    if (isManager()) openHoursEntry(parseInt(id, 10));
-                    else openWorkerHoursSheet(parseInt(id, 10));
+                else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
+                else if (action === 'more-hours') showMoreHours();
+                else if (action === 'open-map') {
+                    // Внутри Telegram — его открытие ссылок; вне — обычная ссылка.
+                    if (tg && tg.openLink) { ev.preventDefault(); tg.openLink(btn.href); }
                 }
-                else if (action === 'open-history') { closeSheet(); loadHistory('week'); }
-                else if (action === 'open-money') { closeSheet(); loadMoney(); }
-                else if (action === 'open-inventory') { closeSheet(); loadInventoryMine(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
                 else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
@@ -5426,17 +5242,6 @@
             }
         });
 
-        // v4: сегменты истории
-        document.querySelectorAll('#histSegment .segment__btn').forEach((b) => {
-            b.addEventListener('click', () => loadHistory(b.getAttribute('data-hist')));
-        });
-        const histApply = $('#histApply');
-        if (histApply) histApply.addEventListener('click', () => {
-            const from = $('#histFrom').value, to = $('#histTo').value;
-            if (!from || !to) return;
-            state.histRange = [from, to];
-            refreshHistory(from, to);
-        });
         // v4: назад из матрицы и карточки
         const backMatrix = $('#btnBackMatrix');
         if (backMatrix) backMatrix.addEventListener('click', navBack);

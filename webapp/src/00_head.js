@@ -43,7 +43,11 @@
         reportsTab: 'summary',
         detailTask: null,   // задание в открытом листе
         heCtx: null,        // контекст экрана ввода часов
-        histRange: null,    // [from, to] для экрана История
+        meToday: null,      // экран работника: «Сегодня» (/me/today)
+        meHist: null,       //   часы (/me/history); money — деньги и вещи
+        meHistError: '', moneyError: '', // не загрузились — текст вместо блока
+        histShown: 0,       //   сколько строк часов показано
+        workerSeq: 0,       //   номер загрузки: старый ответ не затирает свежий
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки

@@ -31,69 +31,85 @@ const scenarios = {
     data.ok = true;
   },
 
-  // Работник записывает 8 ч на «Сбор урожая»: после сохранения карточка в состоянии «записано».
-  // Запись в базе проверяет pytest.
-  async worker_record_hours(data) {
+  /* ---------- Доска #27: экран работника — всё на одном экране ---------- */
+
+  // Работнику нечего вводить и некуда переходить: четыре раздела на одном экране,
+  // без кнопок записи часов, без коллег, без горизонтальной прокрутки на 390 px.
+  async worker_one_screen(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    const btn = page.locator('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    expect(await btn.count() === 1, 'нет кнопки записи часов для задания ' + SEED.task_harvest);
-    await btn.click();
-    await page.click('#whQuick [data-wh="8"]');
-    await page.click('#whSave');
-    await page.waitForTimeout(1200);
+    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
+    const heads = await page.$$eval('#screenToday .wk-h', (els) => els.map((e) => e.innerText.trim()));
+    data.heads = heads;
+    expect(heads.join('|') === 'Сегодня|Мои часы|Мои деньги|У меня на руках', 'разделы: ' + heads);
     const body = await text(page, '#screenToday');
-    data.today = body.slice(0, 400);
-    expect(await page.locator('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]').count() === 0,
-      'после сохранения кнопка «Записать часы» осталась');
-    expect(/8/.test(body), 'после сохранения на экране нет «8»');
+    expect(!/С вами|Записать часы|Олег|Иван/.test(body), 'на экране лишнее: ' + body.slice(0, 600));
+    expect(await page.locator('#screenToday [data-action="enter-hours"]').count() === 0,
+      'у работника есть кнопка записи часов');
+    expect(await page.locator('#screenToday button:not([data-lang]):visible').count() === 0,
+      'на экране есть кнопки, кроме языка');
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
+      'горизонтальная прокрутка');
   },
 
-  /* ---------- Этап 0, срез «мелкие поломки» (ТЗ п. 1, 2, 7, 8, 9) ---------- */
-
-  // П. 1: после записи у работника нет кнопки «Редактировать» (бэкенд её всё равно запрещает).
-  // Вместо неё — плашка [data-testid="today-done"] «✓ Записано 8 ч» и подсказка,
-  // что исправить может руководитель.
-  async worker_recorded_card(data) {
+  // Поле с адресом: крупная кнопка «Открыть карту» открывает ссылку руководителя
+  // средствами Telegram. pytest записал адрес и ссылку первому полю.
+  async worker_map(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    await page.click('#whQuick [data-wh="8"]');
-    await page.click('#whSave');
-    await page.waitForTimeout(1200);
-    expect(await page.locator('#screenToday [data-action="fix-hours"]').count() === 0,
-      'у работника осталась кнопка fix-hours');
-    const done = page.locator('#screenToday [data-testid="today-done"]');
-    expect(await done.count() >= 1, 'нет плашки [data-testid="today-done"]');
-    const doneText = norm(await done.first().innerText());
-    data.done = doneText;
-    expect(/8 ч/.test(doneText), 'на плашке нет «8 ч»: ' + doneText);
     const body = await text(page, '#screenToday');
-    expect(/руководител/i.test(body), 'нет подсказки, что исправить может руководитель');
+    expect(body.includes('Camino del Río, 12'), 'нет адреса поля: ' + body.slice(0, 500));
+    expect(body.includes('Ферма Солнечная') && body.includes('Поле 1 (север)'), 'нет заказчика или поля');
+    await page.locator('#screenToday [data-action="open-map"]').first().click();
+    const links = await page.evaluate(() => window.__tgCalls.filter((x) => x.name === 'openLink'));
+    data.links = links;
+    expect(links.length === 1 && links[0].args[0] === 'https://maps.app.goo.gl/x1',
+      'карта открылась не так: ' + JSON.stringify(links));
+  },
+
+  // Руководитель расставил день без этого человека, часов за сегодня нет.
+  async worker_no_work(data) {
+    const { page } = await openApp(SEED.worker3.tg_id);
+    const none = await text(page, '#screenToday [data-testid="no-work"]');
+    data.none = none;
+    expect(none === 'Сегодня работы нет', 'ждали «Сегодня работы нет»: ' + none);
+    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
+    expect((await text(page, '#myHours')).includes('Часов пока нет'), 'нет «Часов пока нет»');
+    expect((await text(page, '#myItems')).includes('Инвентаря на руках нет'), 'нет строки про инвентарь');
+  },
+
+  // «Было 8 ч, стало 6 ч» и «Показать раньше» (pytest добавил записи за прошлые дни).
+  async worker_changed_hours(data) {
+    const { page } = await openApp(SEED.worker.tg_id);
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
+    const changed = await text(page, '#myHours [data-testid="hours-changed"]');
+    data.changed = changed;
+    expect(changed === 'Руководитель изменил: было 8 ч, стало 4 ч', 'подпись правки: ' + changed);
+    const rows = page.locator('#myHours [data-testid="history-row"]');
+    expect(await rows.count() === 5, 'сразу ждали 5 строк, есть ' + await rows.count());
+    await page.click('#myHours [data-action="more-hours"]');
+    expect(await rows.count() === 8, 'после «Показать раньше» ждали 8 строк, есть ' + await rows.count());
+    expect(await page.locator('#myHours [data-action="more-hours"]').count() === 0,
+      'кнопка «Показать раньше» осталась');
   },
 
   // П. 7: у работника деньги с валютой и запятой: «30,00 €» (50,00 заработано − 20,00 аванс).
   async worker_money_format(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
     const body = await text(page, '#screenToday');
     data.body = body.slice(0, 600);
     expect(body.includes('30,00 €'), 'на «Сегодня» работника нет «30,00 €»');
     expect(!/\d\.\d\d(?!\d)/.test(body), 'на «Сегодня» работника есть число вида 0.00');
   },
 
-  // П. 8: «Мой инвентарь» с «Сегодня» работника — свой список в шторке, экран руководителя
-  // не открывается, после закрытия шторки работник на «Сегодня».
+  // П. 8: свои вещи — прямо на экране, с количеством; экран руководителя не открывается.
   async worker_inventory(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#workerMore [data-action="open-inventory"]');
-    await page.waitForTimeout(800);
-    const screens = await visibleScreens(page);
-    data.screens = screens;
-    expect(!screens.includes('screenTeam'), 'у работника открылся screenTeam');
-    const inv = await text(page, '[data-testid="my-inventory"]');
+    await page.waitForSelector('#myItems [data-testid="my-item"]', { timeout: 6000 });
+    const inv = await text(page, '#myItems');
     data.inv = inv;
-    expect(inv.includes('Секатор №3'), 'в [data-testid="my-inventory"] нет «Секатор №3»');
-    await page.click('[data-testid="my-inventory"] [data-action="close-sheet"]');
-    await page.waitForTimeout(500);
-    expect((await visibleScreens(page)).includes('screenToday'), 'после закрытия не виден screenToday');
+    expect(inv.includes('Секатор №3') && inv.includes('1 шт.'), 'в «У меня на руках»: ' + inv);
+    expect(!(await visibleScreens(page)).includes('screenTeam'), 'у работника открылся screenTeam');
   },
 
   // П. 9: сбой сети при запуске — отдельный экран ошибки с «Повторить», не экран «Вход».

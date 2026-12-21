@@ -64,7 +64,8 @@
     }
 
     const hintsSeenMem = {};
-    function hintRole() { return isManager() ? 'manager' : 'worker'; }
+    // Подсказка только руководителю: у работника нажимать нечего (доска #27).
+    function hintRole() { return 'manager'; }
     function hintsSeen(role) {
         if (hintsSeenMem[role]) return true;
         try { return localStorage.getItem('hintsSeen:' + role) === '1'; } catch (e) { return false; }
@@ -75,11 +76,9 @@
     }
     // Одна строка подсказки над делом (доска #11, п. 16): работа видна с первого экрана.
     function hintsHtml() {
-        const role = hintRole();
-        if (hintsSeen(role)) return '';
-        const text = role === 'manager' ? t('hint.m1') : t('hint.w1');
+        if (hintsSeen(hintRole())) return '';
         return '<div class="hints hints--one" data-testid="hints">' +
-            '<p class="hint" data-testid="hint">' + escapeHtml(text) + '</p>' +
+            '<p class="hint" data-testid="hint">' + escapeHtml(t('hint.m1')) + '</p>' +
             '<button type="button" class="btn btn--ghost hints__ok" data-action="hint-dismiss">' +
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }

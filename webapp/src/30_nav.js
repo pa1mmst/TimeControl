@@ -61,7 +61,6 @@
             case 'day-hours': renderDayHours(); showScreen(name); return null;
             case 'tasks': return loadTasks();
             case 'money': return loadMoney();
-            case 'history': return loadHistory(state.histPreset || 'week');
             case 'team': return loadTeam(state.teamTab || 'people');
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);

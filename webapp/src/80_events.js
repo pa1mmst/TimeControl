@@ -51,13 +51,12 @@
                 else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
-                else if (action === 'enter-hours') {
-                    if (isManager()) openHoursEntry(parseInt(id, 10));
-                    else openWorkerHoursSheet(parseInt(id, 10));
+                else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
+                else if (action === 'more-hours') showMoreHours();
+                else if (action === 'open-map') {
+                    // Внутри Telegram — его открытие ссылок; вне — обычная ссылка.
+                    if (tg && tg.openLink) { ev.preventDefault(); tg.openLink(btn.href); }
                 }
-                else if (action === 'open-history') { closeSheet(); loadHistory('week'); }
-                else if (action === 'open-money') { closeSheet(); loadMoney(); }
-                else if (action === 'open-inventory') { closeSheet(); loadInventoryMine(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
                 else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
@@ -120,17 +119,6 @@
             }
         });
 
-        // v4: сегменты истории
-        document.querySelectorAll('#histSegment .segment__btn').forEach((b) => {
-            b.addEventListener('click', () => loadHistory(b.getAttribute('data-hist')));
-        });
-        const histApply = $('#histApply');
-        if (histApply) histApply.addEventListener('click', () => {
-            const from = $('#histFrom').value, to = $('#histTo').value;
-            if (!from || !to) return;
-            state.histRange = [from, to];
-            refreshHistory(from, to);
-        });
         // v4: назад из матрицы и карточки
         const backMatrix = $('#btnBackMatrix');
         if (backMatrix) backMatrix.addEventListener('click', navBack);

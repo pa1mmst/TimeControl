@@ -76,13 +76,6 @@ h3 { font-size: 16px; }
 }
 .lang-field .form-label { margin: 0; }
 
-/* Работник: «Мои деньги», «Мой инвентарь» — под заданиями */
-.worker-more {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 8px;
-}
 .money-reports { margin-top: 12px; }
 
 /* Внутри Telegram «назад» — только его BackButton */
@@ -152,6 +145,68 @@ body.tg-back .btn-back { display: none; }
     font-variant-numeric: tabular-nums;
 }
 .card__enter { margin-top: 10px; }
+
+/* ============================================================
+   ЭКРАН РАБОТНИКА (доска #27): крупно, мало слов, одна колонка
+   ============================================================ */
+#screenToday { font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+#screenToday .screen-date { font-size: 17px; margin: 0; }
+.wk-h { font-size: 25px; margin: 22px 0 10px; }
+.wk-card { margin-bottom: 10px; overflow-wrap: anywhere; }
+.wk-job { font-size: 24px; font-weight: 700; line-height: 1.25; }
+.wk-fact { margin-top: 12px; }
+.wk-label { display: block; font-size: 16px; color: var(--muted); }
+.wk-strong { font-weight: 600; }
+.wk-map {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    margin-top: 14px;
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+    text-decoration: none;
+}
+.wk-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 9px 0;
+}
+.wk-row + .wk-row { border-top: 1px solid var(--border); }
+.wk-row > div:first-child { min-width: 0; }
+.wk-day { font-weight: 600; }
+.wk-day:first-letter { text-transform: uppercase; }
+.wk-place { font-size: 16px; color: var(--muted); }
+.wk-num { font-size: 24px; font-weight: 700; white-space: nowrap; }
+.wk-num--sm { font-size: 21px; }
+.wk-changed {
+    margin-top: 6px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--warn);
+    font-size: 16px;
+    font-weight: 600;
+}
+.wk-older { margin-top: 8px; min-height: 48px; }
+.wk-topay { text-align: center; padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
+.wk-sum {
+    display: block;
+    margin-top: 4px;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--accent);
+}
+.wk-sum--minus { color: var(--text); }
+.wk-note { font-size: 17px; margin-top: 6px; }
+.wk-note:first-child { margin-top: 0; }
+.wk-status { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 17px; }
+.wk-offline { margin: 12px 0 0; font-size: 16px; color: var(--warn); }
 
 /* ============================================================
    СТАТИСТИКА
@@ -578,19 +633,6 @@ body.tg-back .btn-back { display: none; }
     color: var(--accent);
 }
 
-.today-done {
-    color: var(--accent);
-    font-weight: 600;
-}
-.today-done--plaque {
-    padding: 12px 0 2px;
-}
-.today-done__hint {
-    margin: 2px 0 0;
-    font-size: 14px;
-    color: var(--muted, #8a8a8a);
-}
-
 /* Работник без нижней навигации: контент до низа */
 body.no-nav .app-content {
     padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
@@ -866,16 +908,6 @@ body.no-nav .app-content {
     .card-sub { gap: 6px; }
 }
 
-/* ТЗ 11.11 этап 1: Сегодня работника */
-.today-coworkers { font-size: 16px; color: var(--text); margin: 4px 0 8px; }
-.pay-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; padding: 4px 0; color: var(--text); }
-.pay-row__label { color: var(--text); }
-.pay-row__sum { font-weight: 600; font-variant-numeric: tabular-nums; }
-.pay-row[data-testid="pay-topay"] { border-top: 1px solid rgba(128, 128, 128, .3); margin-top: 4px; padding-top: 8px; }
-.pay-note { font-size: 14px; color: var(--text); margin-top: 4px; }
-.history-row-wrap { padding: 8px 0; }
-.history-row { font-size: 16px; color: var(--text); }
-.history-row__note { font-size: 14px; color: var(--muted); margin-top: 2px; }
 
 /* ТЗ 11.11 этап 0: Деньги руководителя */
 .money-period { margin-top: 4px; }

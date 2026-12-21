@@ -123,19 +123,38 @@ def test_smoke_manager(app):
     app.run("smoke_manager")
 
 
-def test_worker_record_hours(app):
-    app.run("worker_record_hours")
-    rows = app.query(
-        "SELECT hours FROM work_entries WHERE user_id=? AND task_id=? AND work_date=?",
-        app.seed["worker"]["id"], app.seed["task_harvest"], app.seed["today"],
-    )
-    assert [float(r[0]) for r in rows] == [8.0], rows
-
-
 # ---------- Этап 0: мелкие поломки (ТЗ п. 1, 7, 8, 9) ----------
 
-def test_worker_recorded_card(app):
-    app.run("worker_recorded_card")
+def test_worker_one_screen(app):
+    app.run("worker_one_screen")
+
+
+def test_worker_map(app):
+    app.execute("UPDATE locations SET address=?, map_url=? WHERE name=?",
+                "Camino del Río, 12", "https://maps.app.goo.gl/x1", "Поле 1 (север)")
+    app.run("worker_map")
+
+
+def test_worker_no_work(app):
+    s = app.seed
+    app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                s["today"], s["worker"]["id"], s["task_harvest"], s["manager"]["id"])
+    app.run("worker_no_work")
+
+
+def test_worker_changed_hours(app):
+    s = app.seed
+    for days in range(1, 8):
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, ?), '7.00', '12.50', 'hourly', ?)",
+            s["worker"]["id"], s["task_water"], s["today"], f"-{days} day", s["manager"]["id"])
+    entry = app.query("SELECT id FROM work_entries WHERE user_id=? AND work_date=?",
+                      s["worker"]["id"], s["today"])[0][0]
+    app.execute(
+        "INSERT INTO audit_log (actor_id, entity, entity_id, field, old_value, new_value)"
+        " VALUES (?, 'work_entries', ?, 'hours', '8.00', '4.00')", s["manager"]["id"], entry)
+    app.run("worker_changed_hours")
 
 
 def test_worker_money_format(app):
@@ -179,9 +198,9 @@ def test_manager_reports_menu(app):
 
 @pytest.mark.parametrize("scenario", [
     "header_clean", "readability", "readability_dark", "first_run_hints",
-    "worker_today_money", "worker_coworkers", "worker_history_format", "worker_quick_hours",
+    "worker_today_money", "worker_history_format",
     "manager_dash_summary", "manager_tasks_list", "manager_tasks_empty",
-    "nav_back_manager", "nav_back_worker", "login_steps",
+    "nav_back_manager", "login_steps",
 ])
 def test_stage1(app, scenario):
     app.run(scenario)
@@ -214,7 +233,7 @@ def test_worker_lang_persist(app):
 
 @pytest.mark.parametrize("scenario", [
     "manager_team", "manager_clients", "manager_reports_tabs", "manager_task_matrix",
-    "manager_money_periods", "worker_history", "worker_my_money",
+    "manager_money_periods",
     "lang_worker_uk", "lang_worker_es", "lang_manager_uk", "lang_manager_es",
 ])
 def test_sweep(app, scenario):

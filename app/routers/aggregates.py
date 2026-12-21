@@ -160,7 +160,6 @@ def me_today(
         db.query(Task)
         .options(
             selectinload(Task.locations),
-            selectinload(Task.assignments).selectinload(TaskAssignment.user),
             selectinload(Task.client),
         )
         .join(TaskAssignment, TaskAssignment.task_id == Task.id)
@@ -180,28 +179,29 @@ def me_today(
     )
     # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
     # чтобы экран не остался пустым.
-    if placed is not None and any(t.id == placed for t in tasks):
-        tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
-        task_ids = [t.id for t in tasks]
+    if placed is not None:
+        if any(t.id == placed for t in tasks):
+            tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
+    elif db.query(DayAssignment.id).filter(DayAssignment.work_date == today).first():
+        # День уже расставлен, а этого человека не ставили (доска #27):
+        # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).
+        tasks = [t for t in tasks if hours_map.get((t.id, me.id))]
+    task_ids = [t.id for t in tasks]
     reporters = _reporter_ids_by_task(task_ids, db)
 
+    # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
+    # эта информация»; чужие данные он не видит).
     out = []
     for t in tasks:
-        workers = [
-            {
-                "user_id": a.user_id,
-                "name": a.user.name if a.user else f"#{a.user_id}",
-                "hours_today": hours_map.get((t.id, a.user_id)),
-                "is_reporter": a.user_id in reporters.get(t.id, set()),
-            }
-            for a in t.assignments
-        ]
         out.append({
             "id": t.id,
             "title": t.title,
             "client_name": t.client.name if t.client else None,
             "location_names": [loc.name for loc in t.locations],
-            "workers": workers,
+            "locations": [
+                {"name": loc.name, "address": loc.address, "map_url": loc.map_url}
+                for loc in t.locations
+            ],
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),
             "is_reporter": me.id in reporters.get(t.id, set()),
         })
@@ -234,6 +234,7 @@ def me_history(
     # corrected: есть ли audit_log по записи. Один запрос на все записи.
     ids = [e.id for e in entries]
     audit_map: dict[int, str] = {}
+    first_hours: dict[int, str | None] = {}
     if ids:
         logs = (
             db.query(AuditLog)
@@ -247,6 +248,14 @@ def me_history(
         )
         for log in logs:  # первый (свежий) лог по записи — его reason
             audit_map.setdefault(log.entity_id, log.reason or "")
+            first_hours[log.entity_id] = log.old_value  # последним придёт самый старый
+
+    def _hours_was(e: WorkEntry) -> Decimal | None:
+        """Сколько было записано сначала — только если сейчас не столько же."""
+        old = first_hours.get(e.id)
+        if old is None or Decimal(old) == Decimal(e.hours):
+            return None
+        return Decimal(old).quantize(Decimal("0.01"))
 
     return [
         {
@@ -256,6 +265,7 @@ def me_history(
             "task_title": e.task.title if e.task else None,
             "location": e.location.name if e.location else None,
             "hours": Decimal(e.hours).quantize(Decimal("0.01")),
+            "hours_was": _hours_was(e),
             "corrected": e.id in audit_map,
             "corrected_reason": audit_map.get(e.id),
         }

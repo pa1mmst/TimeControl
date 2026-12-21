@@ -1,5 +1,7 @@
     /* ========================================================
-     * 5b. v5: офлайн-очередь самоввода часов (SPEC §22)
+     * 5b. v5: офлайн-очередь самоввода часов (SPEC §22). Ввода часов у
+     * работника в приложении больше нет (доска #27), но часы, записанные
+     * раньше без сети, должны дойти: очередь только отправляется.
      * localStorage может быть недоступен (приватный режим) —
      * тогда очередь просто не работает, обычный путь.
      * ======================================================== */
@@ -13,15 +15,6 @@
     }
     function queueSave(arr) {
         try { localStorage.setItem(QUEUE_KEY, JSON.stringify(arr)); } catch (e) { /* нет storage */ }
-    }
-    function queueAdd(payload) {
-        const arr = queueLoad();
-        arr.push({
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            payload: payload,
-            created_at: new Date().toISOString()
-        });
-        queueSave(arr);
     }
     function queueGet() { return queueLoad(); }
     function queueRemove(id) {
@@ -38,6 +31,7 @@
        сеть недоступна → оставить и прекратить прогон */
     async function syncQueue() {
         if (!queueCount()) { renderOfflineBanner(); return; }
+        const before = queueCount();
         for (const it of queueGet()) {
             try {
                 await api.createEntry(it.payload);
@@ -48,11 +42,9 @@
             }
         }
         renderOfflineBanner();
-        if (state.view === 'today' && !isManager()) {
-            state.meToday = null;
-            state.money = null;
-            await loadToday();
-        }
+        // Перечитываем экран, только если что-то ушло: иначе без сети вместо
+        // уже показанного экрана появилась бы ошибка загрузки.
+        if (queueCount() < before && state.view === 'today' && !isManager()) await loadToday();
     }
 
     function renderOfflineBanner() {
