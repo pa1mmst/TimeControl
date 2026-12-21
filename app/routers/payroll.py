@@ -22,6 +22,7 @@ from app.schemas import (
     PayoutOut,
     PayoutStatusUpdate,
     PayrollClose,
+    PayrollPay,
     PayrollRow,
 )
 from app.services import payroll as payroll_service
@@ -140,6 +141,16 @@ def close_period(
 
 
 # ---------- Выплаты ----------
+
+@router.post("/pay", response_model=list[PayoutOut])
+def pay(
+    data: PayrollPay,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Отдали деньги одному или нескольким; можно часть, остаток остаётся долгом."""
+    return payroll_service.pay(db, data.amounts, data.expected, actor.id)
+
 
 @router.get("/payouts", response_model=list[PayoutOut])
 def list_payouts(

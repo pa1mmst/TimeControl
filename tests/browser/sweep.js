@@ -605,8 +605,8 @@ module.exports = (SEED) => {
       data.labels = [sinceLabel, monthLabel];
       expect(monthLabel && monthLabel !== sinceLabel, 'период не сменился: ' + monthLabel);
       expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог месяца не 90,00 €');
-      expect(await page.locator('#screenMoney [data-action="pay-close"]').count() === 0,
-        'в отчёте за месяц есть «Закрыть расчёт»');
+      expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
+        'в отчёте за месяц есть кнопки выплаты');
       // «Свой»: даты выбираются; вчерашний день пуст, сегодня — Пётр.
       await page.click('#screenMoney [data-period="custom"]');
       await ready('custom');
@@ -631,13 +631,13 @@ module.exports = (SEED) => {
       expect(await page.locator('#payFrom').count() === 0, 'поля «Свой» остались');
     },
 
-    // После «Закрыть расчёт»: «С последнего расчёта» — 0 и строка о расчёте,
+    // После «Отметить всем»: «С последнего расчёта» — 0 и строка о выплате,
     // а отчёт «Этот месяц» по-прежнему показывает заработанное за месяц.
     async manager_money_since_close(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'money');
-      await waitVisible(page, '#screenMoney [data-action="pay-close"]');
-      await page.click('[data-action="pay-close"]');
+      await waitVisible(page, '#screenMoney [data-action="pay-all"]');
+      await page.click('[data-action="pay-all"]');
       await waitVisible(page, '#screenMoney [data-testid="pay-closed"]');
       const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').length);
       expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
@@ -645,7 +645,7 @@ module.exports = (SEED) => {
       data.label = label;
       expect(/\d/.test(label), 'у периода «С последнего расчёта» нет дат: ' + label);
       const body = await text(page, '#payTable');
-      expect(!body.includes('90,00 € ·') && body.includes('Расчёт закрыт'), 'после закрытия: ' + body);
+      expect(!body.includes('90,00 € ·') && body.includes('Последний расчёт'), 'после выплаты: ' + body);
       await page.click('#screenMoney [data-period="month"]');
       await page.waitForFunction(() => /90,00/.test(
         (document.querySelector('#screenMoney [data-testid="pay-total"]') || {}).textContent || ''),

@@ -10,13 +10,15 @@
   исправленные задним числом внутри уже закрытого расчёта, попадают в следующий
   расчёт (решение владельца 10.12.2026, доска #11, разбор п. 9). Схема не меняется.
 - «нижняя граница» счёта — начало самого первого закрытого расчёта: записи до неё
-  в счёт не входят, как и раньше (их никогда не рассчитывали).
+  в счёт не входят, как и раньше (их никогда не рассчитывали);
+- платить можно каждому по отдельности, в том числе часть суммы (доска #27): выплата —
+  это payout «отдано N», остаток остаётся долгом. Открытый период у каждого свой.
 """
 import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -32,6 +34,8 @@ from app.tz import today_local
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+# Метка в журнале: payout записан выплатой по человеку, а не общим расчётом.
+PAYMENT_FIELD = "payment"
 
 
 def _q(x) -> Decimal:
@@ -91,10 +95,11 @@ def ledger_floor(db: Session) -> date | None:
     return db.query(func.min(Payout.period_start)).scalar()
 
 
-def open_period_start(db: Session) -> date | None:
-    """Первый день открытого периода: день после последнего расчёта (None — расчётов не было)."""
-    last = last_close_end(db)
-    return last + timedelta(days=1) if last else None
+def open_starts(db: Session) -> dict[int, date]:
+    """Начало открытого периода каждого: день после его последнего расчёта или выплаты."""
+    rows = (db.query(Payout.user_id, func.max(Payout.period_end))
+            .group_by(Payout.user_id).all())
+    return {uid: end + timedelta(days=1) for uid, end in rows}
 
 
 def owed_by_user(
@@ -108,7 +113,6 @@ def owed_by_user(
     carried — часть net, которая пришла из уже закрытых расчётов (поправки).
     """
     floor = ledger_floor(db)
-    open_start = open_period_start(db)
 
     def scoped(q, col_user, col_date):
         q = q.filter(col_date <= through)
@@ -129,7 +133,14 @@ def owed_by_user(
                Advance.user_id, Advance.date)
         .group_by(Advance.user_id).all()
     )
-    # Открытый период: только даты после последнего расчёта.
+    # Открытый период: только даты после последнего расчёта этого человека.
+    last = (db.query(Payout.user_id.label("uid"), func.max(Payout.period_end).label("end"))
+            .group_by(Payout.user_id).subquery())
+
+    def opened(q, col_user, col_date):
+        return q.outerjoin(last, last.c.uid == col_user).filter(
+            or_(last.c.end.is_(None), col_date > last.c.end))
+
     oq = db.query(
         WorkEntry.user_id,
         func.sum(WorkEntry.hours).label("hours"),
@@ -138,9 +149,8 @@ def owed_by_user(
     oq = scoped(oq, WorkEntry.user_id, WorkEntry.work_date)
     aq = scoped(db.query(Advance.user_id, func.sum(Advance.amount)),
                 Advance.user_id, Advance.date)
-    if open_start is not None:
-        oq = oq.filter(WorkEntry.work_date >= open_start)
-        aq = aq.filter(Advance.date >= open_start)
+    oq = opened(oq, WorkEntry.user_id, WorkEntry.work_date)
+    aq = opened(aq, Advance.user_id, Advance.date)
     open_work = {r.user_id: r for r in oq.group_by(WorkEntry.user_id).all()}
     open_adv = dict(aq.group_by(Advance.user_id).all())
 
@@ -223,8 +233,15 @@ def owed_overview(db: Session) -> dict:
             .one()
         )
         last_close = {"date": last_end, "count": cnt, "net": _q(net)}
+    # Подпись периода: самый ранний открытый среди тех, кому что-то должны.
+    period_start = None
+    floor = ledger_floor(db)
+    if floor is not None:
+        starts = open_starts(db)
+        owing = [starts.get(r["user_id"], floor) for r in rows if r["open"]]
+        period_start = min(owing) if owing else last_end + timedelta(days=1)
     return {
-        "period_start": open_period_start(db),
+        "period_start": period_start,
         "today": today,
         "rows": rows,
         "totals": totals,
@@ -243,12 +260,18 @@ def unpaid_payouts(db: Session) -> list[dict]:
     невыплаченными. Чтобы по ним не заплатили второй раз, показываем последний
     расчёт и всё, начиная с самого раннего, где «Выплачено» уже нажимали.
     """
-    last_end = last_close_end(db)
+    # Выплаты по человеку сюда не считаются: иначе первая же из них спрятала бы
+    # неотданные деньги прошлого общего расчёта.
+    closes = Payout.id.notin_(
+        db.query(AuditLog.entity_id)
+        .filter(AuditLog.entity == "payouts", AuditLog.field == PAYMENT_FIELD)
+    )
+    last_end = db.query(func.max(Payout.period_end)).filter(closes).scalar()
     if last_end is None:
         return []
     first_marked = (
         db.query(func.min(Payout.period_end))
-        .filter(Payout.status == PayoutStatus.paid)
+        .filter(Payout.status == PayoutStatus.paid, closes)
         .scalar()
     )
     found = (
@@ -330,11 +353,12 @@ def _close_period_locked(
     if not owed:
         raise AppError(400, "err_nothing_to_close")
 
-    open_start = open_period_start(db)
+    starts = open_starts(db)
+    floor = ledger_floor(db)
     payouts = []
     for uid in sorted(owed):
         r = owed[uid]
-        p_start = start or open_start or _first_date(db, uid, end)
+        p_start = start or starts.get(uid) or floor or _first_date(db, uid, end)
         p = Payout(
             user_id=uid,
             period_start=min(p_start, end),
@@ -350,6 +374,65 @@ def _close_period_locked(
     for p in payouts:
         db.refresh(p)
     return payouts
+
+
+def pay(
+    db: Session, amounts: dict[int, Decimal], expected: dict[int, Decimal], actor_id: int
+) -> list[Payout]:
+    """Отдали деньги: каждому из amounts записывается выплата, остаток остаётся долгом.
+
+    expected — {user_id: «должны сейчас»}, что руководитель видел. Если сумма уже
+    другая (двойное нажатие, второй телефон, новые часы) — 409 и ничего не пишется.
+    Отдать можно не больше долга и больше нуля.
+    """
+    with _CLOSE_LOCK:
+        today = today_local()
+        if not amounts or set(amounts) != set(expected):
+            raise AppError(400, "err_nothing_to_close")
+        owed = owed_by_user(db, today, list(amounts))
+        if any(uid not in owed or owed[uid]["net"] != _q(expected[uid]) for uid in amounts):
+            raise AppError(409, "err_close_stale")
+        if any(not ZERO < _q(v) <= owed[uid]["net"] for uid, v in amounts.items()):
+            raise AppError(400, "err_pay_amount")
+
+        # Первая в истории запись задаёт нижнюю границу счёта для всех, поэтому
+        # начинается с самой ранней записи вообще, а не этого человека.
+        floor = ledger_floor(db) or _earliest_date(db) or today
+        starts = open_starts(db)
+        payouts = []
+        for uid in sorted(amounts):
+            amount = _q(amounts[uid])
+            advances = owed[uid]["advances_total"]
+            p = Payout(
+                user_id=uid,
+                period_start=min(starts.get(uid, floor), today),
+                period_end=today,
+                # Авансы учтены целиком, из заработка — столько, чтобы net был «отдано».
+                gross=advances + amount,
+                advances_total=advances,
+                net=amount,
+                status=PayoutStatus.paid,
+                paid_at=datetime.now(),
+            )
+            db.add(p)
+            payouts.append(p)
+        db.flush()
+        for p in payouts:
+            db.add(AuditLog(
+                actor_id=actor_id, entity="payouts", entity_id=p.id, field=PAYMENT_FIELD,
+                old_value=str(owed[p.user_id]["net"]), new_value=str(p.net),
+            ))
+        db.commit()
+        for p in payouts:
+            db.refresh(p)
+        return payouts
+
+
+def _earliest_date(db: Session) -> date | None:
+    """Самая ранняя дата часов или аванса вообще."""
+    dates = [d for d in (db.query(func.min(WorkEntry.work_date)).scalar(),
+                         db.query(func.min(Advance.date)).scalar()) if d is not None]
+    return min(dates) if dates else None
 
 
 def _first_date(db: Session, user_id: int, end: date) -> date:

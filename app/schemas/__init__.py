@@ -333,6 +333,15 @@ class PayrollClose(BaseModel):
     expected: dict[int, Annotated[Decimal, Field(max_digits=12, decimal_places=2)]] | None = None
 
 
+Money = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
+
+
+class PayrollPay(BaseModel):
+    """«Выплатить»: сколько отдали каждому и сколько ему должны были на экране."""
+    amounts: dict[int, Money]
+    expected: dict[int, Money]
+
+
 class PayoutOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -205,6 +205,14 @@ def test_manager_close(app):
     # Закрывается всё по сегодня (будущие дни — нет); первый расчёт начинается с первой записи.
     assert {(r[1], r[2]) for r in rows} == {(app.seed["today"], app.seed["today"])}, rows
     assert sum(float(r[3]) for r in rows) == 90.0, rows
+    assert app.query("SELECT DISTINCT status FROM payouts") == [("paid",)]
+
+
+def test_manager_pay_part(app):
+    app.run("manager_pay_part")
+    uid = app.seed["worker"]["id"]
+    rows = app.query("SELECT user_id, net, status FROM payouts")
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [(uid, 10.0, "paid")], rows
 
 
 def test_manager_reports_menu(app):

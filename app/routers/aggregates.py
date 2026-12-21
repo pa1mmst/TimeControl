@@ -59,9 +59,9 @@ def _active_today_filter(q, today: date):
     )
 
 
-def _open_period_start(db: Session) -> date:
-    """Начало открытого периода: день после последнего расчёта (без расчётов — EPOCH)."""
-    return payroll_service.open_period_start(db) or EPOCH
+def _open_period_start(db: Session, user_id: int) -> date:
+    """Начало открытого периода человека: после его последнего расчёта (не было — EPOCH)."""
+    return payroll_service.open_starts(db).get(user_id) or EPOCH
 
 
 def _money_for(db: Session, user: User, start: date) -> dict:
@@ -282,7 +282,7 @@ def me_money(
     db: Session = Depends(get_db),
     me: User = Depends(require_actor),
 ):
-    start = _open_period_start(db)
+    start = _open_period_start(db, me.id)
     money = _money_for(db, me, start)
     money["inventory"] = _inventory(db, me.id)
     return money
@@ -455,7 +455,7 @@ def user_summary(
     if not user:
         raise AppError(404, "err_worker_not_found")
 
-    start = _open_period_start(db)
+    start = _open_period_start(db, user.id)
     money = _money_for(db, user, start)
 
     last_entries = (

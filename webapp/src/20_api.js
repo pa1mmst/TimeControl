@@ -140,7 +140,7 @@
         setPayoutStatus(payoutId, body) {
             return this.request('/payroll/payouts/' + entry_id(payoutId), { method: 'PATCH', body: body });
         },
-        payClose(body) { return this.request('/payroll/close', { method: 'POST', body: body }); },
+        pay(body) { return this.request('/payroll/pay', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
         // --- v4: агрегатные эндпоинты ---
         meToday() { return this.request('/me/today'); },
