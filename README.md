@@ -12,6 +12,13 @@ Telegram-бот и Telegram Mini App.
 - `app/routers/aggregates.py` — сводные запросы для экранов Mini App v4.
 - `app/routers/day.py` + `app/services/day.py` — день руководителя (`/api/day`): расстановка
   людей по работам на день (`day_assignments`), часы всем / одному, «как вчера».
+- `app/services/invites.py` — приглашение по ссылке и QR (`POST/DELETE /api/users/{id}/invite`,
+  `DELETE /api/users/{id}/telegram`; таблицы `invites`, `invite_openings`). Ссылка
+  `t.me/<бот>?startapp=<код>` открывает Mini App, тот просит «Поделиться» номером
+  (`app/routers/invite.py`); сама ссылка не привязывает — пускает только Telegram с тем
+  номером, что записал руководитель. Нужен главный Mini App бота (BotFather → Bot Settings →
+  Configure Mini App, адрес `…/app`); без него ссылка `?start=<код>` ведёт в чат бота.
+  QR рисует `segno`.
 - `webapp/` — Mini App (`index.html`, `app.js`, `styles.css`), отдаётся на `/` и `/app`.
   Исходники фронта — `webapp/src/*.js` (фрагменты одного IIFE по экранам, склеиваются
   по порядку имён) и `webapp/i18n.json` (тексты ru/uk/es). `webapp/app.js` из них
@@ -34,7 +41,7 @@ Telegram-бот и Telegram Mini App.
 - `deploy/` — примеры конфигурации продакшена (Caddyfile: rate-limit, security headers).
 - `.github/` — CI (ruff → сборка фронта `--check` → pytest → pip-audit) и Dependabot (ежемесячные обновления зависимостей).
 - `migrations/` — Alembic: `alembic upgrade head` создаёт/обновляет схему
-  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58` + расстановка по дням `b3c1d7e9f016` + инвентарь с количеством `c7d2e4a9b1f3`); URL базы —
+  (baseline `6d41b18de2d6` + индексы/уникальность `af675026fb58` + расстановка по дням `b3c1d7e9f016` + инвентарь с количеством `c7d2e4a9b1f3` + приглашения `e5a1c9d3b7f2`); URL базы —
   из `app.db` (окружение), не из `alembic.ini`.
 - `alembic.ini` — конфиг Alembic (пути скриптов; URL базы берётся из окружения).
 
@@ -52,7 +59,9 @@ venv\Scripts\uvicorn app.main:app --reload
 | Переменная | Зачем |
 |---|---|
 | `BOT_TOKEN` | токен Telegram-бота; без него бот и проверка входа из Telegram не работают |
-| `BOT_WEBHOOK_URL` | публичный адрес для вебхука бота (без него вебхук не ставится) |
+| `BOT_WEBHOOK_URL` | публичный адрес для вебхука бота (без него вебхук не ставится; из него же берётся адрес Mini App для кнопки «Открыть приложение») |
+| `BOT_USERNAME` | необязательно: имя бота для ссылок-приглашений; без него спрашивается у Telegram |
+| `BOT_MAIN_APP` | необязательно: `1`/`0` — открывает ли ссылка сразу приложение; без него спрашивается у Telegram |
 | `BOT_WEBHOOK_SECRET` | секрет для проверки запросов от Telegram |
 | `DATABASE_URL` / `DB_PATH` | база данных; по умолчанию `sqlite:///./agrowork.db` |
 

@@ -76,7 +76,8 @@ class App:
 def app(tmp_path):
     db_path = tmp_path / "browser.db"
     env = dict(os.environ, DATABASE_URL=f"sqlite:///{db_path.as_posix()}",
-               BOT_TOKEN=BOT_TOKEN, BOT_WEBHOOK_SECRET="test", ENV="test")
+               BOT_TOKEN=BOT_TOKEN, BOT_WEBHOOK_SECRET="test", ENV="test",
+               BOT_USERNAME="test_farm_bot", BOT_MAIN_APP="1")  # ссылки-приглашения без getMe
     env.pop("BOT_WEBHOOK_URL", None)
     seed_out = subprocess.run(
         [sys.executable, str(BROWSER_DIR / "seed.py")],
@@ -602,3 +603,22 @@ def test_t19_inventory_part(app):
 def test_t19_inventory_card_and_writeoff(app):
     app.run("t19_inventory_card_and_writeoff")
     assert _inv(app) == {"Ведро": (0, {app.seed["worker2"]["id"]: 1})}
+
+
+# ---------- Доска #24: приглашение по ссылке (tests/browser/invite24.js) ----------
+
+def test_invite24_flow(app):
+    app.run("invite24_flow")
+    rows = app.query("SELECT id FROM users WHERE name=?", "Марко Новый")
+    assert len(rows) == 1, rows
+    # первая ссылка и выпущенная взамен — обе отменены
+    invites = app.query("SELECT used_at, revoked_at FROM invites WHERE user_id=?", rows[0][0])
+    assert len(invites) == 2 and all(u is None and r is not None for u, r in invites), invites
+    assert app.query("SELECT tg_id FROM users WHERE id=?",
+                     app.seed["worker2"]["id"]) == [(None,)]
+
+
+def test_invite24_join(app):
+    result = app.run("invite24_join")
+    rows = app.query("SELECT tg_id FROM users WHERE name=?", "Нина Новая")
+    assert rows == [(result["data"]["tg"],)], rows

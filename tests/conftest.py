@@ -86,12 +86,14 @@ def fake_telegram():
     bot_router_mod._answer_callback = orig_answer
 
 
-def make_init_data(tg_id: int) -> str:
+def make_init_data(tg_id: int, start_param: str = "") -> str:
     """Подпись initData — строго как в app/auth.py."""
     bot_token = os.environ["BOT_TOKEN"]
     user = json.dumps({"id": tg_id, "first_name": "Т", "language_code": "ru"},
                       ensure_ascii=False)
     pairs = {"user": user, "auth_date": str(int(time.time()))}
+    if start_param:
+        pairs["start_param"] = start_param
     data_check_string = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
     secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     pairs["hash"] = hmac.new(secret_key, data_check_string.encode(),

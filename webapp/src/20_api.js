@@ -82,6 +82,19 @@
             return this.request('/tasks/' + entry_id(taskId), { method: 'PATCH', body: body });
         },
         createUser(body) { return this.request('/users', { method: 'POST', body: body }); },
+        // вход по приглашению: человек ещё не пользователь
+        inviteOpen() { return this.request('/invite/open', { method: 'POST' }); },
+        inviteState() { return this.request('/invite/state'); },
+        createInvite(userId, renew) {
+            return this.request('/users/' + entry_id(userId) + '/invite',
+                { method: 'POST', body: { renew: !!renew } });
+        },
+        revokeInvite(userId) {
+            return this.request('/users/' + entry_id(userId) + '/invite', { method: 'DELETE' });
+        },
+        disconnectTelegram(userId) {
+            return this.request('/users/' + entry_id(userId) + '/telegram', { method: 'DELETE' });
+        },
         updateUser(userId, body) {
             return this.request('/users/' + entry_id(userId), { method: 'PATCH', body: body });
         },

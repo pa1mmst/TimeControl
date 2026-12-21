@@ -39,11 +39,17 @@
             return;
         }
 
+        await enterApp();
+    }
+
+    // Кто я → свой экран. Зовётся при запуске и после входа по приглашению.
+    async function enterApp() {
         try {
             state.user = await api.getMe();
         } catch (err) {
             // 401 с кодом: понятное сообщение вместо «Проверка данных...»
             if (err.code === 'not_registered') {
+                if (await openJoin()) return;
                 renderError(t('webapp_not_registered'), 'not_registered');
             } else if (err.code === 'deactivated') {
                 renderError(t('webapp_deactivated'), 'deactivated');

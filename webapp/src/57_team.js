@@ -15,13 +15,27 @@
         state.teamTab = null;
         setTeamTab(tab || 'people');
         try {
-            const all = await api.getUsersAll();
-            state.users = all.filter((u) => u.is_active);
-            state.usersInactive = all.filter((u) => !u.is_active);
-            renderTeam();
+            await fetchPeople();
         } catch (err) {
             setList('teamList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
         }
+    }
+
+    async function fetchPeople() {
+        const all = await api.getUsersAll();
+        state.users = all.filter((u) => u.is_active);
+        state.usersInactive = all.filter((u) => !u.is_active);
+        renderTeam();
+    }
+
+    // Обновить список под закрытой шторкой; не вышло — остаётся прежний.
+    async function reloadPeople() {
+        try { await fetchPeople(); } catch (err) { toast(err.message, 'error'); }
+    }
+
+    // Работает, но в приложение ещё не заходил.
+    function isWaiting(u) {
+        return u.is_active && !!u.invite_state && u.invite_state !== 'joined';
     }
 
     function setTeamTab(tab) {
@@ -59,6 +73,8 @@
             '<div class="row-line">' + avatarHtml(u.id, u.name) +
             '<span class="row-line__name">' + escapeHtml(u.name) +
             (u.is_manager ? '<span class="person-row__role">' + escapeHtml(t('role.manager')) + '</span>' : '') +
+            (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
+                escapeHtml(t('inviteState.' + u.invite_state)) + '</span>' : '') +
             '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
             '<span class="chev" aria-hidden="true">›</span>' +
@@ -70,8 +86,12 @@
         const gone = state.usersInactive || [];
         const q = state.teamQuery || '';
         syncSearch('teamSearch', users.length, q);
-        const shown = users.filter((u) => matchesQuery(u.name, q));
-        const goneShown = gone.filter((u) => matchesQuery(u.name, q));
+        const waiting = users.filter(isWaiting).length;
+        if (!waiting) state.teamWaiting = false;
+        renderTeamFilter(waiting);
+        const only = state.teamWaiting;
+        const shown = users.filter((u) => matchesQuery(u.name, q) && (!only || isWaiting(u)));
+        const goneShown = only ? [] : gone.filter((u) => matchesQuery(u.name, q));
         if (!users.length) {
             setList('teamList', '<div class="empty"><div class="empty__text">' +
                 escapeHtml(t('teamEmpty')) + '</div></div>');
@@ -89,6 +109,27 @@
                   '<div class="list">' + goneShown.map(personRowHtml).join('') + '</div></details>'
                 : '';
         }
+    }
+
+    // «Все | Ещё не зашли» — только когда есть кого ждать.
+    function renderTeamFilter(waiting) {
+        const box = $('#teamFilter');
+        if (!box) return;
+        box.hidden = !waiting;
+        const chip = (value, label) => {
+            const on = (value === 'waiting') === state.teamWaiting;
+            return '<button type="button" class="chip' + (on ? ' chip--on' : '') +
+                '" data-action="team-filter" data-value="' + value + '" aria-pressed="' + on + '">' +
+                escapeHtml(label) + '</button>';
+        };
+        box.innerHTML = waiting
+            ? chip('all', t('teamFilterAll')) + chip('waiting', t('teamFilterWaiting', { n: waiting }))
+            : '';
+    }
+
+    function pickTeamFilter(value) {
+        state.teamWaiting = value === 'waiting';
+        renderTeam();
     }
 
     // Выбор языка человека в форме: RU · ES · UK, один подсвечен.
@@ -138,18 +179,28 @@
         errEl.hidden = true;
         const name = $('#twName').value.trim();
         if (!name) return;
+        const phone = $('#twPhone').value.trim();
+        if (phone && phone.replace(/\D/g, '').length < 9) {
+            errEl.textContent = t('workerPhoneShort');
+            errEl.hidden = false;
+            return;
+        }
         const btn = $('#twSubmit');
         btn.disabled = true;
         try {
-            await api.createUser({
+            const person = await api.createUser({
                 name: name,
-                phone: $('#twPhone').value.trim() || null,
+                phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
                 hourly_rate: $('#twRate').value ? $('#twRate').value : '0'
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
-            loadTeam(); // и поиск очищен — новый человек виден
+            const reload = loadTeam(); // и поиск очищен — новый человек виден
+            // с телефоном — сразу приглашение: QR и «Отправить» (не дожидаясь списка,
+            // чтобы шторка не выскочила поверх того, что открыли потом)
+            if (phone) openInviteSheet(person.id, name);
+            await reload;
         } catch (e) {
             btn.disabled = false;
             errEl.textContent = e.message;
