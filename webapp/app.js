@@ -2956,7 +2956,13 @@
             if (link === null) { showErr(t('mapUrlBad')); return Promise.resolve(false); }
             const body = { address: editing.address.trim() || null, map_url: link || null };
             const btn = locBox.querySelector('[data-loc-save]');
-            if (btn) btn.disabled = true;
+            // пока идёт запрос, в поля не печатают: после ответа редактор закроется
+            const inputs = locBox.querySelectorAll('input');
+            const lock = (busy) => {
+                if (btn) btn.disabled = busy;
+                inputs.forEach((x) => { x.readOnly = busy; });
+            };
+            lock(true);
             const run = (async () => {
                 try {
                     await api.updateLocation(c.id, id, body);
@@ -2965,7 +2971,7 @@
                     await reloadLocs();
                     return true;
                 } catch (err) {
-                    if (btn) btn.disabled = false;
+                    lock(false);
                     showErr(err.message);
                     return false;
                 }
