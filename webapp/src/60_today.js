@@ -177,9 +177,9 @@
         }
         // Суммы — за открытый период (с последнего расчёта), а не за месяц.
         // Без расчётов сервер отдаёт 1970-01-01 («за всё время»).
-        // Сразу после выплаты открытый период начинается сегодня или завтра — подпись не нужна.
+        // Сразу после выплаты открытый период начинается завтра — подпись не нужна.
         const period = !m.period_start || m.period_start < '2000-01-01' ? t('periodAll')
-            : m.period_start >= todayIso() ? ''
+            : m.period_start > todayIso() ? ''
                 : t('paySince', { d: fmtDayMonth(m.period_start) });
         const row = (k, label, value) =>
             '<div class="wk-row" data-testid="pay-' + k + '"><span>' + escapeHtml(label) +
