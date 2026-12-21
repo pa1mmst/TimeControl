@@ -91,6 +91,16 @@ def _money_for(db: Session, user: User, start: date) -> dict:
     # Деньги уже отданы, а осталась только поправка в ноль или минус — выплаты не ждут.
     nothing_left = len(unpaid) < len(same_day) and sum(Decimal(p.net) for p in unpaid) <= 0
     last_status = PayoutStatus.paid if not unpaid or nothing_left else unpaid[0].status
+    last_date = last_payout.period_end if last_payout else None
+    # Отдали — показываем день, когда отдали, и только то, что отдали в этот день:
+    # две части в разные дни могут закрывать один и тот же период (доска #27).
+    if last_status == PayoutStatus.paid and last_payout and last_payout.paid_at:
+        last_date = last_payout.paid_at.date()
+        last_amount = sum(
+            (Decimal(p.net) for p in same_day
+             if not p.paid_at or p.paid_at.date() == last_date),
+            Decimal(0),
+        )
     return {
         "period_start": start,
         "hours": owed["hours"],
@@ -101,7 +111,7 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         "rate": Decimal(user.hourly_rate).quantize(Decimal("0.01")),
         "last_payout": (
             {
-                "date": last_payout.period_end,
+                "date": last_date,
                 "amount": Decimal(last_amount).quantize(Decimal("0.01")),
                 "status": last_status,
             }

@@ -151,6 +151,23 @@ def test_everyone_at_once_is_all_or_nothing(client, world):
     assert o["period_start"] == (TODAY + timedelta(days=1)).isoformat()
 
 
+def test_hours_recorded_after_payment_are_new_hours(client, world):
+    """Заплатили днём, вечером записали сегодняшние часы: это часы, а не «с прошлого»."""
+    w = world
+    assert _pay(client, w, {"bob": 30}, {"bob": 30}).status_code == 200
+    _hours(w, "bob", TODAY, 6)
+    row = _owed(client, w)["by"][w["bob"]]
+    assert (D(row["hours"]), D(row["net"]), D(row["carried"])) == (6, 60, 0)
+
+
+def test_second_payment_the_same_day_does_not_reopen_paid_days(client, world):
+    w = world
+    assert _pay(client, w, {"ana": 50}, {"ana": 80}).status_code == 200
+    assert _pay(client, w, {"ana": 30}, {"ana": 30}).status_code == 200
+    row = _owed(client, w)["by"][w["ana"]]
+    assert (D(row["hours"]), D(row["net"]), D(row["carried"])) == (0, 0, 0)
+
+
 def test_worker_sees_paid_and_what_is_still_owed(client, world):
     w = world
     assert _pay(client, w, {"ana": 50}, {"ana": 80}).status_code == 200
@@ -159,6 +176,24 @@ def test_worker_sees_paid_and_what_is_still_owed(client, world):
     assert D(body["to_pay"]) == 30
     last = body["last_payout"]
     assert (last["status"], last["date"], D(last["amount"])) == ("paid", TODAY.isoformat(), 50)
+
+
+def test_parts_on_different_days_are_not_added_up_for_the_worker(client, world):
+    w = world
+    db = SessionLocal()
+    db.get(User, w["bob"]).tg_id = TG_ANA + 1
+    db.commit()
+    db.close()
+    assert _pay(client, w, {"bob": 10}, {"bob": 30}).status_code == 200
+    db = SessionLocal()
+    first = db.query(Payout).one()
+    first.paid_at = first.paid_at - timedelta(days=1)
+    db.commit()
+    db.close()
+    assert _pay(client, w, {"bob": 20}, {"bob": 20}).status_code == 200
+    r = client.get("/api/me/money", headers={"X-Telegram-Init-Data": make_init_data(TG_ANA + 1)})
+    last = r.json()["last_payout"]
+    assert (last["date"], D(last["amount"])) == (TODAY.isoformat(), 20)
 
 
 def test_late_hours_after_payment_are_owed(client, world):

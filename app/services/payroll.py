@@ -30,7 +30,7 @@ from app.models import (
     User,
     WorkEntry,
 )
-from app.tz import today_local
+from app.tz import TZ, today_local
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -399,20 +399,22 @@ def pay(
         # начинается с самой ранней записи вообще, а не этого человека.
         floor = ledger_floor(db) or _earliest_date(db) or today
         starts = open_starts(db)
+        paid_at = datetime.now(TZ).replace(tzinfo=None)
         payouts = []
         for uid in sorted(amounts):
             amount = _q(amounts[uid])
             advances = owed[uid]["advances_total"]
+            end = _payment_end(db, uid, today, starts.get(uid))
             p = Payout(
                 user_id=uid,
-                period_start=min(starts.get(uid, floor), today),
-                period_end=today,
+                period_start=min(starts.get(uid, floor), end),
+                period_end=end,
                 # Авансы учтены целиком, из заработка — столько, чтобы net был «отдано».
                 gross=advances + amount,
                 advances_total=advances,
                 net=amount,
                 status=PayoutStatus.paid,
-                paid_at=datetime.now(),
+                paid_at=paid_at,
             )
             db.add(p)
             payouts.append(p)
@@ -426,6 +428,20 @@ def pay(
         for p in payouts:
             db.refresh(p)
         return payouts
+
+
+def _payment_end(db: Session, user_id: int, today: date, open_start: date | None) -> date:
+    """По какой день выплата закрывает период человека.
+
+    Сегодня — только если за сегодня уже есть его часы или аванс. Иначе вчера: часы,
+    которые руководитель запишет вечером, после выплаты, должны остаться часами
+    нового периода, а не «поправкой с прошлого». Назад период не двигается.
+    """
+    for model, day in ((WorkEntry, WorkEntry.work_date), (Advance, Advance.date)):
+        if db.query(model.id).filter(model.user_id == user_id, day == today).first():
+            return today
+    yesterday = today - timedelta(days=1)
+    return max(yesterday, open_start - timedelta(days=1)) if open_start else yesterday
 
 
 def _earliest_date(db: Session) -> date | None:

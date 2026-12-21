@@ -3731,7 +3731,12 @@
         showScreen('loading');
         try {
             state.meToday = await api.meToday();
-        } catch (err) { renderError(err.message); return; }
+        } catch (err) {
+            if (state.view === 'loading') renderError(err.message);
+            return;
+        }
+        // Пока грузилось, человек открыл другую вкладку — не перебрасываем его обратно.
+        if (state.view !== 'loading') return;
         state.meHist = null;
         state.money = null;
         state.meHistError = '';
