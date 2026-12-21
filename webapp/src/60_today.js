@@ -64,6 +64,24 @@
         return null;
     }
 
+    // Приложение открыли снова (Telegram держит его свёрнутым): без нажатий подтянуть
+    // свежее — часы, которые руководитель записал, пока оно было закрыто (доска #30).
+    async function refreshWorkerOnShow() {
+        if (document.visibilityState !== 'visible' || isManager()) return;
+        if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+        try {
+            const fresh = await api.meToday();
+            if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+            state.meToday = fresh;
+            $('#todayBody').innerHTML =
+                '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
+            renderOfflineBanner();
+        } catch (err) {
+            return; // тихо: на экране остаётся то, что было
+        }
+        loadWorkerData();
+    }
+
     function renderToday() {
         $('#todayBody').innerHTML =
             '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();

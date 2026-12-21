@@ -167,12 +167,12 @@ def me_today(
     shown = {t.id for t in tasks}
     extra_ids = [tid for tid in my_task_ids if tid not in shown]
     if extra_ids:
-        tasks += (
-            db.query(Task)
+        tasks = sorted(
+            tasks + db.query(Task)
             .options(selectinload(Task.locations), selectinload(Task.client))
             .filter(Task.id.in_(extra_ids))
-            .order_by(Task.id)
-            .all()
+            .all(),
+            key=lambda t: t.id,
         )
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)

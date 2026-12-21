@@ -96,6 +96,56 @@ def test_3_worker_without_hours_sees_none(client, world):
     assert data["tasks"] == [] and Decimal(str(data["hours_today"])) == 0
 
 
+def _entry(world, user, task, d, hours=8):
+    from app.models import WorkEntry
+    db = SessionLocal()
+    db.add(WorkEntry(user_id=user, task_id=task, work_date=d, hours=Decimal(hours),
+                     rate_snapshot=Decimal(10), entered_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+
+
+def _task(world, title, status, **kw):
+    db = SessionLocal()
+    cl = db.query(Client).first()
+    t = Task(title=title, client_id=cl.id, status=status, created_by=world["boss"]["id"], **kw)
+    db.add(t)
+    db.commit()
+    tid = t.id
+    db.close()
+    return tid
+
+
+def test_3b_placed_elsewhere_but_hours_on_a_closed_job_still_shown(client, world):
+    from app.models import DayAssignment
+    today = tz.today_local()
+    open_job = _task(world, "Poda", TaskStatus.active, date_start=today - timedelta(days=1))
+    closed = _task(world, "Cerrada", TaskStatus.done, date_start=today - timedelta(days=9))
+    _entry(world, world["old"], closed, today, 5)
+    db = SessionLocal()
+    db.add(DayAssignment(work_date=today, user_id=world["old"], task_id=open_job,
+                         created_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+    data = _worker(client, "/api/me/today", TG_OLD)
+    assert [t["id"] for t in data["tasks"]] == [closed]
+    assert Decimal(str(data["hours_today"])) == 5
+
+
+def test_3c_past_hours_are_history_only(client, world):
+    from app.models import User as U
+    db = SessionLocal()
+    u = U(name="Pavel", hourly_rate=Decimal("10.00"), is_active=True, tg_id=280003)
+    db.add(u)
+    db.commit()
+    uid = u.id
+    db.close()
+    job = _task(world, "Vieja", TaskStatus.done, date_start=tz.today_local() - timedelta(days=9))
+    _entry(world, uid, job, tz.today_local() - timedelta(days=2), 6)
+    assert _worker(client, "/api/me/today", 280003)["tasks"] == []
+    assert len(_worker(client, "/api/me/history", 280003)) == 1
+
+
 def test_4_today_card_draws_the_hours_the_server_sends():
     """Сервер отдавал my_hours_today и после #27, но экран «Сегодня» его не рисовал —
     именно так записанные руководителем часы «не появились». Браузер не нужен:
