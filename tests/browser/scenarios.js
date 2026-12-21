@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, visibleScreens, text, norm, expect, run } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect, run } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -31,69 +31,151 @@ const scenarios = {
     data.ok = true;
   },
 
-  // Работник записывает 8 ч на «Сбор урожая»: после сохранения карточка в состоянии «записано».
-  // Запись в базе проверяет pytest.
-  async worker_record_hours(data) {
+  /* ---------- Доска #27: приложение работника — четыре вкладки внизу ---------- */
+
+  // Та же нижняя панель, что у руководителя; вводить нечего: ни кнопок записи часов,
+  // ни коллег, ни горизонтальной прокрутки на 390 px.
+  async worker_tabs(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    const btn = page.locator('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    expect(await btn.count() === 1, 'нет кнопки записи часов для задания ' + SEED.task_harvest);
-    await btn.click();
-    await page.click('#whQuick [data-wh="8"]');
-    await page.click('#whSave');
-    await page.waitForTimeout(1200);
-    const body = await text(page, '#screenToday');
-    data.today = body.slice(0, 400);
-    expect(await page.locator('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]').count() === 0,
-      'после сохранения кнопка «Записать часы» осталась');
-    expect(/8/.test(body), 'после сохранения на экране нет «8»');
+    const tabs = await page.$$eval('#bottomNav .bottom-nav__item:not([hidden])',
+      (els) => els.map((e) => e.innerText.trim()));
+    data.tabs = tabs;
+    expect(tabs.join('|') === 'Сегодня|Часы|Деньги|Инвентарь', 'вкладки: ' + tabs);
+    const pages = [
+      ['today', '#screenToday', 'Сегодня', '[data-testid="offline-none"], .wk-job'],
+      ['my-hours', '#screenMyHours', 'Мои часы', '[data-testid="history-row"]'],
+      ['my-money', '#screenMyMoney', 'Мои деньги', '[data-testid="pay-topay"]'],
+      ['my-items', '#screenMyItems', 'У меня на руках', '.wk-card'],
+    ];
+    for (const [tab, screen, title, ready] of pages) {
+      await workerTab(page, tab);
+      await page.waitForSelector(screen + ' ' + ready.split(', ').pop(), { timeout: 6000 });
+      expect((await visibleScreens(page)).length === 1, tab + ': видно несколько экранов');
+      expect((await text(page, screen + ' h2')) === title, tab + ': заголовок ' + await text(page, screen + ' h2'));
+      expect(await page.locator('.bottom-nav__item[data-nav-target="' + tab + '"].is-active').count() === 1,
+        tab + ': вкладка не подсвечена');
+      const body = await text(page, screen);
+      expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
+      expect(await page.locator(screen + ' button:not([data-lang]):visible').count() === 0,
+        tab + ': есть кнопки, кроме языка');
+      expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
+        tab + ': горизонтальная прокрутка');
+    }
   },
 
-  /* ---------- Этап 0, срез «мелкие поломки» (ТЗ п. 1, 2, 7, 8, 9) ---------- */
-
-  // П. 1: после записи у работника нет кнопки «Редактировать» (бэкенд её всё равно запрещает).
-  // Вместо неё — плашка [data-testid="today-done"] «✓ Записано 8 ч» и подсказка,
-  // что исправить может руководитель.
-  async worker_recorded_card(data) {
+  // Поле с адресом: крупная кнопка «Открыть карту» открывает ссылку руководителя
+  // средствами Telegram. pytest записал адрес и ссылку первому полю.
+  async worker_map(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    await page.click('#whQuick [data-wh="8"]');
-    await page.click('#whSave');
-    await page.waitForTimeout(1200);
-    expect(await page.locator('#screenToday [data-action="fix-hours"]').count() === 0,
-      'у работника осталась кнопка fix-hours');
-    const done = page.locator('#screenToday [data-testid="today-done"]');
-    expect(await done.count() >= 1, 'нет плашки [data-testid="today-done"]');
-    const doneText = norm(await done.first().innerText());
-    data.done = doneText;
-    expect(/8 ч/.test(doneText), 'на плашке нет «8 ч»: ' + doneText);
     const body = await text(page, '#screenToday');
-    expect(/руководител/i.test(body), 'нет подсказки, что исправить может руководитель');
+    expect(body.includes('Camino del Río, 12'), 'нет адреса поля: ' + body.slice(0, 500));
+    expect(body.includes('Ферма Солнечная') && body.includes('Поле 1 (север)'), 'нет заказчика или поля');
+    await page.locator('#screenToday [data-action="open-map"]').first().click();
+    const links = await page.evaluate(() => window.__tgCalls.filter((x) => x.name === 'openLink'));
+    data.links = links;
+    expect(links.length === 1 && links[0].args[0] === 'https://maps.app.goo.gl/x1',
+      'карта открылась не так: ' + JSON.stringify(links));
+  },
+
+  // Руководитель вписывает адрес и вставляет текст из «Поделиться» Google Карт: остаётся
+  // одна ссылка; «не ссылка» не сохраняется; «Сохранить» внизу не теряет набранное.
+  async manager_location_address(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="team"]');
+    await page.click('#teamSegment [data-team-tab="clients"]');
+    await page.click('#clientsList [data-client-id]');
+    const first = page.locator('.sheet .loc', { hasText: 'Поле 1' });
+    await first.locator('[data-loc-edit]').click();
+    await page.fill('#ceAddress', 'Camino del Río, 12');
+    await page.fill('#ceMapUrl', 'просто текст');
+    await page.click('.sheet [data-loc-save]');
+    const err = await text(page, '#ceError');
+    data.err = err;
+    expect(err.startsWith('Это не ссылка на карту'), 'не отклонена не-ссылка: ' + err);
+    await page.fill('#ceMapUrl', 'Campo del Río https://maps.app.goo.gl/x1');
+    await page.click('#clientEditForm button[type="submit"]');
+    await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 5000 });
+    await page.click('#clientsList [data-client-id]');
+    const where = await text(page, '.sheet .loc__where');
+    data.where = where;
+    expect(where.includes('Camino del Río, 12'), 'в шторке не виден адрес: ' + where);
+  },
+
+  // «Выплачено» после расчёта: с вопросом («нет» ничего не меняет), потом работник
+  // видит «выплачено» на своём экране.
+  async manager_mark_paid(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    const row = '#screenMoney [data-testid="pay-unpaid-row"]';
+    await page.waitForSelector(row, { timeout: 6000 });
+    const before = await text(page, row);
+    data.before = before;
+    expect(before.includes('Пётр Сидоров') && before.includes('120,00 €'), 'строка: ' + before);
+    await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click(row + ' [data-action="pay-mark"]');
+    await page.waitForTimeout(500);
+    expect(await page.locator(row).count() === 1, 'после «нет» строка пропала');
+    await page.evaluate(() => { window.__tgConfirmAnswer = true; });
+    await page.click(row + ' [data-action="pay-mark"]');
+    await page.waitForFunction((s) => !document.querySelector(s), row, { timeout: 6000 });
+    const worker = (await openApp(SEED.worker.tg_id)).page;
+    await workerTab(worker, 'my-money');
+    await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
+    const last = await text(worker, '[data-testid="pay-last"]');
+    data.last = last;
+    expect(last.includes('120,00 €') && last.includes('выплачено ✓'), 'у работника: ' + last);
+  },
+
+  // Руководитель расставил день без этого человека, часов за сегодня нет.
+  async worker_no_work(data) {
+    const { page } = await openApp(SEED.worker3.tg_id);
+    const none = await text(page, '#screenToday [data-testid="no-work"]');
+    data.none = none;
+    expect(none === 'Сегодня работы нет', 'ждали «Сегодня работы нет»: ' + none);
+    await workerTab(page, 'my-hours');
+    await page.waitForSelector('#myHours .wk-card', { timeout: 6000 });
+    expect((await text(page, '#myHours')).includes('Часов пока нет'), 'нет «Часов пока нет»');
+    await workerTab(page, 'my-items');
+    await page.waitForSelector('#myItems .wk-card', { timeout: 6000 });
+    expect((await text(page, '#myItems')).includes('Инвентаря на руках нет'), 'нет строки про инвентарь');
+  },
+
+  // «Было 8 ч, стало 6 ч» и «Показать раньше» (pytest добавил записи за прошлые дни).
+  async worker_changed_hours(data) {
+    const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-hours');
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
+    const changed = await text(page, '#myHours [data-testid="hours-changed"]');
+    data.changed = changed;
+    expect(changed === 'Руководитель изменил: было 8 ч, стало 4 ч', 'подпись правки: ' + changed);
+    const rows = page.locator('#myHours [data-testid="history-row"]');
+    expect(await rows.count() === 5, 'сразу ждали 5 строк, есть ' + await rows.count());
+    await page.click('#myHours [data-action="more-hours"]');
+    expect(await rows.count() === 8, 'после «Показать раньше» ждали 8 строк, есть ' + await rows.count());
+    expect(await page.locator('#myHours [data-action="more-hours"]').count() === 0,
+      'кнопка «Показать раньше» осталась');
   },
 
   // П. 7: у работника деньги с валютой и запятой: «30,00 €» (50,00 заработано − 20,00 аванс).
   async worker_money_format(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    const body = await text(page, '#screenToday');
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
+    const body = await text(page, '#screenMyMoney');
     data.body = body.slice(0, 600);
-    expect(body.includes('30,00 €'), 'на «Сегодня» работника нет «30,00 €»');
-    expect(!/\d\.\d\d(?!\d)/.test(body), 'на «Сегодня» работника есть число вида 0.00');
+    expect(body.includes('30,00 €'), 'в «Моих деньгах» нет «30,00 €»');
+    expect(!/\d\.\d\d(?!\d)/.test(body), 'в «Моих деньгах» есть число вида 0.00');
   },
 
-  // П. 8: «Мой инвентарь» с «Сегодня» работника — свой список в шторке, экран руководителя
-  // не открывается, после закрытия шторки работник на «Сегодня».
+  // П. 8: свои вещи — на своей вкладке, с количеством; экран руководителя не открывается.
   async worker_inventory(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#workerMore [data-action="open-inventory"]');
-    await page.waitForTimeout(800);
-    const screens = await visibleScreens(page);
-    data.screens = screens;
-    expect(!screens.includes('screenTeam'), 'у работника открылся screenTeam');
-    const inv = await text(page, '[data-testid="my-inventory"]');
+    await workerTab(page, 'my-items');
+    await page.waitForSelector('#myItems [data-testid="my-item"]', { timeout: 6000 });
+    const inv = await text(page, '#myItems');
     data.inv = inv;
-    expect(inv.includes('Секатор №3'), 'в [data-testid="my-inventory"] нет «Секатор №3»');
-    await page.click('[data-testid="my-inventory"] [data-action="close-sheet"]');
-    await page.waitForTimeout(500);
-    expect((await visibleScreens(page)).includes('screenToday'), 'после закрытия не виден screenToday');
+    expect(inv.includes('Секатор №3') && inv.includes('1 шт.'), 'в «У меня на руках»: ' + inv);
+    expect(!(await visibleScreens(page)).includes('screenTeam'), 'у работника открылся screenTeam');
   },
 
   // П. 9: сбой сети при запуске — отдельный экран ошибки с «Повторить», не экран «Вход».
@@ -152,8 +234,10 @@ const scenarios = {
     const rest = norm(await text(page, '#screenMoney .pay-rest summary'));
     data.rest = rest;
     expect(rest === 'Остальные: 2', 'свёрнутый список: ' + rest);
-    const closeBtn = norm(await text(page, '#screenMoney [data-action="pay-close"]'));
-    expect(closeBtn.includes('90,00 €'), 'кнопка закрытия без суммы: ' + closeBtn);
+    const allBtn = norm(await text(page, '#screenMoney [data-action="pay-all"]'));
+    expect(allBtn.includes('90,00 €'), '«Отметить всем» без суммы: ' + allBtn);
+    expect(await page.locator('#screenMoney [data-action="pay-one"]').count() === 2,
+      'не у каждого, кому должны, есть «Выплатить»');
     // Ширина телефона: ни имя, ни суммы не вылезают за экран.
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -196,13 +280,13 @@ const scenarios = {
     expect(p.includes('15,00 €'), 'после аванса Петру должны не 15,00 €: ' + p);
   },
 
-  // «Закрыть расчёт на 90,00 €…»: подтверждение с датой, числом людей и суммой;
-  // после закрытия 0 и строка «Расчёт закрыт … · 90,00 €», кнопки закрытия нет.
+  // «Отметить всем: 90,00 €»: подтверждение с числом людей и суммой; после него
+  // никому ничего не должны, кнопок выплаты нет.
   async manager_close(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
-    await page.waitForSelector('#screenMoney [data-action="pay-close"]', { timeout: 5000 });
-    await page.click('[data-action="pay-close"]');
+    await page.waitForSelector('#screenMoney [data-action="pay-all"]', { timeout: 5000 });
+    await page.click('[data-action="pay-all"]');
     await page.waitForSelector('#screenMoney [data-testid="pay-closed"]', { timeout: 5000 });
     const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
     data.calls = calls;
@@ -210,16 +294,49 @@ const scenarios = {
     const msg = norm(calls[0].args[0]);
     expect(msg.includes('90,00 €'), 'в подтверждении нет суммы 90,00 €: ' + msg);
     expect(/\b2\b/.test(msg), 'в подтверждении нет числа людей 2: ' + msg);
-    expect(msg.includes('следующий расчёт'), 'в подтверждении не сказано про задним числом: ' + msg);
     const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     data.total = total;
     const big = norm(await text(page, '#screenMoney .pay-summary__big'));
-    expect(big === '0,00 €', 'итог после закрытия: ' + big);
-    expect(total.includes('Расчёт закрыт') && total.includes('90,00 €'), 'нет строки о закрытии: ' + total);
-    expect(await page.locator('#screenMoney [data-action="pay-close"]').count() === 0,
-      'после закрытия осталась кнопка «Закрыть расчёт»');
+    expect(big === '0,00 €', 'итог после выплаты: ' + big);
+    expect(total.includes('Последний расчёт') && total.includes('90,00 €'), 'нет строки о выплате: ' + total);
+    expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
+      'после выплаты остались кнопки');
+    expect(await page.locator('#screenMoney [data-testid="pay-unpaid"]').count() === 0,
+      'выплаченное показано как «не отдано»');
     const body = norm(await text(page, '#payTable'));
-    expect(body.includes('Сейчас никому ничего не должны'), 'после закрытия: ' + body);
+    expect(body.includes('Сейчас никому ничего не должны'), 'после выплаты: ' + body);
+  },
+
+  // «Выплатить» одному часть суммы: остаток остаётся долгом, работник видит
+  // «выплачено» и сколько ещё должны.
+  async manager_pay_part(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    const btn = '#screenMoney [data-action="pay-one"][data-user="' + SEED.worker.id + '"]';
+    await page.waitForSelector(btn, { timeout: 5000 });
+    await page.click(btn);
+    expect((await page.inputValue('#payAmount')) === '30.00', 'сумма не вписана');
+    await page.fill('#payAmount', '40');
+    await page.click('[data-testid="pay-give"]');
+    expect((await text(page, '#payError')).includes('не больше 30,00 €'), 'нет отказа на лишнее');
+    await page.fill('#payAmount', '10');
+    expect((await text(page, '[data-testid="pay-give"]')) === 'Отдано 10,00 €', 'кнопка без суммы');
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
+      'горизонтальная прокрутка');
+    await page.click('[data-testid="pay-give"]');
+    const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]';
+    await page.waitForFunction((s) => {
+      const el = document.querySelector(s);
+      return el && /20,00/.test(el.textContent);
+    }, row, { timeout: 6000 });
+    const worker = (await openApp(SEED.worker.tg_id)).page;
+    await workerTab(worker, 'my-money');
+    await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
+    const card = norm(await text(worker, '#todayPayCard'));
+    data.card = card;
+    expect(card.includes('К выплате') && card.includes('20,00 €'), 'остаток у работника: ' + card);
+    expect(/10,00 € · выплачено ✓/.test(card), 'нет «выплачено»: ' + card);
+    expect(!/С \d/.test(card), 'подпись периода с завтрашней даты: ' + card);
   },
 
   // П. 6: «Отчёты» открываются с «Деньги» руководителя (☰ больше нет), экран называется

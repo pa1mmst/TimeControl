@@ -126,6 +126,14 @@ function norm(s) {
   return String(s || '').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[ \t]+/g, ' ').trim();
 }
 
+// Вкладка работника внизу: today | my-hours | my-money | my-items.
+async function workerTab(page, name) {
+  const screen = { today: '#screenToday', 'my-hours': '#screenMyHours',
+    'my-money': '#screenMyMoney', 'my-items': '#screenMyItems' }[name];
+  await page.click('.bottom-nav__item[data-nav-target="' + name + '"]');
+  await page.waitForSelector(screen + ':not([hidden])', { timeout: 6000 });
+}
+
 // Первый и последний день текущего месяца (локальное время), YYYY-MM-DD.
 function monthBounds() {
   const d = new Date();
@@ -161,4 +169,4 @@ async function run(fn) {
   process.exit(out.ok ? 0 : 1);
 }
 
-module.exports = { BASE, openApp, visibleScreens, text, norm, monthBounds, expect, run, Fail };
+module.exports = { BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, expect, run, Fail };

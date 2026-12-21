@@ -27,6 +27,7 @@ from app.routers import (
     users,
     work_entries,
 )
+from app.version import RUNNING_COMMIT
 
 
 @asynccontextmanager
@@ -78,3 +79,9 @@ app.mount("/app/static", StaticFiles(directory=str(_WEBAPP_DIR)), name="webapp")
 def health():
     """Проверка, что сервер жив (для мониторинга/скриптов)."""
     return {"status": "ok"}
+
+
+@app.get("/version")
+def version():
+    """Коммит, с которого запущен процесс (деплой сверяет его с SHA, тикет #26)."""
+    return {"commit": RUNNING_COMMIT}

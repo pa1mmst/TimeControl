@@ -3,7 +3,7 @@
 // (payouts Петру и Олегу за прошлые 30 дней) и задним числом записал Олегу 3 ч
 // позавчера (10,00 €/ч = 30,00 €), которых в том расчёте не было.
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, workerTab, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => ({
   async money_late_hours(data) {
@@ -15,13 +15,13 @@ module.exports = (SEED) => ({
     const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     Object.assign(data, { o, total });
     // Олег: 6 ч сегодня (60,00 €) + 30,00 € поправки = 90,00 €; Пётр 30,00 €; всего 120,00 €.
-    expect(o.includes('90,00 €') && o.includes('поправки +30,00 €'), 'строка Олега: ' + o);
+    expect(o.includes('90,00 €') && o.includes('с прошлого +30,00 €'), 'строка Олега: ' + o);
     expect(o.includes('6 ч'), 'часы Олега — только открытый период: ' + o);
     expect(total.includes('120,00 €'), 'итог с поправкой: ' + total);
-    expect(total.includes('В том числе поправки к прошлым расчётам: +30,00 €'), 'нет пояснения: ' + total);
-    expect(total.includes('Расчёт закрыт'), 'нет строки о прошлом расчёте: ' + total);
-    // Закрытие забирает и поправку.
-    await page.click('[data-action="pay-close"]');
+    expect(total.includes('В том числе с прошлых расчётов: +30,00 €'), 'нет пояснения: ' + total);
+    expect(total.includes('Последний расчёт'), 'нет строки о прошлом расчёте: ' + total);
+    // «Отметить всем» отдаёт и поправку.
+    await page.click('[data-action="pay-all"]');
     await page.waitForFunction(() => {
       const b = document.querySelector('#screenMoney .pay-summary__big');
       return b && b.textContent.trim().startsWith('0,00');
@@ -34,10 +34,11 @@ module.exports = (SEED) => ({
   // Работник видит ту же сумму и пояснение про поправку на «Сегодня».
   async money_late_hours_worker(data) {
     const { page } = await openApp(SEED.worker2.tg_id);
+    await workerTab(page, 'my-money');
     await page.waitForSelector('#todayPayCard [data-testid="pay-carried"]', { state: 'visible', timeout: 6000 });
     const card = norm(await text(page, '#todayPayCard'));
     data.card = card;
     expect(card.includes('90,00 €'), 'к выплате Олегу: ' + card);
-    expect(card.includes('поправки к прошлым расчётам: +30,00 €'), 'пояснение: ' + card);
+    expect(card.includes('с прошлых расчётов: +30,00 €'), 'пояснение: ' + card);
   },
 });

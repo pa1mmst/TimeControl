@@ -3,7 +3,7 @@
      * ======================================================== */
     function bindEvents() {
         if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
-        // Нижние вкладки руководителя: Сегодня · Задания · Деньги · Люди
+        // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
@@ -11,6 +11,7 @@
                 else if (target === 'money') loadMoney();
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
+                else openWorkerTab(target);
             });
         });
         // Язык: RU · ES · UK в заголовке «Сегодня» (и на вкладке «Люди»)
@@ -51,13 +52,12 @@
                 else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
-                else if (action === 'enter-hours') {
-                    if (isManager()) openHoursEntry(parseInt(id, 10));
-                    else openWorkerHoursSheet(parseInt(id, 10));
+                else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
+                else if (action === 'more-hours') showMoreHours();
+                else if (action === 'open-map') {
+                    // Внутри Telegram — его открытие ссылок; вне — обычная ссылка.
+                    if (tg && tg.openLink) { ev.preventDefault(); tg.openLink(btn.href); }
                 }
-                else if (action === 'open-history') { closeSheet(); loadHistory('week'); }
-                else if (action === 'open-money') { closeSheet(); loadMoney(); }
-                else if (action === 'open-inventory') { closeSheet(); loadInventoryMine(); }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
                 else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
@@ -67,7 +67,9 @@
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
-                else if (action === 'pay-close') closePayroll();
+                else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-all') payAll(btn);
+                else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
                 else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'pay-person-card') {
@@ -120,17 +122,6 @@
             }
         });
 
-        // v4: сегменты истории
-        document.querySelectorAll('#histSegment .segment__btn').forEach((b) => {
-            b.addEventListener('click', () => loadHistory(b.getAttribute('data-hist')));
-        });
-        const histApply = $('#histApply');
-        if (histApply) histApply.addEventListener('click', () => {
-            const from = $('#histFrom').value, to = $('#histTo').value;
-            if (!from || !to) return;
-            state.histRange = [from, to];
-            refreshHistory(from, to);
-        });
         // v4: назад из матрицы и карточки
         const backMatrix = $('#btnBackMatrix');
         if (backMatrix) backMatrix.addEventListener('click', navBack);
