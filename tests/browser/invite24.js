@@ -1,5 +1,6 @@
-// Доска #24: приглашение по ссылке и QR. Руководитель добавляет человека и сразу видит QR
-// и «Отправить приглашение»; в «Людях» и в карточке — кто ещё не зашёл; отмена и
+// Доска #24, #28: приглашение по ссылке и QR. Руководитель добавляет человека и сразу видит,
+// куда отправить (WhatsApp, Telegram, SMS, копия, QR); в «Людях» и в карточке — кто ещё не
+// зашёл; отмена и
 // «Отключить Telegram». Подключается из scenarios.js; базу проверяет pytest.
 'use strict';
 const { BASE, openApp, text, norm, expect } = require('./harness');
@@ -32,29 +33,67 @@ module.exports = (SEED) => ({
 
     await page.fill('#twPhone', '+34 600 700 800');
     await page.click('#twSubmit');
-    await waitVisible(page, '.sheet [data-action="invite-share"]');
-    // на виду одна кнопка; QR и остальное — под «Другими способами»
-    expect(await page.locator('.sheet [data-testid="invite-qr"]').isHidden(), 'QR не свёрнут');
-    await page.click('.sheet .invite-more > summary');
+    // все способы отправки видны сразу, без сворачивания и без общей кнопки
+    for (const way of ['whatsapp', 'telegram', 'sms', 'copy', 'qr', 'renew', 'revoke']) {
+      await waitVisible(page, '.sheet [data-action="invite-' + way + '"]');
+    }
+    expect(await page.locator('.sheet details, .sheet [data-action="invite-share"]').count() === 0,
+      'осталась общая кнопка или «Другие способы»');
+    await waitText(page, '.sheet [data-testid="invite-hint"]', 'Марко Новый нажмёт на неё');
+
+    // QR: показать и спрятать; картинка действительно загрузилась
+    const qrBox = page.locator('.sheet [data-testid="invite-qrbox"]');
+    expect(await qrBox.isHidden(), 'QR виден до нажатия');
+    await page.click('.sheet [data-action="invite-qr"]');
     await waitVisible(page, '.sheet [data-testid="invite-qr"]');
     const qr = await page.getAttribute('.sheet [data-testid="invite-qr"]', 'src');
     expect(qr.startsWith('data:image/svg+xml'), 'QR не картинка: ' + qr.slice(0, 30));
-    // картинка действительно загрузилась (её не режет разбор data URI)
     await page.waitForFunction(() => document.querySelector('.invite-qr').naturalWidth > 0);
+    await page.click('.sheet [data-action="invite-qr"]');
+    expect(await qrBox.isHidden(), 'QR не спрятался');
+    await page.click('.sheet [data-action="invite-qr"]');
     const link = norm(await text(page, '.sheet [data-testid="invite-link"]'));
     expect(/^https:\/\/t\.me\/test_farm_bot\?startapp=[\w-]{20,}$/.test(link), 'ссылка: ' + link);
     data.link = link;
-    const sms = await page.getAttribute('.sheet [data-testid="invite-sms"]', 'href');
-    expect(sms.startsWith('sms:+34600700800?&body='), 'sms: ' + sms.slice(0, 40));
 
-    // Telegram и WhatsApp открывают готовое сообщение со ссылкой
-    await page.click('.sheet [data-action="invite-telegram"]');
-    await page.click('.sheet [data-action="invite-whatsapp"]');
+    // «Скопировать ссылку»: в буфере текст вместе со ссылкой, на экране подсказка
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async (s) => { window.__copied = s; } },
+    }));
+    await page.click('.sheet [data-action="invite-copy"]');
+    await waitText(page, '.toast', 'Скопировано');
+    const copied = await page.evaluate(() => window.__copied);
+    expect(copied.startsWith('Привет, Марко Новый!') && copied.endsWith('\n' + link), 'копия: ' + copied);
+
+    // WhatsApp, Telegram и SMS открывают готовое сообщение со ссылкой
+    for (const way of ['whatsapp', 'telegram', 'sms']) {
+      await page.click('.sheet [data-action="invite-' + way + '"]');
+    }
     const opened = await page.evaluate(() => window.__tgCalls
       .filter((c) => c.name === 'openTelegramLink' || c.name === 'openLink')
-      .map((c) => String(c.args[0])));
-    expect(opened.some((u) => u.startsWith('https://t.me/share/url?url=')), 'Telegram: ' + opened);
-    expect(opened.some((u) => u.startsWith('https://wa.me/34600700800?text=')), 'WhatsApp: ' + opened);
+      .map((c) => [c.name, String(c.args[0])]));
+    expect(opened.length === 3, 'открыто: ' + JSON.stringify(opened));
+    const [wa, tg, sms] = opened;
+    expect(wa[0] === 'openLink' && wa[1].startsWith('https://wa.me/34600700800?text=') &&
+      decodeURIComponent(wa[1]).includes(link), 'WhatsApp: ' + wa);
+    const share = new URL(tg[1]);
+    expect(tg[0] === 'openTelegramLink' && tg[1].startsWith('https://t.me/share/url?url=') &&
+      share.searchParams.get('url') === link &&
+      share.searchParams.get('text').startsWith('Привет, Марко Новый!'), 'Telegram: ' + tg);
+    // номер и текст — после «#»: на сервер код приглашения не уходит
+    expect(sms[0] === 'openLink' && sms[1].startsWith(BASE + '/app/static/sms.html#'), 'SMS: ' + sms);
+
+    // страница SMS: кнопка открывает SMS с номером и текстом, «Скопировать текст» отвечает
+    const smsPage = await page.context().newPage();
+    await smsPage.goto(sms[1]);
+    const href = await smsPage.getAttribute('#open', 'href');
+    expect(href.startsWith('sms:+34600700800?&body='), 'sms: ' + href.slice(0, 40));
+    expect(decodeURIComponent(href.split('body=')[1]) === copied, 'текст SMS: ' + href);
+    await waitText(smsPage, '#open', 'Открыть SMS');
+    await smsPage.click('#copy');
+    await smsPage.waitForFunction(() => /Скопирова|Не получилось/.test(
+      document.getElementById('status').textContent));
+    await smsPage.close();
 
     // «Новая ссылка» меняет код
     await page.click('.sheet [data-action="invite-renew"]');
@@ -62,6 +101,7 @@ module.exports = (SEED) => ({
       const el = document.querySelector('.sheet [data-testid="invite-link"]');
       return el && el.innerText.trim() !== old;
     }, link, { timeout: 6000 });
+    expect(await qrBox.isVisible(), 'после «Новой ссылки» QR закрылся');
 
     await page.click('.sheet [data-action="close-sheet"]');
     await waitText(page, '#teamList', 'Приглашён, ещё не зашёл');
@@ -72,8 +112,8 @@ module.exports = (SEED) => ({
     await waitText(page, '#userSummaryBody [data-testid="person-tg-state"]', 'Приглашён, ещё не зашёл');
 
     // из карточки — та же шторка; «Отменить ссылку» убирает приглашение
+    await waitText(page, '#userSummaryBody [data-action="person-invite"]', 'Пригласить');
     await page.click('#userSummaryBody [data-action="person-invite"]');
-    await page.click('.sheet .invite-more > summary');
     await page.click('.sheet [data-action="invite-revoke"]');
     await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 6000 });
     await waitText(page, '#userSummaryBody [data-testid="person-tg-state"]', 'ещё не в боте');

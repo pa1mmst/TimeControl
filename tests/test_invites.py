@@ -233,6 +233,24 @@ def test_link_opens_the_app_when_bot_has_main_app(client, boss, monkeypatch):
     assert "de abajo" not in body["message"]  # приложение открывается сразу
 
 
+# Доска #28: сообщение — приветствие на «ты» на языке приглашённого, с именем и номером
+@pytest.mark.parametrize("lang, hello, button", [
+    ("ru", "Привет, {name}!\nНажми на ссылку", "кнопку внизу экрана"),
+    ("uk", "Привіт, {name}!\nНатисни на посилання", "кнопку внизу екрана"),
+    ("es", "¡Hola, {name}!\nToca el enlace", "botón de abajo"),
+])
+@pytest.mark.parametrize("main_app", [True, False])
+def test_invite_message_greets_in_persons_language(client, boss, monkeypatch,
+                                                   lang, hello, button, main_app):
+    monkeypatch.setattr(users_mod, "bot_has_main_app", lambda: main_app)
+    person = add_person(client, boss, lang=lang)
+    message = invite(client, boss, person).json()["message"]
+    assert message.startswith(hello.format(name=person["name"]))
+    assert person["phone"] in message
+    assert (button in message) is not main_app  # кнопка — только при входе через чат бота
+    assert "http" not in message  # ссылку добавляет приложение
+
+
 def test_app_open_then_share_links(client, boss):
     person = add_person(client, boss)
     token = token_of(invite(client, boss, person))
