@@ -7,7 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.models import Lang, PayoutStatus, TaskStatus
 
@@ -99,18 +99,34 @@ class ClientOut(BaseModel):
 
 # ---------- Локации ----------
 
+def _blank_to_none(value: str | None) -> str | None:
+    return (value or "").strip() or None
+
+
+def _web_url(value: str | None) -> str | None:
+    """Ссылка на карту открывается у работника одним касанием — только http(s)."""
+    value = _blank_to_none(value)
+    if value is not None and not value.lower().startswith(("http://", "https://")):
+        raise ValueError("map_url: only http(s) links")
+    return value
+
+
+Address = Annotated[str | None, AfterValidator(_blank_to_none)]
+MapUrl = Annotated[str | None, AfterValidator(_web_url)]
+
+
 class LocationCreate(BaseModel):
     name: str
-    address: str | None = None
-    map_url: str | None = None
+    address: Address = None
+    map_url: MapUrl = None
     lat: float | None = None
     lon: float | None = None
 
 
 class LocationUpdate(BaseModel):
     name: str | None = None
-    address: str | None = None
-    map_url: str | None = None
+    address: Address = None
+    map_url: MapUrl = None
     lat: float | None = None
     lon: float | None = None
 

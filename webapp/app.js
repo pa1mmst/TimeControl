@@ -425,7 +425,13 @@
             "showOlder": "Показать раньше",
             "myItems": "У меня на руках",
             "paySince": "С {d}, ещё не выплачено",
-            "payLast": "Прошлый расчёт, {d}"
+            "payLast": "Прошлый расчёт, {d}",
+            "locPlace": "Адрес и карта",
+            "locAddress": "Адрес",
+            "locMapUrl": "Ссылка на карту",
+            "locMapHint": "В Google Картах: «Поделиться» → «Копировать», потом вставьте сюда",
+            "locSave": "Сохранить адрес",
+            "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт."
         },
         "uk": {
             "navTasks": "Завдання",
@@ -780,7 +786,13 @@
             "showOlder": "Показати раніше",
             "myItems": "У мене на руках",
             "paySince": "З {d}, ще не виплачено",
-            "payLast": "Минулий розрахунок, {d}"
+            "payLast": "Минулий розрахунок, {d}",
+            "locPlace": "Адреса і карта",
+            "locAddress": "Адреса",
+            "locMapUrl": "Посилання на карту",
+            "locMapHint": "У Google Картах: «Поділитися» → «Копіювати», потім вставте сюди",
+            "locSave": "Зберегти адресу",
+            "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт."
         },
         "es": {
             "navTasks": "Tareas",
@@ -1135,7 +1147,13 @@
             "showOlder": "Ver días anteriores",
             "myItems": "Tengo en mano",
             "paySince": "Desde el {d}, sin pagar",
-            "payLast": "Última cuenta, {d}"
+            "payLast": "Última cuenta, {d}",
+            "locPlace": "Dirección y mapa",
+            "locAddress": "Dirección",
+            "locMapUrl": "Enlace del mapa",
+            "locMapHint": "En Google Maps: «Compartir» → «Copiar» y pegue aquí",
+            "locSave": "Guardar dirección",
+            "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps."
         }
     };
 
@@ -1576,6 +1594,10 @@
         createLocation(clientId, body) {
             return this.request('/clients/' + entry_id(clientId) + '/locations',
                 { method: 'POST', body: body });
+        },
+        updateLocation(clientId, locationId, body) {
+            return this.request('/clients/' + entry_id(clientId) +
+                '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
         },
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
@@ -2854,15 +2876,43 @@
         const locBox = sheet.querySelector('#ceLocations');
         const errEl = sheet.querySelector('#ceError');
         const showErr = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
+        // Адрес и карта поля (доска #27): работник видит их на своём экране.
+        // Открыт редактор только одного поля; набранное переживает перерисовку списка.
+        let editing = null; // {id, address, map}
+        const editorHtml = () =>
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locAddress')) + '</span>' +
+            '<input type="text" id="ceAddress" autocomplete="off" value="' + escapeHtml(editing.address) + '"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locMapUrl')) + '</span>' +
+            '<input type="text" id="ceMapUrl" inputmode="url" autocomplete="off" value="' + escapeHtml(editing.map) + '">' +
+            '<span class="loc-hint">' + escapeHtml(t('locMapHint')) + '</span></label>' +
+            '<button type="button" class="btn btn--outline btn--block" data-loc-save>' +
+            escapeHtml(t('locSave')) + '</button>';
         const renderLocs = (locs) => {
             locBox.innerHTML = (locs || []).length
-                ? locs.map((l) =>
-                    '<div class="row-line"><span class="row-line__name">' + escapeHtml(l.name) + '</span>' +
-                    '<button type="button" class="btn btn-small" data-loc-del="' + l.id + '">' +
-                    escapeHtml(t('locationDelete')) + '</button></div>'
-                ).join('')
+                ? locs.map((l) => {
+                    const open = editing && editing.id === l.id;
+                    const where = l.address || l.map_url || '';
+                    return '<div class="loc">' +
+                        '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
+                        (where && !open ? '<div class="loc__where">📍 ' + escapeHtml(where) + '</div>' : '') +
+                        (open ? editorHtml() : '') +
+                        '<div class="loc__actions">' +
+                        (open ? '' : '<button type="button" class="btn btn-small" data-loc-edit="' + l.id + '">' +
+                            escapeHtml(t('locPlace')) + '</button>') +
+                        '<button type="button" class="btn btn-small" data-loc-del="' + l.id + '">' +
+                        escapeHtml(t('locationDelete')) + '</button></div></div>';
+                }).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
         };
+        locBox.addEventListener('input', (ev) => {
+            if (!editing) return;
+            if (ev.target.id === 'ceAddress') editing.address = ev.target.value;
+            if (ev.target.id === 'ceMapUrl') editing.map = ev.target.value;
+        });
+        // Enter в полях адреса сохраняет адрес, а не всю форму заказчика
+        locBox.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); saveLoc(); }
+        });
         renderLocs(c.locations);
         const reloadLocs = async () => {
             const locs = await api.request('/clients/' + c.id + '/locations');
@@ -2895,6 +2945,36 @@
             run.then(() => { if (adding === run) adding = null; });
             return run;
         };
+        let saving = null; // идущее сохранение адреса: второе касание ждёт его
+        // true — сохранено (или сохранять нечего), false — ошибка
+        const saveLoc = () => {
+            if (saving) return saving;
+            if (!editing) return Promise.resolve(true);
+            errEl.hidden = true;
+            const id = editing.id;
+            const link = mapLink(editing.map);
+            if (link === null) { showErr(t('mapUrlBad')); return Promise.resolve(false); }
+            const body = { address: editing.address.trim() || null, map_url: link || null };
+            const btn = locBox.querySelector('[data-loc-save]');
+            if (btn) btn.disabled = true;
+            const run = (async () => {
+                try {
+                    await api.updateLocation(c.id, id, body);
+                    if (editing && editing.id === id) editing = null;
+                    toast(t('clientSaved'), 'success');
+                    await reloadLocs();
+                    return true;
+                } catch (err) {
+                    if (btn) btn.disabled = false;
+                    showErr(err.message);
+                    return false;
+                }
+            })();
+            saving = run;
+            run.then(() => { if (saving === run) saving = null; });
+            return run;
+        };
+
         sheet.querySelector('#ceAddLoc').addEventListener('click', () => {
             if (!newLoc.value.trim()) newLoc.focus();
             else addLoc();
@@ -2905,6 +2985,17 @@
         });
 
         locBox.addEventListener('click', async (ev) => {
+            if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
+            const edit = ev.target.closest('[data-loc-edit]');
+            if (edit) {
+                // набранное в другом поле сначала сохраняется
+                if (!(await saveLoc())) return;
+                const l = (c.locations || []).find((x) => x.id === parseInt(edit.getAttribute('data-loc-edit'), 10));
+                if (!l) return;
+                editing = { id: l.id, address: l.address || '', map: l.map_url || '' };
+                renderLocs(c.locations);
+                return;
+            }
             const btn = ev.target.closest('[data-loc-del]');
             if (!btn) return;
             const id = parseInt(btn.getAttribute('data-loc-del'), 10);
@@ -2913,6 +3004,7 @@
             errEl.hidden = true;
             try {
                 await api.deleteLocation(c.id, id);
+                if (editing && editing.id === id) editing = null;
                 toast(t('locationDeleted'), 'success');
                 await reloadLocs();
             } catch (err) {
@@ -2927,6 +3019,8 @@
             if (!name) { sheet.querySelector('#ceName').focus(); return; }
             // вписали участок, но нажали «Сохранить», а не «Добавить» — не теряем его
             if (!(await addLoc())) return;
+            // то же с адресом: «Сохранить» внизу не теряет набранное
+            if (!(await saveLoc())) return;
             try {
                 await api.updateClient(c.id, {
                     name: name,
@@ -2939,6 +3033,18 @@
                 showErr(err.message);
             }
         });
+    }
+
+    // Что вставили из «Поделиться» Google Карт: ссылка, бывает с названием перед ней.
+    // '' — поле пустое; null — ссылки в тексте нет.
+    function mapLink(raw) {
+        const value = String(raw || '').trim();
+        if (!value) return '';
+        const found = value.match(/https?:\/\/\S+/i);
+        if (found) return found[0];
+        return /^(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.)\S*$/i.test(value)
+            ? 'https://' + value
+            : null;
     }
 
     // «Добавить заказчика»: имя и заметка; потом сразу его шторка — добавить участки.

@@ -352,7 +352,13 @@
     "showOlder": "Показать раньше",
     "myItems": "У меня на руках",
     "paySince": "С {d}, ещё не выплачено",
-    "payLast": "Прошлый расчёт, {d}"
+    "payLast": "Прошлый расчёт, {d}",
+    "locPlace": "Адрес и карта",
+    "locAddress": "Адрес",
+    "locMapUrl": "Ссылка на карту",
+    "locMapHint": "В Google Картах: «Поделиться» → «Копировать», потом вставьте сюда",
+    "locSave": "Сохранить адрес",
+    "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт."
   },
   "uk": {
     "navTasks": "Завдання",
@@ -707,7 +713,13 @@
     "showOlder": "Показати раніше",
     "myItems": "У мене на руках",
     "paySince": "З {d}, ще не виплачено",
-    "payLast": "Минулий розрахунок, {d}"
+    "payLast": "Минулий розрахунок, {d}",
+    "locPlace": "Адреса і карта",
+    "locAddress": "Адреса",
+    "locMapUrl": "Посилання на карту",
+    "locMapHint": "У Google Картах: «Поділитися» → «Копіювати», потім вставте сюди",
+    "locSave": "Зберегти адресу",
+    "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт."
   },
   "es": {
     "navTasks": "Tareas",
@@ -1062,6 +1074,12 @@
     "showOlder": "Ver días anteriores",
     "myItems": "Tengo en mano",
     "paySince": "Desde el {d}, sin pagar",
-    "payLast": "Última cuenta, {d}"
+    "payLast": "Última cuenta, {d}",
+    "locPlace": "Dirección y mapa",
+    "locAddress": "Dirección",
+    "locMapUrl": "Enlace del mapa",
+    "locMapHint": "En Google Maps: «Compartir» → «Copiar» y pegue aquí",
+    "locSave": "Guardar dirección",
+    "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps."
   }
 }

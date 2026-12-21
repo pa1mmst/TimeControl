@@ -66,6 +66,30 @@ const scenarios = {
       'карта открылась не так: ' + JSON.stringify(links));
   },
 
+  // Руководитель вписывает адрес и вставляет текст из «Поделиться» Google Карт: остаётся
+  // одна ссылка; «не ссылка» не сохраняется; «Сохранить» внизу не теряет набранное.
+  async manager_location_address(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="team"]');
+    await page.click('#teamSegment [data-team-tab="clients"]');
+    await page.click('#clientsList [data-client-id]');
+    const first = page.locator('.sheet .loc', { hasText: 'Поле 1' });
+    await first.locator('[data-loc-edit]').click();
+    await page.fill('#ceAddress', 'Camino del Río, 12');
+    await page.fill('#ceMapUrl', 'просто текст');
+    await page.click('.sheet [data-loc-save]');
+    const err = await text(page, '#ceError');
+    data.err = err;
+    expect(err.startsWith('Это не ссылка на карту'), 'не отклонена не-ссылка: ' + err);
+    await page.fill('#ceMapUrl', 'Campo del Río https://maps.app.goo.gl/x1');
+    await page.click('#clientEditForm button[type="submit"]');
+    await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 5000 });
+    await page.click('#clientsList [data-client-id]');
+    const where = await text(page, '.sheet .loc__where');
+    data.where = where;
+    expect(where.includes('Camino del Río, 12'), 'в шторке не виден адрес: ' + where);
+  },
+
   // Руководитель расставил день без этого человека, часов за сегодня нет.
   async worker_no_work(data) {
     const { page } = await openApp(SEED.worker3.tg_id);

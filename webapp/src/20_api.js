@@ -106,6 +106,10 @@
             return this.request('/clients/' + entry_id(clientId) + '/locations',
                 { method: 'POST', body: body });
         },
+        updateLocation(clientId, locationId, body) {
+            return this.request('/clients/' + entry_id(clientId) +
+                '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
+        },
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });

@@ -1261,6 +1261,16 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .inline-add input { flex: 1; min-width: 0; }
 .inline-add .btn { flex: none; height: 48px; }
 
+/* Поле заказчика в его шторке: название, адрес, кнопки (доска #27) */
+.loc { padding-bottom: 10px; overflow-wrap: anywhere; }
+.loc + .loc { border-top: 1px solid var(--border); }
+.row-line.loc__row { padding-bottom: 0; font-weight: 600; }
+.loc__where { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.loc .form-field { margin-top: 8px; }
+.loc .btn--block { margin-top: 8px; }
+.loc__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.loc-hint { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; }
+
 /* Инвентарь: «у кого что» — склад, потом люди */
 .inv-group + .inv-group { margin-top: 16px; }
 .inv-group__title {

@@ -135,6 +135,12 @@ def test_worker_map(app):
     app.run("worker_map")
 
 
+def test_manager_location_address(app):
+    app.run("manager_location_address")
+    rows = app.query("SELECT address, map_url FROM locations WHERE name=?", "Поле 1 (север)")
+    assert rows == [("Camino del Río, 12", "https://maps.app.goo.gl/x1")], rows
+
+
 def test_worker_no_work(app):
     s = app.seed
     app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
