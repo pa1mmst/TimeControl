@@ -2,7 +2,7 @@
 // Сид (tests/browser/seed.py): Пётр (worker) и Олег (worker2) сегодня отметились на «Поливе»
 // (4 ч и 6 ч), Иван (worker3) назначен на «Сбор урожая — томаты» и сегодня часов не записал.
 'use strict';
-const { openApp, visibleScreens, text, norm, expect } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect } = require('./harness');
 
 const ROLE_WORDS = /Сотрудник|Руководитель|Пользователь|Работник/;
 
@@ -134,7 +134,9 @@ module.exports = (SEED) => (SEED_REF = SEED, {
         expect(tabs.join('|') === 'Сегодня|Задания|Деньги|Люди', 'вкладки: ' + tabs);
         expect(await page.isVisible('#screenTeam [data-lang-switch]'), 'на «Люди» нет выбора языка');
       } else {
-        expect(!(await page.isVisible('#bottomNav')), 'у работника видны вкладки');
+        const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
+        data.workerTabs = tabs;
+        expect(tabs.join('|') === 'Сегодня|Часы|Деньги|Инвентарь', 'вкладки работника: ' + tabs);
         expect(await page.isVisible('#screenToday [data-lang-switch]'), 'на «Сегодня» работника нет выбора языка');
       }
     }
@@ -156,6 +158,8 @@ module.exports = (SEED) => (SEED_REF = SEED, {
       const hints = page.locator('.screen:not([hidden]) [data-testid="hint"]');
       const n = await hints.count();
       data[who] = n;
+      // Подсказка — только руководителю: у работника нажимать нечего (доска #27).
+      if (who === 'worker') { expect(n === 0, 'у работника осталась подсказка'); continue; }
       expect(n === 1, who + ': подсказок ' + n + ', ждём одну строку');
       await page.locator('.screen:not([hidden]) [data-action="hint-dismiss"]').first().click();
       await page.waitForTimeout(400);
@@ -172,60 +176,43 @@ module.exports = (SEED) => (SEED_REF = SEED, {
   // Три строки денег с подписями; без пояснения про минус, если минуса нет.
   async worker_today_money(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
     const rows = {
       earned: ['Заработано', '50,00 €'], advances: ['Авансы', '20,00 €'], topay: ['К выплате', '30,00 €'],
     };
     for (const [k, [label, sum]] of Object.entries(rows)) {
-      const tx = await text(page, '#screenToday [data-testid="pay-' + k + '"]');
+      const tx = await text(page, '#screenMyMoney [data-testid="pay-' + k + '"]');
       data[k] = tx;
       expect(tx.includes(label) && tx.includes(sum), 'pay-' + k + ': ждём «' + label + '» и «' + sum + '», есть: ' + tx);
     }
-    expect(await page.locator('#screenToday [data-testid="pay-negative-note"]').count() === 0,
+    expect(await page.locator('#screenMyMoney [data-testid="pay-negative-note"]').count() === 0,
       'пояснение про минус при плюсовом остатке');
   },
 
   // Аванс больше заработка: пояснение текстом, сумма обычным цветом (pytest добавляет аванс 100 €).
   async worker_today_negative(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    const note = await text(page, '#screenToday [data-testid="pay-negative-note"]');
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
+    const note = await text(page, '#screenMyMoney [data-testid="pay-negative-note"]');
     data.note = note;
     expect(note.includes('Аванс больше заработка на 70,00 €'), 'нет пояснения про минус: ' + note);
-    const color = await page.$eval('#screenToday [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
+    const color = await page.$eval('#screenMyMoney [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
     data.color = color;
     expect(!isRed(color), 'строка «К выплате» красная: ' + color);
   },
 
-  // Коллеги — простой текст «С вами: …», не кнопки и не чипы.
-  async worker_coworkers(data) {
-    const { page } = await openApp(SEED.worker.tg_id);
-    const card = page.locator('#screenToday .card', { hasText: 'Сбор урожая' }).first();
-    const tx = norm(await card.locator('[data-testid="coworkers"]').innerText().catch(() => ''));
-    data.coworkers = tx;
-    expect(/^С вами: /.test(tx), 'нет строки «С вами: …»: ' + tx);
-    for (const n of ['Олег Иванов', 'Иван Петров']) expect(tx.includes(n), 'в «С вами» нет ' + n);
-    expect(!tx.includes('Пётр Сидоров'), 'в «С вами» указан сам работник');
-    expect(await card.locator('[data-testid="coworkers"] button, [data-testid="coworkers"] .chip').count() === 0,
-      'коллеги оформлены как кнопки/чипы');
-  },
-
-  // История в одном формате: «15 нояб. · Полив · Поле 2 · 4 ч».
+  // Строка часов: день, поле (без поля — задание), часы крупно.
   async worker_history_format(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    const rows = await page.$$eval('#screenToday [data-testid="history-row"]',
-      (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').replace(/[  ]/g, ' ').trim()));
+    await workerTab(page, 'my-hours');
+    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
+    const rows = await page.$$eval('#myHours [data-testid="history-row"]',
+      (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
     data.rows = rows;
-    expect(rows.length >= 1, 'нет строк истории [data-testid="history-row"]');
-    const water = rows.find((r) => r.includes('Полив'));
-    expect(water && /^\d{1,2} \S+ · Полив · Поле 2 · 4 ч$/.test(water), 'строка истории не в формате: ' + water);
-  },
-
-  // 4.3: быстрые кнопки часов 4, 6, 8, 10, 12 у работника (у руководителя — в manager_enter_for).
-  async worker_quick_hours(data) {
-    const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('[data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
-    const vals = await page.$$eval('#whQuick [data-wh]', (els) => els.map((e) => e.dataset.wh));
-    data.vals = vals;
-    expect(JSON.stringify(vals.filter((v) => v !== 'more')) === '["4","6","8","10","12"]', 'быстрые часы: ' + vals);
+    expect(rows.length === 1, 'ждали одну строку часов: ' + JSON.stringify(rows));
+    expect(/^\S+, \d{1,2} \S+ Поле 2 4 ч$/i.test(rows[0]), 'строка часов не в формате: ' + rows[0]);
   },
 
   /* ---------- 4.2 Руководитель, «Сегодня» ---------- */
@@ -350,19 +337,6 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     expect(!(await backVisible()), 'BackButton остался на корневом экране');
   },
 
-  async nav_back_worker(data) {
-    const { page } = await openApp(SEED.worker.tg_id);
-    await page.click('#screenToday [data-action="open-history"]');
-    await page.waitForTimeout(800);
-    expect((await visibleScreens(page)).includes('screenHistory'), 'не открылась история');
-    expect(await page.evaluate(() => window.Telegram.WebApp.BackButton.isVisible), 'на истории нет BackButton');
-    await page.evaluate(() => window.__tgPress('BackButton'));
-    await page.waitForTimeout(700);
-    const screens = await visibleScreens(page);
-    data.after = screens;
-    expect(screens.includes('screenToday'), 'BackButton не вернул на «Сегодня»: ' + screens);
-  },
-
   // Незарегистрированный: три пронумерованных шага с именем бота и кнопка.
   async login_steps(data) {
     const { page } = await openApp(555000999);
@@ -382,8 +356,8 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await page.waitForTimeout(1200);
     await browser.close();
     ({ page } = await openApp(SEED.worker.tg_id, { lang: 'ru' }));
-    const btn = await text(page, '[data-action="enter-hours"]');
-    data.btn = btn;
-    expect(btn === 'Registrar horas', 'после перезапуска не испанский: ' + btn);
+    const head = await text(page, '#bottomNav');
+    data.head = head.slice(0, 200);
+    expect(head.includes('Horas'), 'после перезапуска не испанский: ' + head.slice(0, 200));
   },
 });

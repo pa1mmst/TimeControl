@@ -106,6 +106,10 @@
             return this.request('/clients/' + entry_id(clientId) + '/locations',
                 { method: 'POST', body: body });
         },
+        updateLocation(clientId, locationId, body) {
+            return this.request('/clients/' + entry_id(clientId) +
+                '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
+        },
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });
@@ -133,7 +137,10 @@
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
         payOwed() { return this.request('/payroll/owed'); },
-        payClose(body) { return this.request('/payroll/close', { method: 'POST', body: body }); },
+        setPayoutStatus(payoutId, body) {
+            return this.request('/payroll/payouts/' + entry_id(payoutId), { method: 'PATCH', body: body });
+        },
+        pay(body) { return this.request('/payroll/pay', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
         // --- v4: агрегатные эндпоинты ---
         meToday() { return this.request('/me/today'); },

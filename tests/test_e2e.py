@@ -477,15 +477,13 @@ def test_09d_dashboard_hours_today(scenario):
 # ---------- 10. Агрегатные эндпоинты Mini App v4 ----------
 
 def test_10a_me_today(scenario):
-    w1 = scenario["w1"]
     t2 = scenario["t2"]
     mt = scenario["me_today"]
     mt_task = next((t for t in mt["tasks"] if t["id"] == t2), None)
     assert mt_task is not None \
         and Decimal(str(mt_task["my_hours_today"])) == 5 \
         and mt_task["is_reporter"] is True \
-        and any(w["user_id"] == w1["id"] and w["hours_today"]
-                for w in mt_task["workers"]), str(mt)[:150]
+        and "workers" not in mt_task, str(mt)[:150]
 
 
 def test_10b_me_history_correction(scenario):

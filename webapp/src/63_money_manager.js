@@ -80,16 +80,151 @@
         });
     }
 
-    // Строка человека: «4 ч · 50,00 € − 20,00 €» и справа сколько должны.
+    // Строка человека: «4 ч · 50,00 € − 20,00 €», справа сколько должны; на счёте
+    // «с последнего расчёта» под ней — «Выплатить» (доска #27).
     function payRowHtml(r) {
         let sub = fmtHoursUnit(r.hours) + ' · ' + fmtMoney(r.gross);
         if (num(r.advances_total)) sub += ' − ' + fmtMoney(r.advances_total);
         if (num(r.carried)) sub += ' · ' + t('moneyCarried', { sum: signedMoney(r.carried) });
-        return '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
+        const pay = state.payPeriod === 'since' && num(r.net) > 0
+            ? '<button type="button" class="btn btn--outline btn--block pay-one" data-action="pay-one"' +
+              ' data-user="' + escapeHtml(r.user_id) + '">' + escapeHtml(t('payOne')) + '</button>'
+            : '';
+        return '<div class="pay-item"><button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span></span>' +
-            '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>';
+            '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>' +
+            pay + '</div>';
+    }
+
+    // Отдали деньги: amounts — сколько каждому, expected — сколько было на экране.
+    async function sendPay(rows, amounts) {
+        const expected = {};
+        rows.forEach((r) => { expected[r.user_id] = r.net; });
+        try {
+            await api.pay({ amounts: amounts, expected: expected });
+            closeSheet();
+            toast(t('payMarked'), 'success');
+        } catch (err) {
+            // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
+            closeSheet();
+            toast(err.message, 'error');
+        }
+        await refreshMoneyTable({ keepCustom: true });
+    }
+
+    function payableRows() {
+        return ((state.payOwed && state.payOwed.rows) || []).filter((r) => num(r.net) > 0);
+    }
+
+    // «Выплатить» одному: сумма уже вписана, её можно уменьшить.
+    function openPayOne(userId) {
+        const row = payableRows().find((r) => r.user_id === userId);
+        if (!row) return;
+        const sheet = openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(row.name) + '</h3>' +
+            '<div class="pay-row"><span class="pay-row__label">' + escapeHtml(t('personOwedNow')) +
+            '</span><span class="pay-row__sum">' + escapeHtml(fmtMoney(row.net)) + '</span></div>' +
+            '<div class="form">' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
+            '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +
+            escapeHtml(row.net) + '"></label>' +
+            '<p class="pay-note muted">' + escapeHtml(t('payRestNote')) + '</p>' +
+            '<p class="form-error" id="payError" hidden></p>' +
+            '<button type="button" class="btn btn--primary btn--block btn--big" data-testid="pay-give">' +
+            escapeHtml(t('payGive', { sum: fmtMoney(row.net) })) + '</button>' +
+            '</div>');
+        const input = sheet.querySelector('#payAmount');
+        const btn = sheet.querySelector('[data-testid="pay-give"]');
+        const errBox = sheet.querySelector('#payError');
+        input.addEventListener('input', () => {
+            errBox.hidden = true;
+            const v = parseFloat(input.value);
+            btn.textContent = t('payGive', { sum: fmtMoney(v > 0 ? v : 0) });
+        });
+        btn.addEventListener('click', async () => {
+            const v = Math.round(parseFloat(input.value) * 100) / 100;
+            if (!(v > 0) || v > num(row.net)) {
+                errBox.textContent = t('payAmountError', { sum: fmtMoney(row.net) });
+                errBox.hidden = false;
+                return;
+            }
+            if (state.payMarking) return;
+            state.payMarking = true;
+            btn.disabled = true;
+            try {
+                const amounts = {};
+                amounts[row.user_id] = v.toFixed(2);
+                await sendPay([row], amounts);
+            } finally {
+                state.payMarking = false;
+            }
+        });
+    }
+
+    // «Отметить всем»: каждому, кому должны, — вся сумма.
+    async function payAll(btn) {
+        const rows = payableRows();
+        if (!rows.length || state.payMarking) return;
+        state.payMarking = true;
+        btn.disabled = true;
+        try {
+            const ok = await askConfirm(t('payAllConfirm', {
+                n: rows.length, sum: fmtMoney(sumNet(rows))
+            }));
+            if (!ok) return;
+            const amounts = {};
+            rows.forEach((r) => { amounts[r.user_id] = r.net; });
+            await sendPay(rows, amounts);
+        } finally {
+            state.payMarking = false;
+            btn.disabled = false;
+        }
+    }
+
+    function sumNet(rows) {
+        return rows.reduce((sum, r) => sum + Math.round(num(r.net) * 100), 0) / 100;
+    }
+
+    function unpaidHtml(unpaid) {
+        if (!unpaid.length) return '';
+        return '<div class="card pay-unpaid" data-testid="pay-unpaid">' +
+            '<div class="card-title">' + escapeHtml(t('payUnpaidTitle')) + '</div>' +
+            unpaid.map((u, i) =>
+                '<div class="pay-unpaid__row" data-testid="pay-unpaid-row">' +
+                '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
+                '<span class="pay-person__sub muted">' +
+                escapeHtml(fmtDateHuman(u.date) + ' · ' + fmtMoney(u.net)) + '</span></span>' +
+                '<button type="button" class="btn btn--outline btn-small" data-action="pay-mark" data-row="' + i + '">' +
+                escapeHtml(t('payMarkPaid')) + '</button></div>').join('') +
+            '</div>';
+    }
+
+    // «Выплачено»: работник увидит это на своём экране.
+    async function markPaid(index, btn) {
+        const row = state.payOwed && (state.payOwed.unpaid || [])[index];
+        if (!row || state.payMarking) return;
+        state.payMarking = true;
+        btn.disabled = true;
+        try {
+            const ok = await askConfirm(t('payMarkConfirm', {
+                name: row.name, sum: fmtMoney(row.net), d: fmtDateHuman(row.date)
+            }));
+            if (!ok) return;
+            try {
+                for (const id of row.ids) {
+                    await api.setPayoutStatus(id, { status: 'paid', actor_id: state.user.id });
+                }
+                toast(t('payMarked'), 'success');
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+            await refreshMoneyTable({ keepCustom: true });
+        } finally {
+            state.payMarking = false;
+            btn.disabled = false;
+        }
     }
 
     async function refreshMoneyTable(opts) {
@@ -152,6 +287,8 @@
                       escapeHtml(t('moneyCarriedNote', { sum: signedMoney(totals.carried) })) + '</div>'
                     : '') +
                 extra + '</div>';
+            // Расчёт закрыт — дальше руководитель отмечает, кому отдал деньги (доска #27).
+            if (kind === 'since') html += unpaidHtml(state.payOwed.unpaid || []);
             if (active.length) {
                 html += '<div class="list pay-list" data-testid="pay-list">' +
                     active.map(payRowHtml).join('') + '</div>';
@@ -165,9 +302,9 @@
                     '<div class="list pay-list">' + rest.map(payRowHtml).join('') + '</div></details>';
             }
             html += '<div class="money-actions">';
-            if (kind === 'since' && active.some((r) => r.open)) {
-                html += '<button class="btn btn--danger btn--block" data-action="pay-close">' +
-                    escapeHtml(t('moneyCloseFor', { sum: fmtMoney(totals.net) })) + '</button>';
+            if (kind === 'since' && payableRows().length) {
+                html += '<button class="btn btn--primary btn--block" data-action="pay-all">' +
+                    escapeHtml(t('payAll', { sum: fmtMoney(sumNet(payableRows())) })) + '</button>';
             }
             html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
                 escapeHtml(t('moneyGiveAdvance')) + '</button></div>';
@@ -274,50 +411,5 @@
         } catch (err) {
             btn.disabled = false;
             showErr(err.message);
-        }
-    }
-
-    // Закрыть расчёт: всё, что должны по сегодня (с поправками задним числом).
-    // Сервер сверяет expected (кому сколько): если что-то изменилось — 409, экран обновляем.
-    function closePayroll() {
-        if (state.payClosing) return;
-        const o = state.payOwed;
-        const rows = o ? (o.rows || []).filter((r) => r.open) : [];
-        if (!rows.length) { toast(t('moneyCloseEmpty'), 'error'); return; }
-        const today = o.today || todayIso();
-        const msg = t('moneyCloseConfirm', {
-            d: fmtDateHuman(today), n: rows.length, sum: fmtMoney(o.totals.net)
-        });
-        const btn = $('#screenMoney [data-action="pay-close"]');
-        const setBusy = (busy) => {
-            state.payClosing = busy;
-            if (btn) btn.disabled = busy;
-        };
-        setBusy(true);
-        const run = async (ok) => {
-            if (!ok) { setBusy(false); return; }
-            try {
-                const expected = {};
-                rows.forEach((r) => { expected[r.user_id] = r.net; });
-                await api.payClose({
-                    period_end: today, expected: expected, created_by: state.user.id
-                });
-                toast(t('moneyClosed'), 'success');
-                state.payPeriod = 'since';
-                setBusy(false);
-                await renderMoneyManager($('#moneyBody'));
-            } catch (err) {
-                setBusy(false);
-                toast(err.message, 'error');
-                // Суммы изменились или расчёт уже закрыли с другого телефона — показать свежие.
-                await refreshMoneyTable({ keepCustom: true });
-            }
-        };
-        try {
-            if (tg && typeof tg.showConfirm === 'function') tg.showConfirm(msg, run);
-            else run(window.confirm(msg));
-        } catch (err) {
-            // старый клиент Telegram без showConfirm
-            run(window.confirm(msg));
         }
     }

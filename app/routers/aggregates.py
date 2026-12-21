@@ -23,7 +23,6 @@ from app.models import (
     AuditLog,
     DayAssignment,
     Lang,
-    Payout,
     PayoutStatus,
     Task,
     TaskAssignment,
@@ -59,9 +58,9 @@ def _active_today_filter(q, today: date):
     )
 
 
-def _open_period_start(db: Session) -> date:
-    """Начало открытого периода: день после последнего расчёта (без расчётов — EPOCH)."""
-    return payroll_service.open_period_start(db) or EPOCH
+def _open_period_start(db: Session, user_id: int) -> date:
+    """Начало открытого периода человека: после его последнего расчёта (не было — EPOCH)."""
+    return payroll_service.open_starts(db).get(user_id) or EPOCH
 
 
 def _money_for(db: Session, user: User, start: date) -> dict:
@@ -71,24 +70,14 @@ def _money_for(db: Session, user: User, start: date) -> dict:
     расчётов (carried — их доля в to_pay); hours — часы открытого периода.
     """
     owed = payroll_service.owed_for_user(db, user.id)
-    last_payout = (
-        db.query(Payout)
-        .filter(Payout.user_id == user.id)
-        .order_by(Payout.period_end.desc(), Payout.id.desc())
-        .first()
-    )
-    # Два расчёта в один день (второй — поправки) показываем одной суммой;
-    # «выплачено» — только если выплачены оба.
-    same_day = (
-        db.query(Payout)
-        .filter(Payout.user_id == user.id, Payout.period_end == last_payout.period_end)
-        .all()
-        if last_payout
-        else []
-    )
+    # Всё, что отдали (или рассчитали) в последний такой день, — одной суммой;
+    # «выплачено» — только если выплачено всё.
+    last_day, same_day = payroll_service.last_payout_day(db, user.id)
     last_amount = sum((Decimal(p.net) for p in same_day), Decimal(0))
-    unpaid = [p.status for p in same_day if p.status != PayoutStatus.paid]
-    last_status = unpaid[0] if unpaid else PayoutStatus.paid
+    unpaid = [p for p in same_day if p.status != PayoutStatus.paid]
+    # Деньги уже отданы, а осталась только поправка в ноль или минус — выплаты не ждут.
+    nothing_left = len(unpaid) < len(same_day) and sum(Decimal(p.net) for p in unpaid) <= 0
+    last_status = PayoutStatus.paid if not unpaid or nothing_left else unpaid[0].status
     return {
         "period_start": start,
         "hours": owed["hours"],
@@ -99,11 +88,11 @@ def _money_for(db: Session, user: User, start: date) -> dict:
         "rate": Decimal(user.hourly_rate).quantize(Decimal("0.01")),
         "last_payout": (
             {
-                "date": last_payout.period_end,
+                "date": last_day,
                 "amount": Decimal(last_amount).quantize(Decimal("0.01")),
                 "status": last_status,
             }
-            if last_payout
+            if same_day
             else None
         ),
     }
@@ -160,7 +149,6 @@ def me_today(
         db.query(Task)
         .options(
             selectinload(Task.locations),
-            selectinload(Task.assignments).selectinload(TaskAssignment.user),
             selectinload(Task.client),
         )
         .join(TaskAssignment, TaskAssignment.task_id == Task.id)
@@ -180,28 +168,29 @@ def me_today(
     )
     # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
     # чтобы экран не остался пустым.
-    if placed is not None and any(t.id == placed for t in tasks):
-        tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
-        task_ids = [t.id for t in tasks]
+    if placed is not None:
+        if any(t.id == placed for t in tasks):
+            tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
+    elif db.query(DayAssignment.id).filter(DayAssignment.work_date == today).first():
+        # День уже расставлен, а этого человека не ставили (доска #27):
+        # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).
+        tasks = [t for t in tasks if hours_map.get((t.id, me.id))]
+    task_ids = [t.id for t in tasks]
     reporters = _reporter_ids_by_task(task_ids, db)
 
+    # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
+    # эта информация»; чужие данные он не видит).
     out = []
     for t in tasks:
-        workers = [
-            {
-                "user_id": a.user_id,
-                "name": a.user.name if a.user else f"#{a.user_id}",
-                "hours_today": hours_map.get((t.id, a.user_id)),
-                "is_reporter": a.user_id in reporters.get(t.id, set()),
-            }
-            for a in t.assignments
-        ]
         out.append({
             "id": t.id,
             "title": t.title,
             "client_name": t.client.name if t.client else None,
             "location_names": [loc.name for loc in t.locations],
-            "workers": workers,
+            "locations": [
+                {"name": loc.name, "address": loc.address, "map_url": loc.map_url}
+                for loc in t.locations
+            ],
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),
             "is_reporter": me.id in reporters.get(t.id, set()),
         })
@@ -234,6 +223,7 @@ def me_history(
     # corrected: есть ли audit_log по записи. Один запрос на все записи.
     ids = [e.id for e in entries]
     audit_map: dict[int, str] = {}
+    first_hours: dict[int, str | None] = {}
     if ids:
         logs = (
             db.query(AuditLog)
@@ -247,6 +237,14 @@ def me_history(
         )
         for log in logs:  # первый (свежий) лог по записи — его reason
             audit_map.setdefault(log.entity_id, log.reason or "")
+            first_hours[log.entity_id] = log.old_value  # последним придёт самый старый
+
+    def _hours_was(e: WorkEntry) -> Decimal | None:
+        """Сколько было записано сначала — только если сейчас не столько же."""
+        old = first_hours.get(e.id)
+        if old is None or Decimal(old) == Decimal(e.hours):
+            return None
+        return Decimal(old).quantize(Decimal("0.01"))
 
     return [
         {
@@ -256,6 +254,7 @@ def me_history(
             "task_title": e.task.title if e.task else None,
             "location": e.location.name if e.location else None,
             "hours": Decimal(e.hours).quantize(Decimal("0.01")),
+            "hours_was": _hours_was(e),
             "corrected": e.id in audit_map,
             "corrected_reason": audit_map.get(e.id),
         }
@@ -270,7 +269,7 @@ def me_money(
     db: Session = Depends(get_db),
     me: User = Depends(require_actor),
 ):
-    start = _open_period_start(db)
+    start = _open_period_start(db, me.id)
     money = _money_for(db, me, start)
     money["inventory"] = _inventory(db, me.id)
     return money
@@ -443,7 +442,7 @@ def user_summary(
     if not user:
         raise AppError(404, "err_worker_not_found")
 
-    start = _open_period_start(db)
+    start = _open_period_start(db, user.id)
     money = _money_for(db, user, start)
 
     last_entries = (
