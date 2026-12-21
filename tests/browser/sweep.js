@@ -4,7 +4,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   у Петра «Секатор №3», Иван (worker3) назначен на «Сбор урожая — томаты» без часов.
 'use strict';
-const { openApp, visibleScreens, text, norm, expect } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect } = require('./harness');
 
 const SEEDED_TEXT = [
   'Сбор урожая — томаты', 'Полив', 'Ферма Солнечная', 'Поле 1 (север)', 'Поле 2',
@@ -120,8 +120,8 @@ async function queueHours(page, taskId, day) {
 }
 
 const EXPECT = {
-  uk: { hours: 'Мої години', tasks: 'Завдання' },
-  es: { hours: 'Mis horas', tasks: 'Tareas' },
+  uk: { hours: 'Години', tasks: 'Завдання' },
+  es: { hours: 'Horas', tasks: 'Tareas' },
 };
 
 module.exports = (SEED) => {
@@ -131,12 +131,20 @@ module.exports = (SEED) => {
     const { page } = await openApp(SEED.worker.tg_id);
     await page.click('#screenToday [data-lang-switch] [data-lang="' + lang + '"]');
     await page.waitForFunction((s) => {
-      const h = document.querySelector('#screenToday');
-      return h && h.innerText.indexOf(s) !== -1;
+      const l = document.querySelector('.bottom-nav__item[data-nav-target="my-hours"] .nav-label');
+      return l && l.innerText.trim() === s;
     }, EXPECT[lang].hours, { timeout: 6000 });
+    await page.waitForSelector('#screenToday:not([hidden]) .wk-job', { timeout: 6000 });
+    await checkLang(page, lang, 'Работник: сегодня', data);
+    await workerTab(page, 'my-hours');
     await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 5000 });
+    await checkLang(page, lang, 'Работник: часы', data);
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 5000 });
+    await checkLang(page, lang, 'Работник: деньги', data);
+    await workerTab(page, 'my-items');
     await page.waitForSelector('#myItems [data-testid="my-item"]', { timeout: 5000 });
-    await checkLang(page, lang, 'Экран работника', data);
+    await checkLang(page, lang, 'Работник: инвентарь', data);
   }
 
   async function langManager(data, lang) {

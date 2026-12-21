@@ -1,7 +1,7 @@
     /* ========================================================
      * 19a. ЭКРАН РАБОТНИКА (только работник; у руководителя — дашборд, 64_dash.js)
-     *      Доска #27: всё на одном экране, без вкладок и переходов —
-     *      «Сегодня», «Мои часы», «Мои деньги», «У меня на руках».
+     *      Доска #27: четыре вкладки внизу, той же панелью, что у руководителя —
+     *      «Сегодня», «Часы», «Деньги», «Инвентарь».
      *      Часы пишет руководитель; работник ничего не вводит.
      * ======================================================== */
     const HOURS_FIRST = 5;  // строк часов сразу
@@ -12,44 +12,56 @@
         try {
             state.meToday = await api.meToday();
         } catch (err) { renderError(err.message); return; }
-        // Часы и деньги догружаются сами и не задерживают «Сегодня».
-        // seq: ответ от прошлого захода не должен затереть свежий.
-        const seq = ++state.workerSeq;
         state.meHist = null;
         state.money = null;
         state.meHistError = '';
         state.moneyError = '';
         state.histShown = HOURS_FIRST;
         renderToday();
+        loadWorkerData();
+    }
+
+    // Часы и деньги догружаются сами и не задерживают экран. Уже показанное
+    // при обновлении не пропадает, пока не пришло новое.
+    function loadWorkerData() {
+        // seq: ответ от прошлого захода не должен затереть свежий.
+        const seq = ++state.workerSeq;
         api.meHistory().then((rows) => {
             if (seq !== state.workerSeq) return;
             state.meHist = rows;
+            state.meHistError = '';
             renderMyHours();
         }).catch((err) => {
-            if (seq !== state.workerSeq) return;
+            if (seq !== state.workerSeq || state.meHist) return;
             state.meHistError = err.message;
             renderMyHours();
         });
         api.meMoney().then((m) => {
             if (seq !== state.workerSeq) return;
             state.money = m;
+            state.moneyError = '';
             renderMyMoney();
         }).catch((err) => {
-            if (seq !== state.workerSeq) return;
+            if (seq !== state.workerSeq || state.money) return;
             state.moneyError = err.message;
             renderMyMoney();
         });
     }
 
+    // Вкладка работника: «Сегодня» перечитывается целиком, остальные открываются
+    // сразу с тем, что уже есть, и тихо обновляются.
+    function openWorkerTab(name) {
+        if (name === 'today') return loadToday();
+        renderMyHours();
+        renderMyMoney();
+        showScreen(name);
+        loadWorkerData();
+        return null;
+    }
+
     function renderToday() {
-        const body = $('#todayBody');
-        const h2 = (text) => '<h2 class="wk-h">' + escapeHtml(text) + '</h2>';
-        body.innerHTML =
-            '<p class="wk-offline" id="offlineBanner" hidden></p>' +
-            h2(t('todayTitle')) + todayJobsHtml() +
-            h2(t('myHours')) + '<div id="myHours"></div>' +
-            h2(t('myMoney')) + '<div id="todayPayCard"></div>' +
-            h2(t('myItems')) + '<div id="myItems"></div>';
+        $('#todayBody').innerHTML =
+            '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
         renderMyHours();
         renderMyMoney();
         renderOfflineBanner();

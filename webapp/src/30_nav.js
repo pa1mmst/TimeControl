@@ -10,25 +10,24 @@
     }
 
     function renderNav() {
-        const manager = isManager();
-        // Работник — без вкладок (один экран). Руководитель: Сегодня · Задания ·
-        // Деньги · Люди (доска #11, шаг 6: без ☰).
+        // Одна нижняя панель на обе роли (доска #27), кнопки — свои у каждой:
+        // руководитель: Сегодня · Задания · Деньги · Люди (доска #11, шаг 6: без ☰);
+        // работник: Сегодня · Часы · Деньги · Инвентарь.
         document.body.classList.toggle('tg-back', hasTgBack());
+        const role = isManager() ? 'manager' : 'worker';
         const nav = $('#bottomNav');
-        if (nav) nav.hidden = !manager;
-        document.body.classList.toggle('no-nav', !manager);
+        if (nav) nav.hidden = false;
         document.querySelectorAll('.bottom-nav__item').forEach((btn) => {
-            btn.hidden = !manager; // все оставшиеся вкладки — только руководителю
+            btn.hidden = btn.getAttribute('data-nav-role') !== role;
         });
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
     const MANAGER_TABS = ['manager-dash', 'tasks', 'money', 'team'];
+    const WORKER_TABS = ['today', 'my-hours', 'my-money', 'my-items'];
 
     function isRootScreen(name) {
-        return isManager()
-            ? MANAGER_TABS.indexOf(name) !== -1
-            : name === 'today';
+        return (isManager() ? MANAGER_TABS : WORKER_TABS).indexOf(name) !== -1;
     }
 
     function navSync() {
@@ -54,7 +53,10 @@
 
     function rerenderScreen(name) {
         switch (name) {
-            case 'today': return loadToday();
+            case 'today':
+            case 'my-hours':
+            case 'my-money':
+            case 'my-items': return openWorkerTab(name);
             case 'manager-dash': return loadManagerDash();
             case 'day-job': renderDayJob(); showScreen(name); return null;
             case 'day-people': renderDayPeople(); showScreen(name); return null;

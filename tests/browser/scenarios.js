@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, visibleScreens, text, norm, expect, run } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect, run } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -31,25 +31,36 @@ const scenarios = {
     data.ok = true;
   },
 
-  /* ---------- Доска #27: экран работника — всё на одном экране ---------- */
+  /* ---------- Доска #27: приложение работника — четыре вкладки внизу ---------- */
 
-  // Работнику нечего вводить и некуда переходить: четыре раздела на одном экране,
-  // без кнопок записи часов, без коллег, без горизонтальной прокрутки на 390 px.
-  async worker_one_screen(data) {
+  // Та же нижняя панель, что у руководителя; вводить нечего: ни кнопок записи часов,
+  // ни коллег, ни горизонтальной прокрутки на 390 px.
+  async worker_tabs(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
-    await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
-    const heads = await page.$$eval('#screenToday .wk-h', (els) => els.map((e) => e.innerText.trim()));
-    data.heads = heads;
-    expect(heads.join('|') === 'Сегодня|Мои часы|Мои деньги|У меня на руках', 'разделы: ' + heads);
-    const body = await text(page, '#screenToday');
-    expect(!/С вами|Записать часы|Олег|Иван/.test(body), 'на экране лишнее: ' + body.slice(0, 600));
-    expect(await page.locator('#screenToday [data-action="enter-hours"]').count() === 0,
-      'у работника есть кнопка записи часов');
-    expect(await page.locator('#screenToday button:not([data-lang]):visible').count() === 0,
-      'на экране есть кнопки, кроме языка');
-    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
-      'горизонтальная прокрутка');
+    const tabs = await page.$$eval('#bottomNav .bottom-nav__item:not([hidden])',
+      (els) => els.map((e) => e.innerText.trim()));
+    data.tabs = tabs;
+    expect(tabs.join('|') === 'Сегодня|Часы|Деньги|Инвентарь', 'вкладки: ' + tabs);
+    const pages = [
+      ['today', '#screenToday', 'Сегодня', '[data-testid="offline-none"], .wk-job'],
+      ['my-hours', '#screenMyHours', 'Мои часы', '[data-testid="history-row"]'],
+      ['my-money', '#screenMyMoney', 'Мои деньги', '[data-testid="pay-topay"]'],
+      ['my-items', '#screenMyItems', 'У меня на руках', '.wk-card'],
+    ];
+    for (const [tab, screen, title, ready] of pages) {
+      await workerTab(page, tab);
+      await page.waitForSelector(screen + ' ' + ready.split(', ').pop(), { timeout: 6000 });
+      expect((await visibleScreens(page)).length === 1, tab + ': видно несколько экранов');
+      expect((await text(page, screen + ' h2')) === title, tab + ': заголовок ' + await text(page, screen + ' h2'));
+      expect(await page.locator('.bottom-nav__item[data-nav-target="' + tab + '"].is-active').count() === 1,
+        tab + ': вкладка не подсвечена');
+      const body = await text(page, screen);
+      expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
+      expect(await page.locator(screen + ' button:not([data-lang]):visible').count() === 0,
+        tab + ': есть кнопки, кроме языка');
+      expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
+        tab + ': горизонтальная прокрутка');
+    }
   },
 
   // Поле с адресом: крупная кнопка «Открыть карту» открывает ссылку руководителя
@@ -96,14 +107,18 @@ const scenarios = {
     const none = await text(page, '#screenToday [data-testid="no-work"]');
     data.none = none;
     expect(none === 'Сегодня работы нет', 'ждали «Сегодня работы нет»: ' + none);
-    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
+    await workerTab(page, 'my-hours');
+    await page.waitForSelector('#myHours .wk-card', { timeout: 6000 });
     expect((await text(page, '#myHours')).includes('Часов пока нет'), 'нет «Часов пока нет»');
+    await workerTab(page, 'my-items');
+    await page.waitForSelector('#myItems .wk-card', { timeout: 6000 });
     expect((await text(page, '#myItems')).includes('Инвентаря на руках нет'), 'нет строки про инвентарь');
   },
 
   // «Было 8 ч, стало 6 ч» и «Показать раньше» (pytest добавил записи за прошлые дни).
   async worker_changed_hours(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-hours');
     await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
     const changed = await text(page, '#myHours [data-testid="hours-changed"]');
     data.changed = changed;
@@ -119,16 +134,18 @@ const scenarios = {
   // П. 7: у работника деньги с валютой и запятой: «30,00 €» (50,00 заработано − 20,00 аванс).
   async worker_money_format(data) {
     const { page } = await openApp(SEED.worker.tg_id);
-    await page.waitForSelector('#screenToday [data-testid="pay-topay"]', { timeout: 6000 });
-    const body = await text(page, '#screenToday');
+    await workerTab(page, 'my-money');
+    await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
+    const body = await text(page, '#screenMyMoney');
     data.body = body.slice(0, 600);
-    expect(body.includes('30,00 €'), 'на «Сегодня» работника нет «30,00 €»');
-    expect(!/\d\.\d\d(?!\d)/.test(body), 'на «Сегодня» работника есть число вида 0.00');
+    expect(body.includes('30,00 €'), 'в «Моих деньгах» нет «30,00 €»');
+    expect(!/\d\.\d\d(?!\d)/.test(body), 'в «Моих деньгах» есть число вида 0.00');
   },
 
-  // П. 8: свои вещи — прямо на экране, с количеством; экран руководителя не открывается.
+  // П. 8: свои вещи — на своей вкладке, с количеством; экран руководителя не открывается.
   async worker_inventory(data) {
     const { page } = await openApp(SEED.worker.tg_id);
+    await workerTab(page, 'my-items');
     await page.waitForSelector('#myItems [data-testid="my-item"]', { timeout: 6000 });
     const inv = await text(page, '#myItems');
     data.inv = inv;
