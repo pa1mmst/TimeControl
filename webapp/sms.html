@@ -17,6 +17,7 @@
         #text { white-space: pre-wrap; word-break: break-word; user-select: all; -webkit-user-select: all;
                 background: #f5f6f5; border-radius: 12px; padding: 12px; }
         #status { min-height: 24px; text-align: center; }
+        #hint { font-size: 14px; opacity: .7; text-align: center; }
         @media (prefers-color-scheme: dark) {
             body { background: #111; color: #eee; }
             .ghost, #text { background: #262626; color: #eee; }
@@ -25,67 +26,14 @@
 </head>
 <body>
     <!-- Страница открывается из приглашения (webapp/src/67_invite.js) в браузере телефона:
-         из окна Telegram ссылка sms: не открывается. Номер и текст — после «#». -->
+         из окна Telegram ссылка sms:, вероятно, не открывается. Номер и текст — после «#». -->
     <p id="to"></p>
     <p id="text"></p>
     <a class="btn primary" id="open" href="#"></a>
     <button type="button" class="btn ghost" id="copy"></button>
     <p id="status" role="status"></p>
+    <p id="hint"></p>
 
-    <script>
-        (function () {
-            'use strict';
-            var I18N = {
-                ru: { open: 'Открыть SMS', copy: 'Скопировать текст', copied: 'Скопировано',
-                      failed: 'Не получилось скопировать — выделите текст пальцем' },
-                uk: { open: 'Відкрити SMS', copy: 'Скопіювати текст', copied: 'Скопійовано',
-                      failed: 'Не вдалося скопіювати — виділіть текст пальцем' },
-                es: { open: 'Abrir SMS', copy: 'Copiar texto', copied: 'Copiado',
-                      failed: 'No se pudo copiar: seleccione el texto con el dedo' }
-            };
-            var $ = function (id) { return document.getElementById(id); };
-
-            function render() {
-                var params = new URLSearchParams(location.hash.slice(1));
-                var lang = I18N.hasOwnProperty(params.get('lang')) ? params.get('lang') : 'ru';
-                var words = I18N[lang];
-                var to = (params.get('to') || '').replace(/[^+\d]/g, '');
-                var text = params.get('text') || '';
-                document.documentElement.lang = lang;
-                $('to').textContent = to;
-                $('text').textContent = text;
-                $('open').textContent = words.open;
-                $('open').href = 'sms:' + to + '?&body=' + encodeURIComponent(text);
-                $('copy').textContent = words.copy;
-                $('status').textContent = '';
-                $('copy').onclick = function () {
-                    copy(text).then(function (ok) {
-                        $('status').textContent = ok ? words.copied : words.failed;
-                    });
-                };
-            }
-
-            function copyOld(text) {
-                var area = document.createElement('textarea');
-                area.value = text;
-                document.body.appendChild(area);
-                area.select();
-                var ok = false;
-                try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-                area.remove();
-                return ok;
-            }
-
-            function copy(text) {
-                if (!navigator.clipboard) return Promise.resolve(copyOld(text));
-                return navigator.clipboard.writeText(text).then(
-                    function () { return true; },
-                    function () { return copyOld(text); });
-            }
-
-            window.addEventListener('hashchange', render);
-            render();
-        })();
-    </script>
+    <script src="/app/static/sms.js?v=26"></script>
 </body>
 </html>

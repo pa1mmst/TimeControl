@@ -90,10 +90,23 @@ module.exports = (SEED) => ({
     expect(href.startsWith('sms:+34600700800?&body='), 'sms: ' + href.slice(0, 40));
     expect(decodeURIComponent(href.split('body=')[1]) === copied, 'текст SMS: ' + href);
     await waitText(smsPage, '#open', 'Открыть SMS');
+    await smsPage.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async (s) => { window.__copied = s; } },
+    }));
     await smsPage.click('#copy');
-    await smsPage.waitForFunction(() => /Скопирова|Не получилось/.test(
-      document.getElementById('status').textContent));
+    await waitText(smsPage, '#status', 'Скопировано');
+    expect(await smsPage.evaluate(() => window.__copied) === copied, 'скопирован не тот текст');
     await smsPage.close();
+
+    // буфер недоступен: открывается ссылка, чтобы выделить её пальцем
+    await page.click('.sheet [data-action="invite-qr"]'); // спрятать
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw new Error('denied'); };
+      document.execCommand = () => false;
+    });
+    await page.click('.sheet [data-action="invite-copy"]');
+    await waitVisible(page, '.sheet [data-testid="invite-link"]');
+    await waitText(page, '.toast--error', 'Не получилось скопировать');
 
     // «Новая ссылка» меняет код
     await page.click('.sheet [data-action="invite-renew"]');
