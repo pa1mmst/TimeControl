@@ -60,7 +60,6 @@
         invite: null,       // открытая шторка приглашения (67_invite.js)
         join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
-        inviteSharing: false,
         navStack: []        // стек экранов для Telegram BackButton
     };
 
@@ -309,8 +308,11 @@
             "workerPhoneHint": "По этому номеру бот узнает человека: войти можно только с Telegram на этом номере. Пишите с кодом страны: +34…, +380…",
             "workerPhoneShort": "Номер неполный — нужно не меньше 9 цифр",
             "inviteTitle": "Приглашение для {name}",
-            "inviteScan": "Пусть наведёт камеру телефона на код — или отправьте ссылку.",
-            "inviteMore": "Другие способы",
+            "inviteScan": "Пусть наведёт камеру телефона на код.",
+            "inviteHint": "Отправьте ссылку. {name} нажмёт на неё, потом «Поделиться» — и войдёт.",
+            "inviteWhatsapp": "Отправить в WhatsApp",
+            "inviteTelegram": "Отправить в Telegram",
+            "inviteQr": "QR-код",
             "joinTitle": "Вас пригласили",
             "joinAsk": "Нажмите «Поделиться» — и всё.",
             "joinShare": "Поделиться",
@@ -319,8 +321,8 @@
             "joinDead": "Эта ссылка больше не работает. Попросите руководителя прислать новую.",
             "joinFailed": "Не получилось. Нажмите ещё раз.",
             "joinOld": "Нажмите «Открыть бота», потом кнопку внизу экрана.",
-            "inviteSend": "Отправить приглашение",
-            "inviteCopy": "Скопировать",
+            "inviteSend": "Пригласить",
+            "inviteCopy": "Скопировать ссылку",
             "inviteCopied": "Скопировано",
             "inviteCopyFailed": "Не получилось скопировать — выделите ссылку пальцем",
             "inviteUntil": "Ссылка действует до {date} и срабатывает один раз. Войти можно только с Telegram на номере {phone}.",
@@ -671,8 +673,11 @@
             "workerPhoneHint": "За цим номером бот упізнає людину: увійти можна лише з Telegram на цьому номері. Пишіть з кодом країни: +34…, +380…",
             "workerPhoneShort": "Номер неповний — потрібно не менше 9 цифр",
             "inviteTitle": "Запрошення для {name}",
-            "inviteScan": "Нехай наведе камеру телефона на код — або надішліть посилання.",
-            "inviteMore": "Інші способи",
+            "inviteScan": "Нехай наведе камеру телефона на код.",
+            "inviteHint": "Надішліть посилання. {name} натисне на нього, потім «Поділитися» — і увійде.",
+            "inviteWhatsapp": "Надіслати у WhatsApp",
+            "inviteTelegram": "Надіслати в Telegram",
+            "inviteQr": "QR-код",
             "joinTitle": "Вас запросили",
             "joinAsk": "Натисніть «Поділитися» — і все.",
             "joinShare": "Поділитися",
@@ -681,8 +686,8 @@
             "joinDead": "Це посилання більше не працює. Попросіть керівника надіслати нове.",
             "joinFailed": "Не вдалося. Натисніть ще раз.",
             "joinOld": "Натисніть «Відкрити бота», потім кнопку внизу екрана.",
-            "inviteSend": "Надіслати запрошення",
-            "inviteCopy": "Скопіювати",
+            "inviteSend": "Запросити",
+            "inviteCopy": "Скопіювати посилання",
             "inviteCopied": "Скопійовано",
             "inviteCopyFailed": "Не вдалося скопіювати — виділіть посилання пальцем",
             "inviteUntil": "Посилання діє до {date} і спрацьовує один раз. Увійти можна лише з Telegram на номері {phone}.",
@@ -1033,8 +1038,11 @@
             "workerPhoneHint": "Con este número el bot reconoce a la persona: solo se entra con el Telegram de este número. Escríbalo con el prefijo: +34…, +380…",
             "workerPhoneShort": "El número está incompleto: hacen falta al menos 9 cifras",
             "inviteTitle": "Invitación para {name}",
-            "inviteScan": "Que apunte la cámara del móvil al código, o envíe el enlace.",
-            "inviteMore": "Otras formas",
+            "inviteScan": "Que apunte la cámara del móvil al código.",
+            "inviteHint": "Envíe el enlace. {name} lo toca, luego pulsa «Compartir» y entra.",
+            "inviteWhatsapp": "Enviar por WhatsApp",
+            "inviteTelegram": "Enviar por Telegram",
+            "inviteQr": "Código QR",
             "joinTitle": "Le han invitado",
             "joinAsk": "Pulse «Compartir» y listo.",
             "joinShare": "Compartir",
@@ -1043,8 +1051,8 @@
             "joinDead": "Este enlace ya no funciona. Pida al responsable uno nuevo.",
             "joinFailed": "No ha funcionado. Pulse otra vez.",
             "joinOld": "Pulse «Abrir el bot» y después el botón de abajo.",
-            "inviteSend": "Enviar invitación",
-            "inviteCopy": "Copiar",
+            "inviteSend": "Invitar",
+            "inviteCopy": "Copiar enlace",
             "inviteCopied": "Copiado",
             "inviteCopyFailed": "No se pudo copiar: seleccione el enlace con el dedo",
             "inviteUntil": "El enlace vale hasta {date} y funciona una sola vez. Solo se puede entrar con el Telegram del número {phone}.",
@@ -2757,7 +2765,7 @@
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
             const reload = loadTeam(); // и поиск очищен — новый человек виден
-            // с телефоном — сразу приглашение: QR и «Отправить» (не дожидаясь списка,
+            // с телефоном — сразу приглашение: куда отправить (не дожидаясь списка,
             // чтобы шторка не выскочила поверх того, что открыли потом)
             if (phone) openInviteSheet(person.id, name);
             await reload;
@@ -3706,7 +3714,12 @@
         showScreen('loading');
         try {
             state.meToday = await api.meToday();
-        } catch (err) { renderError(err.message); return; }
+        } catch (err) {
+            if (state.view === 'loading') renderError(err.message);
+            return;
+        }
+        // Пока грузилось, человек открыл другую вкладку — не перебрасываем его обратно.
+        if (state.view !== 'loading') return;
         state.meHist = null;
         state.money = null;
         state.meHistError = '';
@@ -5004,12 +5017,12 @@
         });
     }
     /* ========================================================
-     * 19g. Приглашение по ссылке (доска #24): одна кнопка «Отправить»,
-     *      остальное (QR, WhatsApp, SMS…) — в «Других способах».
+     * 19g. Приглашение по ссылке (доска #24, #28): все способы отправки на
+     *      виду — WhatsApp и Telegram крупно, SMS, копия и QR поменьше.
      *      Ссылка сама не пускает: человек ещё подтверждает номер.
      * ======================================================== */
     function openInviteSheet(userId, name) {
-        const inv = { userId: userId, data: null };
+        const inv = { userId: userId, name: name, data: null, qrOpen: false };
         state.invite = inv;
         openSheet(
             '<div data-testid="invite-sheet">' +
@@ -5048,31 +5061,48 @@
     function inviteText(d) { return d.message + '\n' + d.link; }
 
     function renderInvite(d) {
+        const inv = state.invite;
         const btn = (action, cls, label) => '<button type="button" class="btn ' + cls +
             '" data-action="' + action + '">' + escapeHtml(label) + '</button>';
-        const to = d.phone_intl ? '+' + d.phone_intl : d.phone.replace(/\D/g, '');
-        const sms = 'sms:' + to + '?&body=' + encodeURIComponent(inviteText(d));
-        const more = $('#inviteBody .invite-more'); // новая ссылка не сворачивает
         $('#inviteBody').innerHTML =
-            btn('invite-share', 'btn--primary btn--block btn--big', t('inviteSend')) +
-            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
-                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
-            '<details class="invite-more" data-testid="invite-more"' +
-            (more && more.open ? ' open' : '') + '>' +
-            '<summary>' + escapeHtml(t('inviteMore')) + '</summary>' +
+            '<p class="invite-hint" data-testid="invite-hint">' +
+            escapeHtml(t('inviteHint', { name: inv.name })) + '</p>' +
+            btn('invite-whatsapp', 'btn--primary btn--block btn--big', t('inviteWhatsapp')) +
+            btn('invite-telegram', 'btn--primary btn--block btn--big', t('inviteTelegram')) +
+            '<div class="invite-ways invite-ways--three">' +
+            btn('invite-sms', 'btn--ghost', 'SMS') +
+            btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
+            btn('invite-qr', 'btn--ghost', t('inviteQr')) +
+            '</div>' +
+            // «Новая ссылка» перерисовывает шторку — открытый QR остаётся открытым
+            '<div data-testid="invite-qrbox"' + (inv.qrOpen ? '' : ' hidden') + '>' +
             '<img class="invite-qr" data-testid="invite-qr" alt="QR" src="' + escapeHtml(d.qr) + '">' +
             '<p class="form-hint invite-center">' + escapeHtml(t('inviteScan')) + '</p>' +
-            '<div class="invite-ways">' +
-            btn('invite-telegram', 'btn--ghost', 'Telegram') +
-            btn('invite-whatsapp', 'btn--ghost', 'WhatsApp') +
-            '<a class="btn btn--ghost" data-testid="invite-sms" href="' + escapeHtml(sms) + '">SMS</a>' +
-            btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
-            '</div>' +
             '<p class="invite-link" data-testid="invite-link">' + escapeHtml(d.link) + '</p>' +
+            '</div>' +
+            '<p class="form-hint">' + escapeHtml(t('inviteUntil', {
+                date: fmtDateHuman(d.valid_until), phone: d.phone })) + '</p>' +
             '<div class="invite-ways">' +
             btn('invite-renew', 'btn--ghost', t('inviteRenew')) +
             btn('invite-revoke', 'btn--ghost', t('inviteRevoke')) +
-            '</div></details>';
+            '</div>';
+    }
+
+    // QR и ссылка под ним: показать или спрятать
+    function showInviteQr(inv, open) {
+        const box = $('#inviteBody [data-testid="invite-qrbox"]');
+        inv.qrOpen = open;
+        box.hidden = !open;
+        if (open) box.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Ссылка sms: прямо из окна Telegram на Android, судя по коду клиента, не открывается
+    // (на телефоне не проверено), поэтому SMS — через свою страницу в браузере телефона. Номер и текст идут после «#»:
+    // эта часть адреса не уходит на сервер и не попадает в журналы.
+    function smsPageUrl(d) {
+        const to = d.phone_intl ? '+' + d.phone_intl : d.phone.replace(/\D/g, '');
+        return location.origin + '/app/static/sms.html#' +
+            new URLSearchParams({ to: to, text: inviteText(d), lang: state.lang }).toString();
     }
 
     function openExternal(url, inTelegram) {
@@ -5106,25 +5136,21 @@
         const inv = state.invite;
         const d = inv && inv.data;
         if (!d) return;
-        if (action === 'invite-share') {
-            if (!navigator.share) { shareViaTelegram(d); return; }
-            if (state.inviteSharing) return; // двойное касание: окно уже открыто
-            state.inviteSharing = true;
-            try {
-                await navigator.share({ text: inviteText(d) });
-            } catch (err) {
-                if (!err || err.name !== 'AbortError') shareViaTelegram(d);
-            } finally {
-                state.inviteSharing = false;
-            }
-        } else if (action === 'invite-telegram') {
+        if (action === 'invite-telegram') {
             shareViaTelegram(d);
         } else if (action === 'invite-whatsapp') {
             openExternal('https://wa.me/' + d.phone_intl + '?text=' +
                 encodeURIComponent(inviteText(d)), false);
+        } else if (action === 'invite-sms') {
+            openExternal(smsPageUrl(d), false);
+        } else if (action === 'invite-qr') {
+            showInviteQr(inv, !inv.qrOpen);
         } else if (action === 'invite-copy') {
             if (await copyText(inviteText(d))) toast(t('inviteCopied'), 'success');
-            else toast(t('inviteCopyFailed'), 'error');
+            else if (state.invite === inv) {
+                showInviteQr(inv, true); // там же видна ссылка — выделить пальцем
+                toast(t('inviteCopyFailed'), 'error');
+            }
         } else if (action === 'invite-renew' || action === 'invite-revoke') {
             await replaceInvite(inv, action === 'invite-renew');
         }

@@ -134,7 +134,9 @@ module.exports = (SEED) => (SEED_REF = SEED, {
         expect(tabs.join('|') === 'Сегодня|Задания|Деньги|Люди', 'вкладки: ' + tabs);
         expect(await page.isVisible('#screenTeam [data-lang-switch]'), 'на «Люди» нет выбора языка');
       } else {
-        expect(!(await page.isVisible('#bottomNav')), 'у работника видны вкладки');
+        const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
+        data.workerTabs = tabs;
+        expect(tabs.join('|') === 'Сегодня|Часы|Деньги|Инвентарь', 'вкладки работника: ' + tabs);
         expect(await page.isVisible('#screenToday [data-lang-switch]'), 'на «Сегодня» работника нет выбора языка');
       }
     }
