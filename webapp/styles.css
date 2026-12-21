@@ -149,9 +149,9 @@ body.tg-back .btn-back { display: none; }
 /* ============================================================
    ЭКРАН РАБОТНИКА (доска #27): крупно, мало слов, одна колонка
    ============================================================ */
-#screenToday { font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.wk-screen { font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 #screenToday .screen-date { font-size: 17px; margin: 0; }
-.wk-h { font-size: 25px; margin: 22px 0 10px; }
+.wk-screen .screen-header { margin-bottom: 12px; }
 .wk-card { margin-bottom: 10px; overflow-wrap: anywhere; }
 .wk-job { font-size: 24px; font-weight: 700; line-height: 1.25; }
 .wk-fact { margin-top: 12px; }
@@ -631,11 +631,6 @@ body.tg-back .btn-back { display: none; }
 .chip--ok {
     background: rgba(22, 163, 74, .14);
     color: var(--accent);
-}
-
-/* Работник без нижней навигации: контент до низа */
-body.no-nav .app-content {
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
 }
 
 /* ============================================================

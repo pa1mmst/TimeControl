@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=28">
+    <link rel="stylesheet" href="/app/static/styles.css?v=32">
 </head>
 <body>
 
@@ -177,12 +177,14 @@
                 </div>
             </section>
 
-            <!-- Экран: сегодня (v4, работник/менеджер) -->
-            <!-- Экран: работник — единственный главный экран (v5, §3.1) -->
-            <section class="screen" id="screenToday" data-screen-name="today" hidden>
-                <!-- Доска #27: всё на одном экране; разделы рисует 60_today.js -->
+            <!-- Экраны работника (доска #27): четыре вкладки внизу, как у руководителя.
+                 Содержимое рисует 60_today.js -->
+            <section class="screen wk-screen" id="screenToday" data-screen-name="today" hidden>
                 <div class="screen-header">
-                    <div class="screen-date" data-screen-date></div>
+                    <div>
+                        <h2 data-i18n="todayTitle">Сегодня</h2>
+                        <div class="screen-date" data-screen-date></div>
+                    </div>
                     <!-- Язык — на виду (доска #11): RU · ES · UK -->
                     <div class="lang-switch" role="group" data-lang-switch>
                         <button type="button" class="lang-switch__btn" data-lang="ru">RU</button>
@@ -191,6 +193,21 @@
                     </div>
                 </div>
                 <div id="todayBody"></div>
+            </section>
+
+            <section class="screen wk-screen" id="screenMyHours" data-screen-name="my-hours" hidden>
+                <div class="screen-header"><h2 data-i18n="myHours">Мои часы</h2></div>
+                <div id="myHours"></div>
+            </section>
+
+            <section class="screen wk-screen" id="screenMyMoney" data-screen-name="my-money" hidden>
+                <div class="screen-header"><h2 data-i18n="myMoney">Мои деньги</h2></div>
+                <div id="todayPayCard"></div>
+            </section>
+
+            <section class="screen wk-screen" id="screenMyItems" data-screen-name="my-items" hidden>
+                <div class="screen-header"><h2 data-i18n="myItems">У меня на руках</h2></div>
+                <div id="myItems"></div>
             </section>
 
             <!-- Экран: деньги (v4) -->
@@ -289,26 +306,43 @@
         </main>
 
         <!-- ============================================= -->
-        <!-- НИЖНЯЯ НАВИГАЦИЯ: только руководитель.         -->
-        <!-- Сегодня · Задания · Деньги · Люди. Работник —  -->
-        <!-- без вкладок (renderNav() скрывает навигацию).  -->
+        <!-- НИЖНЯЯ НАВИГАЦИЯ: одна на обе роли.           -->
+        <!-- Руководитель: Сегодня · Задания · Деньги ·     -->
+        <!-- Люди. Работник: Сегодня · Часы · Деньги ·      -->
+        <!-- Инвентарь. Какие кнопки видны — renderNav().   -->
         <!-- ============================================= -->
         <nav class="bottom-nav" id="bottomNav">
-            <button class="bottom-nav__item" data-nav-target="manager-dash" hidden>
+            <button class="bottom-nav__item" data-nav-target="manager-dash" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
                 <span class="nav-label" data-i18n="dashTitle">Сегодня</span>
             </button>
-            <button class="bottom-nav__item" data-nav-target="tasks" hidden>
+            <button class="bottom-nav__item" data-nav-target="tasks" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
                 <span class="nav-label" data-i18n="navTasks">Задания</span>
             </button>
-            <button class="bottom-nav__item" data-nav-target="money" hidden>
+            <button class="bottom-nav__item" data-nav-target="money" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/></svg>
                 <span class="nav-label" data-i18n="navMoney">Деньги</span>
             </button>
-            <button class="bottom-nav__item" data-nav-target="team" hidden>
+            <button class="bottom-nav__item" data-nav-target="team" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>
                 <span class="nav-label" data-i18n="teamTitle">Люди</span>
+            </button>
+            <button class="bottom-nav__item" data-nav-target="today" data-nav-role="worker" hidden>
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+                <span class="nav-label" data-i18n="dashTitle">Сегодня</span>
+            </button>
+            <button class="bottom-nav__item" data-nav-target="my-hours" data-nav-role="worker" hidden>
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+                <span class="nav-label" data-i18n="navHours">Часы</span>
+            </button>
+            <button class="bottom-nav__item" data-nav-target="my-money" data-nav-role="worker" hidden>
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/></svg>
+                <span class="nav-label" data-i18n="navMoney">Деньги</span>
+            </button>
+            <button class="bottom-nav__item" data-nav-target="my-items" data-nav-role="worker" hidden>
+                <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+                <span class="nav-label" data-i18n="teamTabInventory">Инвентарь</span>
             </button>
         </nav>
 
@@ -334,7 +368,7 @@
     </script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=28"></script>
+    <script src="/app/static/app.js?v=32"></script>
 
 </body>
 </html>

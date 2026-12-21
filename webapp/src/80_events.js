@@ -3,7 +3,7 @@
      * ======================================================== */
     function bindEvents() {
         if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
-        // Нижние вкладки руководителя: Сегодня · Задания · Деньги · Люди
+        // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
@@ -11,6 +11,7 @@
                 else if (target === 'money') loadMoney();
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
+                else openWorkerTab(target);
             });
         });
         // Язык: RU · ES · UK в заголовке «Сегодня» (и на вкладке «Люди»)

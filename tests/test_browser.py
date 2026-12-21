@@ -125,8 +125,8 @@ def test_smoke_manager(app):
 
 # ---------- Этап 0: мелкие поломки (ТЗ п. 1, 7, 8, 9) ----------
 
-def test_worker_one_screen(app):
-    app.run("worker_one_screen")
+def test_worker_tabs(app):
+    app.run("worker_tabs")
 
 
 def test_worker_map(app):
