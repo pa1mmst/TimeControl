@@ -137,6 +137,9 @@
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
         payOwed() { return this.request('/payroll/owed'); },
+        setPayoutStatus(payoutId, body) {
+            return this.request('/payroll/payouts/' + entry_id(payoutId), { method: 'PATCH', body: body });
+        },
         payClose(body) { return this.request('/payroll/close', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
         // --- v4: агрегатные эндпоинты ---

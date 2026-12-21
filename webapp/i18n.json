@@ -358,7 +358,11 @@
     "locMapUrl": "Ссылка на карту",
     "locMapHint": "В Google Картах: «Поделиться» → «Копировать», потом вставьте сюда",
     "locSave": "Сохранить адрес",
-    "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт."
+    "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт.",
+    "payUnpaidTitle": "Расчёт закрыт, деньги не отданы",
+    "payMarkPaid": "Выплачено",
+    "payMarkConfirm": "{name}: {sum} за расчёт {d}. Деньги отданы?",
+    "payMarked": "Отмечено: выплачено"
   },
   "uk": {
     "navTasks": "Завдання",
@@ -719,7 +723,11 @@
     "locMapUrl": "Посилання на карту",
     "locMapHint": "У Google Картах: «Поділитися» → «Копіювати», потім вставте сюди",
     "locSave": "Зберегти адресу",
-    "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт."
+    "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт.",
+    "payUnpaidTitle": "Розрахунок закрито, гроші не віддані",
+    "payMarkPaid": "Виплачено",
+    "payMarkConfirm": "{name}: {sum} за розрахунок {d}. Гроші віддані?",
+    "payMarked": "Позначено: виплачено"
   },
   "es": {
     "navTasks": "Tareas",
@@ -1080,6 +1088,10 @@
     "locMapUrl": "Enlace del mapa",
     "locMapHint": "En Google Maps: «Compartir» → «Copiar» y pegue aquí",
     "locSave": "Guardar dirección",
-    "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps."
+    "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps.",
+    "payUnpaidTitle": "Cuenta cerrada, falta pagar",
+    "payMarkPaid": "Pagado",
+    "payMarkConfirm": "{name}: {sum}, cuenta del {d}. ¿Ya está pagado?",
+    "payMarked": "Marcado como pagado"
   }
 }

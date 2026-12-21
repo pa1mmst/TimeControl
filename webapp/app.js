@@ -61,6 +61,7 @@
         join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
         inviteSharing: false,
+        payMarking: false,  // идёт отметка «Выплачено»
         navStack: []        // стек экранов для Telegram BackButton
     };
 
@@ -431,7 +432,11 @@
             "locMapUrl": "Ссылка на карту",
             "locMapHint": "В Google Картах: «Поделиться» → «Копировать», потом вставьте сюда",
             "locSave": "Сохранить адрес",
-            "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт."
+            "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт.",
+            "payUnpaidTitle": "Расчёт закрыт, деньги не отданы",
+            "payMarkPaid": "Выплачено",
+            "payMarkConfirm": "{name}: {sum} за расчёт {d}. Деньги отданы?",
+            "payMarked": "Отмечено: выплачено"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -792,7 +797,11 @@
             "locMapUrl": "Посилання на карту",
             "locMapHint": "У Google Картах: «Поділитися» → «Копіювати», потім вставте сюди",
             "locSave": "Зберегти адресу",
-            "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт."
+            "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт.",
+            "payUnpaidTitle": "Розрахунок закрито, гроші не віддані",
+            "payMarkPaid": "Виплачено",
+            "payMarkConfirm": "{name}: {sum} за розрахунок {d}. Гроші віддані?",
+            "payMarked": "Позначено: виплачено"
         },
         "es": {
             "navTasks": "Tareas",
@@ -1153,7 +1162,11 @@
             "locMapUrl": "Enlace del mapa",
             "locMapHint": "En Google Maps: «Compartir» → «Copiar» y pegue aquí",
             "locSave": "Guardar dirección",
-            "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps."
+            "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps.",
+            "payUnpaidTitle": "Cuenta cerrada, falta pagar",
+            "payMarkPaid": "Pagado",
+            "payMarkConfirm": "{name}: {sum}, cuenta del {d}. ¿Ya está pagado?",
+            "payMarked": "Marcado como pagado"
         }
     };
 
@@ -1626,6 +1639,9 @@
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
         payOwed() { return this.request('/payroll/owed'); },
+        setPayoutStatus(payoutId, body) {
+            return this.request('/payroll/payouts/' + entry_id(payoutId), { method: 'PATCH', body: body });
+        },
         payClose(body) { return this.request('/payroll/close', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
         // --- v4: агрегатные эндпоинты ---
@@ -4006,6 +4022,46 @@
             '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>';
     }
 
+    function unpaidHtml(unpaid) {
+        if (!unpaid.length) return '';
+        return '<div class="card pay-unpaid" data-testid="pay-unpaid">' +
+            '<div class="card-title">' + escapeHtml(t('payUnpaidTitle')) + '</div>' +
+            unpaid.map((u, i) =>
+                '<div class="pay-unpaid__row" data-testid="pay-unpaid-row">' +
+                '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
+                '<span class="pay-person__sub muted">' +
+                escapeHtml(fmtDateHuman(u.date) + ' · ' + fmtMoney(u.net)) + '</span></span>' +
+                '<button type="button" class="btn btn--outline btn-small" data-action="pay-mark" data-row="' + i + '">' +
+                escapeHtml(t('payMarkPaid')) + '</button></div>').join('') +
+            '</div>';
+    }
+
+    // «Выплачено»: работник увидит это на своём экране.
+    async function markPaid(index, btn) {
+        const row = state.payOwed && (state.payOwed.unpaid || [])[index];
+        if (!row || state.payMarking) return;
+        state.payMarking = true;
+        btn.disabled = true;
+        try {
+            const ok = await askConfirm(t('payMarkConfirm', {
+                name: row.name, sum: fmtMoney(row.net), d: fmtDateHuman(row.date)
+            }));
+            if (!ok) return;
+            try {
+                for (const id of row.ids) {
+                    await api.setPayoutStatus(id, { status: 'paid', actor_id: state.user.id });
+                }
+                toast(t('payMarked'), 'success');
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+            await refreshMoneyTable({ keepCustom: true });
+        } finally {
+            state.payMarking = false;
+            btn.disabled = false;
+        }
+    }
+
     async function refreshMoneyTable(opts) {
         const box = $('#payTable');
         if (!box) return;
@@ -4066,6 +4122,8 @@
                       escapeHtml(t('moneyCarriedNote', { sum: signedMoney(totals.carried) })) + '</div>'
                     : '') +
                 extra + '</div>';
+            // Расчёт закрыт — дальше руководитель отмечает, кому отдал деньги (доска #27).
+            if (kind === 'since') html += unpaidHtml(state.payOwed.unpaid || []);
             if (active.length) {
                 html += '<div class="list pay-list" data-testid="pay-list">' +
                     active.map(payRowHtml).join('') + '</div>';
@@ -5303,6 +5361,7 @@
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-close') closePayroll();
+                else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
                 else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'pay-person-card') {

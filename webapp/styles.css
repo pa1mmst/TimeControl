@@ -1261,6 +1261,13 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .inline-add input { flex: 1; min-width: 0; }
 .inline-add .btn { flex: none; height: 48px; }
 
+/* «Деньги»: расчёт закрыт, деньги ещё не отданы (доска #27) */
+.pay-unpaid { margin-bottom: 12px; }
+.pay-unpaid__row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.pay-unpaid__row + .pay-unpaid__row { border-top: 1px solid var(--border); }
+.pay-unpaid__row .pay-person__main { flex: 1; min-width: 0; }
+.pay-unpaid__row .btn { flex: none; }
+
 /* Поле заказчика в его шторке: название, адрес, кнопки (доска #27) */
 .loc { padding-bottom: 10px; overflow-wrap: anywhere; }
 .loc + .loc { border-top: 1px solid var(--border); }

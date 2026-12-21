@@ -90,6 +90,30 @@ const scenarios = {
     expect(where.includes('Camino del Río, 12'), 'в шторке не виден адрес: ' + where);
   },
 
+  // «Выплачено» после расчёта: с вопросом («нет» ничего не меняет), потом работник
+  // видит «выплачено» на своём экране.
+  async manager_mark_paid(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    const row = '#screenMoney [data-testid="pay-unpaid-row"]';
+    await page.waitForSelector(row, { timeout: 6000 });
+    const before = await text(page, row);
+    data.before = before;
+    expect(before.includes('Пётр Сидоров') && before.includes('120,00 €'), 'строка: ' + before);
+    await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click(row + ' [data-action="pay-mark"]');
+    await page.waitForTimeout(500);
+    expect(await page.locator(row).count() === 1, 'после «нет» строка пропала');
+    await page.evaluate(() => { window.__tgConfirmAnswer = true; });
+    await page.click(row + ' [data-action="pay-mark"]');
+    await page.waitForFunction((s) => !document.querySelector(s), row, { timeout: 6000 });
+    const worker = (await openApp(SEED.worker.tg_id)).page;
+    await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
+    const last = await text(worker, '[data-testid="pay-last"]');
+    data.last = last;
+    expect(last.includes('120,00 €') && last.includes('выплачено ✓'), 'у работника: ' + last);
+  },
+
   // Руководитель расставил день без этого человека, часов за сегодня нет.
   async worker_no_work(data) {
     const { page } = await openApp(SEED.worker3.tg_id);

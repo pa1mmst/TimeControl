@@ -92,6 +92,46 @@
             '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.net)) + '</span></button>';
     }
 
+    function unpaidHtml(unpaid) {
+        if (!unpaid.length) return '';
+        return '<div class="card pay-unpaid" data-testid="pay-unpaid">' +
+            '<div class="card-title">' + escapeHtml(t('payUnpaidTitle')) + '</div>' +
+            unpaid.map((u, i) =>
+                '<div class="pay-unpaid__row" data-testid="pay-unpaid-row">' +
+                '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(u.name) + '</span>' +
+                '<span class="pay-person__sub muted">' +
+                escapeHtml(fmtDateHuman(u.date) + ' · ' + fmtMoney(u.net)) + '</span></span>' +
+                '<button type="button" class="btn btn--outline btn-small" data-action="pay-mark" data-row="' + i + '">' +
+                escapeHtml(t('payMarkPaid')) + '</button></div>').join('') +
+            '</div>';
+    }
+
+    // «Выплачено»: работник увидит это на своём экране.
+    async function markPaid(index, btn) {
+        const row = state.payOwed && (state.payOwed.unpaid || [])[index];
+        if (!row || state.payMarking) return;
+        state.payMarking = true;
+        btn.disabled = true;
+        try {
+            const ok = await askConfirm(t('payMarkConfirm', {
+                name: row.name, sum: fmtMoney(row.net), d: fmtDateHuman(row.date)
+            }));
+            if (!ok) return;
+            try {
+                for (const id of row.ids) {
+                    await api.setPayoutStatus(id, { status: 'paid', actor_id: state.user.id });
+                }
+                toast(t('payMarked'), 'success');
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+            await refreshMoneyTable({ keepCustom: true });
+        } finally {
+            state.payMarking = false;
+            btn.disabled = false;
+        }
+    }
+
     async function refreshMoneyTable(opts) {
         const box = $('#payTable');
         if (!box) return;
@@ -152,6 +192,8 @@
                       escapeHtml(t('moneyCarriedNote', { sum: signedMoney(totals.carried) })) + '</div>'
                     : '') +
                 extra + '</div>';
+            // Расчёт закрыт — дальше руководитель отмечает, кому отдал деньги (доска #27).
+            if (kind === 'since') html += unpaidHtml(state.payOwed.unpaid || []);
             if (active.length) {
                 html += '<div class="list pay-list" data-testid="pay-list">' +
                     active.map(payRowHtml).join('') + '</div>';

@@ -141,6 +141,17 @@ def test_manager_location_address(app):
     assert rows == [("Camino del Río, 12", "https://maps.app.goo.gl/x1")], rows
 
 
+def test_manager_mark_paid(app):
+    s = app.seed
+    app.execute(
+        "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net,"
+        " status) VALUES (?, date(?, '-30 day'), date(?, '-1 day'), '120', '0', '120', 'accrued')",
+        s["worker"]["id"], s["today"], s["today"])
+    app.run("manager_mark_paid")
+    assert app.query("SELECT status FROM payouts") == [("paid",)]
+    assert app.query("SELECT COUNT(*) FROM audit_log WHERE entity='payouts'") == [(1,)]
+
+
 def test_worker_no_work(app):
     s = app.seed
     app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",

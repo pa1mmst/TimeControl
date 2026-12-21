@@ -67,6 +67,7 @@
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-close') closePayroll();
+                else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
                 else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'pay-person-card') {

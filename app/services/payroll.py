@@ -229,7 +229,31 @@ def owed_overview(db: Session) -> dict:
         "rows": rows,
         "totals": totals,
         "last_close": last_close,
+        "unpaid": unpaid_payouts(db),
     }
+
+
+def unpaid_payouts(db: Session) -> list[dict]:
+    """Расчёт закрыт, а деньги ещё не отданы: по человеку и дню расчёта.
+
+    Два расчёта в один день (второй — поправки) — одна сумма, как на экране
+    работника. Ноль и минус отдавать нечего.
+    """
+    found = (
+        db.query(Payout, User.name)
+        .join(User, User.id == Payout.user_id)
+        .filter(Payout.status != PayoutStatus.paid)
+        .order_by(Payout.period_end.desc(), User.name, Payout.id)
+        .all()
+    )
+    groups: dict[tuple[int, date], dict] = {}
+    for p, name in found:
+        g = groups.setdefault((p.user_id, p.period_end), {
+            "user_id": p.user_id, "name": name, "date": p.period_end, "net": ZERO, "ids": [],
+        })
+        g["net"] += Decimal(p.net)
+        g["ids"].append(p.id)
+    return [{**g, "net": _q(g["net"])} for g in groups.values() if g["net"] > 0]
 
 
 # Закрытие расчёта — одно за раз: проверка «что закрывать» и запись payouts
@@ -325,18 +349,31 @@ def _first_date(db: Session, user_id: int, end: date) -> date:
 def set_payout_status(
     db: Session, payout: Payout, new_status: PayoutStatus, actor_id: int
 ) -> Payout:
-    """Смена статуса выплаты — всегда через аудит (SPEC п.25)."""
-    old = payout.status.value
-    payout.status = new_status
-    payout.paid_at = datetime.now() if new_status == PayoutStatus.paid else None
-    db.add(AuditLog(
-        actor_id=actor_id,
-        entity="payouts",
-        entity_id=payout.id,
-        field="status",
-        old_value=old,
-        new_value=new_status.value,
-    ))
+    """Смена статуса выплаты — всегда через аудит (SPEC п.25).
+
+    Повторное нажатие или второй телефон ничего не меняют: статус переводится
+    условным UPDATE, и в журнал пишет только тот, кто его перевёл.
+    """
+    old = payout.status
+    if old == new_status:
+        return payout
+    changed = (
+        db.query(Payout)
+        .filter(Payout.id == payout.id, Payout.status == old)
+        .update({
+            Payout.status: new_status,
+            Payout.paid_at: datetime.now() if new_status == PayoutStatus.paid else None,
+        }, synchronize_session=False)
+    )
+    if changed:
+        db.add(AuditLog(
+            actor_id=actor_id,
+            entity="payouts",
+            entity_id=payout.id,
+            field="status",
+            old_value=old.value,
+            new_value=new_status.value,
+        ))
     db.commit()
     db.refresh(payout)
     return payout

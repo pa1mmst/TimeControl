@@ -304,12 +304,22 @@ class LastClose(BaseModel):
     net: Decimal
 
 
+class UnpaidPayout(BaseModel):
+    """Расчёт закрыт, деньги ещё не отданы."""
+    user_id: int
+    name: str
+    date: date
+    net: Decimal
+    ids: list[int]
+
+
 class OwedOut(BaseModel):
     period_start: date | None  # день после последнего расчёта; None — расчётов не было
     today: date
     rows: list[OwedRow]
     totals: OwedTotals
     last_close: LastClose | None
+    unpaid: list[UnpaidPayout]
 
 
 class PayrollClose(BaseModel):
