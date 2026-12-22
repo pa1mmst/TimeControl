@@ -41,6 +41,9 @@ from app.tz import TZ, today_local
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+# Копейки округления у оплаченной недели: счёт округляет общий итог, а не каждую неделю,
+# и после новых часов в других неделях её доля может сдвинуться на 1–2 копейки.
+ROUNDING_DUST = Decimal("0.02")
 # Метка в журнале: payout записан выплатой по человеку, а не общим расчётом.
 PAYMENT_FIELD = "payment"
 
@@ -727,10 +730,13 @@ def weekly_by_user(
                 if queue[0][1] == 0:
                     queue.pop(0)
             w["remaining"] = _q(need[start])
-            if need[start] > 0:
+            last = max(used[start], key=lambda seg: seg[3]) if start in used else None
+            # Оплаченная неделя не открывается из-за копеек округления (доска #32). Сами
+            # копейки остаются в остатке: «должны сейчас» и «Выплатить всё» их учитывают.
+            paid_up_to_dust = last is not None and last[3] and need[start] <= ROUNDING_DUST
+            if need[start] > 0 and not paid_up_to_dust:
                 w["status"] = "waiting"
-            elif start in used:
-                last = max(used[start], key=lambda seg: seg[3])
+            elif last is not None:
                 w["status"], w["paid_on"] = last[0], last[2]
             else:
                 closed_by_advance = w["net"] < 0 or (w["gross"] > 0 and w["advances"] > 0)
@@ -759,7 +765,8 @@ def person_week(data: dict, start: date) -> dict:
     return {
         "hours": shown["hours"], "gross": shown["gross"], "advances": shown["advances"],
         "net": shown["net"], "remaining": shown["remaining"], "debt_before": debt,
-        "to_pay": to_pay, "week_pay": min(shown["remaining"], limit),
+        "to_pay": to_pay,
+        "week_pay": min(shown["remaining"], limit) if shown["status"] == "waiting" else ZERO,
         "status": shown["status"], "paid_on": shown["paid_on"],
         "ahead": data["ahead"], "owed_now": data["owed"],
     }
@@ -788,7 +795,7 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         # Недели с долгом, каждая со своей кнопкой «Выплатить эту неделю» (доска #32).
         limit = max(d["owed"], ZERO)
         due = [{"week_start": w["start"], "week_end": w["end"], "pay": min(w["remaining"], limit)}
-               for w in d["weeks"] if min(w["remaining"], limit) > 0]
+               for w in d["weeks"] if w["status"] == "waiting" and min(w["remaining"], limit) > 0]
         if not u.is_active and not (p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"]):
             continue
         rows.append({

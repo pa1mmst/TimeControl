@@ -116,6 +116,32 @@ def test_paid_week_stays_paid_when_later_weeks_add_cents(world):
     assert (by[date(2026, 12, 14)]["remaining"], by[date(2026, 12, 14)]["status"]) == (D(0), "paid")
 
 
+@pytest.mark.parametrize("paid_hours, rate, other_day, other_hours, other_rate", [
+    ("8.25", "12.86", date(2026, 12, 21), "7.25", "12.50"),   # часы в более новой неделе
+    ("7.25", "13.33", date(2026, 12, 7), "0.25", "13.33"),    # задним числом в более старой
+])
+def test_rounding_cent_does_not_reopen_paid_week(
+        world, paid_hours, rate, other_day, other_hours, other_rate):
+    w2 = date(2026, 12, 14)
+    hours(world, "ana", w2, paid_hours, rate)
+    if other_day < w2:
+        hours(world, "ana", MON, 8)
+    data, _ = weeks(world, "ana")
+    payout(world, "ana", svc.person_week(data, w2)["week_pay"], day=date(2026, 12, 22),
+           for_week=w2)
+    hours(world, "ana", other_day, other_hours, other_rate)
+    data, by = weeks(world, "ana")   # weeks(): копейка из «должны сейчас» не пропала
+    assert by[w2]["status"] == "paid"
+    assert svc.person_week(data, w2)["week_pay"] == D(0)
+
+
+def test_more_than_rounding_still_reopens_paid_week(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", "99.97", day=date(2026, 12, 22), for_week=MON)
+    _, by = weeks(world, "ana")
+    assert (by[MON]["remaining"], by[MON]["status"]) == (D("0.03"), "waiting")
+
+
 def test_week_payment_on_old_negative_payout_debt(world):
     hours(world, "ana", MON, 10)
     payout(world, "ana", -25, paid=False, day=date(2026, 12, 20))   # долг без пары: 125
