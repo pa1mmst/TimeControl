@@ -331,7 +331,7 @@
             "personNoPhone": "не указан",
             "personTgYes": "уже в боте",
             "personTgNo": "ещё не в боте",
-            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «📱 Поделиться». Номер должен совпасть с телефоном выше.",
+            "personTgHint": "Чтобы войти: открыть бота @{bot} и нажать «Поделиться». Номер должен совпасть с телефоном выше.",
             "personEdit": "Изменить имя, ставку, телефон",
             "personDeactivate": "Отметить: больше не работает",
             "personDeactivateConfirm": "{name} больше не работает? Имя уйдёт из списков, часы и деньги сохранятся. Вернуть можно внизу вкладки «Люди».",
@@ -705,7 +705,7 @@
             "personNoPhone": "не вказано",
             "personTgYes": "вже в боті",
             "personTgNo": "ще не в боті",
-            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «📱 Поділитися». Номер має збігатися з телефоном вище.",
+            "personTgHint": "Щоб увійти: відкрити бота @{bot} і натиснути «Поділитися». Номер має збігатися з телефоном вище.",
             "personEdit": "Змінити ім’я, ставку, телефон",
             "personDeactivate": "Позначити: більше не працює",
             "personDeactivateConfirm": "{name} більше не працює? Ім’я зникне зі списків, години й гроші збережуться. Повернути можна внизу вкладки «Люди».",
@@ -1079,7 +1079,7 @@
             "personNoPhone": "no indicado",
             "personTgYes": "ya está en el bot",
             "personTgNo": "aún no está en el bot",
-            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «📱 Compartir». El número debe coincidir con el teléfono de arriba.",
+            "personTgHint": "Para entrar: abrir el bot @{bot} y pulsar «Compartir». El número debe coincidir con el teléfono de arriba.",
             "personEdit": "Cambiar nombre, tarifa, teléfono",
             "personDeactivate": "Marcar: ya no trabaja",
             "personDeactivateConfirm": "¿{name} ya no trabaja? Saldrá de las listas; las horas y el dinero se guardan. Se puede recuperar al final de la pestaña «Personas».",
@@ -1222,6 +1222,12 @@
     /* ========================================================
      * 5. Utilities
      * ======================================================== */
+    // Значок «место» в том же линейном стиле, что значки нижней панели (вместо эмодзи 📍).
+    const PIN_ICON = '<svg class="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/>' +
+        '<circle cx="12" cy="10" r="2.3"/></svg>';
+
     function escapeHtml(value) {
         if (value === null || value === undefined) return '';
         return String(value)
@@ -2928,7 +2934,7 @@
                     const where = l.address || l.map_url || '';
                     return '<div class="loc">' +
                         '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
-                        (where && !open ? '<div class="loc__where">📍 ' + escapeHtml(where) + '</div>' : '') +
+                        (where && !open ? '<div class="loc__where">' + PIN_ICON + escapeHtml(where) + '</div>' : '') +
                         (open ? editorHtml() : '') +
                         '<div class="loc__actions">' +
                         (open ? '' : '<button type="button" class="btn btn-small" data-loc-edit="' + l.id + '">' +
@@ -3867,7 +3873,7 @@
                     (loc.address ? '<div>' + escapeHtml(loc.address) + '</div>' : '')) +
                     (href
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
-                          escapeHtml(href) + '">📍 ' + escapeHtml(t('todayMap')) + '</a>'
+                          escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
                         : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +

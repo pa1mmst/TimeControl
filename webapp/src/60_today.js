@@ -144,7 +144,7 @@
                     (loc.address ? '<div>' + escapeHtml(loc.address) + '</div>' : '')) +
                     (href
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
-                          escapeHtml(href) + '">📍 ' + escapeHtml(t('todayMap')) + '</a>'
+                          escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
                         : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
