@@ -487,6 +487,23 @@ def test_money_pay_one_week_from_list(app):
     assert rows[0][3] == (day - timedelta(days=day.weekday() + 7)).isoformat(), rows
 
 
+def test_money_mark_all_pays_only_shown_week(app):
+    _old_week_hours(app)
+    app.run("money_mark_all_week")
+    day = date.fromisoformat(app.seed["today"])
+    monday = (day - timedelta(days=day.weekday())).isoformat()
+    rows = app.query("SELECT user_id, net, for_week FROM payouts ORDER BY user_id")
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [
+        (app.seed["worker"]["id"], 30.0, monday), (app.seed["worker2"]["id"], 60.0, monday)], rows
+
+
+def test_money_pay_everything(app):
+    _old_week_hours(app)
+    app.run("money_pay_everything")
+    rows = app.query("SELECT user_id, net, for_week FROM payouts")
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [(app.seed["worker2"]["id"], 80.0, None)], rows
+
+
 def test_money_week_worker_sees_debt_and_history(app):
     _old_week_hours(app)
     app.run("money_week_worker")

@@ -24,7 +24,7 @@ import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Numeric, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -629,9 +629,11 @@ def weekly_by_user(
             q = q.filter(col_user.in_(user_ids))
         return q
 
+    # Без type_coerce база отдаёт «часы × ставка» дня уже округлённым до копейки, и сумма
+    # дней расходится с итогом счёта.
     work = scoped(db.query(
         WorkEntry.user_id, WorkEntry.work_date, func.sum(WorkEntry.hours),
-        func.sum(WorkEntry.hours * WorkEntry.rate_snapshot)),
+        type_coerce(func.sum(WorkEntry.hours * WorkEntry.rate_snapshot), Numeric(14, 4))),
         WorkEntry.user_id, WorkEntry.work_date,
     ).group_by(WorkEntry.user_id, WorkEntry.work_date).all()
     advs = scoped(db.query(Advance.user_id, Advance.date, func.sum(Advance.amount)),
@@ -650,8 +652,8 @@ def weekly_by_user(
         start = week_start_of(day, week_start)
         return per_user.setdefault(uid, {}).setdefault(start, _new_week(start))
 
-    # Сумма «часы × ставка» может иметь больше двух знаков: округляем один раз на неделю,
-    # а не на день, и добираем копейки до того же итога, что считает счёт (см. ниже).
+    # Сумма «часы × ставка» может иметь больше двух знаков: округляем нарастающим итогом
+    # по неделям (см. ниже), чтобы сумма недель сошлась с тем, что считает счёт.
     raw_gross: dict[tuple[int, date], Decimal] = {}
     for uid, day, hours, gross in work:
         w = week_of(uid, day)
@@ -670,10 +672,15 @@ def weekly_by_user(
         weeks = per_user.setdefault(uid, {})
         weeks.setdefault(cur, _new_week(cur))
         ordered = [weeks[k] for k in sorted(weeks)]
+        # Неделя = округлённый итог по неё минус округлённый итог до неё: часы новых недель
+        # не меняют копейки прошлых, и оплаченная неделя не открывается снова на 0,01.
+        running = Decimal(0)
         for w in ordered:
-            w["gross"] = _q(raw_gross.get((uid, w["start"]), 0))
-        # Округление по неделям может разойтись с округлением всей суммы на копейку-две:
-        # разницу кладём в последнюю неделю с заработком, чтобы итог сошёлся со счётом.
+            before = _q(running)
+            running += raw_gross.get((uid, w["start"]), 0)
+            w["gross"] = _q(running) - before
+        # На случай расхождения с суммой из базы: разницу кладём в последнюю неделю
+        # с заработком, чтобы итог сошёлся со счётом.
         paid_weeks = [w for w in ordered if w["gross"] or w["hours"]]
         if paid_weeks:
             diff = _q(gross_total.get(uid)) - sum((w["gross"] for w in ordered), ZERO)

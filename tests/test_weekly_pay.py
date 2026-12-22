@@ -104,6 +104,26 @@ def test_cents_of_fractional_hours_still_match_the_ledger(world):
     assert svc.person_week(data, svc.week_start_of(MON))["to_pay"] == data["owed"]
 
 
+def test_paid_week_stays_paid_when_later_weeks_add_cents(world):
+    """7,75 ч × 12,50 € = 96,875: часы следующей недели не открывают оплаченную на 0,01."""
+    hours(world, "ana", date(2026, 12, 8), "7.75", "12.50")
+    hours(world, "ana", date(2026, 12, 15), "7.75", "12.50")
+    data, _ = weeks(world, "ana")
+    pay_mid = svc.person_week(data, date(2026, 12, 14))["week_pay"]
+    payout(world, "ana", pay_mid, day=date(2026, 12, 20), for_week=date(2026, 12, 14))
+    hours(world, "ana", date(2026, 12, 22), "7.75", "12.50")
+    _, by = weeks(world, "ana")
+    assert (by[date(2026, 12, 14)]["remaining"], by[date(2026, 12, 14)]["status"]) == (D(0), "paid")
+
+
+def test_week_payment_on_old_negative_payout_debt(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", -25, paid=False, day=date(2026, 12, 20))   # долг без пары: 125
+    payout(world, "ana", 125, day=date(2026, 12, 22), for_week=MON)
+    data, by = weeks(world, "ana")
+    assert (data["owed"], by[MON]["remaining"], by[MON]["status"]) == (D(0), D(0), "paid")
+
+
 def test_overpay_with_old_negative_payout_never_offers_more_than_owed(world):
     hours(world, "ana", MON, 5)                                  # 50
     payout(world, "ana", -30, paid=False, day=date(2026, 12, 20))
@@ -451,9 +471,12 @@ def test_advance_does_not_move_when_one_week_is_paid(world):
 
 def test_week_payment_survives_week_start_change(world):
     three_weeks(world)
-    payout(world, "ana", 120, day=date(2026, 12, 22), for_week=W2)
-    data, by = weeks(world, "ana", ws=6)   # с воскресенья: вт 15.12 — в неделе 13.12
+    hours(world, "ana", W2 + timedelta(days=6), 2)   # вс 20.12: уйдёт в другую новую неделю
+    payout(world, "ana", 140, day=date(2026, 12, 22), for_week=W2)
+    data, by = weeks(world, "ana", ws=6)   # с воскресенья: старая неделя лежит на двух новых
     assert by[date(2026, 12, 13)]["remaining"] == D(0)
+    assert by[date(2026, 12, 20)]["remaining"] == D(40)   # остался только пн 21.12
+    assert by[date(2026, 12, 6)]["remaining"] == D(100)
     assert data["owed"] == D(140)
 
 
