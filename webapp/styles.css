@@ -15,7 +15,7 @@
     --accent-ink: #FFFFFF;
     --text: #111827;
     --muted: #566070;
-    --danger: #DC2626;
+    --danger: #C81E1E;
     --warn: #B45309;
     --info: #2563EB;
     --backdrop: rgba(15, 23, 42, .32);
@@ -605,10 +605,6 @@ body.tg-back .btn-back { display: none; }
 /* ============================================================
    v5: руководитель — Сегодня / Задания / Деньги
    ============================================================ */
-.chip--ok {
-    background: rgba(22, 163, 74, .14);
-    color: var(--accent);
-}
 
 /* ============================================================
    СЕГМЕНТЫ (вкладки отчётов) — pill 44px
@@ -674,6 +670,7 @@ body.tg-back .btn-back { display: none; }
 }
 
 .he-row { padding: 10px 0; }
+.he-row .badge { margin-left: 8px; }
 
 .he-input-wrap {
     display: flex;
@@ -1090,7 +1087,6 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 }
 :root[data-theme="dark"] .btn--danger { background: rgba(248, 113, 113, .16); }
 :root[data-theme="dark"] .avatar { color: #0B1220; }
-:root[data-theme="dark"] .chip--ok { background: rgba(74, 222, 128, .16); }
 :root[data-theme="dark"] .day-check--all { background: rgba(74, 222, 128, .12); }
 
 /* ============================================================
