@@ -2,7 +2,7 @@
  * Time Control — Telegram Mini App
  * File: webapp/styles.css  (v=12)
  * Светлая палитра (белый фон, тёмный текст), карточки без рамок,
- * кнопки 48px, радиусы 12/16/20, bottom sheet с backdrop-blur,
+ * кнопки 48px, радиусы 12/16/20, bottom sheet с затемнением,
  * toast / skeleton / empty.
  * ============================================================ */
 
@@ -246,34 +246,15 @@ body.tg-back .btn-back { display: none; }
    БЕЙДЖИ СТАТУСОВ
    ============================================================ */
 .badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 999px;
     font-size: 14px;
     font-weight: 600;
     line-height: 1.4;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    background: rgba(107, 114, 128, .12);
     color: var(--muted);
 }
-
-.badge--active {
-    background: rgba(22, 163, 74, .12);
-    color: var(--accent);
-}
-
-.badge--done {
-    background: rgba(22, 163, 74, .18);
-    color: var(--accent);
-}
-
-.badge--draft { background: rgba(107, 114, 128, .12); color: var(--muted); }
-.badge--cancelled { background: rgba(220, 38, 38, .10); color: var(--danger); }
-.badge--wait {
-    background: rgba(180, 83, 9, .10);
-    color: var(--warn);
-}
+.badge--active, .badge--done { color: var(--accent); }
+.badge--draft { color: var(--muted); }
+.badge--cancelled { color: var(--danger); }
+.badge--wait { color: var(--warn); }
 
 /* ============================================================
    v4: сегодня / история / деньги / дашборд / матрица / карточка
@@ -430,14 +411,12 @@ body.tg-back .btn-back { display: none; }
 }
 
 /* ============================================================
-   BOTTOM SHEET (backdrop-blur)
+   BOTTOM SHEET (затемнение без размытия)
    ============================================================ */
 .sheet__backdrop {
     position: fixed;
     inset: 0;
     background: var(--backdrop);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     z-index: 40;
     animation: fade-in .2s var(--ease-out);
 }
@@ -943,17 +922,15 @@ body.tg-back .btn-back { display: none; }
 .dash-tile span { font-size: 14px; color: var(--muted); }
 .pill {
     flex: none;
-    padding: 6px 14px;
-    border-radius: 999px;
     font-size: 16px;
     font-weight: 700;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
-.pill--ok { background: rgba(22, 163, 74, .14); color: var(--accent); }
+.pill--ok { color: var(--accent); }
 /* у человека не как у всех на работе (меньше или больше) */
-.pill--diff { background: #FEF3C7; color: var(--warn); }
-.pill--empty { background: var(--surface-2); color: var(--muted); font-weight: 600; }
+.pill--diff { color: var(--warn); }
+.pill--empty { color: var(--muted); font-weight: 600; }
 
 /* Доска #16: день руководителя — «Сегодня», «Какая работа?», «Кто едет?», «Часы за сегодня» */
 .btn--big { height: auto; min-height: 56px; padding: 12px 20px; font-size: 17px; line-height: 1.25; margin-top: 12px; }
@@ -1118,14 +1095,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 :root[data-theme="dark"] .card { box-shadow: none; }
 :root[data-theme="dark"] .btn--danger { background: rgba(248, 113, 113, .16); }
 :root[data-theme="dark"] .avatar { color: #0B1220; }
-:root[data-theme="dark"] .badge--draft { background: rgba(163, 177, 194, .16); }
-:root[data-theme="dark"] .badge--active,
 :root[data-theme="dark"] .chip--ok { background: rgba(74, 222, 128, .16); }
-:root[data-theme="dark"] .badge--done { background: rgba(74, 222, 128, .22); }
-:root[data-theme="dark"] .badge--cancelled { background: rgba(248, 113, 113, .16); }
-:root[data-theme="dark"] .badge--wait { background: rgba(251, 191, 36, .16); }
-:root[data-theme="dark"] .pill--ok { background: rgba(74, 222, 128, .16); }
-:root[data-theme="dark"] .pill--diff { background: rgba(251, 191, 36, .16); }
 :root[data-theme="dark"] .day-check--all { background: rgba(74, 222, 128, .12); }
 
 /* ============================================================
@@ -1138,7 +1108,6 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     border-radius: var(--r-sm);
     background: var(--surface-2);
     color: var(--text);
-    border-left: 4px solid var(--accent);
     font-size: 16px;
     line-height: 1.4;
 }
