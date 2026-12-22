@@ -530,7 +530,8 @@ def set_payout_status(
         .filter(Payout.id == payout.id, Payout.status == old)
         .update({
             Payout.status: new_status,
-            Payout.paid_at: datetime.now() if new_status == PayoutStatus.paid else None,
+            Payout.paid_at: (datetime.now(TZ).replace(tzinfo=None)
+                             if new_status == PayoutStatus.paid else None),
         }, synchronize_session=False)
     )
     if changed:
