@@ -18,7 +18,15 @@ module.exports = (SEED) => ({
     // Позавчерашние 3 ч — в этой неделе или (в начале недели) в долге за прошлую; сумма та же.
     expect(o.includes('90,00 €'), 'строка Олега: ' + o);
     expect(total.includes('120,00 €'), 'итог с поправкой: ' + total);
-    // «Отметить всем» отдаёт и поправку.
+    // «Отметить всем» платит только эту неделю. Если поправка упала в прошлую,
+    // у Олега есть «Выплатить всё».
+    const all = '#screenMoney [data-action="pay-everything"][data-user="' + SEED.worker2.id + '"]';
+    if (await page.locator(all).count()) {
+      await page.click(all);
+      await page.click('[data-testid="pay-give"]');
+      await page.waitForFunction((s) => !document.querySelector(s) && !document.querySelector('#payTable .skeleton'),
+        all, { timeout: 6000 });
+    }
     await page.click('[data-action="pay-all"]');
     await page.waitForFunction(() => {
       const b = document.querySelector('#screenMoney .pay-summary__big');
@@ -62,6 +70,30 @@ module.exports = (SEED) => ({
     await ready();
     const after = norm(await text(page, row));
     expect(after.includes('60,00 €') && !after.includes('долг'), 'после выплаты за прошлую: ' + after);
+  },
+
+  // Доска #32: из списка платят одну прошлую неделю в два нажатия, эта остаётся долгом.
+  async money_pay_one_week(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    const item = '#screenMoney .pay-item:has([data-user="' + SEED.worker2.id + '"])';
+    const weeks = item + ' [data-testid="pay-week-row"]';
+    await page.waitForSelector(weeks, { timeout: 6000 });
+    const before = norm(await text(page, item));
+    data.before = before;
+    expect(await page.locator(weeks).count() === 2, 'не две недели с долгом: ' + before);
+    expect(before.includes('20,00 € · ожидает') && before.includes('60,00 € · ожидает') &&
+      before.includes('Выплатить всё (80,00 €)'), 'строки недель: ' + before);
+    expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
+      'горизонтальная прокрутка');
+    await page.locator(weeks).first().locator('[data-action="pay-one"]').click();
+    expect((await page.inputValue('#payAmount')) === '20.00', 'сумма недели: ' + await page.inputValue('#payAmount'));
+    await page.click('[data-testid="pay-give"]');
+    await page.locator(item + ' [data-action="pay-everything"]').waitFor({ state: 'detached', timeout: 6000 });
+    const after = norm(await text(page, item));
+    data.after = after;
+    expect(await page.locator(weeks).count() === 1 && after.includes('60,00 € · ожидает') &&
+      !after.includes('20,00 €'), 'после выплаты за неделю: ' + after);
   },
 
   // У работника: эта неделя, долг за прошлую и список прошлых недель со статусом.

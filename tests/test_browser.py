@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -475,6 +476,15 @@ def test_money_week_step_and_pay_old_week(app):
     app.run("money_week_step")
     rows = app.query("SELECT user_id, net, status FROM payouts")
     assert [(r[0], float(r[1]), r[2]) for r in rows] == [(app.seed["worker2"]["id"], 20.0, "paid")], rows
+
+
+def test_money_pay_one_week_from_list(app):
+    _old_week_hours(app)
+    app.run("money_pay_one_week")
+    rows = app.query("SELECT user_id, net, status, for_week FROM payouts")
+    assert [(r[0], float(r[1]), r[2]) for r in rows] == [(app.seed["worker2"]["id"], 20.0, "paid")], rows
+    day = date.fromisoformat(app.seed["today"])
+    assert rows[0][3] == (day - timedelta(days=day.weekday() + 7)).isoformat(), rows
 
 
 def test_money_week_worker_sees_debt_and_history(app):

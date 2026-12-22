@@ -67,7 +67,7 @@ def advance(w, who, day, amount):
     db.close()
 
 
-def payout(w, who, net, *, paid=True, day=None, gross=None):
+def payout(w, who, net, *, paid=True, day=None, gross=None, for_week=None):
     """Выплата как её пишет «Выплатить» (paid) или старый расчёт (accrued)."""
     db = SessionLocal()
     day = day or TODAY
@@ -76,6 +76,7 @@ def payout(w, who, net, *, paid=True, day=None, gross=None):
         gross=D(net if gross is None else gross), advances_total=D(0), net=D(net),
         status=PayoutStatus.paid if paid else PayoutStatus.accrued,
         paid_at=datetime(day.year, day.month, day.day, 12) if paid else None,
+        for_week=for_week,
     ))
     db.commit()
     db.close()
@@ -374,7 +375,150 @@ def test_random_histories_always_match_the_ledger(world):
                 advance(world, who, day, rng.randint(5, 150))
         for _ in range(rng.randint(0, 3)):
             kind = rng.random()
-            payout(world, who, rng.choice([-30, 40, 120, 300]),
-                   paid=kind < 0.5, day=date(2026, 12, rng.randint(1, 22)))
+            net = rng.choice([-30, 40, 120, 300])
+            for_week = (svc.week_start_of(date(2026, 11, 20) + timedelta(days=rng.randint(0, 33)))
+                        if net > 0 and rng.random() < 0.5 else None)
+            payout(world, who, net, paid=kind < 0.5,
+                   day=date(2026, 12, rng.randint(1, 22)), for_week=for_week)
         for ws in (0, 3, 6):
             weeks(world, who, ws=ws)
+
+
+# ---------- Выплата за выбранную неделю (доска #32) ----------
+
+W1, W2, W3 = date(2026, 12, 7), date(2026, 12, 14), MON  # старая, средняя, текущая
+
+
+def three_weeks(w):
+    hours(w, "ana", W1 + timedelta(days=1), 10)   # 100
+    hours(w, "ana", W2 + timedelta(days=1), 12)   # 120
+    hours(w, "ana", W3, 4)                        # 40
+
+
+def remaining(by):
+    return [by[k]["remaining"] for k in (W1, W2, W3)]
+
+
+def test_paying_middle_week_leaves_older_and_newer_unpaid(world):
+    three_weeks(world)
+    payout(world, "ana", 120, day=date(2026, 12, 22), for_week=W2)
+    data, by = weeks(world, "ana")   # weeks() сверяет с «должны сейчас»
+    assert remaining(by) == [D(100), D(0), D(40)]
+    assert (by[W2]["status"], by[W2]["paid_on"]) == ("paid", date(2026, 12, 22))
+    assert by[W1]["status"] == by[W3]["status"] == "waiting"
+    assert data["owed"] == D(140)
+
+
+def test_part_of_a_week_stays_that_weeks_debt(world):
+    three_weeks(world)
+    payout(world, "ana", 50, day=date(2026, 12, 22), for_week=W2)
+    _, by = weeks(world, "ana")
+    assert remaining(by) == [D(100), D(70), D(40)]
+    assert by[W2]["status"] == "waiting"
+    # потом «всё подряд» на 100: старая неделя, выбранная средняя остаётся как была
+    payout(world, "ana", 100, day=date(2026, 12, 23))
+    _, by = weeks(world, "ana")
+    assert remaining(by) == [D(0), D(70), D(40)]
+
+
+def test_week_payment_keeps_its_week_when_older_hours_appear(world):
+    hours(world, "ana", W2, 10)
+    payout(world, "ana", 100, day=date(2026, 12, 22), for_week=W2)
+    hours(world, "ana", W1, 3)   # дописали задним числом в более старую неделю
+    _, by = weeks(world, "ana")
+    assert (by[W2]["remaining"], by[W2]["status"]) == (D(0), "paid")
+    assert by[W1]["remaining"] == D(30)
+
+
+def test_week_payment_excess_goes_to_oldest_debt(world):
+    three_weeks(world)
+    payout(world, "ana", 120, day=date(2026, 12, 22), for_week=W2)
+    advance(world, "ana", W2 + timedelta(days=2), 20)   # аванс в оплаченной неделе задним числом
+    _, by = weeks(world, "ana")
+    assert remaining(by) == [D(80), D(0), D(40)]
+
+
+def test_advance_does_not_move_when_one_week_is_paid(world):
+    three_weeks(world)
+    advance(world, "ana", W3, 90)   # в этой неделе −50: уменьшает самую старую
+    _, by = weeks(world, "ana")
+    assert remaining(by) == [D(50), D(120), D(0)]
+    payout(world, "ana", 50, day=date(2026, 12, 22), for_week=W1)
+    _, by = weeks(world, "ana")
+    assert remaining(by) == [D(0), D(120), D(0)]
+    assert by[W1]["status"] == "paid"
+
+
+def test_week_payment_survives_week_start_change(world):
+    three_weeks(world)
+    payout(world, "ana", 120, day=date(2026, 12, 22), for_week=W2)
+    data, by = weeks(world, "ana", ws=6)   # с воскресенья: вт 15.12 — в неделе 13.12
+    assert by[date(2026, 12, 13)]["remaining"] == D(0)
+    assert data["owed"] == D(140)
+
+
+def pay_api(client, boss, amounts, expected, week=None):
+    body = {"amounts": amounts, "expected": expected}
+    if week:
+        body["week"] = week.isoformat()
+    return client.post("/api/payroll/pay", json=body, headers=boss)
+
+
+def test_pay_one_week_api(client, world):
+    cur = svc.week_start_of(api_today())
+    old, mid = cur - timedelta(days=14), cur - timedelta(days=7)
+    hours(world, "ana", old, 10)
+    hours(world, "ana", mid, 12)
+    hours(world, "ana", cur, 4)
+    hours(world, "bob", mid, 1)
+    hours(world, "bob", cur, 2)
+    boss, a, b = init_for(world["boss"]), str(world["ana"]), str(world["bob"])
+
+    def ana_row():
+        rows = client.get("/api/payroll/weeks", headers=boss).json()["rows"]
+        return next(x for x in rows if x["user_id"] == world["ana"])
+
+    row = ana_row()
+    assert [(d["week_start"], D(d["pay"])) for d in row["due"]] == [
+        (old.isoformat(), 100), (mid.isoformat(), 120), (cur.isoformat(), 40)]
+    assert D(row["week_pay"]) == 40 and D(row["to_pay"]) == 260
+
+    # не больше остатка этой недели, хотя всего должны 260
+    assert pay_api(client, boss, {a: "121"}, {a: "260"}, mid).status_code == 400
+    # не первый день недели (сменили начало недели, экран старый) и будущая неделя
+    assert pay_api(client, boss, {a: "1"}, {a: "260"}, mid + timedelta(days=1)).status_code == 409
+    assert pay_api(client, boss, {a: "1"}, {a: "260"},
+                   cur + timedelta(days=7)).status_code == 400
+
+    r = pay_api(client, boss, {a: "120"}, {a: "260"}, mid)
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["for_week"] == mid.isoformat()
+    # двойное нажатие
+    assert pay_api(client, boss, {a: "120"}, {a: "260"}, mid).status_code == 409
+    row = ana_row()
+    assert [(d["week_start"], D(d["pay"])) for d in row["due"]] == [
+        (old.isoformat(), 100), (cur.isoformat(), 40)]
+    assert D(row["owed_now"]) == 140
+    # эту неделю уже оплатили: второй раз за неё платить нечего
+    assert pay_api(client, boss, {a: "1"}, {a: "140"}, mid).status_code == 400
+
+    db = SessionLocal()
+    reasons = [x.reason for x in db.query(AuditLog).filter(AuditLog.entity == "payouts")]
+    db.close()
+    assert reasons == [f"week {mid.isoformat()}"]
+
+    # «Отметить всем» за выбранную неделю: долг других недель остаётся
+    assert pay_api(client, boss, {a: "40", b: "20"}, {a: "140", b: "30"}, cur).status_code == 200
+    body = client.get("/api/payroll/weeks", headers=boss).json()
+    assert D(body["totals"]["week_pay"]) == 0 and D(body["totals"]["to_pay"]) == 110
+
+    # работник видит статус у каждой недели
+    me = client.get("/api/me/money",
+                    headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
+    assert me["status"] == "paid" and D(me["debt_before"]) == 100
+    assert [(h["start"], h["status"]) for h in me["history"]] == [
+        (mid.isoformat(), "paid"), (old.isoformat(), "waiting")]
+
+    # «Выплатить всё» без недели — по-прежнему весь долг
+    assert pay_api(client, boss, {a: "100"}, {a: "100"}).status_code == 200
+    assert ana_row()["due"] == []

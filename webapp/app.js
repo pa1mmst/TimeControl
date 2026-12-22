@@ -422,19 +422,22 @@
             "payUnpaidTitle": "Расчёт закрыт, деньги не отданы",
             "payMarkPaid": "Выплачено",
             "payMarkConfirm": "{name}: {sum} за расчёт {d}. Деньги отданы?",
-            "payOne": "Выплатить",
+            "payWeekOne": "Выплатить эту неделю",
+            "payEverything": "Выплатить всё ({sum})",
             "payGiven": "Сколько отдали",
             "payRestNote": "Если отдали только часть, остальное останется долгом.",
+            "payRestWeekNote": "Если отдали только часть, остальное останется долгом за эту неделю.",
             "payGive": "Отдано {sum}",
             "payAmountError": "Впишите сумму больше нуля и не больше {sum}",
-            "payAll": "Отметить всем: {sum}",
-            "payAllConfirm": "Отдали деньги всем: {n} чел., {sum}?",
+            "payWeekAll": "Отметить всем за эту неделю: {sum}",
+            "payWeekAllConfirm": "{r}. Отдали деньги за эту неделю всем: {n} чел., {sum}?",
             "payMarked": "Отмечено: выплачено",
             "weekLabel": "Неделя {r}",
             "weekThis": "Эта неделя",
             "weekPrev": "Предыдущая неделя",
             "weekNext": "Следующая неделя",
             "weekPayAll": "К выплате всем",
+            "weekPayThis": "К выплате за эту неделю",
             "weekDebtNote": "долг за прошлые недели {sum}",
             "weekDebtTotal": "В том числе долг за прошлые недели: {sum}",
             "weekDebtRow": "Долг за прошлые недели",
@@ -796,19 +799,22 @@
             "payUnpaidTitle": "Розрахунок закрито, гроші не віддані",
             "payMarkPaid": "Виплачено",
             "payMarkConfirm": "{name}: {sum} за розрахунок {d}. Гроші віддані?",
-            "payOne": "Виплатити",
+            "payWeekOne": "Виплатити цей тиждень",
+            "payEverything": "Виплатити все ({sum})",
             "payGiven": "Скільки віддали",
             "payRestNote": "Якщо віддали лише частину, решта залишиться боргом.",
+            "payRestWeekNote": "Якщо віддали лише частину, решта залишиться боргом за цей тиждень.",
             "payGive": "Віддано {sum}",
             "payAmountError": "Впишіть суму більше нуля і не більше {sum}",
-            "payAll": "Позначити всім: {sum}",
-            "payAllConfirm": "Віддали гроші всім: {n} осіб, {sum}?",
+            "payWeekAll": "Позначити всім за цей тиждень: {sum}",
+            "payWeekAllConfirm": "{r}. Віддали гроші за цей тиждень всім: {n} осіб, {sum}?",
             "payMarked": "Позначено: виплачено",
             "weekLabel": "Тиждень {r}",
             "weekThis": "Цей тиждень",
             "weekPrev": "Попередній тиждень",
             "weekNext": "Наступний тиждень",
             "weekPayAll": "До виплати всім",
+            "weekPayThis": "До виплати за цей тиждень",
             "weekDebtNote": "борг за минулі тижні {sum}",
             "weekDebtTotal": "У тому числі борг за минулі тижні: {sum}",
             "weekDebtRow": "Борг за минулі тижні",
@@ -1170,19 +1176,22 @@
             "payUnpaidTitle": "Cuenta cerrada, falta pagar",
             "payMarkPaid": "Pagado",
             "payMarkConfirm": "{name}: {sum}, cuenta del {d}. ¿Ya está pagado?",
-            "payOne": "Pagar",
+            "payWeekOne": "Pagar esta semana",
+            "payEverything": "Pagar todo ({sum})",
             "payGiven": "Cuánto se ha pagado",
             "payRestNote": "Si solo se paga una parte, el resto queda pendiente.",
+            "payRestWeekNote": "Si solo se paga una parte, el resto de esta semana queda pendiente.",
             "payGive": "Pagado {sum}",
             "payAmountError": "Escriba una cantidad mayor que cero y no mayor que {sum}",
-            "payAll": "Pagado a todos: {sum}",
-            "payAllConfirm": "¿Se ha pagado a todos: {n} pers., {sum}?",
+            "payWeekAll": "Pagado a todos esta semana: {sum}",
+            "payWeekAllConfirm": "{r}. ¿Se ha pagado esta semana a todos: {n} pers., {sum}?",
             "payMarked": "Marcado como pagado",
             "weekLabel": "Semana {r}",
             "weekThis": "Esta semana",
             "weekPrev": "Semana anterior",
             "weekNext": "Semana siguiente",
             "weekPayAll": "A pagar a todos",
+            "weekPayThis": "A pagar por esta semana",
             "weekDebtNote": "deuda de semanas anteriores {sum}",
             "weekDebtTotal": "Incluye deuda de semanas anteriores: {sum}",
             "weekDebtRow": "Deuda de semanas anteriores",
@@ -4009,8 +4018,8 @@
 
     /* --- Доска #29: «Деньги» руководителя — по неделям --- */
     // Экран открывается на текущей неделе, стрелки листают прошлые (дальше текущей нельзя).
-    // Сервер (/api/payroll/weeks) отдаёт по человеку неделю, долг за прошлые недели и
-    // «к выплате» = неделя + долг; «Выплатить» платит показанную неделю вместе с долгом.
+    // Сервер (/api/payroll/weeks) отдаёт по человеку неделю, долг за прошлые недели и список
+    // недель с долгом; платить можно одну неделю или весь долг (доска #32).
     function addDaysIso(iso, n) {
         const d = new Date(iso + 'T00:00:00');
         d.setDate(d.getDate() + n);
@@ -4086,20 +4095,39 @@
         refreshMoneyTable();
     }
 
-    // Строка человека: «4 ч · 50,00 € − 20,00 €» за неделю, справа сколько платить
-    // (неделя + долг); под ней — «Выплатить» (доска #27).
+    // Под человеком — недели с долгом, у каждой «Выплатить эту неделю», и «Выплатить всё».
+    // На прошлой неделе (‹ ›) из недель видна только она.
+    function payButtonsHtml(r) {
+        const w = state.payWeekData;
+        const due = (r.due || []).filter((d) => w.is_current || d.week_start === w.week_start);
+        const user = ' data-user="' + escapeHtml(r.user_id) + '"';
+        let html = due.map((d) =>
+            '<div class="pay-week" data-testid="pay-week-row">' +
+            '<span class="pay-week__text">' + escapeHtml(weekLabel(d) + ' · ' + fmtMoney(d.pay)) +
+            ' <span class="muted">· ' + escapeHtml(t('weekStatus.waiting')) + '</span></span>' +
+            '<button type="button" class="btn btn--outline btn--block pay-one" data-action="pay-one"' +
+            user + ' data-week="' + escapeHtml(d.week_start) + '">' +
+            escapeHtml(t('payWeekOne')) + '</button></div>').join('');
+        // «Всё» — кроме случая, когда это то же самое, что единственная кнопка недели.
+        if (num(r.owed_now) > 0 && !(due.length === 1 && num(due[0].pay) === num(r.owed_now))) {
+            html += '<button type="button" class="btn btn--ghost btn--block pay-one"' +
+                ' data-action="pay-everything"' + user + '>' +
+                escapeHtml(t('payEverything', { sum: fmtMoney(r.owed_now) })) + '</button>';
+        }
+        return html;
+    }
+
+    // Строка человека: «4 ч · 50,00 € − 20,00 €» за неделю, справа сколько платить:
+    // на текущей неделе — вместе с долгом, на прошлой — только за неё.
     function payRowHtml(r) {
         let sub = fmtHoursUnit(r.hours) + ' · ' + fmtMoney(r.gross);
         if (num(r.advances)) sub += ' − ' + fmtMoney(r.advances);
         const notes = [];
         if (num(r.debt_before) > 0) notes.push(t('weekDebtNote', { sum: fmtMoney(r.debt_before) }));
-        const st = weekStatusText(r);
+        // «ожидает» написано в строке самой недели ниже.
+        const st = r.status === 'waiting' ? '' : weekStatusText(r);
         if (st) notes.push(st);
         if (num(r.ahead) > 0) notes.push(t('weekAhead', { sum: fmtMoney(r.ahead) }));
-        const pay = num(r.to_pay) > 0
-            ? '<button type="button" class="btn btn--outline btn--block pay-one" data-action="pay-one"' +
-              ' data-user="' + escapeHtml(r.user_id) + '">' + escapeHtml(t('payOne')) + '</button>'
-            : '';
         return '<div class="pay-item"><button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
@@ -4107,16 +4135,21 @@
             (notes.length
                 ? '<span class="pay-person__sub pay-person__notes" data-testid="pay-notes">' +
                   escapeHtml(notes.join(' · ')) + '</span>' : '') + '</span>' +
-            '<span class="pay-person__net">' + escapeHtml(fmtMoney(r.to_pay)) + '</span></button>' +
-            pay + '</div>';
+            '<span class="pay-person__net">' +
+            escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
+            payButtonsHtml(r) + '</div>';
     }
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
-    async function sendPay(rows, amounts) {
+    // week — первый день недели, за которую платят; null — весь долг.
+    async function sendPay(rows, amounts, week) {
         const expected = {};
         rows.forEach((r) => { expected[r.user_id] = r.owed_now; });
+        const body = { amounts: amounts, expected: expected };
+        if (week) body.week = week;
+        const scroll = window.scrollY;
         try {
-            await api.pay({ amounts: amounts, expected: expected });
+            await api.pay(body);
             closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
@@ -4125,32 +4158,38 @@
             toast(err.message, 'error');
         }
         await refreshMoneyTable();
+        // Список недель длинный: остаёмся там же, где нажали.
+        if (state.view === 'money') window.scrollTo(0, scroll);
     }
 
+    // Кому есть что отдать за показанную неделю.
     function payableRows() {
-        return ((state.payWeekData && state.payWeekData.rows) || []).filter((r) => num(r.to_pay) > 0);
+        return (state.payRows || []).filter((r) => num(r.week_pay) > 0);
     }
 
-    // «Выплатить» одному: показанная неделя и долг за прошлые; сумму можно уменьшить.
-    function openPayOne(userId) {
-        const row = payableRows().find((r) => r.user_id === userId);
+    // «Выплатить» одному: одна неделя (week) или весь долг; сумму можно уменьшить.
+    function openPayOne(userId, week) {
+        const row = (state.payRows || []).find((r) => r.user_id === userId);
         if (!row) return;
-        const line = (label, sum, extra) =>
-            '<div class="pay-row"' + (extra || '') + '><span class="pay-row__label">' + escapeHtml(label) +
+        const due = (row.due || []).filter((d) => !week || d.week_start === week);
+        const limit = week ? (due[0] || {}).pay : row.owed_now;
+        if (!(num(limit) > 0)) return;
+        const line = (label, sum) =>
+            '<div class="pay-row"><span class="pay-row__label">' + escapeHtml(label) +
             '</span><span class="pay-row__sum">' + escapeHtml(fmtMoney(sum)) + '</span></div>';
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(row.name) + '</h3>' +
-            line(weekLabel(state.payWeekData), row.remaining) +
-            (num(row.debt_before) > 0 ? line(t('weekDebtRow'), row.debt_before, ' data-testid="pay-debt"') : '') +
-            line(t('weekPayTotal'), row.to_pay) +
+            due.map((d) => line(weekLabel(d), d.pay)).join('') +
+            (!week && due.length > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
             '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +
-            escapeHtml(row.to_pay) + '"></label>' +
-            '<p class="pay-note muted">' + escapeHtml(t('payRestNote')) + '</p>' +
+            escapeHtml(limit) + '"></label>' +
+            '<p class="pay-note muted">' +
+            escapeHtml(week ? t('payRestWeekNote') : t('payRestNote')) + '</p>' +
             '<p class="form-error" id="payError" hidden></p>' +
             '<button type="button" class="btn btn--primary btn--block btn--big" data-testid="pay-give">' +
-            escapeHtml(t('payGive', { sum: fmtMoney(row.to_pay) })) + '</button>' +
+            escapeHtml(t('payGive', { sum: fmtMoney(limit) })) + '</button>' +
             '</div>');
         const input = sheet.querySelector('#payAmount');
         const btn = sheet.querySelector('[data-testid="pay-give"]');
@@ -4162,8 +4201,8 @@
         });
         btn.addEventListener('click', async () => {
             const v = Math.round(parseFloat(input.value) * 100) / 100;
-            if (!(v > 0) || v > num(row.to_pay)) {
-                errBox.textContent = t('payAmountError', { sum: fmtMoney(row.to_pay) });
+            if (!(v > 0) || v > num(limit)) {
+                errBox.textContent = t('payAmountError', { sum: fmtMoney(limit) });
                 errBox.hidden = false;
                 return;
             }
@@ -4173,27 +4212,28 @@
             try {
                 const amounts = {};
                 amounts[row.user_id] = v.toFixed(2);
-                await sendPay([row], amounts);
+                await sendPay([row], amounts, week);
             } finally {
                 state.payMarking = false;
             }
         });
     }
 
-    // «Отметить всем»: каждому, кому должны, — показанная неделя и его долг за прошлые.
+    // «Отметить всем»: каждому — только показанная неделя, долг других недель остаётся.
     async function payAll(btn) {
         const rows = payableRows();
         if (!rows.length || state.payMarking) return;
+        const shown = state.payWeekData;
         state.payMarking = true;
         btn.disabled = true;
         try {
-            const ok = await askConfirm(t('payAllConfirm', {
-                n: rows.length, sum: fmtMoney(sumOf(rows, 'to_pay'))
+            const ok = await askConfirm(t('payWeekAllConfirm', {
+                r: weekLabel(shown), n: rows.length, sum: fmtMoney(sumOf(rows, 'week_pay'))
             }));
             if (!ok) return;
             const amounts = {};
-            rows.forEach((r) => { amounts[r.user_id] = r.to_pay; });
-            await sendPay(rows, amounts);
+            rows.forEach((r) => { amounts[r.user_id] = r.week_pay; });
+            await sendPay(rows, amounts, shown.week_start);
         } finally {
             state.payMarking = false;
             btn.disabled = false;
@@ -4291,12 +4331,14 @@
             const rest = rows.filter((r) => active.indexOf(r) === -1);
             let html = weekNavHtml(w, 'pay-week') +
                 '<div class="pay-summary" data-testid="pay-total">' +
-                '<div class="pay-summary__label">' + escapeHtml(t('weekPayAll')) + '</div>' +
-                '<div class="pay-summary__big">' + escapeHtml(fmtMoney(totals.to_pay)) + '</div>' +
+                '<div class="pay-summary__label">' +
+                escapeHtml(w.is_current ? t('weekPayAll') : t('weekPayThis')) + '</div>' +
+                '<div class="pay-summary__big">' +
+                escapeHtml(fmtMoney(w.is_current ? totals.to_pay : totals.week_pay)) + '</div>' +
                 '<div class="pay-summary__sub muted">' + escapeHtml(t('moneyTotalsLine', {
                     h: fmtHoursUnit(totals.hours), g: fmtMoney(totals.gross), a: fmtMoney(totals.advances)
                 })) + '</div>' +
-                (num(totals.debt_before) > 0
+                (w.is_current && num(totals.debt_before) > 0
                     ? '<div class="pay-summary__sub muted" data-testid="pay-debt-total">' +
                       escapeHtml(t('weekDebtTotal', { sum: fmtMoney(totals.debt_before) })) + '</div>'
                     : '') + '</div>';
@@ -4317,7 +4359,8 @@
             html += '<div class="money-actions">';
             if (payableRows().length) {
                 html += '<button class="btn btn--primary btn--block" data-action="pay-all">' +
-                    escapeHtml(t('payAll', { sum: fmtMoney(sumOf(payableRows(), 'to_pay')) })) + '</button>';
+                    escapeHtml(t('payWeekAll', { sum: fmtMoney(sumOf(payableRows(), 'week_pay')) })) +
+                    '</button>';
             }
             html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
                 escapeHtml(t('moneyGiveAdvance')) + '</button></div>' + weekStartHtml(w.start_day);
@@ -5505,7 +5548,8 @@
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-week') stepPayWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'wk-week') stepMyWeek(parseInt(btn.getAttribute('data-dir'), 10));
-                else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10), btn.getAttribute('data-week'));
+                else if (action === 'pay-everything') openPayOne(parseInt(btn.getAttribute('data-user'), 10), null);
                 else if (action === 'pay-all') payAll(btn);
                 else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
