@@ -1130,7 +1130,10 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-row__sum { font-weight: 800; font-size: 20px; white-space: nowrap; }
 .pay-item { display: flex; flex-direction: column; gap: 6px; }
 .pay-item .pay-one { min-height: 44px; }
-.pay-list .pay-item + .pay-item { margin-top: 4px; }
+.pay-list .pay-item + .pay-item { margin-top: 16px; }
+/* Доска #32: недели с долгом под человеком, у каждой своя кнопка */
+.pay-week { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.pay-week__text { font-size: 15px; font-variant-numeric: tabular-nums; }
 .pay-person__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
 .pay-person__sub { font-size: 14px; overflow-wrap: anywhere; }
 .pay-person__net {

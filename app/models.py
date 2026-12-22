@@ -308,6 +308,9 @@ class Payout(Base):
         Enum(PayoutStatus), default=PayoutStatus.accrued
     )
     paid_at: Mapped[datetime | None]
+    # Первый день недели, за которую отдали деньги (доска #32). None — не за неделю:
+    # весь долг, старые выплаты и расчёты.
+    for_week: Mapped[date | None]
 
 
 # ---------- Инвентарь ----------

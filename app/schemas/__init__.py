@@ -340,6 +340,7 @@ class PayrollPay(BaseModel):
     """«Выплатить»: сколько отдали каждому и сколько ему должны были на экране."""
     amounts: dict[int, Money]
     expected: dict[int, Money]
+    week: date | None = None  # платят только эту неделю (её первый день)
 
 
 class WeekStartIn(BaseModel):
@@ -359,6 +360,7 @@ class PayoutOut(BaseModel):
     net: Decimal
     status: PayoutStatus
     paid_at: datetime | None
+    for_week: date | None = None
 
 
 class PayoutStatusUpdate(BaseModel):

@@ -69,7 +69,8 @@
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'pay-week') stepPayWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'wk-week') stepMyWeek(parseInt(btn.getAttribute('data-dir'), 10));
-                else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10), btn.getAttribute('data-week'));
+                else if (action === 'pay-everything') openPayOne(parseInt(btn.getAttribute('data-user'), 10), null);
                 else if (action === 'pay-all') payAll(btn);
                 else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();

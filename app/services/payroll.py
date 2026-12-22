@@ -15,6 +15,8 @@
 - расчёт по неделям (доска #29): неделя — не запись в базе, а разбивка этого же счёта.
   Итог недели = заработано − авансы; выданное закрывает недели от старых к новым;
   сумма остатков по неделям (минус «выдано вперёд») равна «должны сейчас» из счёта;
+- выплата за выбранную неделю (доска #32) помнит её начало (payouts.for_week) и сначала
+  гасит эту неделю; лишнее и выплаты без недели идут по-прежнему от старых к новым;
 - платить можно каждому по отдельности, в том числе часть суммы (доска #27): выплата —
   это payout «отдано N», остаток остаётся долгом. Открытый период у каждого свой.
 """
@@ -22,7 +24,7 @@ import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Numeric, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -39,6 +41,9 @@ from app.tz import TZ, today_local
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+# Копейки округления у оплаченной недели: счёт округляет общий итог, а не каждую неделю,
+# и после новых часов в других неделях её доля может сдвинуться на 1–2 копейки.
+ROUNDING_DUST = Decimal("0.02")
 # Метка в журнале: payout записан выплатой по человеку, а не общим расчётом.
 PAYMENT_FIELD = "payment"
 
@@ -412,13 +417,18 @@ def _close_period_locked(
 
 
 def pay(
-    db: Session, amounts: dict[int, Decimal], expected: dict[int, Decimal], actor_id: int
+    db: Session, amounts: dict[int, Decimal], expected: dict[int, Decimal], actor_id: int,
+    week: date | None = None,
 ) -> list[Payout]:
     """Отдали деньги: каждому из amounts записывается выплата, остаток остаётся долгом.
 
     expected — {user_id: «должны сейчас»}, что руководитель видел. Если сумма уже
     другая (двойное нажатие, второй телефон, новые часы) — 409 и ничего не пишется.
     Отдать можно не больше долга и больше нуля.
+
+    week — первый день недели, за которую платят (доска #32): тогда не больше остатка
+    этой недели. Если это уже не первый день недели (сменили начало недели) — 409.
+    None — весь долг, деньги закрывают недели от старых к новым.
     """
     with _CLOSE_LOCK:
         today = today_local()
@@ -427,7 +437,14 @@ def pay(
         owed = owed_by_user(db, today, list(amounts))
         if any(uid not in owed or owed[uid]["net"] != _q(expected[uid]) for uid in amounts):
             raise AppError(409, "err_close_stale")
-        if any(not ZERO < _q(v) <= owed[uid]["net"] for uid, v in amounts.items()):
+        limits = {uid: owed[uid]["net"] for uid in amounts}
+        if week is not None:
+            ws = get_week_start(db)
+            if week_start_of(week, ws) != week:
+                raise AppError(409, "err_close_stale")
+            weekly = weekly_by_user(db, today, ws, list(amounts))
+            limits = {uid: person_week(weekly[uid], week)["week_pay"] for uid in amounts}
+        if any(not ZERO < _q(v) <= limits[uid] for uid, v in amounts.items()):
             raise AppError(400, "err_pay_amount")
 
         # Начало периода первой выплаты — с самой ранней записи вообще: это только
@@ -450,6 +467,7 @@ def pay(
                 net=amount,
                 status=PayoutStatus.paid,
                 paid_at=paid_at,
+                for_week=week,
             )
             db.add(p)
             payouts.append(p)
@@ -458,6 +476,7 @@ def pay(
             db.add(AuditLog(
                 actor_id=actor_id, entity="payouts", entity_id=p.id, field=PAYMENT_FIELD,
                 old_value=str(owed[p.user_id]["net"]), new_value=str(p.net),
+                reason=f"week {week.isoformat()}" if week else None,
             ))
         db.commit()
         for p in payouts:
@@ -577,6 +596,15 @@ def _new_week(start: date) -> dict:
     }
 
 
+def _cover(need: dict, used: dict, start: date, seg: list) -> None:
+    """Зачитывает отрезок денег seg в долг недели start, сколько влезает."""
+    take = min(need[start], seg[1])
+    if take > 0:
+        need[start] -= take
+        seg[1] -= take
+        used.setdefault(start, []).append(seg)
+
+
 def weekly_by_user(
     db: Session, today: date, week_start: int, user_ids: list[int] | None = None
 ) -> dict[int, dict]:
@@ -587,8 +615,10 @@ def weekly_by_user(
     ещё должны за неё после зачёта выданного, status: none | waiting | paid | settled |
     advance, paid_on — дата выплаты, закрывшей последний евро.
 
-    Зачёт (KTD2): излишки авансов (недели с минусом) и старые отрицательные выплаты
-    сначала гасят положительные недели от старых к новым, затем идут выплаты по порядку.
+    Зачёт: выплата за выбранную неделю (for_week, доска #32) сначала гасит эту неделю.
+    Потом (KTD2) излишки авансов (недели с минусом) и старые отрицательные выплаты
+    гасят положительные недели от старых к новым, затем идут остальные выплаты и
+    лишнее от недельных — по порядку.
     ahead — что выдано сверх всех недель; сумма remaining − ahead = owed.net счёта.
     Записи берутся в тех же границах, что в owed_by_user: ≤ today и ≥ ledger_floor.
     """
@@ -603,9 +633,11 @@ def weekly_by_user(
             q = q.filter(col_user.in_(user_ids))
         return q
 
+    # Без type_coerce база отдаёт «часы × ставка» дня уже округлённым до копейки, и сумма
+    # дней расходится с итогом счёта.
     work = scoped(db.query(
         WorkEntry.user_id, WorkEntry.work_date, func.sum(WorkEntry.hours),
-        func.sum(WorkEntry.hours * WorkEntry.rate_snapshot)),
+        type_coerce(func.sum(WorkEntry.hours * WorkEntry.rate_snapshot), Numeric(14, 4))),
         WorkEntry.user_id, WorkEntry.work_date,
     ).group_by(WorkEntry.user_id, WorkEntry.work_date).all()
     advs = scoped(db.query(Advance.user_id, Advance.date, func.sum(Advance.amount)),
@@ -624,8 +656,8 @@ def weekly_by_user(
         start = week_start_of(day, week_start)
         return per_user.setdefault(uid, {}).setdefault(start, _new_week(start))
 
-    # Сумма «часы × ставка» может иметь больше двух знаков: округляем один раз на неделю,
-    # а не на день, и добираем копейки до того же итога, что считает счёт (см. ниже).
+    # Сумма «часы × ставка» может иметь больше двух знаков: округляем нарастающим итогом
+    # по неделям (см. ниже), чтобы сумма недель сошлась с тем, что считает счёт.
     raw_gross: dict[tuple[int, date], Decimal] = {}
     for uid, day, hours, gross in work:
         w = week_of(uid, day)
@@ -644,10 +676,15 @@ def weekly_by_user(
         weeks = per_user.setdefault(uid, {})
         weeks.setdefault(cur, _new_week(cur))
         ordered = [weeks[k] for k in sorted(weeks)]
+        # Неделя = округлённый итог по неё минус округлённый итог до неё: часы новых недель
+        # не меняют копейки прошлых, и оплаченная неделя не открывается снова на 0,01.
+        running = Decimal(0)
         for w in ordered:
-            w["gross"] = _q(raw_gross.get((uid, w["start"]), 0))
-        # Округление по неделям может разойтись с округлением всей суммы на копейку-две:
-        # разницу кладём в последнюю неделю с заработком, чтобы итог сошёлся со счётом.
+            before = _q(running)
+            running += raw_gross.get((uid, w["start"]), 0)
+            w["gross"] = _q(running) - before
+        # На случай расхождения с суммой из базы: разницу кладём в последнюю неделю
+        # с заработком, чтобы итог сошёлся со счётом.
         paid_weeks = [w for w in ordered if w["gross"] or w["hours"]]
         if paid_weeks:
             diff = _q(gross_total.get(uid)) - sum((w["gross"] for w in ordered), ZERO)
@@ -655,44 +692,57 @@ def weekly_by_user(
         for w in ordered:
             w["net"] = _q(w["gross"] - w["advances"])
         credit = sum((-w["net"] for w in ordered if w["net"] < 0), ZERO)
+        # Отрезок денег: [вид, сколько осталось, дата выплаты, порядок].
         queue: list[list] = []
+        targeted: list[tuple[date, list]] = []
         for p in payouts.get(uid, []):
             net = _q(p.net)
             if net > 0:
                 paid = p.status == PayoutStatus.paid
                 day = p.paid_at.date() if paid and p.paid_at else None
-                queue.append(["paid" if paid else "settled", net, day])
+                seg = ["paid" if paid else "settled", net, day, p.id]
+                if p.for_week:
+                    targeted.append((p.for_week, seg))
+                else:
+                    queue.append(seg)
             else:
                 credit += net  # старая отрицательная выплата: излишек аванса уже «списан»
-        extra = ZERO
-        if credit < 0:
-            extra, credit = -credit, ZERO
+        need = {w["start"]: max(w["net"], ZERO) for w in ordered}
+        if credit < 0:  # отрицательная выплата без пары: долг в самой старой неделе
+            need[ordered[0]["start"]] -= credit
+            credit = ZERO
+        used: dict[date, list[list]] = {}
+
+        for for_week, seg in targeted:
+            # После смены начала недели старая неделя лежит на двух новых.
+            for w in ordered:
+                if w["start"] <= for_week + timedelta(days=6) and w["end"] >= for_week:
+                    _cover(need, used, w["start"], seg)
+            if seg[1] > 0:  # часы убавили или аванс выдали позже — лишнее идёт дальше
+                queue.append(seg)
+        queue.sort(key=lambda seg: seg[3])
         if credit > 0:
-            queue.insert(0, ["advance", credit, None])
+            queue.insert(0, ["advance", credit, None, 0])
 
         for w in ordered:
-            if w["net"] <= 0:
+            start = w["start"]
+            while need[start] > 0 and queue:
+                _cover(need, used, start, queue[0])
+                if queue[0][1] == 0:
+                    queue.pop(0)
+            w["remaining"] = _q(need[start])
+            last = max(used[start], key=lambda seg: seg[3]) if start in used else None
+            # Оплаченная неделя не открывается из-за копеек округления (доска #32). Сами
+            # копейки остаются в остатке: «должны сейчас» и «Выплатить всё» их учитывают.
+            covered = last is not None or w["advances"] > 0
+            paid_up_to_dust = covered and need[start] <= ROUNDING_DUST
+            if need[start] > 0 and not paid_up_to_dust:
+                w["status"] = "waiting"
+            elif last is not None:
+                w["status"], w["paid_on"] = last[0], last[2]
+            else:
                 closed_by_advance = w["net"] < 0 or (w["gross"] > 0 and w["advances"] > 0)
                 w["status"] = "advance" if closed_by_advance else "none"
-                continue
-            need, last = w["net"], None
-            while need > 0 and queue:
-                seg = queue[0]
-                take = min(need, seg[1])
-                seg[1] -= take
-                need -= take
-                last = seg
-                if seg[1] == 0:
-                    queue.pop(0)
-            w["remaining"] = _q(need)
-            if need > 0:
-                w["status"] = "waiting"
-            else:
-                w["status"] = last[0]
-                w["paid_on"] = last[2]
-        if extra:
-            ordered[0]["remaining"] = _q(ordered[0]["remaining"] + extra)
-            ordered[0]["status"] = "waiting"
         ahead = _q(sum((seg[1] for seg in queue), ZERO))
         result[uid] = {
             "weeks": ordered,
@@ -712,11 +762,13 @@ def person_week(data: dict, start: date) -> dict:
     debt = _q(sum((w["remaining"] for w in data["weeks"] if w["start"] < start), ZERO))
     # Платить можно не больше, чем должны сейчас: старая отрицательная выплата и выдача
     # вперёд вместе могут показать долг там, где по счёту уже переплата.
-    to_pay = min(_q(shown["remaining"] + debt), max(data["owed"], ZERO))
+    limit = max(data["owed"], ZERO)
+    to_pay = min(_q(shown["remaining"] + debt), limit)
     return {
         "hours": shown["hours"], "gross": shown["gross"], "advances": shown["advances"],
         "net": shown["net"], "remaining": shown["remaining"], "debt_before": debt,
         "to_pay": to_pay,
+        "week_pay": min(shown["remaining"], limit) if shown["status"] == "waiting" else ZERO,
         "status": shown["status"], "paid_on": shown["paid_on"],
         "ahead": data["ahead"], "owed_now": data["owed"],
     }
@@ -740,15 +792,20 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         d = data.get(u.id)
         if d is None and not u.is_active:
             continue
-        p = person_week(d or _empty_weekly(cur), start)
+        d = d or _empty_weekly(cur)
+        p = person_week(d, start)
+        # Недели с долгом, каждая со своей кнопкой «Выплатить эту неделю» (доска #32).
+        limit = max(d["owed"], ZERO)
+        due = [{"week_start": w["start"], "week_end": w["end"], "pay": min(w["remaining"], limit)}
+               for w in d["weeks"] if w["status"] == "waiting" and min(w["remaining"], limit) > 0]
         if not u.is_active and not (p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"]):
             continue
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
-            "rate": _q(u.hourly_rate), **p,
+            "rate": _q(u.hourly_rate), **p, "due": due,
             "open": bool(p["gross"] or p["advances"] or p["to_pay"] or p["ahead"]),
         })
-    keys = ("hours", "gross", "advances", "remaining", "debt_before", "to_pay")
+    keys = ("hours", "gross", "advances", "remaining", "debt_before", "to_pay", "week_pay")
     totals = {k: _q(sum((r[k] for r in rows), ZERO)) for k in keys}
     firsts = [d["weeks"][0]["start"] for d in data.values()]
     return {

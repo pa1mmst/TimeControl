@@ -71,3 +71,34 @@ def test_03_composite_indexes(migrated_db):
     con.close()
     for name in ("ix_we_user_date", "ix_we_task_date", "ix_audit_entity"):
         assert name in names, f"Индекса {name} нет"
+
+
+def test_payout_for_week_up_and_down(migrated_db):
+    """Доска #32: колонка payouts.for_week добавляется и убирается, строки целы."""
+    def alembic(*args):
+        env = {**os.environ, "DATABASE_URL": f"sqlite:///{migrated_db}", "DB_PATH": migrated_db}
+        r = subprocess.run([PY, "-m", "alembic", *args], cwd=ROOT, capture_output=True,
+                           text=True, env=env, check=False)
+        assert r.returncode == 0, f"{r.stdout}\n{r.stderr}"
+
+    def columns():
+        con = sqlite3.connect(migrated_db)
+        names = [r[1] for r in con.execute("PRAGMA table_info('payouts')")]
+        con.close()
+        return names
+
+    alembic("downgrade", "f7b3a1d5c9e2")
+    assert "for_week" not in columns()
+    con = sqlite3.connect(migrated_db)
+    con.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active)"
+                " VALUES ('a', 'ru', 0, 0, 1)")
+    con.execute("INSERT INTO payouts (user_id, period_start, period_end, gross,"
+                " advances_total, net, status) VALUES (1, '2026-12-01', '2026-12-07',"
+                " 10, 0, 10, 'paid')")
+    con.commit()
+    con.close()
+    alembic("upgrade", "head")
+    assert "for_week" in columns()
+    con = sqlite3.connect(migrated_db)
+    assert con.execute("SELECT net, for_week FROM payouts").fetchall() == [(10, None)]
+    con.close()
