@@ -1282,11 +1282,24 @@
             ' ' + t('hoursUnit');
     }
 
+    // «Сегодня» — по зоне хозяйства (её присылает /users/me), а не по зоне телефона:
+    // у руководителя в другой стране около полуночи уже другая дата. Считаем на каждый
+    // вызов, чтобы открытое через полночь приложение не застряло на вчера.
     function todayIso() {
-        const d = new Date();
-        return d.getFullYear() + '-' +
-            String(d.getMonth() + 1).padStart(2, '0') + '-' +
-            String(d.getDate()).padStart(2, '0');
+        const me = state.user;
+        if (me && me.tz) {
+            try {
+                const parts = {};
+                new Intl.DateTimeFormat('en-US', {
+                    timeZone: me.tz, year: 'numeric', month: '2-digit', day: '2-digit'
+                }).formatToParts(new Date()).forEach((p) => { parts[p.type] = p.value; });
+                return parts.year + '-' + parts.month + '-' + parts.day;
+            } catch (e) {
+                // телефон не знает эту зону — берём дату, присланную сервером
+                return me.today;
+            }
+        }
+        return isoOf(new Date()); // до ответа сервера (первая отрисовка) — часы телефона
     }
 
     function fmtDateHuman(iso) {
@@ -1799,6 +1812,7 @@
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
+        renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
     }
@@ -1830,7 +1844,7 @@
             : state.lang === 'es' ? 'es-ES' : 'ru-RU';
         let dateStr = '';
         try {
-            dateStr = new Date().toLocaleDateString(loc, {
+            dateStr = new Date(todayIso() + 'T00:00:00').toLocaleDateString(loc, {
                 weekday: 'long', day: 'numeric', month: 'long'
             });
         } catch (e) { dateStr = todayIso(); }
@@ -1852,7 +1866,7 @@
      * 9. Общие куски экранов: периоды, карточка задания, плитка итога
      * ======================================================== */
     function weekRange() {
-        const d = new Date();
+        const d = new Date(todayIso() + 'T00:00:00');
         const day = (d.getDay() + 6) % 7; // Пн=0
         const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
         const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 6);
@@ -3824,6 +3838,7 @@
             const fresh = await api.meToday();
             if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
             state.meToday = fresh;
+            renderScreenDates();
             $('#todayBody').innerHTML =
                 '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
             renderOfflineBanner();
@@ -4024,7 +4039,7 @@
             const db = new Date(b + 'T00:00:00');
             const mon = (d) => d.toLocaleDateString(localeTag(), { month: 'short' }).replace(/\.$/, '');
             const crossYear = da.getFullYear() !== db.getFullYear();
-            const withYear = crossYear || db.getFullYear() !== new Date().getFullYear();
+            const withYear = crossYear || db.getFullYear() !== Number(todayIso().slice(0, 4));
             const end = db.getDate() + ' ' + mon(db) + (withYear ? ' ' + db.getFullYear() : '');
             if (!crossYear && da.getMonth() === db.getMonth()) return da.getDate() + '–' + end;
             return da.getDate() + ' ' + mon(da) + (crossYear ? ' ' + da.getFullYear() : '') + ' – ' + end;

@@ -123,6 +123,15 @@ def test_smoke_manager(app):
     app.run("smoke_manager")
 
 
+def test_manager_phone_other_zone(app):
+    """Доска #33: телефон в другой зоне — «сегодня» всё равно по Мадриду."""
+    app.run("manager_phone_other_zone")
+    rows = app.query(
+        "SELECT work_date, hours FROM work_entries WHERE user_id=? AND task_id=?",
+        app.seed["worker"]["id"], app.seed["task_harvest"])
+    assert [(d, float(h)) for d, h in rows] == [(app.seed["today"], 3.0)], rows
+
+
 # ---------- Этап 0: мелкие поломки (ТЗ п. 1, 7, 8, 9) ----------
 
 def test_worker_tabs(app):

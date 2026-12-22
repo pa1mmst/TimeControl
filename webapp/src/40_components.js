@@ -2,7 +2,7 @@
      * 9. Общие куски экранов: периоды, карточка задания, плитка итога
      * ======================================================== */
     function weekRange() {
-        const d = new Date();
+        const d = new Date(todayIso() + 'T00:00:00');
         const day = (d.getDay() + 6) % 7; // Пн=0
         const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
         const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 6);

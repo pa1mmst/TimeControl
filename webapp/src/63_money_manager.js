@@ -15,7 +15,7 @@
             const db = new Date(b + 'T00:00:00');
             const mon = (d) => d.toLocaleDateString(localeTag(), { month: 'short' }).replace(/\.$/, '');
             const crossYear = da.getFullYear() !== db.getFullYear();
-            const withYear = crossYear || db.getFullYear() !== new Date().getFullYear();
+            const withYear = crossYear || db.getFullYear() !== Number(todayIso().slice(0, 4));
             const end = db.getDate() + ' ' + mon(db) + (withYear ? ' ' + db.getFullYear() : '');
             if (!crossYear && da.getMonth() === db.getMonth()) return da.getDate() + '–' + end;
             return da.getDate() + ' ' + mon(da) + (crossYear ? ' ' + da.getFullYear() : '') + ' – ' + end;

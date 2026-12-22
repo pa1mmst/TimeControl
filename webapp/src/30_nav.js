@@ -101,6 +101,7 @@
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
+        renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
     }
@@ -132,7 +133,7 @@
             : state.lang === 'es' ? 'es-ES' : 'ru-RU';
         let dateStr = '';
         try {
-            dateStr = new Date().toLocaleDateString(loc, {
+            dateStr = new Date(todayIso() + 'T00:00:00').toLocaleDateString(loc, {
                 weekday: 'long', day: 'numeric', month: 'long'
             });
         } catch (e) { dateStr = todayIso(); }
