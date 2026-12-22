@@ -1,8 +1,8 @@
 /* ============================================================
  * Time Control — Telegram Mini App
- * File: webapp/styles.css  (v=12)
+ * File: webapp/styles.css  (v=13)
  * Светлая палитра (белый фон, тёмный текст), карточки без рамок,
- * кнопки 48px, радиусы 12/16/20, bottom sheet с затемнением,
+ * кнопки 48px, радиусы 8/12/16, без теней, bottom sheet с затемнением,
  * toast / skeleton / empty.
  * ============================================================ */
 
@@ -19,9 +19,9 @@
     --warn: #B45309;
     --info: #2563EB;
     --backdrop: rgba(15, 23, 42, .32);
-    --r-lg: 20px;
-    --r-md: 16px;
-    --r-sm: 12px;
+    --r-lg: 16px;
+    --r-md: 12px;
+    --r-sm: 8px;
     --pad: 16px;
     --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
@@ -90,14 +90,14 @@ body.tg-back .btn-back { display: none; }
     gap: 2px;
     padding: 3px;
     background: var(--surface);
-    border-radius: 999px;
+    border-radius: var(--r-md);
 }
 .lang-switch__btn {
     min-width: 44px;
     height: 44px;
     padding: 0 8px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--muted);
     font-family: inherit;
@@ -118,7 +118,6 @@ body.tg-back .btn-back { display: none; }
     background: var(--surface);
     border-radius: var(--r-md);
     padding: var(--pad);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
 }
 
 .card--tap {
@@ -164,7 +163,7 @@ body.tg-back .btn-back { display: none; }
     gap: 8px;
     min-height: 54px;
     margin-top: 14px;
-    border-radius: 14px;
+    border-radius: var(--r-md);
     background: var(--accent);
     color: var(--accent-ink);
     font-weight: 700;
@@ -187,7 +186,7 @@ body.tg-back .btn-back { display: none; }
 .wk-changed {
     margin-top: 6px;
     padding: 6px 10px;
-    border-radius: 10px;
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     color: var(--warn);
     font-size: 16px;
@@ -206,7 +205,7 @@ body.tg-back .btn-back { display: none; }
 .wk-sum--minus { color: var(--text); }
 .wk-note { font-size: 17px; margin-top: 6px; }
 .wk-note:first-child { margin-top: 0; }
-.wk-status { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 17px; }
+.wk-status { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 17px; }
 .wk-offline { margin: 12px 0 0; font-size: 16px; color: var(--warn); }
 
 /* ============================================================
@@ -224,7 +223,6 @@ body.tg-back .btn-back { display: none; }
     background: var(--surface);
     border-radius: var(--r-md);
     padding: 14px 12px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -324,7 +322,7 @@ body.tg-back .btn-back { display: none; }
     height: 44px;
     padding: 0 14px;
     font-size: 14px;
-    border-radius: 10px;
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     color: var(--text);
     border: none;
@@ -368,7 +366,6 @@ body.tg-back .btn-back { display: none; }
     border-radius: var(--r-md);
     padding: 12px var(--pad);
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
     transition: transform .15s var(--ease-out);
 }
 .row-line--btn:active { transform: scale(.98); }
@@ -432,7 +429,7 @@ body.tg-back .btn-back { display: none; }
     overflow-y: auto;
     /* Фон шторки = фон страницы: кнопки, чипы и поля (--surface-2) на нём видны */
     background: var(--bg);
-    border-radius: 24px 24px 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
     padding: var(--pad);
     padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
     z-index: 41;
@@ -565,7 +562,7 @@ body.tg-back .btn-back { display: none; }
     align-items: center;
     gap: 6px;
     padding: 10px 14px;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: var(--surface-2);
     border: none;
     color: var(--text);
@@ -620,7 +617,7 @@ body.tg-back .btn-back { display: none; }
     display: flex;
     gap: 6px;
     background: var(--surface);
-    border-radius: 999px;
+    border-radius: var(--r-md);
     padding: 4px;
     margin-bottom: 12px;
 }
@@ -629,7 +626,7 @@ body.tg-back .btn-back { display: none; }
     flex: 1;
     height: 44px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     background: transparent;
     color: var(--muted);
     font-family: inherit;
@@ -911,7 +908,6 @@ body.tg-back .btn-back { display: none; }
 .dash-tile {
     background: var(--surface);
     border-radius: var(--r-md);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -1092,7 +1088,6 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     --info: #7DB3FF;
     --backdrop: rgba(0, 0, 0, .55);
 }
-:root[data-theme="dark"] .card { box-shadow: none; }
 :root[data-theme="dark"] .btn--danger { background: rgba(248, 113, 113, .16); }
 :root[data-theme="dark"] .avatar { color: #0B1220; }
 :root[data-theme="dark"] .chip--ok { background: rgba(74, 222, 128, .16); }
@@ -1120,7 +1115,6 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-summary {
     background: var(--surface);
     border-radius: var(--r-md);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
     padding: 14px var(--pad);
     margin-bottom: 12px;
     text-align: center;
@@ -1276,18 +1270,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     text-align: left;
 }
 .inv-group__stock { min-height: 44px; display: flex; align-items: center; font-weight: 700; }
-.inv-group__n {
-    min-width: 28px;
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--muted);
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
+.inv-group__n { margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .inv-item { padding-top: 10px; padding-bottom: 10px; }
 .inv-item__line { display: flex; align-items: center; gap: 8px; }
 .inv-item__name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -1303,7 +1286,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .inv-chip {
     min-height: 36px;
     padding: 4px 12px;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     border: 1px solid var(--border);
     background: var(--surface-2);
     color: var(--text);
@@ -1347,7 +1330,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 
 /* Приглашение по ссылке (доска #24) */
 .team-filter { margin-bottom: 10px; }
-.invite-qr { display: block; width: min(240px, 70vw); height: auto; margin: 8px auto; border-radius: 12px; }
+.invite-qr { display: block; width: min(240px, 70vw); height: auto; margin: 8px auto; border-radius: var(--r-md); }
 .invite-center { text-align: center; }
 .invite-hint { margin: 8px 0 0; font-size: 17px; line-height: 1.35; }
 .join-text { font-size: 18px; }
@@ -1361,7 +1344,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 /* --- Доска #29: деньги по неделям --- */
 .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; }
 .week-nav__btn {
-  min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border, rgba(127,127,127,.35));
+  min-width: 44px; min-height: 44px; border-radius: var(--r-md); border: 1px solid var(--border, rgba(127,127,127,.35));
   background: transparent; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer;
 }
 .week-nav__btn:disabled { opacity: .3; cursor: default; }
