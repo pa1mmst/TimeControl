@@ -161,6 +161,7 @@ body.tg-back .btn-back { display: none; }
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     min-height: 54px;
     margin-top: 14px;
     border-radius: 14px;
@@ -1272,7 +1273,9 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .loc { padding-bottom: 10px; overflow-wrap: anywhere; }
 .loc + .loc { border-top: 1px solid var(--border); }
 .row-line.loc__row { padding-bottom: 0; font-weight: 600; }
-.loc__where { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.loc__where { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-top: 2px; }
+/* значок «место» (вместо эмодзи): размер по тексту, цвет как у текста */
+.icon-pin { width: 1.2em; height: 1.2em; flex: none; }
 .loc .form-field { margin-top: 8px; }
 .loc .btn--block { margin-top: 8px; }
 .loc__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

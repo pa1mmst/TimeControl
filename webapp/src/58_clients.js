@@ -86,7 +86,7 @@
                     const where = l.address || l.map_url || '';
                     return '<div class="loc">' +
                         '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
-                        (where && !open ? '<div class="loc__where">📍 ' + escapeHtml(where) + '</div>' : '') +
+                        (where && !open ? '<div class="loc__where">' + PIN_ICON + escapeHtml(where) + '</div>' : '') +
                         (open ? editorHtml() : '') +
                         '<div class="loc__actions">' +
                         (open ? '' : '<button type="button" class="btn btn-small" data-loc-edit="' + l.id + '">' +
