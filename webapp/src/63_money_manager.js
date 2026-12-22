@@ -159,10 +159,13 @@
         const line = (label, sum) =>
             '<div class="pay-row"><span class="pay-row__label">' + escapeHtml(label) +
             '</span><span class="pay-row__sum">' + escapeHtml(fmtMoney(sum)) + '</span></div>';
+        // Весь долг может быть на копейку больше суммы недель (округление) — покажем отдельно.
+        const rest = week ? 0 : Math.round(num(limit) * 100 - num(sumOf(due, 'pay')) * 100) / 100;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(row.name) + '</h3>' +
             due.map((d) => line(weekLabel(d), d.pay)).join('') +
-            (!week && due.length > 1 ? line(t('weekPayTotal'), limit) : '') +
+            (rest > 0 ? line(t('payRounding'), rest) : '') +
+            (!week && due.length + (rest > 0 ? 1 : 0) > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
             '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +

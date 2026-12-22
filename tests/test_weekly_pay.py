@@ -133,6 +133,20 @@ def test_rounding_cent_does_not_reopen_paid_week(
     data, by = weeks(world, "ana")   # weeks(): копейка из «должны сейчас» не пропала
     assert by[w2]["status"] == "paid"
     assert svc.person_week(data, w2)["week_pay"] == D(0)
+    db = SessionLocal()
+    row = next(r for r in svc.weekly_overview(db, w2)["rows"] if r["user_id"] == world["ana"])
+    db.close()
+    assert w2 not in [d["week_start"] for d in row["due"]]   # и кнопки «за неделю» нет
+
+
+def test_rounding_cent_does_not_reopen_week_closed_by_advance(world):
+    w2 = date(2026, 12, 14)
+    hours(world, "ana", w2, "8.25", "12.86")               # 106,095 → 106,09
+    advance(world, "ana", date(2026, 12, 15), "106.09")
+    hours(world, "ana", date(2026, 12, 7), "7.25", "13.33")   # задним числом: у w2 стало 106,10
+    data, by = weeks(world, "ana")
+    assert (by[w2]["remaining"], by[w2]["status"]) == (D("0.01"), "advance")
+    assert svc.person_week(data, w2)["week_pay"] == D(0)
 
 
 def test_more_than_rounding_still_reopens_paid_week(world):

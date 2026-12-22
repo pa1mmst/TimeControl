@@ -442,6 +442,7 @@
             "weekDebtTotal": "В том числе долг за прошлые недели: {sum}",
             "weekDebtRow": "Долг за прошлые недели",
             "weekPayTotal": "Всего к выплате",
+            "payRounding": "Копейки округления",
             "weekAhead": "выдано вперёд {sum}",
             "weekNothing": "За эту неделю ничего нет",
             "weekHistoryTitle": "Прошлые недели",
@@ -819,6 +820,7 @@
             "weekDebtTotal": "У тому числі борг за минулі тижні: {sum}",
             "weekDebtRow": "Борг за минулі тижні",
             "weekPayTotal": "Разом до виплати",
+            "payRounding": "Копійки округлення",
             "weekAhead": "видано наперед {sum}",
             "weekNothing": "За цей тиждень нічого немає",
             "weekHistoryTitle": "Минулі тижні",
@@ -1196,6 +1198,7 @@
             "weekDebtTotal": "Incluye deuda de semanas anteriores: {sum}",
             "weekDebtRow": "Deuda de semanas anteriores",
             "weekPayTotal": "Total a pagar",
+            "payRounding": "Céntimos de redondeo",
             "weekAhead": "pagado por adelantado {sum}",
             "weekNothing": "Esta semana no hay nada",
             "weekHistoryTitle": "Semanas anteriores",
@@ -4177,10 +4180,13 @@
         const line = (label, sum) =>
             '<div class="pay-row"><span class="pay-row__label">' + escapeHtml(label) +
             '</span><span class="pay-row__sum">' + escapeHtml(fmtMoney(sum)) + '</span></div>';
+        // Весь долг может быть на копейку больше суммы недель (округление) — покажем отдельно.
+        const rest = week ? 0 : Math.round(num(limit) * 100 - num(sumOf(due, 'pay')) * 100) / 100;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(row.name) + '</h3>' +
             due.map((d) => line(weekLabel(d), d.pay)).join('') +
-            (!week && due.length > 1 ? line(t('weekPayTotal'), limit) : '') +
+            (rest > 0 ? line(t('payRounding'), rest) : '') +
+            (!week && due.length + (rest > 0 ? 1 : 0) > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
             '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +

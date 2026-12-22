@@ -733,7 +733,8 @@ def weekly_by_user(
             last = max(used[start], key=lambda seg: seg[3]) if start in used else None
             # Оплаченная неделя не открывается из-за копеек округления (доска #32). Сами
             # копейки остаются в остатке: «должны сейчас» и «Выплатить всё» их учитывают.
-            paid_up_to_dust = last is not None and last[3] and need[start] <= ROUNDING_DUST
+            covered = last is not None or w["advances"] > 0
+            paid_up_to_dust = covered and need[start] <= ROUNDING_DUST
             if need[start] > 0 and not paid_up_to_dust:
                 w["status"] = "waiting"
             elif last is not None:
