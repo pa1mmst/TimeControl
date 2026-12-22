@@ -31,17 +31,25 @@ Telegram-бот и Telegram Mini App (`webapp/`). Языки интерфейс�
 3. **Ревью** — автоматическое ревью перед коммитом.
 4. **Закрепление** — урок задачи закрепляется по правилу ниже (тест, правило
    в CLAUDE.md или файл в `docs/solutions/`).
-**Обязательно для каждой задачи с доски** (агенты работают сами, владелец только
-утверждает план и мерж):
+**Обязательно для каждой задачи с доски** (агенты работают сами, владелец один раз
+утверждает план):
 1. `/ce-plan` — короткий план простым языком отправить владельцу на утверждение
-   (комментарием в тикете; ответы владельца приходят от пользователя `telegram`)
-   и ждать ответа. Пока ждёшь — тикет в `external-block`. Без «да» код не писать.
+   (комментарием `## Decision needed` в тикете; ответ владельца приходит от пользователя
+   `telegram` как `## Answer`) и закончить работу: тикет остаётся в своей колонке без исполнителя,
+   в `external-block` его не переносить. В вопросе сказать, что «да» значит и «выложить на сайт»;
+   для изменений вида дать ссылку на картинку или макет. Без «да» код не писать.
 2. `/ce-work` — работа по утверждённому плану; ревью по `CODING_STANDARDS.md`
    (и `REVIEW.md`) входит в этот шаг.
 3. `/ce-compound` — урок задачи по правилу ниже.
 
 Опечатки и мелкие правки текста — без плана, сразу `/ce-work`.
-PR в `master` не мержить без «да» владельца в Telegram: мерж в master сразу деплоит прод.
+**Одно «да» на задачу.** Мерж в `master` сразу деплоит прод, поэтому без «да» владельца в тикете
+не мержить. «Да» на план уже разрешает мерж и выкладку: ревьюер проверяет PR, ждёт зелёный CI, мержит,
+выкладывает и сверяет `/version` с новым коммитом, не спрашивая «мержить?» и «проверьте». В конце владелец
+получает одно сообщение: что теперь на сайте и где смотреть.
+- Правка без плана: один вопрос, перед мержем.
+- Отдельно спросить, если результат заметно отличается от плана, если ревью нашло то, что решать
+  владельцу, если удаляются или переписываются данные сверх плана, если нужны деньги или пароль.
 
 After a solved, verified problem, automatically invoke the `ce-compound` skill with `mode:non-interactive` at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need it. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Capture at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
 
@@ -56,6 +64,7 @@ Write every report, summary, or handoff to the user through the `ce-noslop` skil
   отложено сознательно из-за риска регрессий.
 
 ## Чего не делать без явного согласия владельца
+Для задачи с доски «да» на план — это согласие на мерж PR и выкладку этой задачи (их делает ревьюер).
 - Не деплоить и не подключаться к продакшен-серверу (ssh, git pull на сервере).
 - Не пушить в ветку, с которой деплоится прод, и не мержить PR.
 - Не читать и не менять `.env`, не выводить токены и секреты.
