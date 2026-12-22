@@ -1812,6 +1812,7 @@
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
+        renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
     }
@@ -3837,6 +3838,7 @@
             const fresh = await api.meToday();
             if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
             state.meToday = fresh;
+            renderScreenDates();
             $('#todayBody').innerHTML =
                 '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
             renderOfflineBanner();

@@ -431,6 +431,10 @@ const scenarios = {
     await openHarvest();
     const next = new Date(noon.getTime() + 24 * 3600e3).toISOString().slice(0, 10);
     expect(await page.inputValue('#heDate') === next, 'после полуночи: ' + await page.inputValue('#heDate'));
+    await tab('manager-dash');
+    const nextHeader = await text(page, '#screenManagerDash [data-screen-date]');
+    expect(new RegExp('(^|\\D)' + Number(next.slice(8)) + '(\\D|$)').test(nextHeader),
+      'после полуночи под «Сегодня»: ' + nextHeader);
   },
 };
 

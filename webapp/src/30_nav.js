@@ -101,6 +101,7 @@
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
         closeSheet();
+        renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
     }

@@ -95,6 +95,7 @@
             const fresh = await api.meToday();
             if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
             state.meToday = fresh;
+            renderScreenDates();
             $('#todayBody').innerHTML =
                 '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
             renderOfflineBanner();
