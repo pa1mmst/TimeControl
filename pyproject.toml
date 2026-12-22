@@ -6,3 +6,10 @@ line-length = 100
 
 [tool.ruff.lint]
 ignore = ["B008"]
+# «Сегодня» и «сейчас» — с явной зоной (app/tz.py), а не по часам сервера:
+# datetime.now() без tz, datetime.utcnow(), date.today().
+extend-select = ["DTZ003", "DTZ005", "DTZ011"]
+
+[tool.ruff.lint.per-file-ignores]
+# время сервера в имени файла бэкапа — так и задумано
+"tools/backup_db.py" = ["DTZ005"]
