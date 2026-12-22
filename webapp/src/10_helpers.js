@@ -61,11 +61,24 @@
             ' ' + t('hoursUnit');
     }
 
+    // «Сегодня» — по зоне хозяйства (её присылает /users/me), а не по зоне телефона:
+    // у руководителя в другой стране около полуночи уже другая дата. Считаем на каждый
+    // вызов, чтобы открытое через полночь приложение не застряло на вчера.
     function todayIso() {
-        const d = new Date();
-        return d.getFullYear() + '-' +
-            String(d.getMonth() + 1).padStart(2, '0') + '-' +
-            String(d.getDate()).padStart(2, '0');
+        const me = state.user;
+        if (me && me.tz) {
+            try {
+                const parts = {};
+                new Intl.DateTimeFormat('en-US', {
+                    timeZone: me.tz, year: 'numeric', month: '2-digit', day: '2-digit'
+                }).formatToParts(new Date()).forEach((p) => { parts[p.type] = p.value; });
+                return parts.year + '-' + parts.month + '-' + parts.day;
+            } catch (e) {
+                // телефон не знает эту зону — берём дату, присланную сервером
+                return me.today;
+            }
+        }
+        return isoOf(new Date()); // до ответа сервера (первая отрисовка) — часы телефона
     }
 
     function fmtDateHuman(iso) {

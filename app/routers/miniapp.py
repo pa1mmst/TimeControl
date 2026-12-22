@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.auth import tg_id_from_init_data
 from app.db import get_db
 from app.models import User, WorkEntry
+from app.tz import TZ, today_local
 
 logger = logging.getLogger("miniapp")  # причины отказа 401 — видно в journalctl
 
@@ -58,6 +59,9 @@ def me(
         "name": user.name,
         "lang": user.lang.value if user.lang else "ru",
         "is_manager": user.is_manager,
+        # «Сегодня» приложение считает по зоне хозяйства, а не по зоне телефона
+        "tz": TZ.key,
+        "today": today_local(),
         "total_hours": total_hours,
         "total_earned": total_earned,
     }

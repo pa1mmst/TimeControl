@@ -373,6 +373,65 @@ const scenarios = {
     const active = await page.getAttribute('.bottom-nav__item.is-active', 'data-nav-target');
     expect(active === 'money', 'на отчётах подсвечена вкладка ' + active);
   },
+
+  /* ---------- Доска #33: «сегодня» — по зоне хозяйства, а не телефона ---------- */
+
+  // Телефон руководителя в Киеве: там уже 00:30 следующего дня, а в Мадриде ещё 23:30.
+  // Все даты «сегодня» — мадридские; часы сохраняются на этот день (БД проверяет pytest).
+  async manager_phone_other_zone(data) {
+    const noon = new Date(SEED.today + 'T12:00:00Z');
+    const madridOffset = Number(new Intl.DateTimeFormat('en-GB',
+      { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(noon)) - 12;
+    const lateEvening = Date.parse(SEED.today + 'T23:30:00Z') - madridOffset * 3600e3;
+    const { page } = await openApp(SEED.manager.tg_id, {
+      timezoneId: 'Europe/Kyiv',
+      beforeGoto: (p) => p.clock.setFixedTime(lateEvening),
+    });
+    const phoneDay = await page.evaluate(() => new Date().getDate());
+    data.phoneDay = phoneDay;
+    const day = Number(SEED.today.slice(8));
+    expect(phoneDay !== day, 'проверка пустая: на телефоне тот же день ' + phoneDay);
+
+    const header = await text(page, '#screenManagerDash [data-screen-date]');
+    expect(new RegExp('(^|\\D)' + day + '(\\D|$)').test(header), 'под «Сегодня» не тот день: ' + header);
+
+    const tab = (name) => page.click('.bottom-nav__item[data-nav-target="' + name + '"]');
+    const openHarvest = async () => {
+      await tab('tasks');
+      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await page.waitForSelector('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', { timeout: 6000 });
+    };
+    await openHarvest();
+    expect(await page.inputValue('#heDate') === SEED.today, 'день ввода часов: ' + await page.inputValue('#heDate'));
+    expect((await text(page, '#heDateBtn')).startsWith('Сегодня'), 'кнопка даты: ' + await text(page, '#heDateBtn'));
+    const input = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
+    await page.fill(input, '3');
+    await page.dispatchEvent(input, 'input');
+    await page.click('#heSave');
+    await page.waitForFunction(() => /Часы сохранены/.test(document.getElementById('toastRoot').innerText),
+      null, { timeout: 5000 });
+    await page.click('.sheet [data-action="close-sheet"]');
+
+    await tab('tasks');
+    await page.click('[data-action="new-task"]');
+    await page.waitForSelector('#newTaskForm', { state: 'visible', timeout: 6000 });
+    expect(await page.inputValue('#ntDateStart') === SEED.today,
+      'начало нового задания: ' + await page.inputValue('#ntDateStart'));
+
+    await tab('money');
+    await page.click('[data-action="pay-advance-open"]');
+    await page.waitForSelector('#advDate', { state: 'visible', timeout: 6000 });
+    expect(await page.inputValue('#advDate') === SEED.today, 'дата аванса: ' + await page.inputValue('#advDate'));
+    await page.locator('.sheet__backdrop').click({ position: { x: 5, y: 5 } });
+    await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
+
+    // Приложение открыто через полночь в Мадриде — «сегодня» уже следующий день,
+    // а не тот, что прислал сервер при запуске.
+    await page.clock.setFixedTime(lateEvening + 3600e3);
+    await openHarvest();
+    const next = new Date(noon.getTime() + 24 * 3600e3).toISOString().slice(0, 10);
+    expect(await page.inputValue('#heDate') === next, 'после полуночи: ' + await page.inputValue('#heDate'));
+  },
 };
 
 // Сценарии этапа 1 ТЗ — в отдельном файле.
