@@ -148,14 +148,17 @@ def held_by(db: Session, user_id: int) -> list[dict]:
 
 def _finish(db: Session, item: InventoryItem) -> dict:
     try:
+        # Ответ — до commit, пока запись наша: потом другой телефон мог уже удалить предмет,
+        # и удавшееся действие ответило бы 500.
+        db.flush()
+        out = item_out(item)
         db.commit()
     except (IntegrityError, OperationalError):
         # База занята или не приняла запись: повторить — и экран покажет, что есть,
         # вместо 500.
         db.rollback()
         raise AppError(409, "err_inventory_conflict") from None
-    db.refresh(item)
-    return item_out(item)
+    return out
 
 
 def add_item(db: Session, *, actor: User, name: str, qty: int = 1,

@@ -96,8 +96,8 @@ def test_two_phones_give_to_one_person(client, crew):
      (11, 3, 14)),
     ("Нож", ("restock", {"qty": 5}), ("restock", {"qty": 7}), (22, 4, 26)),
     ("Ящик", ("restock", {"qty": 5}), ("write-off", {"qty": 2}), (13, 4, 17)),
-    ("Пила", ("write-off", {"qty": 3}), ("write-off", {"qty": 1, "from_user_id": 0}),
-     (7, 3, 10)),
+    ("Пила", ("write-off", {"qty": 3, "from_user_id": 0}),
+     ("write-off", {"qty": 1, "from_user_id": 0}), (10, 0, 10)),
     ("Лопата", ("return", {"all": True}), ("restock", {"qty": 1}), (15, 0, 15)),
 ])
 def test_two_phones_keep_the_counts(client, crew, name, first, second, after):
