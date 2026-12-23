@@ -12,6 +12,7 @@ from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
+from app.bot.i18n import t_plain
 from app.models import (
     Client,
     Location,
@@ -145,7 +146,7 @@ def location_report(
 
 
 def client_report(
-    db: Session, client_id: int, start: date | None, end: date | None
+    db: Session, client_id: int, start: date | None, end: date | None, lang=None
 ) -> dict | None:
     """Все локации, задания, люди и общее число часов заказчика (SPEC п.18)."""
     client = db.get(Client, client_id)
@@ -162,7 +163,7 @@ def client_report(
     entries = q.options(*_ENTRY_OPTIONS).all()
     per_location: dict[str, object] = {}
     for e in entries:
-        key = e.location.name if e.location else "(без поля)"
+        key = e.location.name if e.location else t_plain(lang, "no_location")
         per_location[key] = per_location.get(key, 0) + e.hours
 
     return {

@@ -65,7 +65,7 @@ def check_worked_on(db: Session, user: User, d: date) -> None:
     if left is None:
         raise AppError(404, "err_worker_not_found_or_inactive")
     if d > left:
-        raise AppError(404, "err_worker_left", name=user.name, date=left.strftime("%d.%m.%Y"))
+        raise AppError(404, "err_worker_left", name=user.name, date=left)
 
 
 def done_day(db: Session, task: Task) -> date | None:
@@ -106,4 +106,4 @@ def check_takes_hours(db: Session, task: Task, d: date) -> None:
     last = done_day(db, task) if task.status == TaskStatus.done else None
     if last is None:
         raise AppError(409, "err_hours_active_task_only")
-    raise AppError(409, "err_job_done_before", date=last.strftime("%d.%m.%Y"))
+    raise AppError(409, "err_job_done_before", date=last)

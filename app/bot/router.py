@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t, t_plain
+from app.bot.notifications import open_app_keyboard
 from app.bot.telegram import WEBHOOK_SECRET, mini_app_url, send_message
 from app.db import get_db
 from app.errors import AppError
@@ -106,7 +107,7 @@ def _pick_task_reply(user: User, tasks: list[Task], hours: Decimal) -> dict:
             label += " · " + tk.locations[0].name
         rows.append([{"text": label[:60], "callback_data": f"h:{tk.id}:{hs}"}])
     return {
-        "text": t(user.lang, "pick_task", hours=hs),
+        "text": t(user.lang, "pick_task", hours=hours),
         "reply_markup": {"inline_keyboard": rows},
     }
 
@@ -185,11 +186,7 @@ def _user_by_tg(db: Session, tg_id: int) -> User | None:
 
 
 def _open_app_keyboard(lang) -> dict | None:
-    url = mini_app_url()
-    if not url:
-        return None
-    return {"inline_keyboard": [[{"text": t(lang, "open_app_btn"),
-                                  "web_app": {"url": url}}]]}
+    return open_app_keyboard(lang, mini_app_url())
 
 
 def _welcome(user: User) -> Reply:
@@ -243,7 +240,7 @@ def _already_linked(user: User) -> Reply:
 def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> Reply:
     # Привязать можно только СВОЙ контакт
     if contact.get("user_id") != tg_id:
-        return t("ru", "contact_not_found"), None
+        return t(_client_lang(from_user), "contact_not_found"), None
     linked = _user_by_tg(db, tg_id)
     if linked is not None:  # второй раз тот же Telegram не привязываем
         return _already_linked(linked)
@@ -398,8 +395,7 @@ def _handle_pick_callback(db: Session, cbq: dict, data: str) -> None:
         try:
             svc.create_entry(db, actor=user, task_id=task.id,
                              work_date=today_local(), hours=hours)
-            text = t(user.lang, "saved_pick", hours=_hours_str(hours),
-                     task=task.title)
+            text = t(user.lang, "saved_pick", hours=hours, task=task.title)
         except AppError as e:
             text = t(user.lang, "entry_error", detail=e.render(user.lang))
     _answer_callback(cbq, html.unescape(text)[:200])

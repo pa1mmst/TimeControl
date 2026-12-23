@@ -17,7 +17,7 @@ from app.models import (
     WorkEntry,
 )
 from app.tz import today_local
-from tests.conftest import init_for, make_init_data, seed_manager
+from tests.conftest import init_for, make_init_data, seed_manager, send_notices
 
 TODAY = today_local()
 YESTERDAY = TODAY - timedelta(days=1)
@@ -168,7 +168,8 @@ def test_07_one_person_differs(client, world):
                                        field="hours").one())
     assert (log.old_value, log.new_value, log.actor_id) == ("8.00", "6.5", world["boss"]["id"])
     # Человек видит, что часы поменяли (SPEC п.9)
-    assert world["tg"].sent and world["tg"].sent[-1][0] == 100052
+    send_notices()
+    assert 100052 in [c for c, _, _ in world["tg"].sent]
     db.close()
 
 

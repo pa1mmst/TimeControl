@@ -10,12 +10,14 @@ Telegram передаёт initData — подписанную строку с д
 """
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth import tg_id_from_init_data
+from app.bot.i18n import t_plain
 from app.db import get_db
+from app.errors import request_lang
 from app.models import User, WorkEntry
 from app.tz import TZ, today_local
 
@@ -26,6 +28,7 @@ router = APIRouter(prefix="/api/users", tags=["miniapp"])
 
 @router.get("/me")
 def me(
+    request: Request,
     x_telegram_init_data: str = Header(..., alias="X-Telegram-Init-Data"),
     db: Session = Depends(get_db),
 ):
@@ -37,12 +40,12 @@ def me(
         logger.warning("me: tg_id=%s не найден в базе", tg_id)
         raise HTTPException(
             401, {"code": "not_registered",
-                  "detail": "Пользователь не зарегистрирован"})
+                  "detail": t_plain(request_lang(request), "webapp_not_registered")})
     if not user.is_active:
         logger.warning("me: tg_id=%s деактивирован", tg_id)
         raise HTTPException(
             401, {"code": "deactivated",
-                  "detail": "Пользователь деактивирован"})
+                  "detail": t_plain(user.lang, "webapp_deactivated")})
 
     # Часы/заработок — один агрегатный запрос, без выгрузки всех записей
     # (аудит, п.26). Деньги — Decimal: coalesce держит тип Numeric суммы.

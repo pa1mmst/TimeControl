@@ -29,6 +29,7 @@ from decimal import Decimal
 from sqlalchemy import Numeric, case, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
+from app.bot.notifications import Pending
 from app.errors import AppError
 from app.models import (
     Advance,
@@ -497,7 +498,11 @@ def pay(
                 old_value=str(owed[p.user_id]["net"]), new_value=str(p.net),
                 reason=f"week {week.isoformat()}" if week else None,
             ))
+        pending = Pending(actor_id)
+        for p in payouts:
+            pending.created("payout", p.user_id, p.id)
         db.commit()
+        pending.queue()
         for p in payouts:
             db.refresh(p)
         return payouts
@@ -550,6 +555,8 @@ def set_payout_status(
     old = payout.status
     if old == new_status:
         return payout
+    pending = Pending(actor_id)
+    pending.watch(db, "payout", payout.user_id, payout.id)
     changed = (
         db.query(Payout)
         .filter(Payout.id == payout.id, Payout.status == old, LIVE_PAYOUT)
@@ -569,6 +576,7 @@ def set_payout_status(
             new_value=new_status.value,
         ))
     db.commit()
+    pending.queue()
     db.refresh(payout)
     return payout
 
@@ -677,9 +685,12 @@ def cancel_payout(db: Session, payout_id: int, actor_id: int) -> Payout:
             if rows is None:
                 raise AppError(409, "err_payout_not_given")
             when = datetime.now(TZ).replace(tzinfo=None)  # одна отметка — одна выдача в списке
+            pending = Pending(actor_id)
             for r in rows:
+                pending.watch(db, "payout", r.user_id, r.id)
                 _mark_cancelled(db, Payout, r, r.net, actor_id, when)
             db.commit()
+            pending.queue()
             db.refresh(p)
         return p
 
@@ -691,9 +702,12 @@ def cancel_advance(db: Session, advance_id: int, actor_id: int) -> Advance:
         if not a:
             raise AppError(404, "err_advance_not_found")
         if a.cancelled_at is None:
+            pending = Pending(actor_id)
+            pending.watch(db, "advance", a.user_id, a.id)
             if _mark_cancelled(db, Advance, a, a.amount, actor_id):
                 _return_written_off(db, a, actor_id)
             db.commit()
+            pending.queue()
             db.refresh(a)
         return a
 

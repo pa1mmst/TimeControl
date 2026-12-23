@@ -28,6 +28,7 @@ import hashlib
 import hmac
 import json
 import time
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 import pytest
@@ -84,6 +85,11 @@ def fake_telegram():
     notif_mod.send_message = orig_notif_send
     bot_router_mod.send_message = orig_router_send
     bot_router_mod._answer_callback = orig_answer
+
+
+def send_notices() -> None:
+    """Правки затихли: отправить накопленные сообщения работникам (доска #49)."""
+    notif_mod.flush_due(datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1))
 
 
 def make_init_data(tg_id: int, start_param: str = "") -> str:

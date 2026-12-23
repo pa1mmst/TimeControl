@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
-from app.bot.notifications import notify_task_assigned, notify_task_changed
+from app.bot.notifications import Pending
 from app.db import get_db
 from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
@@ -82,6 +82,20 @@ def _check_dates(date_start, date_end) -> None:
         raise AppError(400, "err_date_end_before_start")
 
 
+def _watch_job(db: Session, actor: User, task: Task) -> Pending:
+    """Что правка задания может поменять для людей (доска #49).
+
+    Кто сегодня или позже расставлен на это задание — «куда ехать»; черновик ещё
+    никому не объявляли — всех назначенных.
+    """
+    pending = Pending(actor.id)
+    pending.watch_jobs(db, [task.id])
+    if task.status == TaskStatus.draft:
+        for a in task.assignments:
+            pending.watch(db, "task", a.user_id, task.id)
+    return pending
+
+
 # ---------- Задания ----------
 
 @router.post("", response_model=TaskOut)
@@ -118,11 +132,13 @@ def create_task(
             raise AppError(404, "err_worker_not_found_or_inactive")
         db.add(TaskAssignment(task_id=task.id, user_id=user_id))
     once.remember(db, data, Task, task.id)
+    pending = Pending(actor.id)
+    for user_id in data.user_ids:
+        pending.created("task", user_id, task.id)
     if done := once.commit(db, data, Task):
         return TaskOut.model_validate(done).model_copy(update={"repeated": True})
+    pending.queue()  # «новая работа» тем, кого назначили (доска #49)
     db.refresh(task)
-    # Сообщений о новом задании при создании нет, как и раньше: людей назначали
-    # отдельными запросами уже после рассылки. Сообщения работнику — доска #49.
     return task
 
 
@@ -210,6 +226,7 @@ def update_task(
     # Руководительское действие: actor обязан быть is_manager.
     task = _get_task(task_id, db)
     old_status = task.status
+    pending = _watch_job(db, actor, task)
     payload = data.model_dump(exclude_unset=True)
     location_ids = payload.pop("location_ids", None)
     client_id = payload.get("client_id")
@@ -242,14 +259,7 @@ def update_task(
     db.refresh(task)
     if reopened:
         return task  # люди те же и задание то же: это не новое назначение
-    # Уведомления (SPEC п.21): после commit, чтобы не ломать операцию
-    if old_status != TaskStatus.active and task.status == TaskStatus.active:
-        notify_task_assigned(db, task)
-    elif task.status == TaskStatus.active:
-        changed = ", ".join(
-            f"{k}: {v}" for k, v in payload.items() if k not in ("status", "client_id")
-        ) or "данные задания"
-        notify_task_changed(db, task, changed)
+    pending.queue()  # SPEC п.21: поменялось название или поле — или задание только что открыли
     return task
 
 

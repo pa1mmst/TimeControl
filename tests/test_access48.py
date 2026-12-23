@@ -35,7 +35,7 @@ from app.models import (
 )
 from app.routers import users as users_router
 from app.tz import today_local
-from tests.conftest import make_init_data
+from tests.conftest import make_init_data, send_notices
 
 H = {"X-Telegram-Bot-Api-Secret-Token": WEBHOOK_SECRET}
 TODAY = today_local()
@@ -222,6 +222,7 @@ def test_no_message_asks_a_worker_to_write_hours(client, fake_telegram, boss):
     req = db.query(AccessRequest).filter_by(tg_id=tg).one().id
     db.close()
     _press(client, boss["tg"], f"acc:approve:{req}")
+    send_notices()
     texts = [m[1].lower() for m in fake_telegram.sent if m[0] != boss["tg"]]
     assert len(texts) >= 3
     for text in texts:

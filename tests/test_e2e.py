@@ -12,7 +12,7 @@ import pytest
 from app.db import SessionLocal
 from app.models import TaskLocation, User
 from app.tz import today_local
-from tests.conftest import init_for, seed_manager
+from tests.conftest import init_for, seed_manager, send_notices
 
 # Не фиксированные числа: часы старше MAX_BACKDATE_DAYS сервер не принимает.
 D1 = today_local() - timedelta(days=121)
@@ -85,9 +85,12 @@ def scenario(fresh_db, client, fake_telegram):
     # ---------- 4. Уведомления при переводе в active ----------
     # Снимок ПЕРЕД переводом (в скрипте здесь SENT.clear()).
     sent_before_active = list(fake_telegram.sent)
-    r = client.patch(f"/api/tasks/{tid}", json={"status": "active"},
+    # Конец работы давно прошёл — тогда звать на неё некого; снимаем его на время.
+    r = client.patch(f"/api/tasks/{tid}", json={"status": "active", "date_end": None},
                      headers=boss_h)
     assert r.status_code == 200, r.text
+    send_notices()
+    client.patch(f"/api/tasks/{tid}", json={"date_end": D2.isoformat()}, headers=boss_h)
     st["sent_after_active"] = list(fake_telegram.sent)[len(sent_before_active):]
 
     # ---------- 5. Групповой ввод часов ----------
@@ -107,11 +110,13 @@ def scenario(fresh_db, client, fake_telegram):
     # ---------- 6. Правка часов + история ----------
     target = per_user[w2["id"]][0]
     st["target"] = target
+    send_notices()  # человек уже знает про 8 ч
     sent_before_patch = list(fake_telegram.sent)
     r = client.patch(f"/work-entries/{target['id']}",
                      json={"hours": "6", "reason": "ушёл на 2 ч раньше"},
                      headers=boss_h)
     assert r.status_code == 200, r.text
+    send_notices()
     st["patch_resp"] = r
     st["sent_after_patch"] = list(fake_telegram.sent)[len(sent_before_patch):]
     st["history"] = client.get(f"/work-entries/{target['id']}/history",
@@ -176,10 +181,12 @@ def scenario(fresh_db, client, fake_telegram):
                               json={"location_ids": [oloc["id"]]},
                               headers=boss_h)
     # 8.11: снимок ПЕРЕД изменением (в скрипте здесь SENT.clear()).
+    send_notices()
     sent_before_change = list(fake_telegram.sent)
     st["r811"] = client.patch(f"/api/tasks/{tid}",
                               json={"description": "Помидоры черри"},
                               headers=boss_h)
+    send_notices()
     st["sent_after_change"] = list(fake_telegram.sent)[len(sent_before_change):]
     # 8.12: запись за D2 уже есть -> 409; деактивируем и пробуем другую дату.
     st["r812a"] = client.post("/work-entries", json={
@@ -291,11 +298,12 @@ def test_04c_reporter_not_told_to_write_hours(scenario):
     assert "за всех участников" not in msg_reporter.lower()
 
 
-def test_04d_member_no_location(scenario):
+def test_04d_member_also_gets_location(scenario):
     w2 = scenario["w2"]
     sent = scenario["sent_after_active"]
     msg_member = next(t for c, t, _ in sent if c == 100000 + w2["id"])
-    assert "с. Тестовое 1" not in msg_member
+    # «Куда ехать» нужно каждому (доска #49): в приложении адрес и так видят все.
+    assert "с. Тестовое 1" in msg_member
 
 
 # ---------- 5. Групповой ввод часов ----------
@@ -440,10 +448,11 @@ def test_08_10_foreign_location_rejected(scenario):
     assert r.status_code == 400, r.text[:80]
 
 
-def test_08_11_active_task_change_notifies_all(scenario):
+def test_08_11_description_change_sends_nothing(scenario):
     r = scenario["r811"]
     sent = scenario["sent_after_change"]
-    assert r.status_code == 200 and len(sent) == 3, f"отправлено: {len(sent)}"
+    # Технических «изменено: description: …» больше нет (доска #49).
+    assert r.status_code == 200 and sent == [], sent
 
 
 def test_08_12_worker_cannot_write_hours(scenario):

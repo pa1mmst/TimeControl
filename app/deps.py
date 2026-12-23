@@ -10,7 +10,7 @@
 проверяется вручную — иначе при отсутствии заголовка FastAPI вернул бы
 422 вместо 401.
 """
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.auth import tg_id_from_init_data
@@ -26,11 +26,13 @@ def require_actor(
 ) -> User:
     """Любой аутентифицированный пользователь. Без валидного initData — 401."""
     if not x_telegram_init_data:
-        raise HTTPException(401, "Требуется авторизация Telegram (initData)")
+        raise AppError(401, "err_auth_required")
     tg_id = tg_id_from_init_data(x_telegram_init_data)
     user = db.query(User).filter(User.tg_id == tg_id).first()
     if not user or not user.is_active:
-        raise HTTPException(401, "Пользователь не зарегистрирован или деактивирован")
+        if user:
+            request.state.lang = user.lang
+        raise AppError(401, "err_auth_no_access")
     request.state.lang = user.lang  # язык для текстов ошибок (app/errors.py)
     return user
 
