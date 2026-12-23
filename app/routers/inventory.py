@@ -111,9 +111,11 @@ def write_off(
 @router.delete("/{item_id}")
 def delete_item(
     item_id: int,
+    confirm_held: bool = False,
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    """Убрать предмет из списка совсем (со всеми штуками)."""
-    svc.delete_item(db, actor=actor, item_id=item_id)
+    """Убрать предмет из списка совсем (со всеми штуками). Если что-то на руках —
+    409, пока не передан confirm_held=true (доска #47, находка 44)."""
+    svc.delete_item(db, actor=actor, item_id=item_id, confirm_held=confirm_held)
     return {"ok": True}

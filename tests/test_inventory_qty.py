@@ -181,7 +181,8 @@ def test_restock_write_off_rename_delete(client, crew):
     # что у человека на руках — карточка и «Мой инвентарь» видят количество
     s = client.get(f"/api/users/{ids['Juan']}/summary", headers=_h(boss)).json()
     assert s["inventory"] == [{"id": it["id"], "name": "Секатор Felco", "qty": 2}]
-    assert client.delete(f"/api/inventory/{it['id']}", headers=_h(boss)).status_code == 200
+    assert client.delete(f"/api/inventory/{it['id']}?confirm_held=true",
+                         headers=_h(boss)).status_code == 200
     db = SessionLocal()
     assert not db.query(InventoryHolding).count()
     db.close()

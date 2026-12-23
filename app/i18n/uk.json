@@ -93,6 +93,7 @@
   "err_location_not_found": "Поле не знайдено",
   "err_item_not_found": "Предмет не знайдено",
   "err_inventory_conflict": "Хтось щойно змінив цей предмет. Спробуйте ще раз",
+  "err_inventory_held": "Не видалено: {n} шт. на руках у людей. Спочатку «Забрати в усіх на склад».",
   "err_item_name_taken": "Предмет «{name}» уже є у списку",
   "err_item_name_empty": "Напишіть, що за предмет",
   "err_inventory_not_enough_stock": "«{item}»: на складі лише {have} шт., а треба {need}",
