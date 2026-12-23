@@ -169,6 +169,11 @@
                 const usual = dayUsual(j);
                 return j.people.map((p) => dayRow('yesterday', j, p, usual, j.title)).join('');
             }).join('') + '</div></div>' +
+            // Забытый вчерашний вечер — одной кнопкой, как сегодняшний (доска #45).
+            (y.jobs.some((j) => j.people.some((p) => !(num(p.hours) > 0)))
+                ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-hours-y" ' +
+                  'data-testid="day-hours-y">' + escapeHtml(t('dayWriteYesterday')) + '</button>'
+                : '') +
             '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
         return h;
     }
@@ -197,13 +202,58 @@
             const res = await api.dayCopy({ work_date: state.day.date });
             await dayRefresh();
             renderManagerDash();
-            toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
+            if (res.skipped.length) openDaySkipped(res);
+            else toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
         });
+    }
+
+    // Кого «Как вчера» не поставило и почему (доска #45).
+    function openDaySkipped(res) {
+        const why = (s) => {
+            if (s.why === 'off') return t('daySkipOff');
+            if (s.why === 'done') return t('daySkipDone', { job: s.job });
+            return t('daySkipDates', { job: s.job });
+        };
+        openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(t('daySkippedTitle')) + '</h3>' +
+            '<div data-testid="day-skipped">' + res.skipped.map((s) =>
+                '<div class="row-line"><span class="day-row__who"><b>' + escapeHtml(s.name) + '</b>' +
+                '<span>' + escapeHtml(why(s)) + '</span></span></div>').join('') +
+            '</div>' +
+            (res.placed ? '<p class="muted">' + escapeHtml(t('daySkippedPlaced', { n: peopleCount(res.placed) })) + '</p>' : '') +
+            '<div class="sheet__actions"><button class="btn btn--ghost btn--block" data-action="close-sheet">' +
+            escapeHtml(t('close')) + '</button></div>');
+    }
+
+    // Работа из утреннего списка — и из свёрнутых старых тоже.
+    function dayFindJob(taskId) {
+        const d = state.day;
+        return (d.open_jobs || []).concat(d.old_jobs || []).find((j) => j.task_id === taskId);
+    }
+
+    function dayPickCard(j, attrs, line) {
+        return '<button type="button" class="card card--tap day-pick" ' + attrs + '>' +
+            '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
+            (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
+            (line ? '<span class="day-pick__count">' + escapeHtml(line) + '</span>' : '') +
+            '</button>';
+    }
+
+    // Работы, на которых давно никого не было (доска #45): свёрнуты под кнопкой.
+    function dayOldButton(n, action) {
+        return '<button type="button" class="day-link" ' + action + ' data-testid="day-old">' +
+            escapeHtml(t('dayOldJobs', { n: n })) + '</button>';
+    }
+
+    function dayShowOld() {
+        state.dayOld = true;
+        renderDayJob();
     }
 
     /* --- Утро, шаг 1: какая работа --- */
     function openDayJob() {
         if (!state.day) return;
+        state.dayOld = false;
         renderDayJob();
         showScreen('day-job');
     }
@@ -213,19 +263,18 @@
         const todayCount = {};
         (d.today.jobs || []).forEach((j) => { todayCount[j.task_id] = j.people.length; });
         const jobs = d.open_jobs || [];
+        const old = d.old_jobs || [];
+        const card = (j) => dayPickCard(j,
+            'data-testid="day-pick-job" data-action="day-job" data-task="' + j.task_id + '"',
+            todayCount[j.task_id]
+                ? t('dayJobToday', { n: peopleCount(todayCount[j.task_id]) })
+                : (j.yesterday_count ? t('dayJobYesterday', { n: peopleCount(j.yesterday_count) }) : ''));
         $('#dayJobBody').innerHTML =
             '<p class="muted day-step">' + escapeHtml(t('dayStep1', { d: fmtDay(d.date, 'long') })) + '</p>' +
-            (jobs.length ? jobs.map((j) => {
-                const line = todayCount[j.task_id]
-                    ? t('dayJobToday', { n: peopleCount(todayCount[j.task_id]) })
-                    : (j.yesterday_count ? t('dayJobYesterday', { n: peopleCount(j.yesterday_count) }) : '');
-                return '<button type="button" class="card card--tap day-pick" data-testid="day-pick-job" ' +
-                    'data-action="day-job" data-task="' + j.task_id + '">' +
-                    '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
-                    (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
-                    (line ? '<span class="day-pick__count">' + escapeHtml(line) + '</span>' : '') +
-                    '</button>';
-            }).join('') : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>') +
+            (jobs.length ? jobs.map(card).join('')
+                : (old.length ? '' : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>')) +
+            (!old.length ? '' : (state.dayOld ? old.map(card).join('')
+                : dayOldButton(old.length, 'data-action="day-old"'))) +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-new-job" ' +
             'data-testid="day-new-job">' + escapeHtml(t('dayNewJob')) + '</button>';
     }
@@ -241,8 +290,11 @@
         const jobOf = dayJobOf(d.today);
         const was = (d.yesterday.jobs.find((j) => j.task_id === taskId) || { people: [] })
             .people.map((p) => p.user_id)
-            .filter((id) => !jobOf[id] && (d.crew || []).some((c) => c.user_id === id));
-        state.dayPick = { taskId: taskId, picked: new Set(here.length ? here : was) };
+            .filter((id) => !jobOf[id]);
+        // Отключённых в галочках нет: в счёт «Назначить: N» они не входят.
+        const inCrew = (id) => (d.crew || []).some((c) => c.user_id === id);
+        const picked = here.filter(inCrew);
+        state.dayPick = { taskId: taskId, picked: new Set(picked.length ? picked : was.filter(inCrew)) };
         renderDayPeople();
         showScreen('day-people');
     }
@@ -250,8 +302,7 @@
     function renderDayPeople() {
         const d = state.day;
         const pick = state.dayPick;
-        const job = (d.open_jobs || []).find((j) => j.task_id === pick.taskId) ||
-            { title: '', location_names: [] };
+        const job = dayFindJob(pick.taskId) || { title: '', location_names: [] };
         const workers = dayWorkers(d);
         const managers = (d.crew || []).filter((c) => c.is_manager);
         const jobOf = dayJobOf(d.today);
@@ -300,7 +351,7 @@
         const pick = state.dayPick;
         if (!pick || !pick.picked.size) return null;
         return dayRun(async () => {
-            const job = (state.day.open_jobs || []).find((j) => j.task_id === pick.taskId) || { title: '' };
+            const job = dayFindJob(pick.taskId) || { title: '' };
             const ids = Array.from(pick.picked);
             await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             await dayRefresh();
@@ -315,20 +366,27 @@
         const d = state.day;
         const who = (d.crew || []).find((c) => c.user_id === userId);
         if (!who) return;
+        const card = (j) => dayPickCard(j, 'data-dj="' + j.task_id + '"');
+        const old = d.old_jobs || [];
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(who.name) + '</h3>' +
             '<p class="muted">' + escapeHtml(t('dayPickJobFor')) + '</p>' +
-            (d.open_jobs || []).map((j) =>
-                '<button type="button" class="card card--tap day-pick" data-dj="' + j.task_id + '">' +
-                '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
-                (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
-                '</button>').join('') +
-            ((d.open_jobs || []).length ? '' : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>'));
+            (d.open_jobs || []).map(card).join('') +
+            (old.length ? dayOldButton(old.length, 'data-dj-old') +
+                '<div id="djOld" hidden>' + old.map(card).join('') + '</div>' : '') +
+            ((d.open_jobs || []).length || old.length ? ''
+                : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>'));
         sheet.addEventListener('click', (ev) => {
+            const more = ev.target.closest('[data-dj-old]');
+            if (more) {
+                more.hidden = true;
+                sheet.querySelector('#djOld').hidden = false;
+                return;
+            }
             const b = ev.target.closest('[data-dj]');
             if (!b) return;
             const taskId = parseInt(b.getAttribute('data-dj'), 10);
-            const job = d.open_jobs.find((j) => j.task_id === taskId);
+            const job = dayFindJob(taskId);
             dayRun(async () => {
                 await api.dayAssign({ work_date: state.day.date, task_id: taskId, user_ids: [userId], mode: 'add' });
                 closeSheet();
@@ -341,8 +399,10 @@
     }
 
     /* --- Вечер: часы --- */
-    function openDayHours() {
+    // which: today — вечер; yesterday — забытый вчерашний (доска #45).
+    function openDayHours(which) {
         if (!state.day) return;
+        state.dayWhich = which;
         state.dayCommon = {};
         renderDayHours();
         showScreen('day-hours');
@@ -355,11 +415,19 @@
         return usual === null ? 8 : usual;
     }
 
+    function dayHoursDay() {
+        return state.dayWhich === 'yesterday' ? state.day.yesterday : state.day.today;
+    }
+
     function renderDayHours() {
-        const d = state.day;
-        const jobs = d.today.jobs || [];
+        const day = dayHoursDay();
+        const jobs = day.jobs || [];
+        const yesterday = state.dayWhich === 'yesterday';
+        const h2 = $('#dayHoursTitle');
+        h2.setAttribute('data-i18n', yesterday ? 'dayHoursTitleY' : 'dayHoursTitle');
+        h2.textContent = yesterday ? t('dayHoursTitleY') : t('dayHoursTitle');
         $('#dayHoursBody').innerHTML =
-            '<p class="muted day-step">' + escapeHtml(fmtDay(d.date, 'long')) + '</p>' +
+            '<p class="muted day-step">' + escapeHtml(fmtDay(day.date, 'long')) + '</p>' +
             (jobs.length ? jobs.map((j) => {
                 const c = dayCommonOf(j);
                 const done = j.people.every((p) => num(p.hours) > 0);
@@ -374,15 +442,16 @@
                     '<button type="button" class="btn btn--block btn--big ' + (done ? 'btn--ghost' : 'btn--primary') +
                     '" data-action="day-all-hours" data-task="' + j.task_id + '" data-testid="day-all-hours">' +
                     escapeHtml(t('dayWriteAll', { h: fmtHoursUnit(c) })) + '</button>' +
-                    '<div class="day-rows">' + j.people.map((p) => dayRow('today', j, p, c)).join('') + '</div></div>';
-            }).join('') : '<p class="muted">' + escapeHtml(t('dayEmptyTitle')) + '</p>') +
+                    '<div class="day-rows">' + j.people.map((p) => dayRow(state.dayWhich, j, p, c)).join('') + '</div></div>';
+            }).join('') : '<p class="muted">' + escapeHtml(state.dayWhich === 'yesterday'
+                ? t('dayYesterdayNobody') : t('dayEmptyTitle')) + '</p>') +
             '<p class="muted day-note">' + escapeHtml(t('dayHoursNote')) + '</p>' +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-hours-done" ' +
             'data-testid="day-hours-done">' + escapeHtml(t('dayDone')) + '</button>';
     }
 
     function dayStep(taskId, delta) {
-        const job = state.day.today.jobs.find((j) => j.task_id === taskId);
+        const job = dayHoursDay().jobs.find((j) => j.task_id === taskId);
         if (!job) return;
         const c = dayCommonOf(job) + delta;
         state.dayCommon[taskId] = Math.min(24, Math.max(0.5, c));
@@ -390,11 +459,12 @@
     }
 
     function dayAllHours(taskId) {
-        const job = state.day.today.jobs.find((j) => j.task_id === taskId);
+        const day = dayHoursDay();
+        const job = day.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
         return dayRun(async () => {
-            const res = await api.dayHours({ work_date: state.day.date, task_id: taskId, hours: c.toFixed(2) });
+            const res = await api.dayHours({ work_date: day.date, task_id: taskId, hours: c.toFixed(2) });
             state.dayCommon[taskId] = c;
             await dayRefresh();
             renderDayHours();

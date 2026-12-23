@@ -26,6 +26,7 @@ from app.schemas import (
 from app.services import invites, rates
 from app.services import payroll as payroll_service
 from app.services.audit import log_change
+from app.services.ended import left_days
 from app.tz import TZ
 
 router = APIRouter(
@@ -38,8 +39,10 @@ router = APIRouter(
 def _with_state(db: Session, *users: User) -> None:
     """Проставить invite_state для ответа (UserOut), одним запросом."""
     states = invites.states(db, list(users))
+    left = left_days(db, list(users))
     for u in users:
         u.invite_state = states[u.id]
+        u.left_on = left.get(u.id)
 
 
 def _get(db: Session, user_id: int) -> User:

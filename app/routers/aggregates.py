@@ -35,6 +35,7 @@ from app.services import inventory as inventory_svc
 from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
+from app.services.ended import done_day
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -404,17 +405,31 @@ def task_matrix(
     task = db.get(Task, task_id)
     if not task:
         raise AppError(404, "err_task_not_found")
-    if not task.date_start:
-        raise AppError(400, "err_task_no_start")
 
     today = today_local()
-    end = min(task.date_end, today) if task.date_end else today
-    if end < task.date_start:
-        raise AppError(400, "err_task_not_started")
-    dates = [
-        task.date_start + timedelta(days=i)
-        for i in range((end - task.date_start).days + 1)
-    ]
+    # До какого дня принимаются новые часы; None — по этой работе не принимаются.
+    until = None
+    if task.status == TaskStatus.active:
+        until = today
+    elif task.status == TaskStatus.done:
+        last = done_day(db, task)
+        until = min(last, today) if last else None
+
+    entries = (
+        db.query(WorkEntry.user_id, WorkEntry.work_date, WorkEntry.hours, User.name)
+        .join(User, User.id == WorkEntry.user_id)
+        .filter(WorkEntry.task_id == task_id)
+        .all()
+    )
+    days: set[date] = set()
+    if task.date_start:
+        # Дни работы; завершённая без даты конца кончается днём завершения.
+        end = min(d for d in (task.date_end, until, today) if d is not None)
+        days = {task.date_start + timedelta(days=i)
+                for i in range((end - task.date_start).days + 1)}
+    # И каждый день, где есть часы, даже вне дат работы: они оплачиваются (доска #45).
+    days |= {work_date for _, work_date, _, _ in entries}
+    dates = sorted(days)
 
     assignments = (
         db.query(TaskAssignment)
@@ -426,42 +441,24 @@ def task_matrix(
         a.user_id: {"user_id": a.user_id, "name": a.user.name, "cells": {}}
         for a in assignments
     }
-    for d in dates:
-        for r in rows_map.values():
-            r["cells"][d.isoformat()] = None
-
-    # Часы за весь диапазон одним запросом
-    if dates:
-        entries = (
-            db.query(WorkEntry.user_id, WorkEntry.work_date, WorkEntry.hours)
-            .filter(
-                WorkEntry.task_id == task_id,
-                WorkEntry.work_date >= dates[0],
-                WorkEntry.work_date <= dates[-1],
-            )
-            .all()
-        )
-        for user_id, work_date, hours in entries:
-            row = rows_map.get(user_id)
-            if row:
-                key = work_date.isoformat()
-                prev = row["cells"].get(key)
-                row["cells"][key] = (
-                    Decimal(hours) if prev is None else prev + Decimal(hours)
-                )
+    for user_id, _, _, name in entries:
+        rows_map.setdefault(user_id, {"user_id": user_id, "name": name, "cells": {}})
+    for r in rows_map.values():
+        r["cells"] = dict.fromkeys(d.isoformat() for d in dates)
+    for user_id, work_date, hours, _ in entries:
+        cells = rows_map[user_id]["cells"]
+        key = work_date.isoformat()
+        cells[key] = Decimal(hours) + (cells[key] or 0)
 
     return {
         "task_id": task.id,
         "title": task.title,
+        "status": task.status.value,
+        "client_name": task.client.name if task.client else None,
+        "location_names": [loc.name for loc in task.locations],
+        "hours_until": until.isoformat() if until else None,
         "dates": [d.isoformat() for d in dates],
-        "rows": [
-            {
-                "user_id": r["user_id"],
-                "name": r["name"],
-                "cells": {d: r["cells"][d] for d in sorted(r["cells"])},
-            }
-            for r in rows_map.values()
-        ],
+        "rows": list(rows_map.values()),
     }
 
 

@@ -114,7 +114,7 @@
             "editTask": "Редактировать",
             "notEnteredToday": "Сегодня часов нет",
             "enteredToday": "Сегодня: {n} ч",
-            "finishConfirm": "Задание выполнено? После завершения часы можно только править, с причиной",
+            "finishConfirm": "Задание выполнено? Часы за прошлые дни записать всё равно можно, а само задание — вернуть в активные",
             "finish": "Завершить",
             "taskFinished": "Задание завершено",
             "newTaskTitle": "Новое задание",
@@ -236,7 +236,6 @@
             "webapp_deactivated": "Доступ отключён. Обратитесь к руководителю.",
             "open_bot_btn": "Открыть бота",
             "matrixTitle": "Часы по дням",
-            "matrixEmpty": "Нет данных",
             "sumTitle": "Карточка работника",
             "sumLastEntries": "Последние записи",
             "sumNoEntries": "Записей нет",
@@ -489,7 +488,22 @@
             "weekStatusPaid": "выплачено {d}",
             "weekStatus.waiting": "ожидает",
             "weekStatus.settled": "рассчитано",
-            "weekStatus.advance": "закрыта авансом"
+            "weekStatus.advance": "закрыта авансом",
+            "matrixNoPeople": "На этом задании пока никого нет",
+            "matrixNoDays": "Дней с часами пока нет",
+            "reopenTask": "Вернуть в активные",
+            "taskReopened": "Задание снова в активных",
+            "taskDoneUntil": "Завершено. Часы можно записать за дни до {d} включительно",
+            "taskDoneClosed": "Завершено. Чтобы записать часы, верните задание в активные",
+            "taskClientMoves": "Часы этого задания в отчётах перейдут к новому заказчику",
+            "dayWriteYesterday": "Записать часы за вчера",
+            "dayHoursTitleY": "Часы за вчера",
+            "dayOldJobs": "Давно никого не было: {n}",
+            "daySkippedTitle": "Не поставлены",
+            "daySkippedPlaced": "Остальные на местах: {n}",
+            "daySkipOff": "отключён(а)",
+            "daySkipDone": "работа «{job}» завершена",
+            "daySkipDates": "работа «{job}» сегодня не идёт"
         },
         "uk": {
             "navTasks": "Завдання",
@@ -530,7 +544,7 @@
             "editTask": "Редагувати",
             "notEnteredToday": "Сьогодні годин немає",
             "enteredToday": "Сьогодні: {n} год",
-            "finishConfirm": "Завдання виконано? Після завершення години можна лише виправляти, з причиною",
+            "finishConfirm": "Завдання виконано? Години за минулі дні все одно можна записати, а саме завдання — повернути в активні",
             "finish": "Завершити",
             "taskFinished": "Завдання завершено",
             "newTaskTitle": "Нове завдання",
@@ -652,7 +666,6 @@
             "webapp_deactivated": "Доступ вимкнено. Зверніться до керівника.",
             "open_bot_btn": "Відкрити бота",
             "matrixTitle": "Години по днях",
-            "matrixEmpty": "Немає даних",
             "sumTitle": "Картка працівника",
             "sumLastEntries": "Останні записи",
             "sumNoEntries": "Записів немає",
@@ -905,7 +918,22 @@
             "weekStatusPaid": "виплачено {d}",
             "weekStatus.waiting": "очікує",
             "weekStatus.settled": "розраховано",
-            "weekStatus.advance": "закрито авансом"
+            "weekStatus.advance": "закрито авансом",
+            "matrixNoPeople": "На цьому завданні поки нікого немає",
+            "matrixNoDays": "Днів з годинами поки немає",
+            "reopenTask": "Повернути в активні",
+            "taskReopened": "Завдання знову в активних",
+            "taskDoneUntil": "Завершено. Години можна записати за дні до {d} включно",
+            "taskDoneClosed": "Завершено. Щоб записати години, поверніть завдання в активні",
+            "taskClientMoves": "Години цього завдання у звітах перейдуть до нового замовника",
+            "dayWriteYesterday": "Записати години за вчора",
+            "dayHoursTitleY": "Години за вчора",
+            "dayOldJobs": "Давно нікого не було: {n}",
+            "daySkippedTitle": "Не поставлені",
+            "daySkippedPlaced": "Решта на місцях: {n}",
+            "daySkipOff": "відключений(а)",
+            "daySkipDone": "роботу «{job}» завершено",
+            "daySkipDates": "робота «{job}» сьогодні не йде"
         },
         "es": {
             "navTasks": "Tareas",
@@ -946,7 +974,7 @@
             "editTask": "Editar",
             "notEnteredToday": "Hoy no hay horas",
             "enteredToday": "Hoy: {n} h",
-            "finishConfirm": "¿Tarea terminada? Después solo se pueden corregir las horas, con motivo",
+            "finishConfirm": "¿Tarea terminada? Las horas de días anteriores se pueden anotar igualmente, y la tarea se puede volver a activar",
             "finish": "Terminar",
             "taskFinished": "Tarea terminada",
             "newTaskTitle": "Nueva tarea",
@@ -1068,7 +1096,6 @@
             "webapp_deactivated": "Acceso desactivado. Contacte al responsable.",
             "open_bot_btn": "Abrir el bot",
             "matrixTitle": "Horas por día",
-            "matrixEmpty": "Sin datos",
             "sumTitle": "Ficha del trabajador",
             "sumLastEntries": "Últimos registros",
             "sumNoEntries": "Sin registros",
@@ -1321,7 +1348,22 @@
             "weekStatusPaid": "pagado el {d}",
             "weekStatus.waiting": "pendiente",
             "weekStatus.settled": "liquidada",
-            "weekStatus.advance": "cubierta con adelanto"
+            "weekStatus.advance": "cubierta con adelanto",
+            "matrixNoPeople": "En esta tarea todavía no hay nadie",
+            "matrixNoDays": "Todavía no hay días con horas",
+            "reopenTask": "Volver a activar",
+            "taskReopened": "La tarea está activa otra vez",
+            "taskDoneUntil": "Terminada. Se pueden anotar horas de días hasta el {d} incluido",
+            "taskDoneClosed": "Terminada. Para anotar horas, vuelva a activar la tarea",
+            "taskClientMoves": "En los informes, las horas de esta tarea pasarán al nuevo cliente",
+            "dayWriteYesterday": "Registrar las horas de ayer",
+            "dayHoursTitleY": "Horas de ayer",
+            "dayOldJobs": "Sin nadie hace tiempo: {n}",
+            "daySkippedTitle": "Sin colocar",
+            "daySkippedPlaced": "Los demás ya están en su sitio: {n}",
+            "daySkipOff": "dado de baja",
+            "daySkipDone": "el trabajo «{job}» está terminado",
+            "daySkipDates": "el trabajo «{job}» no toca hoy"
         }
     };
 
@@ -2175,6 +2217,10 @@
                       '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
                       escapeHtml(t('finishTask')) + '</button>'
                     : '') +
+                (task.status === 'done'
+                    ? '<button class="btn btn--ghost btn--block" data-action="reopen-task" data-id="' + task.id + '">' +
+                      escapeHtml(t('reopenTask')) + '</button>'
+                    : '') +
                 '<button class="btn btn--ghost btn--block" data-action="edit-task" data-id="' + task.id + '">' +
                 escapeHtml(t('editTask')) + '</button>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
@@ -2212,7 +2258,22 @@
         }
     }
 
-    function editTaskSheet(taskId) {
+    async function reopenTask(taskId, btn) {
+        btn.disabled = true;
+        try {
+            await api.updateTask(taskId, { status: 'active' });
+            toast(t('taskReopened'), 'success');
+            closeSheet();
+            state.tasks = null;
+            if (state.view === 'matrix') await openMatrix(taskId);
+            else if (state.view === 'tasks') await loadTasks();
+        } catch (err) {
+            btn.disabled = false;
+            toast(err.message, 'error');
+        }
+    }
+
+    async function editTaskSheet(taskId) {
         const task = state.detailTask;
         if (!task || task.id !== taskId) return;
         const sheet = openSheet(
@@ -2221,6 +2282,11 @@
             '<input type="text" id="teTitle" value="' + escapeHtml(task.title) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDescr')) + '</span>' +
             '<textarea id="teDescr" rows="2">' + escapeHtml(task.description || '') + '</textarea></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskClient')) + '</span>' +
+            '<select id="teClient" disabled></select></label>' +
+            '<p class="muted" id="teClientNote" hidden>' + escapeHtml(t('taskClientMoves')) + '</p>' +
+            '<div class="form-field"><span class="form-label">' + escapeHtml(t('taskLocations')) + '</span>' +
+            '<div class="chip-row" id="teLocations"></div></div>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDateStart')) + '</span>' +
             '<input type="date" id="teStart" value="' + escapeHtml(task.date_start || '') + '"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDateEnd')) + '</span>' +
@@ -2228,26 +2294,75 @@
             '<p class="form-error" id="teError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '</form>');
-        sheet.querySelector('#taskEditForm').addEventListener('submit', async (ev) => {
-            ev.preventDefault();
-            const errEl = sheet.querySelector('#teError');
-            errEl.hidden = true;
+        const errEl = sheet.querySelector('#teError');
+        const select = sheet.querySelector('#teClient');
+        const box = sheet.querySelector('#teLocations');
+        const chosen = new Set((task.locations || []).map((l) => l.id));
+        // Поля отправляем только когда список показан: иначе сохранение их бы стёрло.
+        let shownFor = null;
+        const showLocations = async () => {
+            const clientId = parseInt(select.value, 10);
+            shownFor = null;
+            box.innerHTML = '';
             try {
-                await api.updateTask(task.id, {
-                    title: sheet.querySelector('#teTitle').value.trim(),
-                    description: sheet.querySelector('#teDescr').value.trim() || null,
-                    date_start: sheet.querySelector('#teStart').value || null,
-                    date_end: sheet.querySelector('#teEnd').value || null
-                });
-                toast(t('saved'), 'success');
-                closeSheet();
-                state.tasks = null;
-                await openTaskSheet(task.id);
+                const locations = await api.request('/clients/' + entry_id(clientId) + '/locations');
+                if (parseInt(select.value, 10) !== clientId) return;
+                box.innerHTML = locations.length
+                    ? locations.map((l) => chipHtml('te-location', l.id, l.name, chosen.has(l.id))).join('')
+                    : '<p class="muted">' + escapeHtml(t('noLocations')) + '</p>';
+                shownFor = clientId;
             } catch (err) {
                 errEl.textContent = err.message;
                 errEl.hidden = false;
             }
+        };
+        select.addEventListener('change', () => {
+            sheet.querySelector('#teClientNote').hidden =
+                parseInt(select.value, 10) === task.client_id;
+            showLocations();
         });
+        sheet.querySelector('#taskEditForm').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            errEl.hidden = true;
+            const submit = ev.target.querySelector('[type="submit"]');
+            submit.disabled = true;
+            const body = {
+                title: sheet.querySelector('#teTitle').value.trim(),
+                description: sheet.querySelector('#teDescr').value.trim() || null,
+                date_start: sheet.querySelector('#teStart').value || null,
+                date_end: sheet.querySelector('#teEnd').value || null
+            };
+            if (shownFor !== null) {
+                body.client_id = shownFor;
+                body.location_ids = Array.from(box.querySelectorAll('.chip--on'))
+                    .map((c) => parseInt(c.getAttribute('data-id'), 10));
+            }
+            try {
+                await api.updateTask(task.id, body);
+                toast(t('saved'), 'success');
+                closeSheet();
+                state.tasks = null;
+                if (state.view === 'matrix') await openMatrix(task.id);
+                else await openTaskSheet(task.id);
+            } catch (err) {
+                submit.disabled = false;
+                errEl.textContent = err.message;
+                errEl.hidden = false;
+            }
+        });
+        try {
+            // Вместе с неактивными: заказчик этого задания мог быть отключён.
+            const clients = await api.request('/clients?include_inactive=true');
+            select.innerHTML = clients
+                .filter((c) => c.is_active || c.id === task.client_id)
+                .map((c) => '<option value="' + c.id + '"' + (c.id === task.client_id ? ' selected' : '') +
+                    '>' + escapeHtml(c.name) + '</option>').join('');
+            select.disabled = false;
+            await showLocations();
+        } catch (err) {
+            errEl.textContent = err.message;
+            errEl.hidden = false;
+        }
     }
 
     /* ========================================================
@@ -2276,10 +2391,12 @@
             const [task, entries, users] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
                 api.taskEntries(taskId),
-                api.getUsers()
+                api.getUsersAll()
             ]);
             state.heCtx = {
                 task: task, entries: entries, onlyUser: opts.userId || null,
+                // доска #45: отключённым часы пишутся только за дни до отключения
+                users: new Map(users.map((u) => [u.id, u])),
                 // доска #44: кому часы запишутся по 0 €
                 noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
             };
@@ -2299,8 +2416,7 @@
         const existing = heExisting(ctx, date);
         ctx.existing = existing;
 
-        const people = (ctx.task.assignments || []).map((a) => a.user)
-            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser);
+        const people = hePeopleOn(ctx, date);
         const box = $('#hePeople');
         if (!people.length) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>';
@@ -2339,6 +2455,19 @@
                 '</div>';
         }).join('');
         updateSaveState();
+    }
+
+    // Кто на экране за этот день: назначенные на задание, кроме отключённых раньше
+    // этого дня без часов за него (сервер им новые часы не запишет).
+    function hePeopleOn(ctx, date) {
+        const has = heExisting(ctx, date);
+        return (ctx.task.assignments || []).map((a) => a.user)
+            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+            .filter((u) => {
+                const full = ctx.users.get(u.id);
+                return !full || full.is_active || has[u.id] !== undefined ||
+                    (!!full.left_on && date <= full.left_on);
+            });
     }
 
     function heExisting(ctx, date) {
@@ -2399,8 +2528,7 @@
     function heSameTargets() {
         const ctx = state.heCtx;
         if (!ctx) return [];
-        return (ctx.task.assignments || []).map((a) => a.user)
-            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+        return hePeopleOn(ctx, $('#heDate').value)
             .filter((u) => (ctx.existing || {})[u.id] === undefined);
     }
 
@@ -5172,6 +5300,11 @@
                 const usual = dayUsual(j);
                 return j.people.map((p) => dayRow('yesterday', j, p, usual, j.title)).join('');
             }).join('') + '</div></div>' +
+            // Забытый вчерашний вечер — одной кнопкой, как сегодняшний (доска #45).
+            (y.jobs.some((j) => j.people.some((p) => !(num(p.hours) > 0)))
+                ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-hours-y" ' +
+                  'data-testid="day-hours-y">' + escapeHtml(t('dayWriteYesterday')) + '</button>'
+                : '') +
             '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
         return h;
     }
@@ -5200,13 +5333,58 @@
             const res = await api.dayCopy({ work_date: state.day.date });
             await dayRefresh();
             renderManagerDash();
-            toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
+            if (res.skipped.length) openDaySkipped(res);
+            else toast(t('dayLikeYesterdayDone', { n: peopleCount(res.placed) }), 'success');
         });
+    }
+
+    // Кого «Как вчера» не поставило и почему (доска #45).
+    function openDaySkipped(res) {
+        const why = (s) => {
+            if (s.why === 'off') return t('daySkipOff');
+            if (s.why === 'done') return t('daySkipDone', { job: s.job });
+            return t('daySkipDates', { job: s.job });
+        };
+        openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(t('daySkippedTitle')) + '</h3>' +
+            '<div data-testid="day-skipped">' + res.skipped.map((s) =>
+                '<div class="row-line"><span class="day-row__who"><b>' + escapeHtml(s.name) + '</b>' +
+                '<span>' + escapeHtml(why(s)) + '</span></span></div>').join('') +
+            '</div>' +
+            (res.placed ? '<p class="muted">' + escapeHtml(t('daySkippedPlaced', { n: peopleCount(res.placed) })) + '</p>' : '') +
+            '<div class="sheet__actions"><button class="btn btn--ghost btn--block" data-action="close-sheet">' +
+            escapeHtml(t('close')) + '</button></div>');
+    }
+
+    // Работа из утреннего списка — и из свёрнутых старых тоже.
+    function dayFindJob(taskId) {
+        const d = state.day;
+        return (d.open_jobs || []).concat(d.old_jobs || []).find((j) => j.task_id === taskId);
+    }
+
+    function dayPickCard(j, attrs, line) {
+        return '<button type="button" class="card card--tap day-pick" ' + attrs + '>' +
+            '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
+            (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
+            (line ? '<span class="day-pick__count">' + escapeHtml(line) + '</span>' : '') +
+            '</button>';
+    }
+
+    // Работы, на которых давно никого не было (доска #45): свёрнуты под кнопкой.
+    function dayOldButton(n, action) {
+        return '<button type="button" class="day-link" ' + action + ' data-testid="day-old">' +
+            escapeHtml(t('dayOldJobs', { n: n })) + '</button>';
+    }
+
+    function dayShowOld() {
+        state.dayOld = true;
+        renderDayJob();
     }
 
     /* --- Утро, шаг 1: какая работа --- */
     function openDayJob() {
         if (!state.day) return;
+        state.dayOld = false;
         renderDayJob();
         showScreen('day-job');
     }
@@ -5216,19 +5394,18 @@
         const todayCount = {};
         (d.today.jobs || []).forEach((j) => { todayCount[j.task_id] = j.people.length; });
         const jobs = d.open_jobs || [];
+        const old = d.old_jobs || [];
+        const card = (j) => dayPickCard(j,
+            'data-testid="day-pick-job" data-action="day-job" data-task="' + j.task_id + '"',
+            todayCount[j.task_id]
+                ? t('dayJobToday', { n: peopleCount(todayCount[j.task_id]) })
+                : (j.yesterday_count ? t('dayJobYesterday', { n: peopleCount(j.yesterday_count) }) : ''));
         $('#dayJobBody').innerHTML =
             '<p class="muted day-step">' + escapeHtml(t('dayStep1', { d: fmtDay(d.date, 'long') })) + '</p>' +
-            (jobs.length ? jobs.map((j) => {
-                const line = todayCount[j.task_id]
-                    ? t('dayJobToday', { n: peopleCount(todayCount[j.task_id]) })
-                    : (j.yesterday_count ? t('dayJobYesterday', { n: peopleCount(j.yesterday_count) }) : '');
-                return '<button type="button" class="card card--tap day-pick" data-testid="day-pick-job" ' +
-                    'data-action="day-job" data-task="' + j.task_id + '">' +
-                    '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
-                    (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
-                    (line ? '<span class="day-pick__count">' + escapeHtml(line) + '</span>' : '') +
-                    '</button>';
-            }).join('') : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>') +
+            (jobs.length ? jobs.map(card).join('')
+                : (old.length ? '' : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>')) +
+            (!old.length ? '' : (state.dayOld ? old.map(card).join('')
+                : dayOldButton(old.length, 'data-action="day-old"'))) +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-new-job" ' +
             'data-testid="day-new-job">' + escapeHtml(t('dayNewJob')) + '</button>';
     }
@@ -5244,8 +5421,11 @@
         const jobOf = dayJobOf(d.today);
         const was = (d.yesterday.jobs.find((j) => j.task_id === taskId) || { people: [] })
             .people.map((p) => p.user_id)
-            .filter((id) => !jobOf[id] && (d.crew || []).some((c) => c.user_id === id));
-        state.dayPick = { taskId: taskId, picked: new Set(here.length ? here : was) };
+            .filter((id) => !jobOf[id]);
+        // Отключённых в галочках нет: в счёт «Назначить: N» они не входят.
+        const inCrew = (id) => (d.crew || []).some((c) => c.user_id === id);
+        const picked = here.filter(inCrew);
+        state.dayPick = { taskId: taskId, picked: new Set(picked.length ? picked : was.filter(inCrew)) };
         renderDayPeople();
         showScreen('day-people');
     }
@@ -5253,8 +5433,7 @@
     function renderDayPeople() {
         const d = state.day;
         const pick = state.dayPick;
-        const job = (d.open_jobs || []).find((j) => j.task_id === pick.taskId) ||
-            { title: '', location_names: [] };
+        const job = dayFindJob(pick.taskId) || { title: '', location_names: [] };
         const workers = dayWorkers(d);
         const managers = (d.crew || []).filter((c) => c.is_manager);
         const jobOf = dayJobOf(d.today);
@@ -5303,7 +5482,7 @@
         const pick = state.dayPick;
         if (!pick || !pick.picked.size) return null;
         return dayRun(async () => {
-            const job = (state.day.open_jobs || []).find((j) => j.task_id === pick.taskId) || { title: '' };
+            const job = dayFindJob(pick.taskId) || { title: '' };
             const ids = Array.from(pick.picked);
             await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             await dayRefresh();
@@ -5318,20 +5497,27 @@
         const d = state.day;
         const who = (d.crew || []).find((c) => c.user_id === userId);
         if (!who) return;
+        const card = (j) => dayPickCard(j, 'data-dj="' + j.task_id + '"');
+        const old = d.old_jobs || [];
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(who.name) + '</h3>' +
             '<p class="muted">' + escapeHtml(t('dayPickJobFor')) + '</p>' +
-            (d.open_jobs || []).map((j) =>
-                '<button type="button" class="card card--tap day-pick" data-dj="' + j.task_id + '">' +
-                '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
-                (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') +
-                '</button>').join('') +
-            ((d.open_jobs || []).length ? '' : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>'));
+            (d.open_jobs || []).map(card).join('') +
+            (old.length ? dayOldButton(old.length, 'data-dj-old') +
+                '<div id="djOld" hidden>' + old.map(card).join('') + '</div>' : '') +
+            ((d.open_jobs || []).length || old.length ? ''
+                : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>'));
         sheet.addEventListener('click', (ev) => {
+            const more = ev.target.closest('[data-dj-old]');
+            if (more) {
+                more.hidden = true;
+                sheet.querySelector('#djOld').hidden = false;
+                return;
+            }
             const b = ev.target.closest('[data-dj]');
             if (!b) return;
             const taskId = parseInt(b.getAttribute('data-dj'), 10);
-            const job = d.open_jobs.find((j) => j.task_id === taskId);
+            const job = dayFindJob(taskId);
             dayRun(async () => {
                 await api.dayAssign({ work_date: state.day.date, task_id: taskId, user_ids: [userId], mode: 'add' });
                 closeSheet();
@@ -5344,8 +5530,10 @@
     }
 
     /* --- Вечер: часы --- */
-    function openDayHours() {
+    // which: today — вечер; yesterday — забытый вчерашний (доска #45).
+    function openDayHours(which) {
         if (!state.day) return;
+        state.dayWhich = which;
         state.dayCommon = {};
         renderDayHours();
         showScreen('day-hours');
@@ -5358,11 +5546,19 @@
         return usual === null ? 8 : usual;
     }
 
+    function dayHoursDay() {
+        return state.dayWhich === 'yesterday' ? state.day.yesterday : state.day.today;
+    }
+
     function renderDayHours() {
-        const d = state.day;
-        const jobs = d.today.jobs || [];
+        const day = dayHoursDay();
+        const jobs = day.jobs || [];
+        const yesterday = state.dayWhich === 'yesterday';
+        const h2 = $('#dayHoursTitle');
+        h2.setAttribute('data-i18n', yesterday ? 'dayHoursTitleY' : 'dayHoursTitle');
+        h2.textContent = yesterday ? t('dayHoursTitleY') : t('dayHoursTitle');
         $('#dayHoursBody').innerHTML =
-            '<p class="muted day-step">' + escapeHtml(fmtDay(d.date, 'long')) + '</p>' +
+            '<p class="muted day-step">' + escapeHtml(fmtDay(day.date, 'long')) + '</p>' +
             (jobs.length ? jobs.map((j) => {
                 const c = dayCommonOf(j);
                 const done = j.people.every((p) => num(p.hours) > 0);
@@ -5377,15 +5573,16 @@
                     '<button type="button" class="btn btn--block btn--big ' + (done ? 'btn--ghost' : 'btn--primary') +
                     '" data-action="day-all-hours" data-task="' + j.task_id + '" data-testid="day-all-hours">' +
                     escapeHtml(t('dayWriteAll', { h: fmtHoursUnit(c) })) + '</button>' +
-                    '<div class="day-rows">' + j.people.map((p) => dayRow('today', j, p, c)).join('') + '</div></div>';
-            }).join('') : '<p class="muted">' + escapeHtml(t('dayEmptyTitle')) + '</p>') +
+                    '<div class="day-rows">' + j.people.map((p) => dayRow(state.dayWhich, j, p, c)).join('') + '</div></div>';
+            }).join('') : '<p class="muted">' + escapeHtml(state.dayWhich === 'yesterday'
+                ? t('dayYesterdayNobody') : t('dayEmptyTitle')) + '</p>') +
             '<p class="muted day-note">' + escapeHtml(t('dayHoursNote')) + '</p>' +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-hours-done" ' +
             'data-testid="day-hours-done">' + escapeHtml(t('dayDone')) + '</button>';
     }
 
     function dayStep(taskId, delta) {
-        const job = state.day.today.jobs.find((j) => j.task_id === taskId);
+        const job = dayHoursDay().jobs.find((j) => j.task_id === taskId);
         if (!job) return;
         const c = dayCommonOf(job) + delta;
         state.dayCommon[taskId] = Math.min(24, Math.max(0.5, c));
@@ -5393,11 +5590,12 @@
     }
 
     function dayAllHours(taskId) {
-        const job = state.day.today.jobs.find((j) => j.task_id === taskId);
+        const day = dayHoursDay();
+        const job = day.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
         return dayRun(async () => {
-            const res = await api.dayHours({ work_date: state.day.date, task_id: taskId, hours: c.toFixed(2) });
+            const res = await api.dayHours({ work_date: day.date, task_id: taskId, hours: c.toFixed(2) });
             state.dayCommon[taskId] = c;
             await dayRefresh();
             renderDayHours();
@@ -5470,6 +5668,8 @@
     /* ========================================================
      * 19e. ЭКРАН ЗАДАНИЯ «Часы по дням» (руководитель)
      * ======================================================== */
+    // Экран открывается у любого задания: без людей и ещё не начатое тоже можно
+    // изменить и завершить (доска #45).
     async function openMatrix(taskId) {
         state.matrixTaskId = taskId;
         const body = $('#matrixBody');
@@ -5479,35 +5679,52 @@
             const [m, task] = await Promise.all([
                 api.taskMatrix(taskId), api.request('/tasks/' + entry_id(taskId))
             ]);
-            if (!m.rows.length || !m.dates.length) {
-                body.innerHTML = '<div class="empty"><div class="empty__text">' +
-                    escapeHtml(t('matrixEmpty')) + '</div></div>';
-                return;
+            if (state.matrixTaskId !== taskId) return; // уже открыли другое задание
+            state.detailTask = task;
+            const until = m.hours_until;
+            const where = [(m.location_names || []).join(', '), m.client_name]
+                .filter(Boolean).join(' · ');
+            let table;
+            if (m.rows.length && m.dates.length) {
+                const head = '<tr><th></th>' + m.dates.map((d) =>
+                    '<th>' + escapeHtml(fmtDateHuman(d)) + '</th>').join('') + '</tr>';
+                const rows = m.rows.map((r) =>
+                    '<tr><th>' + escapeHtml(r.name) + '</th>' +
+                    m.dates.map((d) => {
+                        const v = r.cells[d];
+                        const empty = v === null || v === undefined;
+                        // Записанное поправить можно всегда, новое — пока принимаются часы.
+                        const tap = !empty || (until && d <= until)
+                            ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
+                            : '';
+                        return empty
+                            ? '<td class="matrix-cell matrix-cell--empty' + tap + '">·</td>'
+                            : '<td class="matrix-cell' + tap + '">' + escapeHtml(fmtHours(v)) + '</td>';
+                    }).join('') + '</tr>').join('');
+                table = '<div class="matrix-wrap"><table class="matrix">' +
+                    '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+            } else {
+                table = '<div class="empty"><div class="empty__text">' +
+                    escapeHtml(m.rows.length ? t('matrixNoDays') : t('matrixNoPeople')) + '</div></div>';
             }
-            const head = '<tr><th></th>' + m.dates.map((d) =>
-                '<th>' + escapeHtml(fmtDateHuman(d)) + '</th>').join('') + '</tr>';
-            const rows = m.rows.map((r) =>
-                '<tr><th>' + escapeHtml(r.name) + '</th>' +
-                m.dates.map((d) => {
-                    const v = r.cells[d];
-                    const tap = d <= todayIso()
-                        ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
-                        : '';
-                    return v === null || v === undefined
-                        ? '<td class="matrix-cell matrix-cell--empty' + tap + '">·</td>'
-                        : '<td class="matrix-cell' + tap + '">' + escapeHtml(fmtHours(v)) + '</td>';
-                }).join('') + '</tr>').join('');
+            const done = task.status === 'done';
+            const button = (cls, action, label, extra) => '<button class="btn btn--block ' + cls +
+                '" data-action="' + action + '" data-id="' + task.id + '"' + (extra || '') + '>' +
+                escapeHtml(t(label)) + '</button>';
+            const canEnter = until && (task.assignments || []).length;
             body.innerHTML =
                 '<p class="muted my-hours">' + escapeHtml(m.title) + '</p>' +
-                '<div class="matrix-wrap"><table class="matrix">' +
-                '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>' +
-                (task.status === 'active'
-                    ? '<div class="sheet__actions">' +
-                      '<button class="btn btn--primary btn--block he-save" data-action="mx-enter-hours" data-id="' +
-                      task.id + '">' + escapeHtml(t('enterHours')) + '</button>' +
-                      '<button class="btn btn--ghost btn--block" data-action="mx-finish" data-id="' +
-                      task.id + '">' + escapeHtml(t('finishTask')) + '</button></div>'
-                    : '');
+                (where ? '<p class="muted">' + escapeHtml(where) + '</p>' : '') +
+                (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
+                    ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
+                table +
+                '<div class="sheet__actions">' +
+                (canEnter ? button('btn--primary he-save', 'mx-enter-hours', 'enterHours',
+                    done ? ' data-date="' + until + '"' : '') : '') +
+                (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +
+                button('btn--ghost', 'edit-task', 'editTask') +
+                (task.status === 'active' ? button('btn--ghost', 'mx-finish', 'finishTask') : '') +
+                '</div>';
         } catch (err) {
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
@@ -6130,7 +6347,10 @@
                 }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
-                else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
+                else if (action === 'mx-enter-hours') {
+                    openHoursEntry(parseInt(id, 10), { date: btn.getAttribute('data-date') });
+                }
+                else if (action === 'reopen-task') reopenTask(parseInt(id, 10), btn);
                 else if (action === 'mx-finish') finishTaskFromScreen(parseInt(id, 10));
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
@@ -6340,6 +6560,7 @@
         const user = parseInt(btn.getAttribute('data-user'), 10);
         if (action === 'day-assign') openDayJob();
         else if (action === 'day-copy') dayCopy();
+        else if (action === 'day-old') dayShowOld();
         else if (action === 'day-job') openDayPeople(task);
         else if (action === 'day-new-job') openNewTask(true);
         else if (action === 'day-all') dayToggleAll();
@@ -6347,7 +6568,8 @@
         else if (action === 'day-assign-ok') dayAssignOk();
         else if (action === 'day-add-one') openDayAddOne(user);
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
-        else if (action === 'day-hours') openDayHours();
+        else if (action === 'day-hours') openDayHours('today');
+        else if (action === 'day-hours-y') openDayHours('yesterday');
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);
         else if (action === 'day-all-hours') dayAllHours(task);

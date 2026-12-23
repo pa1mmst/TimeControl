@@ -38,6 +38,8 @@ from app.schemas import (
     TaskShortOut,
     TaskUpdate,
 )
+from app.services.audit import log_change
+from app.services.ended import ENTITY_TASK
 from app.tz import today_local
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -183,6 +185,15 @@ def update_task(
     old_status = task.status
     payload = data.model_dump(exclude_unset=True)
     location_ids = payload.pop("location_ids", None)
+    client_id = payload.get("client_id")
+    if client_id is not None and client_id != task.client_id:
+        if not db.get(Client, client_id):
+            raise AppError(404, "err_client_not_found")
+        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
+                   field="client_id", old_value=task.client_id, new_value=client_id)
+        # Поля прежнего заказчика у задания остаться не могут.
+        if location_ids is None:
+            location_ids = []
     if "date_start" in payload or "date_end" in payload:
         _check_dates(payload.get("date_start", task.date_start),
                      payload.get("date_end", task.date_end))
@@ -190,14 +201,26 @@ def update_task(
         setattr(task, field, value)
     if location_ids is not None:
         _set_locations(task, location_ids, db)
+    reopened = old_status == TaskStatus.done and task.status == TaskStatus.active
+    # Вернули в активные работу, чей конец уже прошёл: иначе в утреннем списке её нет.
+    if reopened and "date_end" not in payload and task.date_end and task.date_end < today_local():
+        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
+                   field="date_end", old_value=task.date_end, new_value=None)
+        task.date_end = None
+    if task.status != old_status:
+        # По этому дню потом видно, за какие дни ещё пишутся часы (доска #45).
+        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
+                   field="status", old_value=old_status.value, new_value=task.status.value)
     db.commit()
     db.refresh(task)
+    if reopened:
+        return task  # люди те же и задание то же: это не новое назначение
     # Уведомления (SPEC п.21): после commit, чтобы не ломать операцию
     if old_status != TaskStatus.active and task.status == TaskStatus.active:
         notify_task_assigned(db, task)
     elif task.status == TaskStatus.active:
         changed = ", ".join(
-            f"{k}: {v}" for k, v in payload.items() if k != "status"
+            f"{k}: {v}" for k, v in payload.items() if k not in ("status", "client_id")
         ) or "данные задания"
         notify_task_changed(db, task, changed)
     return task
