@@ -236,7 +236,6 @@
             "moneyRest": "Остальные: {n}",
             "personOwedNow": "Должны сейчас",
             "advGiveSum": "Выдать аванс {sum}",
-            "personMore": "Подробнее",
             "dashOfTotal": "{b} из {a}",
             "peopleOne": "{n} человек",
             "peopleFew": "{n} человека",
@@ -416,6 +415,24 @@
             "myHours": "Мои часы",
             "myHoursEmpty": "Часов пока нет",
             "hoursChanged": "Руководитель изменил: было {was}, стало {now}",
+            "givenTitle": "Что отдали",
+            "givenTitleMine": "Что мне отдали",
+            "givenEmpty": "Пока ничего не отдавали",
+            "givenAdvance": "аванс",
+            "givenPayout": "выплата",
+            "givenPayoutWeek": "выплата за {r}",
+            "givenCancel": "Отменить",
+            "givenCancelled": "отменено {d}",
+            "givenCancelledBy": "отменено {d} · {name}",
+            "givenCancelPayoutConfirm": "Отменить выплату {sum}? {name}, {d}. Эта сумма вернётся в долг.",
+            "givenCancelAdvanceConfirm": "Отменить аванс {sum}? {name}, {d}. Он больше не будет вычитаться.",
+            "givenCancelDone": "Отменено",
+            "givenMore": "Показать ещё",
+            "givenAll": "Показать всё",
+            "repPaid": "Выплачено",
+            "repToPayNow": "К выплате сейчас",
+            "repAhead": "Выдано вперёд",
+            "repToPayNote": "Часы и суммы — за выбранные даты. «К выплате сейчас» — весь долг, как в «Деньгах».",
             "showOlder": "Показать раньше",
             "myItems": "У меня на руках",
             "locPlace": "Адрес и карта",
@@ -619,7 +636,6 @@
             "moneyRest": "Інші: {n}",
             "personOwedNow": "Винні зараз",
             "advGiveSum": "Видати аванс {sum}",
-            "personMore": "Докладніше",
             "dashOfTotal": "{b} з {a}",
             "peopleOne": "{n} людина",
             "peopleFew": "{n} людини",
@@ -799,6 +815,24 @@
             "myHours": "Мої години",
             "myHoursEmpty": "Годин поки немає",
             "hoursChanged": "Керівник змінив: було {was}, стало {now}",
+            "givenTitle": "Що віддали",
+            "givenTitleMine": "Що мені віддали",
+            "givenEmpty": "Поки нічого не віддавали",
+            "givenAdvance": "аванс",
+            "givenPayout": "виплата",
+            "givenPayoutWeek": "виплата за {r}",
+            "givenCancel": "Скасувати",
+            "givenCancelled": "скасовано {d}",
+            "givenCancelledBy": "скасовано {d} · {name}",
+            "givenCancelPayoutConfirm": "Скасувати виплату {sum}? {name}, {d}. Ця сума повернеться в борг.",
+            "givenCancelAdvanceConfirm": "Скасувати аванс {sum}? {name}, {d}. Він більше не відніматиметься.",
+            "givenCancelDone": "Скасовано",
+            "givenMore": "Показати ще",
+            "givenAll": "Показати все",
+            "repPaid": "Виплачено",
+            "repToPayNow": "До виплати зараз",
+            "repAhead": "Видано наперед",
+            "repToPayNote": "Години та суми — за вибрані дати. «До виплати зараз» — увесь борг, як у «Грошах».",
             "showOlder": "Показати раніше",
             "myItems": "У мене на руках",
             "locPlace": "Адреса і карта",
@@ -1002,7 +1036,6 @@
             "moneyRest": "Resto: {n}",
             "personOwedNow": "Se le debe ahora",
             "advGiveSum": "Dar adelanto de {sum}",
-            "personMore": "Más detalles",
             "dashOfTotal": "{b} de {a}",
             "peopleOne": "{n} persona",
             "peopleFew": "{n} personas",
@@ -1182,6 +1215,24 @@
             "myHours": "Mis horas",
             "myHoursEmpty": "Todavía no hay horas",
             "hoursChanged": "El responsable lo cambió: antes {was}, ahora {now}",
+            "givenTitle": "Lo entregado",
+            "givenTitleMine": "Lo que me han dado",
+            "givenEmpty": "Aún no se ha entregado nada",
+            "givenAdvance": "adelanto",
+            "givenPayout": "pago",
+            "givenPayoutWeek": "pago de {r}",
+            "givenCancel": "Anular",
+            "givenCancelled": "anulado el {d}",
+            "givenCancelledBy": "anulado el {d} · {name}",
+            "givenCancelPayoutConfirm": "¿Anular el pago de {sum}? {name}, {d}. Este importe volverá a la deuda.",
+            "givenCancelAdvanceConfirm": "¿Anular el adelanto de {sum}? {name}, {d}. Ya no se descontará.",
+            "givenCancelDone": "Anulado",
+            "givenMore": "Mostrar más",
+            "givenAll": "Mostrar todo",
+            "repPaid": "Pagado",
+            "repToPayNow": "A pagar ahora",
+            "repAhead": "Pagado por adelantado",
+            "repToPayNote": "Las horas y los importes son de las fechas elegidas. «A pagar ahora» es toda la deuda, como en «Dinero».",
             "showOlder": "Ver días anteriores",
             "myItems": "Tengo en mano",
             "locPlace": "Dirección y mapa",
@@ -1722,6 +1773,11 @@
         },
         pay(body) { return this.request('/payroll/pay', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
+        payHistory(userId, limit) {
+            return this.request('/payroll/history?limit=' + limit + (userId ? '&user_id=' + entry_id(userId) : ''));
+        },
+        cancelPayout(id) { return this.request('/payroll/payouts/' + entry_id(id) + '/cancel', { method: 'POST' }); },
+        cancelAdvance(id) { return this.request('/payroll/advances/' + entry_id(id) + '/cancel', { method: 'POST' }); },
         // --- v4: агрегатные эндпоинты ---
         meToday() { return this.request('/me/today'); },
         meHistory(from, to) {
@@ -2697,14 +2753,19 @@
                 '<span class="row-line__meta">' +
                 (strong ? '<strong>' + escapeHtml(val) + '</strong>' : escapeHtml(val)) +
                 '</span></div>';
-            box.innerHTML = rows.map((r) =>
-                '<div class="card"><div class="card-title">' + escapeHtml(r.name) + '</div>' +
-                kv(t('moneyHours'), fmtHoursUnit(r.hours)) +
-                kv(t('payRowEarned'), fmtMoney(r.gross)) +
-                kv(t('payRowAdvances'), fmtMoney(r.advances_total)) +
-                kv(t('payRowToPay'), fmtMoney(r.net), true) +
-                '</div>'
-            ).join('');
+            // Доска #43: часы и суммы — за даты, «К выплате» — долг сейчас, как в «Деньгах».
+            box.innerHTML = '<p class="pay-note muted">' + escapeHtml(t('repToPayNote')) + '</p>' +
+                rows.map((r) =>
+                    '<div class="card"><div class="card-title">' + escapeHtml(r.name) + '</div>' +
+                    kv(t('moneyHours'), fmtHoursUnit(r.hours)) +
+                    kv(t('payRowEarned'), fmtMoney(r.gross)) +
+                    kv(t('payRowAdvances'), fmtMoney(r.advances_total)) +
+                    kv(t('repPaid'), fmtMoney(r.paid)) +
+                    (num(r.owed_now) < 0
+                        ? kv(t('repAhead'), fmtMoney(-num(r.owed_now)), true)
+                        : kv(t('repToPayNow'), fmtMoney(r.owed_now), true)) +
+                    '</div>'
+                ).join('');
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
@@ -4115,6 +4176,12 @@
                       escapeHtml(weekStatusText(h)) + '</span></span>' +
                       '<span class="wk-num wk-num--sm">' + escapeHtml(fmtMoney(h.net)) +
                       '</span></div>').join('') + '</div>'
+                : '') +
+            // Доска #43: что отдали — выплаты и авансы, отменённые зачёркнуты.
+            ((m.payments || []).length
+                ? '<div class="card wk-card" data-testid="my-payments">' +
+                  '<div class="card-title">' + escapeHtml(t('givenTitleMine')) + '</div>' +
+                  m.payments.map((p) => givenRowHtml(p, {})).join('') + '</div>'
                 : '');
         const inventory = m.inventory || [];
         items.innerHTML = inventory.length
@@ -4123,6 +4190,131 @@
                 '<span class="wk-num wk-num--sm">' + escapeHtml(t('invPcs', { n: i.qty })) +
                 '</span></div>').join(''))
             : wkNote(t('moneyNoInventory'));
+    }
+
+    /* ========================================================
+     * «Что отдали» (доска #43): выплаты и авансы, отмена ошибочных.
+     * У руководителя — шторка из «Денег» и блок в карточке человека (с кнопкой
+     * «Отменить»), у работника — список на «Моих деньгах».
+     * ======================================================== */
+    const GIVEN_STEP = 30;
+    const GIVEN_ON_CARD = 5;
+
+    // «22 дек», у прошлых лет — с годом.
+    function givenDate(iso) {
+        const year = iso.slice(0, 4);
+        return fmtDateHuman(iso) + (year === todayIso().slice(0, 4) ? '' : ' ' + year);
+    }
+
+    function givenWhat(p) {
+        const what = p.kind === 'advance' ? t('givenAdvance')
+            : p.week ? t('givenPayoutWeek', { r: fmtWeekRange(p.week, addDaysIso(p.week, 6)) })
+                : t('givenPayout');
+        return givenDate(p.date) + ' · ' + what;
+    }
+
+    // opts.who — показать имя (общий список), opts.cancel — кнопка «Отменить».
+    // Отменённая запись остаётся в списке зачёркнутой.
+    function givenRowHtml(p, opts) {
+        const off = !!p.cancelled_at;
+        let tail = '';
+        if (off) {
+            const d = givenDate(p.cancelled_at.slice(0, 10));
+            tail = '<div class="given__note">' + escapeHtml(p.cancelled_by
+                ? t('givenCancelledBy', { d: d, name: p.cancelled_by })
+                : t('givenCancelled', { d: d })) + '</div>';
+        } else if (opts.cancel) {
+            tail = '<button type="button" class="btn btn--outline btn-small given__cancel"' +
+                ' data-action="given-cancel" data-kind="' + escapeHtml(p.kind) +
+                '" data-id="' + escapeHtml(p.id) + '">' + escapeHtml(t('givenCancel')) + '</button>';
+        }
+        return '<div class="given' + (off ? ' given--off' : '') + '" data-testid="given-row">' +
+            '<div class="given__line"><span class="given__main">' +
+            (opts.who ? '<span class="given__name">' + escapeHtml(p.name) + '</span>' : '') +
+            '<span class="given__what">' + escapeHtml(givenWhat(p)) + '</span></span>' +
+            '<span class="given__sum">' + escapeHtml(fmtMoney(p.amount)) + '</span></div>' +
+            tail + '</div>';
+    }
+
+    // Список в box с сервера: userId — одного человека (null — всех), more — что под списком.
+    async function loadGiven(box, userId, limit, who, moreHtml) {
+        const token = {};
+        box.givenToken = token;
+        try {
+            const h = await api.payHistory(userId, limit);
+            if (box.givenToken !== token || !box.isConnected) return;
+            state.givenById = state.givenById || {};
+            h.items.forEach((p) => { state.givenById[p.kind + ':' + p.id] = p; });
+            box.innerHTML = h.items.length
+                ? h.items.map((p) => givenRowHtml(p, { who: who, cancel: true })).join('') +
+                  (h.more ? moreHtml : '')
+                : '<p class="screen-message">' + escapeHtml(t('givenEmpty')) + '</p>';
+        } catch (err) {
+            if (box.givenToken !== token) return;
+            box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+        }
+    }
+
+    // Шторка: всех (из «Денег») или одного человека (из его карточки).
+    function openGivenSheet(userId, name) {
+        state.givenSheet = { userId: userId, limit: GIVEN_STEP };
+        openSheet('<h3 class="sheet__title">' +
+            escapeHtml(t('givenTitle') + (name ? ' · ' + name : '')) + '</h3>' +
+            '<div id="givenList" data-testid="given-list"><div class="skeleton skeleton--card"></div></div>');
+        refreshGivenSheet();
+    }
+
+    function refreshGivenSheet() {
+        const box = $('#givenList');
+        const ctx = state.givenSheet;
+        if (!box || !ctx) return null;
+        return loadGiven(box, ctx.userId, ctx.limit, !ctx.userId,
+            '<button type="button" class="btn btn--ghost btn--block" data-action="given-more">' +
+            escapeHtml(t('givenMore')) + '</button>');
+    }
+
+    function showMoreGiven() {
+        if (!state.givenSheet) return;
+        state.givenSheet.limit += GIVEN_STEP;
+        refreshGivenSheet();
+    }
+
+    // Последние записи в карточке человека; остальные — в шторке.
+    function loadPersonGiven(userId) {
+        const box = $('#personGiven');
+        if (!box) return null;
+        return loadGiven(box, userId, GIVEN_ON_CARD, false,
+            '<button type="button" class="btn btn--ghost btn--block" data-action="person-given-all">' +
+            escapeHtml(t('givenAll')) + ' ›</button>');
+    }
+
+    // «Отменить»: спрашиваем с именем и суммой, долг возвращается сразу.
+    async function cancelGiven(kind, id, btn) {
+        const p = (state.givenById || {})[kind + ':' + id];
+        if (!p || state.givenBusy) return;
+        state.givenBusy = true;
+        btn.disabled = true;
+        try {
+            const vars = { sum: fmtMoney(p.amount), name: p.name, d: givenDate(p.date) };
+            const ok = await askConfirm(kind === 'advance'
+                ? t('givenCancelAdvanceConfirm', vars) : t('givenCancelPayoutConfirm', vars));
+            if (!ok) return;
+            try {
+                if (kind === 'advance') await api.cancelAdvance(id);
+                else await api.cancelPayout(id);
+                toast(t('givenCancelDone'), 'success');
+            } catch (err) {
+                toast(err.message, 'error');
+            }
+            // Список, суммы в «Деньгах» и карточка — свежие.
+            await Promise.all([
+                refreshGivenSheet(),
+                state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable()
+            ]);
+        } finally {
+            state.givenBusy = false;
+            btn.disabled = false;
+        }
     }
 
     /* ========================================================
@@ -4257,7 +4449,8 @@
         const st = r.status === 'waiting' ? '' : weekStatusText(r);
         if (st) notes.push(st);
         if (num(r.ahead) > 0) notes.push(t('weekAhead', { sum: fmtMoney(r.ahead) }));
-        return '<div class="pay-item"><button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
+        return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
+            '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span>' +
@@ -4267,6 +4460,24 @@
             '<span class="pay-person__net">' +
             escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
             payButtonsHtml(r) + '</div>';
+    }
+
+    // «Найти…»: прячет чужие строки, не перерисовывая список (курсор остаётся в поле).
+    function filterPayRows() {
+        const box = $('#payTable');
+        if (!box) return;
+        const q = String(state.payQuery || '').trim();
+        let found = 0;
+        box.querySelectorAll('.pay-item').forEach((el) => {
+            const ok = matchesQuery(el.getAttribute('data-name'), q);
+            el.hidden = !ok;
+            if (ok) found++;
+        });
+        // совпадение может быть среди «остальных» — раскрываем их
+        const rest = box.querySelector('.pay-rest');
+        if (rest && q) rest.open = true;
+        const none = box.querySelector('[data-testid="pay-none"]');
+        if (none) none.hidden = !q || found > 0;
     }
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
@@ -4476,6 +4687,10 @@
                     : '') + '</div>';
             // Старые расчёты без отметки «выплачено» (до доски #27) — отметить, кому отдали.
             if (w.is_current) html += unpaidHtml(w.unpaid || []);
+            html += '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
+                ' autocomplete="off" hidden placeholder="' + escapeHtml(t('searchPh')) + '">' +
+                '<p class="screen-message" data-testid="pay-none" hidden>' +
+                escapeHtml(t('searchNothing')) + '</p>';
             if (active.length) {
                 html += '<div class="list pay-list" data-testid="pay-list">' +
                     active.map(payRowHtml).join('') + '</div>';
@@ -4495,8 +4710,16 @@
                     '</button>';
             }
             html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
-                escapeHtml(t('moneyGiveAdvance')) + '</button></div>' + weekStartHtml(w.start_day);
+                escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+                '<button class="btn btn--ghost btn--block" data-action="given-open">' +
+                escapeHtml(t('givenTitle')) + ' ›</button></div>' + weekStartHtml(w.start_day);
             box.innerHTML = html;
+            syncSearch('paySearch', rows.length, state.payQuery);
+            box.querySelector('#paySearch').addEventListener('input', (ev) => {
+                state.payQuery = ev.target.value;
+                filterPayRows();
+            });
+            filterPayRows();
             box.querySelector('#weekStart').addEventListener('change', (ev) => {
                 saveWeekStart(parseInt(ev.target.value, 10));
             });
@@ -4509,7 +4732,8 @@
     async function openPayPerson(userId) {
         const fromRows = (state.payRows || []).find((r) => r.user_id === userId) || {};
         const u = (state.users || []).find((x) => x.id === userId) || {};
-        const name = fromRows.name || u.name || '#' + userId;
+        const card = state.summary && state.summary.id === userId ? state.summary : {};
+        const name = fromRows.name || card.name || u.name || '#' + userId;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(name) + '</h3>' +
             '<p class="muted" data-testid="person-rate"></p>' +
@@ -4524,8 +4748,6 @@
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
             escapeHtml(t('moneyGiveAdvance')) + '</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="pay-person-card" data-user="' +
-            escapeHtml(userId) + '">' + escapeHtml(t('personMore')) + ' ›</button>' +
             '</div>');
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
@@ -4642,7 +4864,8 @@
             }
             closeSheet();
             toast(saved.repeated ? t('advRepeated') : t('advSaved'), 'success');
-            await refreshMoneyTable();
+            // аванс могли дать из карточки человека — обновляем то, что на экране
+            await (state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable());
         } catch (err) {
             // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,
             // при сбое или истёкшем входе прошлая отправка могла дойти: ключ остаётся.
@@ -5225,6 +5448,13 @@
                 ? '<p class="pay-note muted" data-testid="summary-debt">' +
                   escapeHtml(t('weekDebtNote', { sum: fmtMoney(s.week.debt_before) })) + '</p>'
                 : '') +
+            // Аванс и «что отдали» (доска #43)
+            (s.is_active
+                ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
+                  escapeHtml(t('moneyGiveAdvance')) + '</button>'
+                : '') +
+            '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
+            '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' +
             // Данные человека: всё, что можно поменять, — тут же
             '<div class="card" data-testid="person-data">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
@@ -5273,6 +5503,7 @@
                     'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
                 : '<button type="button" class="btn btn--primary btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+        loadPersonGiven(s.id);
     }
 
     function telegramStateText(s) {
@@ -5303,6 +5534,8 @@
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
         if (action === 'person-edit') { openUserEdit(s); return; }
+        if (action === 'person-advance') { openPayPerson(s.id); return; }
+        if (action === 'person-given-all') { openGivenSheet(s.id, s.name); return; }
         if (action === 'person-give') { openGiveToPerson(s); return; }
         if (action === 'person-invite') { openInviteSheet(s.id, s.name); return; }
         if (action === 'person-item-open') {
@@ -5676,7 +5909,7 @@
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
-                else if (target === 'money') loadMoney();
+                else if (target === 'money') { state.payQuery = ''; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
                 else openWorkerTab(target);
@@ -5742,10 +5975,11 @@
                 else if (action === 'pay-all') payAll(btn);
                 else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
-                else if (action === 'pay-person') openPayPerson(parseInt(btn.getAttribute('data-user'), 10));
-                else if (action === 'pay-person-card') {
-                    closeSheet();
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-person') openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'given-open') openGivenSheet(null, '');
+                else if (action === 'given-more') showMoreGiven();
+                else if (action === 'given-cancel') {
+                    cancelGiven(btn.getAttribute('data-kind'), parseInt(id, 10), btn);
                 }
                 else if (action.indexOf('inv-') === 0) onInvAction(action, btn);
                 else if (action === 'tw-lang') pickTwLang(btn.getAttribute('data-plang'));

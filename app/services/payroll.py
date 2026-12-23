@@ -18,7 +18,9 @@
 - выплата за выбранную неделю (доска #32) помнит её начало (payouts.for_week) и сначала
   гасит эту неделю; лишнее и выплаты без недели идут по-прежнему от старых к новым;
 - платить можно каждому по отдельности, в том числе часть суммы (доска #27): выплата —
-  это payout «отдано N», остаток остаётся долгом. Открытый период у каждого свой.
+  это payout «отдано N», остаток остаётся долгом. Открытый период у каждого свой;
+- ошибочную выплату или аванс отменяют (доска #43): строка остаётся с cancelled_at и
+  cancelled_by, но не входит ни в одну сумму (LIVE_PAYOUT, LIVE_ADVANCE).
 """
 import threading
 from datetime import date, datetime, timedelta
@@ -46,6 +48,9 @@ ZERO = Decimal("0.00")
 ROUNDING_DUST = Decimal("0.02")
 # Метка в журнале: payout записан выплатой по человеку, а не общим расчётом.
 PAYMENT_FIELD = "payment"
+# Неотменённые записи: только они участвуют в суммах (доска #43).
+LIVE_PAYOUT = Payout.cancelled_at.is_(None)
+LIVE_ADVANCE = Advance.cancelled_at.is_(None)
 
 
 def _q(x) -> Decimal:
@@ -54,7 +59,12 @@ def _q(x) -> Decimal:
 
 
 def preview_period(db: Session, start: date, end: date) -> list[dict]:
-    """Отчёт за даты [start, end] БЕЗ сохранения: часы, начислено, авансы в эти даты."""
+    """Отчёт за даты [start, end]: часы, начислено, авансы и отданное в эти даты и долг.
+
+    «Должны сейчас» — тот же счёт, что «Деньги», а не «начислено − авансы» за даты:
+    то, что уже отдано, не должно выглядеть неоплаченным (доска #43). Кому должны,
+    виден в отчёте и без записей за эти даты.
+    """
     work = (
         db.query(
             WorkEntry.user_id,
@@ -67,12 +77,17 @@ def preview_period(db: Session, start: date, end: date) -> list[dict]:
     )
     advances = dict(
         db.query(Advance.user_id, func.sum(Advance.amount))
-        .filter(Advance.date >= start, Advance.date <= end)
+        .filter(LIVE_ADVANCE, Advance.date >= start, Advance.date <= end)
         .group_by(Advance.user_id)
         .all()
     )
+    paid: dict[int, Decimal] = {}
+    for p in _given_payouts(db):
+        if p.cancelled_at is None and start <= _given_day(p) <= end:
+            paid[p.user_id] = paid.get(p.user_id, ZERO) + Decimal(p.net)
+    owed = {uid: r["net"] for uid, r in owed_by_user(db, today_local()).items() if r["net"]}
     work_map = {w.user_id: w for w in work}
-    user_ids = set(work_map) | set(advances)
+    user_ids = set(work_map) | set(advances) | set(paid) | set(owed)
     users = {
         u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
     }
@@ -80,15 +95,14 @@ def preview_period(db: Session, start: date, end: date) -> list[dict]:
     rows = []
     for uid in sorted(user_ids):
         w = work_map.get(uid)
-        gross = _q(w.gross if w else 0)
-        adv = _q(advances.get(uid, 0))
         rows.append({
             "user_id": uid,
             "name": users[uid].name if uid in users else "?",
             "hours": _q(w.hours if w else 0),
-            "gross": gross,
-            "advances_total": adv,
-            "net": _q(gross - adv),
+            "gross": _q(w.gross if w else 0),
+            "advances_total": _q(advances.get(uid)),
+            "paid": _q(paid.get(uid)),
+            "owed_now": _q(owed.get(uid)),
         })
     return rows
 
@@ -97,7 +111,7 @@ def preview_period(db: Session, start: date, end: date) -> list[dict]:
 
 def last_close_end(db: Session) -> date | None:
     """Конец последнего закрытого расчёта (по всем людям)."""
-    return db.query(func.max(Payout.period_end)).scalar()
+    return db.query(func.max(Payout.period_end)).filter(LIVE_PAYOUT).scalar()
 
 
 def ledger_floor(db: Session) -> date | None:
@@ -105,6 +119,8 @@ def ledger_floor(db: Session) -> date | None:
 
     None — расчётов не было или счёт открыла выплата по человеку (доска #27): тогда
     ничего «уже посчитанного» нет, и часы задним числом не должны пропадать.
+    Отменённые выплаты здесь учитываются: отмена не должна сдвигать границу счёта,
+    иначе вместе с ней из долга пропали бы или появились старые часы.
     """
     first_id = db.query(func.min(Payout.id)).scalar()
     opened_by_payment = db.query(AuditLog.id).filter(
@@ -119,7 +135,7 @@ def ledger_floor(db: Session) -> date | None:
 def open_starts(db: Session) -> dict[int, date]:
     """Начало открытого периода каждого: день после его последнего расчёта или выплаты."""
     rows = (db.query(Payout.user_id, func.max(Payout.period_end))
-            .group_by(Payout.user_id).all())
+            .filter(LIVE_PAYOUT).group_by(Payout.user_id).all())
     return {uid: end + timedelta(days=1) for uid, end in rows}
 
 
@@ -150,13 +166,13 @@ def owed_by_user(
         .group_by(WorkEntry.user_id).all()
     )
     adv_all = dict(
-        scoped(db.query(Advance.user_id, func.sum(Advance.amount)),
+        scoped(db.query(Advance.user_id, func.sum(Advance.amount)).filter(LIVE_ADVANCE),
                Advance.user_id, Advance.date)
         .group_by(Advance.user_id).all()
     )
     # Открытый период: только даты после последнего расчёта этого человека.
     last = (db.query(Payout.user_id.label("uid"), func.max(Payout.period_end).label("end"))
-            .group_by(Payout.user_id).subquery())
+            .filter(LIVE_PAYOUT).group_by(Payout.user_id).subquery())
 
     def opened(q, col_user, col_date):
         return q.outerjoin(last, last.c.uid == col_user).filter(
@@ -168,7 +184,7 @@ def owed_by_user(
         func.sum(WorkEntry.hours * WorkEntry.rate_snapshot).label("gross"),
     )
     oq = scoped(oq, WorkEntry.user_id, WorkEntry.work_date)
-    aq = scoped(db.query(Advance.user_id, func.sum(Advance.amount)),
+    aq = scoped(db.query(Advance.user_id, func.sum(Advance.amount)).filter(LIVE_ADVANCE),
                 Advance.user_id, Advance.date)
     oq = opened(oq, WorkEntry.user_id, WorkEntry.work_date)
     aq = opened(aq, Advance.user_id, Advance.date)
@@ -179,7 +195,7 @@ def owed_by_user(
         Payout.user_id,
         func.sum(Payout.gross).label("gross"),
         func.sum(Payout.advances_total).label("adv"),
-    )
+    ).filter(LIVE_PAYOUT)
     if user_ids is not None:
         pq = pq.filter(Payout.user_id.in_(user_ids))
     paid = {r.user_id: r for r in pq.group_by(Payout.user_id).all()}
@@ -279,7 +295,7 @@ def last_payout_day(db: Session, user_id: int | None = None) -> tuple[date | Non
         select(AuditLog.entity_id)
         .where(AuditLog.entity == "payouts", AuditLog.field == PAYMENT_FIELD)
     ))
-    q = db.query(Payout)
+    q = db.query(Payout).filter(LIVE_PAYOUT)
     if user_id is not None:
         q = q.filter(Payout.user_id == user_id)
     days = [(p.paid_at.date() if p.id in payments and p.paid_at else p.period_end, p)
@@ -318,6 +334,7 @@ def unpaid_payouts(db: Session) -> list[dict]:
         db.query(Payout, User.name)
         .join(User, User.id == Payout.user_id)
         .filter(
+            LIVE_PAYOUT,
             Payout.status != PayoutStatus.paid,
             Payout.period_end >= min(first_marked or last_end, last_end),
         )
@@ -369,7 +386,7 @@ def _close_period_locked(
     flt = Payout.period_end > end
     if start is not None:
         flt = flt | ((Payout.period_start <= end) & (Payout.period_end >= start))
-    overlapping = db.query(Payout).filter(flt).all()
+    overlapping = db.query(Payout).filter(LIVE_PAYOUT, flt).all()
     if overlapping:
         busy = sorted({p.user_id for p in overlapping})
         names = [u.name for u in
@@ -491,9 +508,11 @@ def _payment_end(db: Session, user_id: int, today: date, open_start: date | None
     которые руководитель запишет вечером, после выплаты, должны остаться часами
     нового периода, а не «поправкой с прошлого». Назад период не двигается.
     """
-    for model, day in ((WorkEntry, WorkEntry.work_date), (Advance, Advance.date)):
-        if db.query(model.id).filter(model.user_id == user_id, day == today).first():
-            return today
+    if (db.query(WorkEntry.id)
+            .filter(WorkEntry.user_id == user_id, WorkEntry.work_date == today).first()
+            or db.query(Advance.id)
+            .filter(LIVE_ADVANCE, Advance.user_id == user_id, Advance.date == today).first()):
+        return today
     yesterday = today - timedelta(days=1)
     return max(yesterday, open_start - timedelta(days=1)) if open_start else yesterday
 
@@ -501,7 +520,8 @@ def _payment_end(db: Session, user_id: int, today: date, open_start: date | None
 def _earliest_date(db: Session) -> date | None:
     """Самая ранняя дата часов или аванса вообще."""
     dates = [d for d in (db.query(func.min(WorkEntry.work_date)).scalar(),
-                         db.query(func.min(Advance.date)).scalar()) if d is not None]
+                         db.query(func.min(Advance.date)).filter(LIVE_ADVANCE).scalar())
+             if d is not None]
     return min(dates) if dates else None
 
 
@@ -509,7 +529,8 @@ def _first_date(db: Session, user_id: int, end: date) -> date:
     """Первая дата часов или аванса человека — начало его первого расчёта."""
     w = (db.query(func.min(WorkEntry.work_date))
          .filter(WorkEntry.user_id == user_id).scalar())
-    a = db.query(func.min(Advance.date)).filter(Advance.user_id == user_id).scalar()
+    a = (db.query(func.min(Advance.date))
+         .filter(LIVE_ADVANCE, Advance.user_id == user_id).scalar())
     dates = [d for d in (w, a) if d is not None]
     return min(dates) if dates else end
 
@@ -522,12 +543,14 @@ def set_payout_status(
     Повторное нажатие или второй телефон ничего не меняют: статус переводится
     условным UPDATE, и в журнал пишет только тот, кто его перевёл.
     """
+    if payout.cancelled_at is not None:
+        raise AppError(409, "err_payout_cancelled")
     old = payout.status
     if old == new_status:
         return payout
     changed = (
         db.query(Payout)
-        .filter(Payout.id == payout.id, Payout.status == old)
+        .filter(Payout.id == payout.id, Payout.status == old, LIVE_PAYOUT)
         .update({
             Payout.status: new_status,
             Payout.paid_at: (datetime.now(TZ).replace(tzinfo=None)
@@ -546,6 +569,152 @@ def set_payout_status(
     db.commit()
     db.refresh(payout)
     return payout
+
+
+# ---------- Отмена и «что отдали» (доска #43) ----------
+
+HISTORY_LIMIT = 30
+
+
+def _payment_ids(db: Session) -> set[int]:
+    """id выплат по человеку (не общих расчётов)."""
+    return set(db.scalars(
+        select(AuditLog.entity_id)
+        .where(AuditLog.entity == "payouts", AuditLog.field == PAYMENT_FIELD)
+    ))
+
+
+def _given_payouts(db: Session, user_id: int | None = None) -> list[Payout]:
+    """Выплаты, по которым деньги отдавали, вместе с отменёнными.
+
+    Это выплаты по человеку и расчёты, отмеченные «Выплачено». Расчёт без отметки —
+    ещё не отданные деньги (или записи до доски #27, о которых ничего не известно).
+    """
+    payments = _payment_ids(db)
+    q = db.query(Payout)
+    if user_id is not None:
+        q = q.filter(Payout.user_id == user_id)
+    return [p for p in q.order_by(Payout.id)
+            if p.net > 0 and (p.status == PayoutStatus.paid or p.id in payments)]
+
+
+def _given_day(p: Payout) -> date:
+    """День, когда отдали деньги (конец периода выплаты бывает раньше)."""
+    return p.paid_at.date() if p.paid_at else p.period_end
+
+
+def given_history(db: Session, user_id: int | None = None, limit: int = HISTORY_LIMIT) -> dict:
+    """«Кому, когда, сколько отдали»: выплаты и авансы, новые сверху, отменённые тоже."""
+    advances = db.query(Advance)
+    if user_id is not None:
+        advances = advances.filter(Advance.user_id == user_id)
+    items = [{
+        "kind": "payout", "id": p.id, "user_id": p.user_id, "amount": p.net,
+        "date": _given_day(p), "week": p.for_week,
+        "cancelled_at": p.cancelled_at, "cancelled_by": p.cancelled_by,
+    } for p in _given_payouts(db, user_id)] + [{
+        "kind": "advance", "id": a.id, "user_id": a.user_id, "amount": a.amount,
+        "date": a.date, "week": None,
+        "cancelled_at": a.cancelled_at, "cancelled_by": a.cancelled_by,
+    } for a in advances]
+    items.sort(key=lambda i: (i["date"], i["kind"] == "payout", i["id"]), reverse=True)
+    shown = items[:limit]
+    ids = {i["user_id"] for i in shown} | {i["cancelled_by"] for i in shown}
+    names = dict(db.query(User.id, User.name).filter(User.id.in_(ids - {None})).all())
+    for i in shown:
+        i["name"] = names.get(i["user_id"], "?")
+        i["cancelled_by"] = names.get(i["cancelled_by"])
+        i["amount"] = _q(i["amount"])
+    return {"items": shown, "more": len(items) > limit}
+
+
+def _mark_cancelled(db: Session, model, record, amount: Decimal, actor_id: int) -> bool:
+    """Ставит отметку отмены, если её ещё нет: второй телефон ничего не меняет и в
+    журнал не пишет."""
+    changed = (
+        db.query(model)
+        .filter(model.id == record.id, model.cancelled_at.is_(None))
+        .update({
+            model.cancelled_at: datetime.now(TZ).replace(tzinfo=None),
+            model.cancelled_by: actor_id,
+        }, synchronize_session=False)
+    )
+    if changed:
+        db.add(AuditLog(
+            actor_id=actor_id, entity=model.__tablename__, entity_id=record.id,
+            field="cancelled", old_value=str(_q(amount)),
+        ))
+    return bool(changed)
+
+
+def cancel_payout(db: Session, payout_id: int, actor_id: int) -> Payout:
+    """Деньги на самом деле не отдавали: долг возвращается, запись остаётся в списке."""
+    with _CLOSE_LOCK:
+        p = db.get(Payout, payout_id)
+        if not p:
+            raise AppError(404, "err_payout_not_found")
+        if p.cancelled_at is None:
+            if p.status != PayoutStatus.paid and p.id not in _payment_ids(db):
+                raise AppError(409, "err_payout_not_given")
+            _mark_cancelled(db, Payout, p, p.net, actor_id)
+            db.commit()
+            db.refresh(p)
+        return p
+
+
+def cancel_advance(db: Session, advance_id: int, actor_id: int) -> Advance:
+    """Аванс не выдавали: он больше не вычитается, в том числе учтённый в выплате."""
+    with _CLOSE_LOCK:
+        a = db.get(Advance, advance_id)
+        if not a:
+            raise AppError(404, "err_advance_not_found")
+        if a.cancelled_at is None:
+            counted = _counted_in_payouts(db, a)
+            if _mark_cancelled(db, Advance, a, a.amount, actor_id):
+                _return_written_off(db, a, counted, actor_id)
+            db.commit()
+            db.refresh(a)
+        return a
+
+
+def _counted_in_payouts(db: Session, advance: Advance) -> Decimal:
+    """Какую часть аванса уже зачли расчёты и выплаты (считаем, что зачли в последнюю
+    очередь: сначала — то, что ещё нигде не учтено)."""
+    today = today_local()
+    floor = ledger_floor(db)
+    if advance.date > today or (floor is not None and advance.date < floor):
+        return ZERO  # в счёт не входил, значит и зачтён быть не мог
+    q = db.query(func.sum(Advance.amount)).filter(
+        LIVE_ADVANCE, Advance.user_id == advance.user_id, Advance.date <= today)
+    if floor is not None:
+        q = q.filter(Advance.date >= floor)
+    counted = (db.query(func.sum(Payout.advances_total))
+               .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id).scalar())
+    outstanding = max(_q(q.scalar()) - _q(counted), ZERO)
+    return max(_q(advance.amount) - outstanding, ZERO)
+
+
+def _return_written_off(db: Session, advance: Advance, counted: Decimal, actor_id: int) -> None:
+    """Общий расчёт с минусом (аванс больше заработка) «списывал» этот минус. Если аванса
+    не было, списывать было нечего: иначе после отмены минус стал бы долгом человеку."""
+    if counted <= 0:
+        return
+    closes = (db.query(Payout)
+              .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id, Payout.net < 0,
+                      Payout.period_end >= advance.date)
+              .order_by(Payout.period_end, Payout.id))
+    for p in closes:
+        back = min(counted, -_q(p.net))
+        if back <= 0:
+            break
+        db.add(AuditLog(
+            actor_id=actor_id, entity="payouts", entity_id=p.id, field="written_off",
+            old_value=str(_q(p.net)), new_value=str(_q(p.net) + back),
+            reason=f"advance {advance.id} cancelled",
+        ))
+        p.net = _q(p.net) + back
+        p.advances_total = _q(p.advances_total) - back
+        counted -= back
 
 
 # ---------- Расчёт по неделям (доска #29) ----------
@@ -640,10 +809,11 @@ def weekly_by_user(
         type_coerce(func.sum(WorkEntry.hours * WorkEntry.rate_snapshot), Numeric(14, 4))),
         WorkEntry.user_id, WorkEntry.work_date,
     ).group_by(WorkEntry.user_id, WorkEntry.work_date).all()
-    advs = scoped(db.query(Advance.user_id, Advance.date, func.sum(Advance.amount)),
+    advs = scoped(db.query(Advance.user_id, Advance.date, func.sum(Advance.amount))
+                  .filter(LIVE_ADVANCE),
                   Advance.user_id, Advance.date,
                   ).group_by(Advance.user_id, Advance.date).all()
-    pq = db.query(Payout).order_by(Payout.id)
+    pq = db.query(Payout).filter(LIVE_PAYOUT).order_by(Payout.id)
     if user_ids is not None:
         pq = pq.filter(Payout.user_id.in_(user_ids))
     payouts: dict[int, list[Payout]] = {}

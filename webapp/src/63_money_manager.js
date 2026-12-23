@@ -110,7 +110,8 @@
         const st = r.status === 'waiting' ? '' : weekStatusText(r);
         if (st) notes.push(st);
         if (num(r.ahead) > 0) notes.push(t('weekAhead', { sum: fmtMoney(r.ahead) }));
-        return '<div class="pay-item"><button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
+        return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
+            '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span>' +
@@ -120,6 +121,24 @@
             '<span class="pay-person__net">' +
             escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
             payButtonsHtml(r) + '</div>';
+    }
+
+    // «Найти…»: прячет чужие строки, не перерисовывая список (курсор остаётся в поле).
+    function filterPayRows() {
+        const box = $('#payTable');
+        if (!box) return;
+        const q = String(state.payQuery || '').trim();
+        let found = 0;
+        box.querySelectorAll('.pay-item').forEach((el) => {
+            const ok = matchesQuery(el.getAttribute('data-name'), q);
+            el.hidden = !ok;
+            if (ok) found++;
+        });
+        // совпадение может быть среди «остальных» — раскрываем их
+        const rest = box.querySelector('.pay-rest');
+        if (rest && q) rest.open = true;
+        const none = box.querySelector('[data-testid="pay-none"]');
+        if (none) none.hidden = !q || found > 0;
     }
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
@@ -329,6 +348,10 @@
                     : '') + '</div>';
             // Старые расчёты без отметки «выплачено» (до доски #27) — отметить, кому отдали.
             if (w.is_current) html += unpaidHtml(w.unpaid || []);
+            html += '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
+                ' autocomplete="off" hidden placeholder="' + escapeHtml(t('searchPh')) + '">' +
+                '<p class="screen-message" data-testid="pay-none" hidden>' +
+                escapeHtml(t('searchNothing')) + '</p>';
             if (active.length) {
                 html += '<div class="list pay-list" data-testid="pay-list">' +
                     active.map(payRowHtml).join('') + '</div>';
@@ -348,8 +371,16 @@
                     '</button>';
             }
             html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
-                escapeHtml(t('moneyGiveAdvance')) + '</button></div>' + weekStartHtml(w.start_day);
+                escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+                '<button class="btn btn--ghost btn--block" data-action="given-open">' +
+                escapeHtml(t('givenTitle')) + ' ›</button></div>' + weekStartHtml(w.start_day);
             box.innerHTML = html;
+            syncSearch('paySearch', rows.length, state.payQuery);
+            box.querySelector('#paySearch').addEventListener('input', (ev) => {
+                state.payQuery = ev.target.value;
+                filterPayRows();
+            });
+            filterPayRows();
             box.querySelector('#weekStart').addEventListener('change', (ev) => {
                 saveWeekStart(parseInt(ev.target.value, 10));
             });
@@ -362,7 +393,8 @@
     async function openPayPerson(userId) {
         const fromRows = (state.payRows || []).find((r) => r.user_id === userId) || {};
         const u = (state.users || []).find((x) => x.id === userId) || {};
-        const name = fromRows.name || u.name || '#' + userId;
+        const card = state.summary && state.summary.id === userId ? state.summary : {};
+        const name = fromRows.name || card.name || u.name || '#' + userId;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(name) + '</h3>' +
             '<p class="muted" data-testid="person-rate"></p>' +
@@ -377,8 +409,6 @@
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
             escapeHtml(t('moneyGiveAdvance')) + '</button>' +
-            '<button class="btn btn--ghost btn--block" data-action="pay-person-card" data-user="' +
-            escapeHtml(userId) + '">' + escapeHtml(t('personMore')) + ' ›</button>' +
             '</div>');
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
@@ -495,7 +525,8 @@
             }
             closeSheet();
             toast(saved.repeated ? t('advRepeated') : t('advSaved'), 'success');
-            await refreshMoneyTable();
+            // аванс могли дать из карточки человека — обновляем то, что на экране
+            await (state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable());
         } catch (err) {
             // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,
             // при сбое или истёкшем входе прошлая отправка могла дойти: ключ остаётся.

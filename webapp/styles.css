@@ -1130,6 +1130,16 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pay-row__sum { font-weight: 800; font-size: 20px; white-space: nowrap; }
 .pay-item { display: flex; flex-direction: column; gap: 6px; }
+/* Доска #43: «что отдали» — строка выплаты или аванса; отменённая зачёркнута */
+.given { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.given + .given { border-top: 1px solid var(--border); }
+.given__line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.given__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.given__name { font-weight: 600; overflow-wrap: anywhere; }
+.given__what, .given__note { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.given__sum { font-weight: 700; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.given--off .given__sum { text-decoration: line-through; color: var(--muted); }
+.given__cancel { align-self: flex-start; }
 .pay-item .pay-one { min-height: 44px; }
 .pay-list .pay-item + .pay-item { margin-top: 16px; }
 /* Доска #32: недели с долгом под человеком, у каждой своя кнопка */

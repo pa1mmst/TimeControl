@@ -361,7 +361,7 @@ def test_07a_preview_totals(scenario):
     for uid, (h, g, a, n) in exp.items():
         r = rows.get(uid)
         if not r or (Decimal(r["hours"]), Decimal(r["gross"]),
-                     Decimal(r["advances_total"]), Decimal(r["net"])) != (
+                     Decimal(r["advances_total"]), Decimal(r["owed_now"])) != (
                 Decimal(h), Decimal(g), Decimal(a), Decimal(n)):
             ok = False
             detail.append(str((uid, r)))

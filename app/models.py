@@ -287,6 +287,9 @@ class Advance(Base):
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     # Ключ отправки формы (доска #42): повтор после потерянного ответа не второй аванс.
     request_id: Mapped[str | None] = mapped_column(String(64))
+    # Отменён как ошибочный (доска #43): запись остаётся, но не входит ни в одну сумму.
+    cancelled_at: Mapped[datetime | None]
+    cancelled_by: Mapped[int | None]
 
 
 class Payout(Base):
@@ -314,6 +317,9 @@ class Payout(Base):
     # Первый день недели, за которую отдали деньги (доска #32). None — не за неделю:
     # весь долг, старые выплаты и расчёты.
     for_week: Mapped[date | None]
+    # Отменена как ошибочная (доска #43): запись остаётся, но не входит ни в одну сумму.
+    cancelled_at: Mapped[datetime | None]
+    cancelled_by: Mapped[int | None]
 
 
 # ---------- Инвентарь ----------

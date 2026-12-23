@@ -792,3 +792,31 @@ def test_input42_rate_with_comma(app):
     app.run("input42_rate")
     assert app.query("SELECT CAST(hourly_rate AS REAL) FROM users WHERE name='Новенький'") == [(12.5,)]
 
+
+# ---------- Доска #43: отмена выплат и авансов (tests/browser/cancel43.js) ----------
+
+def test_cancel43_payout(app):
+    app.run("cancel43_payout")
+    who = app.seed["worker2"]["id"]
+    assert app.query("SELECT COUNT(*) FROM payouts WHERE user_id=? AND cancelled_at IS NOT NULL",
+                     who) == [(1,)]
+    assert app.query("SELECT COUNT(*) FROM audit_log WHERE entity='payouts' AND field='cancelled'"
+                     ) == [(1,)]
+
+
+def test_cancel43_advance_from_card(app):
+    app.run("cancel43_advance_card")
+    assert app.query("SELECT cancelled_by FROM advances WHERE user_id=?",
+                     app.seed["worker"]["id"]) == [(app.seed["manager"]["id"],)]
+
+
+def test_cancel43_search_by_name(app):
+    for i in range(1, 5):  # поле появляется в длинном списке
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active)"
+                    " VALUES (?, 'ru', '10', 0, 1)", f"Запасной {i}")
+    app.run("cancel43_search")
+
+
+def test_cancel43_report_shows_only_what_is_owed(app):
+    app.run("cancel43_report")
+
