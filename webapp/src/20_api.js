@@ -143,6 +143,11 @@
         },
         pay(body) { return this.request('/payroll/pay', { method: 'POST', body: body }); },
         createAdvance(body) { return this.request('/payroll/advances', { method: 'POST', body: body }); },
+        payHistory(userId, limit) {
+            return this.request('/payroll/history?limit=' + limit + (userId ? '&user_id=' + entry_id(userId) : ''));
+        },
+        cancelPayout(id) { return this.request('/payroll/payouts/' + entry_id(id) + '/cancel', { method: 'POST' }); },
+        cancelAdvance(id) { return this.request('/payroll/advances/' + entry_id(id) + '/cancel', { method: 'POST' }); },
         // --- v4: агрегатные эндпоинты ---
         meToday() { return this.request('/me/today'); },
         meHistory(from, to) {

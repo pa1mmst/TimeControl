@@ -151,7 +151,6 @@ module.exports = (SEED) => {
     const { page } = await openApp(SEED.manager.tg_id);
     await gotoTab(page, 'money', '#screenMoney');
     await page.click('#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]');
-    await page.click('.sheet [data-action="pay-person-card"]');
     await waitVisible(page, '#userSummaryBody .card');
     const card = norm(await text(page, '#userSummaryBody .card'));
     data.card = card;

@@ -68,7 +68,8 @@ def user_report(
         "period": f"{p.period_start} — {p.period_end}",
         "net": p.net,
         "status": p.status,
-    } for p in db.query(Payout).filter(Payout.user_id == user_id)
+    } for p in db.query(Payout)
+        .filter(Payout.user_id == user_id, Payout.cancelled_at.is_(None))
         .order_by(Payout.period_start).all()]
 
     return {

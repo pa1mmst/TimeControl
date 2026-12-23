@@ -265,7 +265,7 @@ const scenarios = {
       'внизу «Деньги» нет кнопки «Отчёты»');
   },
 
-  // Аванс из карточки человека: человек уже выбран, видно «Должны сейчас», кнопка с суммой.
+  // Нажатие на имя — карточка человека; аванс из неё: человек уже выбран, кнопка с суммой.
   async manager_advance(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
@@ -273,19 +273,26 @@ const scenarios = {
     await page.waitForSelector(row, { timeout: 5000 });
     await page.click(row);
     await page.waitForFunction(() => {
-      const el = document.querySelector('.sheet [data-testid="person-owed"]');
+      const el = document.querySelector('#userSummaryBody [data-testid="summary-owed"]');
       return el && /30,00/.test(el.textContent);
     }, null, { timeout: 5000 });
-    const sheet = norm(await text(page, '.sheet'));
-    data.sheet = sheet;
-    expect(sheet.includes('Пётр Сидоров') && sheet.includes('Должны сейчас'), 'карточка: ' + sheet);
-    expect(sheet.includes('12,50 €/ч'), 'в карточке нет ставки: ' + sheet);
+    const card = norm(await text(page, '#userSummaryBody'));
+    data.card = card;
+    expect(card.includes('Пётр Сидоров') && card.includes('Должны сейчас'), 'карточка: ' + card);
+    expect(card.includes('12,50 €/ч'), 'в карточке нет ставки: ' + card);
+    await page.click('#userSummaryBody [data-action="person-advance"]');
     await page.fill('#advAmount', '15');
     const date = await page.inputValue('#advDate');
     expect(date === SEED.today, 'дата аванса по умолчанию не сегодня: ' + date);
     const btn = norm(await text(page, '.sheet [data-action="pay-advance"]'));
     expect(btn === 'Выдать аванс 15,00 €', 'кнопка аванса: ' + btn);
     await page.click('.sheet [data-action="pay-advance"]');
+    // карточка сразу показывает новый долг, в «Деньгах» после «назад» — то же
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#userSummaryBody [data-testid="summary-owed"]');
+      return el && /15,00/.test(el.textContent);
+    }, null, { timeout: 5000 });
+    await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForFunction((sel) => {
       const el = document.querySelector(sel);
       return el && /35,00/.test(el.textContent);
@@ -453,6 +460,7 @@ Object.assign(scenarios, require('./team19')(SEED));
 Object.assign(scenarios, require('./invite24')(SEED));
 // Доска #42: ввод часов и сумм.
 Object.assign(scenarios, require('./input42')(SEED));
+Object.assign(scenarios, require('./cancel43')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

@@ -249,6 +249,12 @@
                       escapeHtml(weekStatusText(h)) + '</span></span>' +
                       '<span class="wk-num wk-num--sm">' + escapeHtml(fmtMoney(h.net)) +
                       '</span></div>').join('') + '</div>'
+                : '') +
+            // Доска #43: что отдали — выплаты и авансы, отменённые зачёркнуты.
+            ((m.payments || []).length
+                ? '<div class="card wk-card" data-testid="my-payments">' +
+                  '<div class="card-title">' + escapeHtml(t('givenTitleMine')) + '</div>' +
+                  m.payments.map((p) => givenRowHtml(p, {})).join('') + '</div>'
                 : '');
         const inventory = m.inventory || [];
         items.innerHTML = inventory.length

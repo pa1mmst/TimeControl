@@ -133,14 +133,19 @@
                 '<span class="row-line__meta">' +
                 (strong ? '<strong>' + escapeHtml(val) + '</strong>' : escapeHtml(val)) +
                 '</span></div>';
-            box.innerHTML = rows.map((r) =>
-                '<div class="card"><div class="card-title">' + escapeHtml(r.name) + '</div>' +
-                kv(t('moneyHours'), fmtHoursUnit(r.hours)) +
-                kv(t('payRowEarned'), fmtMoney(r.gross)) +
-                kv(t('payRowAdvances'), fmtMoney(r.advances_total)) +
-                kv(t('payRowToPay'), fmtMoney(r.net), true) +
-                '</div>'
-            ).join('');
+            // Доска #43: часы и суммы — за даты, «К выплате» — долг сейчас, как в «Деньгах».
+            box.innerHTML = '<p class="pay-note muted">' + escapeHtml(t('repToPayNote')) + '</p>' +
+                rows.map((r) =>
+                    '<div class="card"><div class="card-title">' + escapeHtml(r.name) + '</div>' +
+                    kv(t('moneyHours'), fmtHoursUnit(r.hours)) +
+                    kv(t('payRowEarned'), fmtMoney(r.gross)) +
+                    kv(t('payRowAdvances'), fmtMoney(r.advances_total)) +
+                    kv(t('repPaid'), fmtMoney(r.paid)) +
+                    (num(r.owed_now) < 0
+                        ? kv(t('repAhead'), fmtMoney(-num(r.owed_now)), true)
+                        : kv(t('repToPayNow'), fmtMoney(r.owed_now), true)) +
+                    '</div>'
+                ).join('');
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }

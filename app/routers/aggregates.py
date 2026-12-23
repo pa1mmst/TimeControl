@@ -39,6 +39,7 @@ from app.tz import today_local
 router = APIRouter(tags=["aggregates"])
 
 EPOCH = date(1970, 1, 1)  # "начало времён" для открытого периода
+MY_PAYMENTS = 10  # сколько последних выплат и авансов видит работник
 
 
 # ---------- Общий актор ----------
@@ -296,7 +297,16 @@ def me_money(
     # Доска #29: деньги по неделям — показанная неделя и список прошлых.
     money["week"] = payroll_service.money_json(payroll_service.worker_weeks(db, me.id, week))
     money["inventory"] = _inventory(db, me.id)
+    money["payments"] = _my_payments(db, me.id)
     return money
+
+
+def _my_payments(db: Session, user_id: int) -> list[dict]:
+    """Что отдали этому человеку (доска #43). Кто отменял, работнику не говорим."""
+    items = payroll_service.given_history(db, user_id, MY_PAYMENTS)["items"]
+    return payroll_service.money_json([
+        {k: i[k] for k in ("kind", "amount", "date", "week", "cancelled_at")} for i in items
+    ])
 
 
 # ---------- 3a. Мой язык интерфейса ----------

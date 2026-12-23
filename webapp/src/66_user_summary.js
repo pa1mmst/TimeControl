@@ -51,6 +51,13 @@
                 ? '<p class="pay-note muted" data-testid="summary-debt">' +
                   escapeHtml(t('weekDebtNote', { sum: fmtMoney(s.week.debt_before) })) + '</p>'
                 : '') +
+            // Аванс и «что отдали» (доска #43)
+            (s.is_active
+                ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
+                  escapeHtml(t('moneyGiveAdvance')) + '</button>'
+                : '') +
+            '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
+            '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' +
             // Данные человека: всё, что можно поменять, — тут же
             '<div class="card" data-testid="person-data">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
@@ -99,6 +106,7 @@
                     'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
                 : '<button type="button" class="btn btn--primary btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+        loadPersonGiven(s.id);
     }
 
     function telegramStateText(s) {
@@ -129,6 +137,8 @@
         const s = state.summary;
         if (!s || s.id !== state.summaryUserId) return;
         if (action === 'person-edit') { openUserEdit(s); return; }
+        if (action === 'person-advance') { openPayPerson(s.id); return; }
+        if (action === 'person-given-all') { openGivenSheet(s.id, s.name); return; }
         if (action === 'person-give') { openGiveToPerson(s); return; }
         if (action === 'person-invite') { openInviteSheet(s.id, s.name); return; }
         if (action === 'person-item-open') {

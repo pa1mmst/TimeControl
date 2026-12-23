@@ -7,7 +7,7 @@ initData, actor_id из тела запроса игнорируется (схе
 """
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,8 @@ def _sent_before(db: Session, data: AdvanceCreate) -> AdvanceOut | None:
     a = db.query(Advance).filter(Advance.request_id == data.request_id).first()
     if a is None:
         return None
+    if a.cancelled_at is not None:
+        raise AppError(409, "err_advance_cancelled")
     if (a.user_id, a.amount, a.date) != (data.user_id, data.amount, data.date):
         raise AppError(409, "err_advance_resend")
     return AdvanceOut.model_validate(a).model_copy(update={"repeated": True})
@@ -68,6 +70,11 @@ def create_advance(
     a = Advance(**payload)
     db.add(a)
     try:
+        db.flush()
+        db.add(AuditLog(
+            actor_id=actor.id, entity="advances", entity_id=a.id, field="created",
+            new_value=str(a.amount.quantize(payroll_service.CENT)),
+        ))
         db.commit()
     except IntegrityError:
         # Тот же запрос пришёл дважды одновременно: второй отдаёт уже записанный.
@@ -106,11 +113,14 @@ def update_advance(
     a = db.get(Advance, advance_id)
     if not a:
         raise AppError(404, "err_advance_not_found")
+    if a.cancelled_at is not None:
+        raise AppError(409, "err_advance_cancelled")
     # Аванс, уже учтённый в закрытом периоде, менять нельзя —
     # иначе payout и реальность разойдутся
     locked = (
         db.query(Payout)
         .filter(
+            payroll_service.LIVE_PAYOUT,
             Payout.user_id == a.user_id,
             Payout.period_start <= a.date,
             Payout.period_end >= a.date,
@@ -124,6 +134,8 @@ def update_advance(
     payload.pop("actor_id", None)  # actor_id из тела игнорируем
     reason = payload.pop("reason", None)
     actor_id = actor.id  # actor из подписанного initData
+    if payload.get("amount") is not None:  # «30» и «30.00» — в журнале одинаково
+        payload["amount"] = payload["amount"].quantize(payroll_service.CENT)
     for field, value in payload.items():
         old = getattr(a, field)
         if str(old) != str(value):
@@ -136,6 +148,26 @@ def update_advance(
     db.commit()
     db.refresh(a)
     return a
+
+
+@router.post("/advances/{advance_id}/cancel", response_model=AdvanceOut)
+def cancel_advance(
+    advance_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Отменить ошибочный аванс; повторный вызов ничего не меняет."""
+    return payroll_service.cancel_advance(db, advance_id, actor.id)
+
+
+@router.get("/history")
+def history(
+    user_id: int | None = None,
+    limit: int = Query(payroll_service.HISTORY_LIMIT, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    """Кому, когда и сколько отдали: выплаты и авансы, отменённые тоже."""
+    return payroll_service.money_json(payroll_service.given_history(db, user_id, limit))
 
 
 # ---------- Расчёт периода ----------
@@ -205,6 +237,16 @@ def list_payouts(
     if status:
         q = q.filter(Payout.status == status)
     return q.order_by(Payout.id.desc()).all()
+
+
+@router.post("/payouts/{payout_id}/cancel", response_model=PayoutOut)
+def cancel_payout(
+    payout_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Отменить ошибочную выплату; повторный вызов ничего не меняет."""
+    return payroll_service.cancel_payout(db, payout_id, actor.id)
 
 
 @router.patch("/payouts/{payout_id}", response_model=PayoutOut)

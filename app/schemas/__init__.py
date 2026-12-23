@@ -313,16 +313,21 @@ class AdvanceOut(BaseModel):
     comment: str | None
     created_by: int
     repeated: bool = False  # этот аванс уже был записан раньше, второй не создан
+    cancelled_at: datetime | None = None
 
 
 class PayrollRow(BaseModel):
-    """Строка таблицы из SPEC п.17: Сотрудник | Часы | Начислено | Аванс | К выплате."""
+    """Строка таблицы из SPEC п.17: Сотрудник | Часы | Начислено | Аванс | К выплате.
+
+    Часы, начислено, авансы и отданное — за выбранные даты; «К выплате» — долг сейчас,
+    тот же, что в «Деньгах» (доска #43)."""
     user_id: int
     name: str
     hours: Decimal
     gross: Decimal
     advances_total: Decimal
-    net: Decimal
+    paid: Decimal
+    owed_now: Decimal
 
 
 class OwedRow(BaseModel):
@@ -410,6 +415,7 @@ class PayoutOut(BaseModel):
     status: PayoutStatus
     paid_at: datetime | None
     for_week: date | None = None
+    cancelled_at: datetime | None = None
 
 
 class PayoutStatusUpdate(BaseModel):
