@@ -1163,6 +1163,17 @@ def test_a52_placed(app, scenario):
     assert set(_statuses(app).values()) == {"active"}
 
 
+def test_a52_slow_answer(app):
+    _day_setup(app, placed=True)
+    app.run("a52_slow_answer")
+
+
+def test_a52_slow_entry(app):
+    _day_setup(app)
+    app.run("a52_slow_entry")
+    assert set(_statuses(app).values()) == {"active"}
+
+
 def test_a52_hours_entry(app):
     _day_setup(app)
     app.run("a52_hours_entry")

@@ -3280,26 +3280,29 @@
             const out = await outboxSubmit(ops);
             out.refused.forEach((it) => fail(it.body.user_id, it.error));
             state.tasks = null;
+            // Доска #52: записанное запоминаем и тогда, когда часть людей не записалась.
+            out.sent.forEach((s) => {
+                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
+            });
             if (failed.size) throw new Error(heFailText(failed));
             ctx.saving = false;
             if (out.queued) toast(outboxSavedText(), 'error');
             else toast(t('hoursSaved'), 'success');
-            // Доска #52: закончили ли работу — узнаём до возврата, чтобы шторка задания
-            // не успела открыться под вопросом.
-            out.sent.forEach((s) => {
-                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
-            });
-            const ask = await askTake();
-            let under = null;
+            // Доска #52: о работе спрашиваем одновременно с возвратом, шторка задания ждёт ответа.
+            const asking = askTake();
+            let taskId = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
             const stack = state.navStack;
             if (stack[stack.length - 1] === 'hours-entry') {
-                await navBack(ask.length ? { openTask: (id) => { under = () => openTaskSheet(id); } } : null);
+                await navBack({ openTask: (id) => { taskId = id; } });
             } else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
-            if (ask.length) openAskSheet(ask, under);
+            const view = state.view;
+            const ask = await asking;
+            const under = taskId && state.view === view ? () => openTaskSheet(taskId) : null;
+            if (!askShow(ask, view, under) && under && !$('#sheetRoot').innerHTML) under();
         } catch (err) {
             // Часть людей могла записаться: перечитываем записи и показываем, у кого
             // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.
@@ -3341,23 +3344,44 @@
         if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
     }
 
+    // Ответ на отправку пришёл: ушли с экрана, с которого нажали (from), — спрашиваем уже
+    // сейчас (кроме «Часов», там ввод продолжается), остались — когда заполнены jobs().
+    function askAfterSave(from, jobs) {
+        if (state.view === from) askIfFilled(jobs());
+        else if (state.view !== 'day-hours') askFlush();
+    }
+
     // Забрать записанное и узнать, о каких работах спросить.
     async function askTake() {
-        const jobs = Array.from(askPending.values()).filter((x) => x.on === todayIso());
+        const taken = Array.from(askPending.values()).filter((x) => x.on === todayIso());
         askPending.clear();
-        if (!jobs.length) return [];
-        try {
-            return (await api.dayAskFinished(
-                jobs.map((x) => ({ task_id: x.task_id, work_date: x.work_date })))).jobs;
-        } catch (err) { return []; } // без связи не спрашиваем: спросит «Сегодня» через два дня
+        let jobs = [];
+        if (taken.length) {
+            try {
+                jobs = (await api.dayAskFinished(
+                    taken.map((x) => ({ task_id: x.task_id, work_date: x.work_date })))).jobs;
+            } catch (err) { /* без связи не спрашиваем: спросит «Сегодня» через два дня */ }
+        }
+        return { taken: taken, jobs: jobs };
+    }
+
+    // Показать вопрос там, где спросили (view), или на вкладке. Открыта другая шторка или
+    // экран — не перебиваем: записанное ждёт следующей вкладки.
+    function askShow(ask, view, under) {
+        if (!ask.jobs.length) return false;
+        if ((state.view === view || MANAGER_TABS.indexOf(state.view) !== -1) && !$('#sheetRoot').innerHTML) {
+            openAskSheet(ask.jobs, under);
+            return true;
+        }
+        ask.taken.forEach((x) => askPending.set(x.task_id + '|' + x.work_date, x));
+        askFrom = null;
+        return false;
     }
 
     // Один вопрос обо всём записанном.
     async function askFlush() {
         const view = state.view;
-        const jobs = await askTake();
-        // Человек уже ушёл дальше или занят другой шторкой — не перебиваем.
-        if (jobs.length && state.view === view && !$('#sheetRoot').innerHTML) openAskSheet(jobs);
+        askShow(await askTake(), view);
     }
 
     // Одна работа — две кнопки; несколько — галочками, какие закончили.
@@ -3409,10 +3433,23 @@
             const b = ev.target.closest('[data-ask]');
             if (!b) return;
             const done = b.getAttribute('data-ask') === 'no' ? [] : many ? Array.from(picked) : ids;
+            const buttons = Array.from(sheet.querySelectorAll('button')).filter((x) => !x.disabled);
             dayRun(async () => {
-                await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
+                buttons.forEach((x) => { x.disabled = true; });
                 finished = done.length > 0;
-                closeSheet();
+                try {
+                    await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
+                } catch (err) {
+                    finished = false;
+                    buttons.forEach((x) => { x.disabled = false; });
+                    // Часть работ могла завершиться: день под шторкой перечитываем.
+                    if (done.length > 1 && DAY_VIEWS.indexOf(state.view) !== -1) {
+                        await dayRefresh().then(dayRerender, () => {});
+                    }
+                    throw err;
+                }
+                // Пока ждали, шторку могли закрыть и открыть другую — чужую не закрываем.
+                if (sheet.isConnected) closeSheet();
                 await refreshShown();
             });
         });
@@ -3420,9 +3457,10 @@
 
     // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».
     async function askAnswer(done, keep) {
-        for (const id of done) await api.updateTask(id, { status: 'done' });
-        if (keep.length) await api.dayKeepOpen(keep);
-        state.tasks = null;
+        try {
+            for (const id of done) await api.updateTask(id, { status: 'done' });
+            if (keep.length) await api.dayKeepOpen(keep);
+        } finally { state.tasks = null; }
         if (done.length) toast(t('taskFinished'), 'success');
     }
 
@@ -6610,6 +6648,7 @@
         const job = day.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
+        const from = state.view;
         return dayRun(async () => {
             // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
             const seen = {};
@@ -6637,7 +6676,7 @@
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
             const res = out.sent[0].res;
             if (res.created || res.changed) askNote(taskId, day.date, res.created > 0);
-            if (state.view === 'day-hours') askIfFilled(dayHoursDay().jobs);
+            askAfterSave(from, () => dayHoursDay().jobs);
             const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
                 jobNotes(res),
@@ -6678,6 +6717,7 @@
             escapeHtml(which === 'yesterday' ? t('dayNotWorked') : t('dayNotWorkedToday')) + '</button>' +
             '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
         const errEl = sheet.querySelector('#dhError');
+        const from = state.view;
         const save = (hours) => dayRun(async () => {
             const out = await outboxSubmit([{
                 kind: 'person',
@@ -6699,11 +6739,9 @@
                 : t('dayNotWorkedDone', { name: p.name }), 'success');
             const result = out.sent[0].res.result;
             if (hours > 0 && result !== 'same') askNote(taskId, day.date, result === 'created');
-            // На «Часах» — когда заполнены все работы дня, на «Сегодня» — эта работа.
-            if (state.view === 'day-hours') askIfFilled(dayHoursDay().jobs);
-            else if (state.view === 'manager-dash') {
-                askIfFilled(dayOf(which).jobs.filter((j) => j.task_id === taskId));
-            }
+            // На «Часах» ждём все работы дня, на «Сегодня» — эту работу.
+            askAfterSave(from, () => (from === 'day-hours' ? dayHoursDay().jobs
+                : dayOf(which).jobs.filter((j) => j.task_id === taskId)));
         });
         sheet.querySelector('.day-chips').addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-dh]');

@@ -302,26 +302,29 @@
             const out = await outboxSubmit(ops);
             out.refused.forEach((it) => fail(it.body.user_id, it.error));
             state.tasks = null;
+            // Доска #52: записанное запоминаем и тогда, когда часть людей не записалась.
+            out.sent.forEach((s) => {
+                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
+            });
             if (failed.size) throw new Error(heFailText(failed));
             ctx.saving = false;
             if (out.queued) toast(outboxSavedText(), 'error');
             else toast(t('hoursSaved'), 'success');
-            // Доска #52: закончили ли работу — узнаём до возврата, чтобы шторка задания
-            // не успела открыться под вопросом.
-            out.sent.forEach((s) => {
-                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
-            });
-            const ask = await askTake();
-            let under = null;
+            // Доска #52: о работе спрашиваем одновременно с возвратом, шторка задания ждёт ответа.
+            const asking = askTake();
+            let taskId = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
             const stack = state.navStack;
             if (stack[stack.length - 1] === 'hours-entry') {
-                await navBack(ask.length ? { openTask: (id) => { under = () => openTaskSheet(id); } } : null);
+                await navBack({ openTask: (id) => { taskId = id; } });
             } else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
-            if (ask.length) openAskSheet(ask, under);
+            const view = state.view;
+            const ask = await asking;
+            const under = taskId && state.view === view ? () => openTaskSheet(taskId) : null;
+            if (!askShow(ask, view, under) && under && !$('#sheetRoot').innerHTML) under();
         } catch (err) {
             // Часть людей могла записаться: перечитываем записи и показываем, у кого
             // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.

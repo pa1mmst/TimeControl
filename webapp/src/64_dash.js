@@ -476,6 +476,7 @@
         const job = day.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
+        const from = state.view;
         return dayRun(async () => {
             // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
             const seen = {};
@@ -503,7 +504,7 @@
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
             const res = out.sent[0].res;
             if (res.created || res.changed) askNote(taskId, day.date, res.created > 0);
-            if (state.view === 'day-hours') askIfFilled(dayHoursDay().jobs);
+            askAfterSave(from, () => dayHoursDay().jobs);
             const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
                 jobNotes(res),
@@ -544,6 +545,7 @@
             escapeHtml(which === 'yesterday' ? t('dayNotWorked') : t('dayNotWorkedToday')) + '</button>' +
             '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
         const errEl = sheet.querySelector('#dhError');
+        const from = state.view;
         const save = (hours) => dayRun(async () => {
             const out = await outboxSubmit([{
                 kind: 'person',
@@ -565,11 +567,9 @@
                 : t('dayNotWorkedDone', { name: p.name }), 'success');
             const result = out.sent[0].res.result;
             if (hours > 0 && result !== 'same') askNote(taskId, day.date, result === 'created');
-            // На «Часах» — когда заполнены все работы дня, на «Сегодня» — эта работа.
-            if (state.view === 'day-hours') askIfFilled(dayHoursDay().jobs);
-            else if (state.view === 'manager-dash') {
-                askIfFilled(dayOf(which).jobs.filter((j) => j.task_id === taskId));
-            }
+            // На «Часах» ждём все работы дня, на «Сегодня» — эту работу.
+            askAfterSave(from, () => (from === 'day-hours' ? dayHoursDay().jobs
+                : dayOf(which).jobs.filter((j) => j.task_id === taskId)));
         });
         sheet.querySelector('.day-chips').addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-dh]');

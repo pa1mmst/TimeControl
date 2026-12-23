@@ -27,23 +27,44 @@
         if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
     }
 
+    // Ответ на отправку пришёл: ушли с экрана, с которого нажали (from), — спрашиваем уже
+    // сейчас (кроме «Часов», там ввод продолжается), остались — когда заполнены jobs().
+    function askAfterSave(from, jobs) {
+        if (state.view === from) askIfFilled(jobs());
+        else if (state.view !== 'day-hours') askFlush();
+    }
+
     // Забрать записанное и узнать, о каких работах спросить.
     async function askTake() {
-        const jobs = Array.from(askPending.values()).filter((x) => x.on === todayIso());
+        const taken = Array.from(askPending.values()).filter((x) => x.on === todayIso());
         askPending.clear();
-        if (!jobs.length) return [];
-        try {
-            return (await api.dayAskFinished(
-                jobs.map((x) => ({ task_id: x.task_id, work_date: x.work_date })))).jobs;
-        } catch (err) { return []; } // без связи не спрашиваем: спросит «Сегодня» через два дня
+        let jobs = [];
+        if (taken.length) {
+            try {
+                jobs = (await api.dayAskFinished(
+                    taken.map((x) => ({ task_id: x.task_id, work_date: x.work_date })))).jobs;
+            } catch (err) { /* без связи не спрашиваем: спросит «Сегодня» через два дня */ }
+        }
+        return { taken: taken, jobs: jobs };
+    }
+
+    // Показать вопрос там, где спросили (view), или на вкладке. Открыта другая шторка или
+    // экран — не перебиваем: записанное ждёт следующей вкладки.
+    function askShow(ask, view, under) {
+        if (!ask.jobs.length) return false;
+        if ((state.view === view || MANAGER_TABS.indexOf(state.view) !== -1) && !$('#sheetRoot').innerHTML) {
+            openAskSheet(ask.jobs, under);
+            return true;
+        }
+        ask.taken.forEach((x) => askPending.set(x.task_id + '|' + x.work_date, x));
+        askFrom = null;
+        return false;
     }
 
     // Один вопрос обо всём записанном.
     async function askFlush() {
         const view = state.view;
-        const jobs = await askTake();
-        // Человек уже ушёл дальше или занят другой шторкой — не перебиваем.
-        if (jobs.length && state.view === view && !$('#sheetRoot').innerHTML) openAskSheet(jobs);
+        askShow(await askTake(), view);
     }
 
     // Одна работа — две кнопки; несколько — галочками, какие закончили.
@@ -95,10 +116,23 @@
             const b = ev.target.closest('[data-ask]');
             if (!b) return;
             const done = b.getAttribute('data-ask') === 'no' ? [] : many ? Array.from(picked) : ids;
+            const buttons = Array.from(sheet.querySelectorAll('button')).filter((x) => !x.disabled);
             dayRun(async () => {
-                await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
+                buttons.forEach((x) => { x.disabled = true; });
                 finished = done.length > 0;
-                closeSheet();
+                try {
+                    await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
+                } catch (err) {
+                    finished = false;
+                    buttons.forEach((x) => { x.disabled = false; });
+                    // Часть работ могла завершиться: день под шторкой перечитываем.
+                    if (done.length > 1 && DAY_VIEWS.indexOf(state.view) !== -1) {
+                        await dayRefresh().then(dayRerender, () => {});
+                    }
+                    throw err;
+                }
+                // Пока ждали, шторку могли закрыть и открыть другую — чужую не закрываем.
+                if (sheet.isConnected) closeSheet();
                 await refreshShown();
             });
         });
@@ -106,9 +140,10 @@
 
     // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».
     async function askAnswer(done, keep) {
-        for (const id of done) await api.updateTask(id, { status: 'done' });
-        if (keep.length) await api.dayKeepOpen(keep);
-        state.tasks = null;
+        try {
+            for (const id of done) await api.updateTask(id, { status: 'done' });
+            if (keep.length) await api.dayKeepOpen(keep);
+        } finally { state.tasks = null; }
         if (done.length) toast(t('taskFinished'), 'success');
     }
 

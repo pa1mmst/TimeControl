@@ -149,6 +149,44 @@ module.exports = (SEED) => {
       data.ok = true;
     },
 
+    // Ответ на «закончили?» идёт долго, а с экрана уже ушли: вопрос не теряется.
+    async a52_slow_answer(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.route('**/day/ask-finished', async (r) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        await r.continue();
+      });
+      await openHours(page);
+      await writeAll(page, SEED.task_harvest);
+      await page.click(HOURS + ' [data-testid="day-hours-done"]');
+      await asked(page);
+      expect(await page.isVisible(DASH), 'вопрос не на «Сегодня»');
+      data.ok = true;
+    },
+
+    // То же из «Часы за работу»: «назад» уже вернуло на «Задания» — там и спрашиваем,
+    // на «Сегодня» не перекидывает.
+    async a52_slow_entry(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.route('**/day/ask-finished', async (r) => {
+        await new Promise((done) => setTimeout(done, 1500));
+        await r.continue();
+      });
+      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await page.waitForSelector('#hePeople .he-input');
+      await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '6');
+      await page.click('#heSave');
+      await page.waitForSelector('#screenTasks:not([hidden])');
+      expect(await page.locator('.sheet').count() === 0, 'шторка задания открылась раньше вопроса');
+      await asked(page);
+      expect(await page.isVisible('#screenTasks'), 'перекинуло с «Заданий»');
+      await page.click(SHEET + ' [data-testid="ask-no"]');
+      // «Нет» — возвращается шторка задания, как после обычного сохранения.
+      await page.waitForSelector('.sheet [data-action="finish-task"]');
+      data.ok = true;
+    },
+
     // Без связи часы ложатся в телефон, вопроса нет — ни сразу, ни после отправки.
     async a52_offline(data) {
       const { page } = await openApp(SEED.manager.tg_id);
