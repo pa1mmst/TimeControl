@@ -63,6 +63,18 @@ module.exports = (SEED) => ({
       return td.right <= window.innerWidth && td.left >= 0;
     }, cell);
     expect(seen, 'сегодняшний день за краем');
+    // закреплённые имена поверх дней: точки пустых ячеек сквозь них не видны
+    const through = await page.evaluate(() => {
+      const wrap = document.querySelector('#matrixBody .matrix-wrap').getBoundingClientRect();
+      return Array.from(document.querySelectorAll('#matrixBody tbody th')).some((th) => {
+        const b = th.getBoundingClientRect();
+        for (let x = Math.max(b.left, wrap.left) + 2; x < b.right - 2; x += 3) {
+          if (document.elementFromPoint(x, b.top + b.height / 2) !== th) return true;
+        }
+        return false;
+      });
+    });
+    expect(!through, 'ячейки видны поверх имён');
     await page.click(MX + ' [data-action="mx-earlier"]');
     expect(await heads() === 42, 'после «Раньше»: ' + (await heads() - 1));
     expect(await page.locator(MX + ' [data-action="mx-earlier"]').count() === 0, '«Раньше» осталась');

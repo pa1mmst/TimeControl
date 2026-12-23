@@ -301,6 +301,7 @@ body.tg-back .btn-back { display: none; }
 .matrix tbody th, .matrix thead th:first-child {
     position: sticky;
     left: 0;
+    z-index: 1; /* полупрозрачные пустые ячейки иначе рисуются поверх имён */
     background: var(--bg);
     max-width: 40vw;
     overflow: hidden;
