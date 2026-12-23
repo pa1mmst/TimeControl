@@ -5,7 +5,8 @@
 - бригада НЕ бизнес-сущность: task_groups — только механизм группового ввода;
 - учёт всегда индивидуальный: групповой ввод = N строк в work_entries;
 - work_entries никогда не удаляются; изменение = UPDATE + запись в audit_log;
-- rate_snapshot фиксирует ставку в момент записи (смена ставки не трогает историю);
+- rate_snapshot фиксирует ставку дня работы в момент записи (смена ставки не трогает историю);
+- ставка с датой начала — user_rates (доска #44);
 - Task <-> Location = many-to-many через task_locations;
 - pay_type — задел под сдельную оплату (сейчас всегда 'hourly').
 """
@@ -85,6 +86,25 @@ class User(Base):
     inventory: Mapped[list["InventoryHolding"]] = relationship(
         back_populates="user"
     )
+
+
+class UserRate(Base):
+    """
+    Ставка с датой начала (доска #44): часы за день считаются по ставке этого дня,
+    когда бы их ни внесли. Пока человеку ставку не меняли, строк нет и действует
+    users.hourly_rate; при первой смене прежняя записывается с RATE_EPOCH.
+    users.hourly_rate — всегда ставка на сегодня (даты в будущем сервер не берёт).
+    Что было и кто поменял — в audit_log.
+    """
+    __tablename__ = "user_rates"
+    __table_args__ = (UniqueConstraint("user_id", "from_date", name="uq_rate_user_date"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    from_date: Mapped[date]
+    rate: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    # День, когда руководитель её ввёл. NULL — прежняя ставка, записанная при первой смене.
+    entered_on: Mapped[date | None]
 
 
 # ---------- Заказчики и локации ----------

@@ -142,6 +142,22 @@
             "retry": "Повторить",
             "hoursBad": "Впишите часы числом, например 8 или 7,5 (не больше 24)",
             "rateBad": "Впишите ставку числом, например 12 или 12,50",
+            "rateNoneShort": "нет ставки",
+            "rateNone": "Ставка не указана — часы считаются по 0 €",
+            "rateNotSet": "не указана",
+            "rateSet": "Указать ставку",
+            "rateRequired": "Впишите ставку: пустая или 0 не сохраняется",
+            "rateAddWithout": "Ставка не указана. Пока её нет, часы считаются по 0 €. Добавить без ставки?",
+            "rateFrom": "Новая ставка действует с",
+            "rateFromAll": "Без даты — на все дни.",
+            "rateFromHint": "Уже записанные часы не меняются",
+            "rateMoveConfirm": "Ставка {sum} действует с {date}. Для более ранних дней останется прежняя. Так?",
+            "zeroHours": "Записано по 0 €: {h}",
+            "zeroHoursSum": "Записано по 0 €: {h}. По ставке это {sum}",
+            "zeroRecalc": "Пересчитать",
+            "zeroConfirm": "{name}: посчитать по ставке {h}? Долг вырастет на {sum}.",
+            "zeroDone": "Пересчитано: +{sum}",
+            "dayNoRate": "Без ставки, часы по 0 €: {names}",
             "hoursPickPerson": "Сначала нажмите на поле нужного человека",
             "dayOverLimit": "Не записано, вышло бы больше 24 ч за день: {names}",
             "advRepeated": "Этот аванс уже был записан, второй раз не добавлен",
@@ -542,6 +558,22 @@
             "retry": "Повторити",
             "hoursBad": "Впишіть години числом, наприклад 8 або 7,5 (не більше 24)",
             "rateBad": "Впишіть ставку числом, наприклад 12 або 12,50",
+            "rateNoneShort": "немає ставки",
+            "rateNone": "Ставку не вказано — години рахуються по 0 €",
+            "rateNotSet": "не вказана",
+            "rateSet": "Вказати ставку",
+            "rateRequired": "Впишіть ставку: порожня або 0 не зберігається",
+            "rateAddWithout": "Ставку не вказано. Поки її немає, години рахуються по 0 €. Додати без ставки?",
+            "rateFrom": "Нова ставка діє з",
+            "rateFromAll": "Без дати — на всі дні.",
+            "rateFromHint": "Уже записані години не змінюються",
+            "rateMoveConfirm": "Ставка {sum} діє з {date}. Для раніших днів залишиться попередня. Так?",
+            "zeroHours": "Записано по 0 €: {h}",
+            "zeroHoursSum": "Записано по 0 €: {h}. За ставкою це {sum}",
+            "zeroRecalc": "Перерахувати",
+            "zeroConfirm": "{name}: порахувати за ставкою {h}? Борг зросте на {sum}.",
+            "zeroDone": "Перераховано: +{sum}",
+            "dayNoRate": "Без ставки, години по 0 €: {names}",
             "hoursPickPerson": "Спочатку натисніть на поле потрібної людини",
             "dayOverLimit": "Не записано, вийшло б понад 24 год за день: {names}",
             "advRepeated": "Цей аванс уже був записаний, вдруге не додано",
@@ -942,6 +974,22 @@
             "retry": "Reintentar",
             "hoursBad": "Escriba las horas como número, por ejemplo 8 o 7,5 (máximo 24)",
             "rateBad": "Escriba la tarifa como número, por ejemplo 12 o 12,50",
+            "rateNoneShort": "sin tarifa",
+            "rateNone": "Sin tarifa: las horas se cuentan a 0 €",
+            "rateNotSet": "sin indicar",
+            "rateSet": "Poner tarifa",
+            "rateRequired": "Escriba la tarifa: vacía o 0 no se guarda",
+            "rateAddWithout": "No ha puesto la tarifa. Sin ella las horas se cuentan a 0 €. ¿Añadir sin tarifa?",
+            "rateFrom": "La nueva tarifa vale desde",
+            "rateFromAll": "Sin fecha: para todos los días.",
+            "rateFromHint": "Las horas ya anotadas no cambian",
+            "rateMoveConfirm": "La tarifa {sum} vale desde el {date}. Los días anteriores siguen con la anterior. ¿Correcto?",
+            "zeroHours": "Anotado a 0 €: {h}",
+            "zeroHoursSum": "Anotado a 0 €: {h}. Con la tarifa son {sum}",
+            "zeroRecalc": "Recalcular",
+            "zeroConfirm": "{name}: ¿calcular {h} con la tarifa? La deuda sube {sum}.",
+            "zeroDone": "Recalculado: +{sum}",
+            "dayNoRate": "Sin tarifa, horas a 0 €: {names}",
             "hoursPickPerson": "Primero toque la casilla de la persona",
             "dayOverLimit": "Sin registrar, pasaría de 24 h en el día: {names}",
             "advRepeated": "Este adelanto ya estaba registrado, no se ha añadido otra vez",
@@ -1728,6 +1776,10 @@
         updateUser(userId, body) {
             return this.request('/users/' + entry_id(userId), { method: 'PATCH', body: body });
         },
+        recalcZeroRate(userId, body) {
+            return this.request('/users/' + entry_id(userId) + '/recalc-zero-rate',
+                { method: 'POST', body: body });
+        },
         createClient(body) { return this.request('/clients', { method: 'POST', body: body }); },
         updateClient(clientId, body) {
             return this.request('/clients/' + entry_id(clientId), { method: 'PATCH', body: body });
@@ -2221,11 +2273,16 @@
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries] = await Promise.all([
+            const [task, entries, users] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
-                api.taskEntries(taskId)
+                api.taskEntries(taskId),
+                api.getUsers()
             ]);
-            state.heCtx = { task: task, entries: entries, onlyUser: opts.userId || null };
+            state.heCtx = {
+                task: task, entries: entries, onlyUser: opts.userId || null,
+                // доска #44: кому часы запишутся по 0 €
+                noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
+            };
             $('#heTaskTitle').textContent = task.title;
             renderHoursEntry();
         } catch (err) {
@@ -2275,7 +2332,10 @@
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
             return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
-                '<span class="row-line__name">' + escapeHtml(u.name) + badge + '</span>' + field +
+                '<span class="row-line__name">' + escapeHtml(u.name) + badge +
+                (ctx.noRate.has(u.id)
+                    ? '<span class="badge badge--wait">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+                '</span>' + field +
                 '</div>';
         }).join('');
         updateSaveState();
@@ -2849,7 +2909,10 @@
             (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
                 escapeHtml(t('inviteState.' + u.invite_state)) + '</span>' : '') +
             '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
+            (!num(u.hourly_rate) && !u.is_manager
+                ? '<span class="row-line__meta warn-text" data-testid="person-norate-mark">' +
+                  escapeHtml(t('rateNoneShort')) + '</span>'
+                : '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>') +
             '<span class="chev" aria-hidden="true">›</span>' +
             '</div></div>';
     }
@@ -2915,11 +2978,13 @@
             '</div>';
     }
 
-    // Поле ставки: пусто — 0, число — для API, непонятное — null (не сохраняем).
+    // Поле ставки: пусто или 0 — '' (ставки нет), число — для API, непонятное — null
+    // (не сохраняем). Пустое поле не превращается в 0 € (доска #44).
     function rateFromInput(raw) {
-        if (!String(raw).trim()) return '0';
+        if (!String(raw).trim()) return '';
         const v = parseDecimalInput(raw);
-        return isNaN(v) ? null : v.toFixed(2);
+        if (isNaN(v)) return null;
+        return v ? v.toFixed(2) : '';
     }
 
     // «Добавить человека»: имя, ставка, телефон (по нему бот узнает человека), язык.
@@ -2972,13 +3037,21 @@
             return;
         }
         const btn = $('#twSubmit');
+        if (btn.disabled) return;
         btn.disabled = true;
+        // Без ставки — только если руководитель это подтвердил (доска #44).
+        if (!rate && !(await askConfirm(t('rateAddWithout')))) {
+            btn.disabled = false;
+            const field = $('#twRate');
+            if (field) field.focus();
+            return;
+        }
         try {
             const person = await api.createUser({
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: rate
+                hourly_rate: rate || '0'
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -2996,6 +3069,12 @@
 
     // «Изменить» из карточки человека: имя, ставка, телефон.
     function openUserEdit(s) {
+        const hadRate = num(s.rate) ? num(s.rate).toFixed(2) : '';
+        const today = todayIso();
+        // Ставку ввели сегодня — предлагаем её же дату: опечатку исправляют с того же дня.
+        // Она на все дни — дата пустая, и подсказка это говорит (доска #44).
+        const forAll = s.rate_today_from === 'all';
+        const fromValue = forAll ? '' : (s.rate_today_from || today);
         const sheet = openSheet(
             '<div class="row-line">' + avatarHtml(s.id, s.name) +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span></div>' +
@@ -3004,7 +3083,14 @@
             '<input type="text" id="ueName" value="' + escapeHtml(s.name) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
             '<input type="text" id="ueRate" inputmode="decimal" autocomplete="off" value="' +
-            escapeHtml(String(s.rate)) + '"></label>' +
+            escapeHtml(num(s.rate) ? String(s.rate) : '') + '"></label>' +
+            // Первая ставка действует на все дни — дату спрашиваем только при смене (доска #44)
+            (hadRate
+                ? '<label class="form-field"><span class="form-label">' + escapeHtml(t('rateFrom')) + '</span>' +
+                  '<input type="date" id="ueFrom" value="' + fromValue + '" max="' + today + '">' +
+                  '<span class="form-hint">' + escapeHtml((forAll ? t('rateFromAll') + ' ' : '') + t('rateFromHint')) +
+                  '</span></label>'
+                : '') +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="uePhone" value="' + escapeHtml(s.phone || '') + '">' +
             '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
@@ -3013,6 +3099,9 @@
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('cancel')) + '</button>' +
             '</form>');
+        const fromEl = sheet.querySelector('#ueFrom');
+        let dateTouched = false;
+        if (fromEl) fromEl.addEventListener('input', () => { dateTouched = true; });
         sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const errEl = sheet.querySelector('#ueError');
@@ -3021,18 +3110,32 @@
             const name = sheet.querySelector('#ueName').value.trim();
             if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
             const rate = rateFromInput(sheet.querySelector('#ueRate').value);
-            if (rate === null) {
-                errEl.textContent = t('rateBad');
+            if (rate === null || (!rate && hadRate)) {
+                errEl.textContent = rate === null ? t('rateBad') : t('rateRequired');
                 errEl.hidden = false;
                 return;
             }
+            const body = {
+                name: name,
+                phone: sheet.querySelector('#uePhone').value.trim() || null
+            };
+            // Ставку шлём, только если её или дату поменяли: открытая давно карточка
+            // не возвращает ставку, изменённую с другого телефона.
+            // Пустая дата не отправляется: сервер сам решает (все дни или с сегодня).
+            const from = (fromEl && fromEl.value) || '';
             btn.disabled = true;
+            // Цифра та же, а дату трогали — это перенос начала ставки: спрашиваем,
+            // чтобы случайное касание поля не поменяло ставку прошлых дней.
+            const move = rate === hadRate && dateTouched && !!hadRate && !!from &&
+                (await askConfirm(t('rateMoveConfirm', {
+                    sum: fmtMoney(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
+                })));
+            if (rate && (rate !== hadRate || move)) {
+                body.hourly_rate = rate;
+                if (from) body.rate_from = from;
+            }
             try {
-                await api.updateUser(s.id, {
-                    name: name,
-                    hourly_rate: rate,
-                    phone: sheet.querySelector('#uePhone').value.trim() || null
-                });
+                await api.updateUser(s.id, body);
                 toast(t('saved'), 'success');
                 closeSheet();
                 state.users = null; // имя и ставка поменялись — списки перечитаются
@@ -4450,6 +4553,10 @@
         const st = r.status === 'waiting' ? '' : weekStatusText(r);
         if (st) notes.push(st);
         if (num(r.ahead) > 0) notes.push(t('weekAhead', { sum: fmtMoney(r.ahead) }));
+        // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — карточка).
+        const warn = num(r.zero_hours)
+            ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
+            : (!num(r.rate) && !r.is_manager ? t('rateNoneShort') : '');
         return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
             '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
@@ -4457,7 +4564,9 @@
             '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span>' +
             (notes.length
                 ? '<span class="pay-person__sub pay-person__notes" data-testid="pay-notes">' +
-                  escapeHtml(notes.join(' · ')) + '</span>' : '') + '</span>' +
+                  escapeHtml(notes.join(' · ')) + '</span>' : '') +
+            (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
+                escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
             escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
             payButtonsHtml(r) + '</div>';
@@ -4777,7 +4886,8 @@
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
             sheet.querySelector('[data-testid="person-rate"]').textContent =
-                fmtMoney(s.rate) + '/' + t('hoursUnit') +
+                (s.rate_missing && !s.is_manager
+                    ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
@@ -4953,13 +5063,19 @@
         return '<span class="pill ' + cls + '">' + escapeHtml(fmtHoursUnit(hours)) + '</span>';
     }
 
+    // Доска #44: у этого человека ещё нет ставки — его часы запишутся по 0 €.
+    function dayNoRate(userId) {
+        return ((state.day && state.day.crew) || []).some((c) => c.user_id === userId && c.no_rate);
+    }
+
     // Строка человека: нажатие — шторка его часов за этот день на этой работе.
     function dayRow(which, job, p, usual, sub) {
         return '<button type="button" class="day-row" data-testid="day-row" data-action="day-person" ' +
             'data-day="' + which + '" data-task="' + job.task_id + '" data-user="' + p.user_id + '">' +
             '<span class="day-row__who"><b>' + escapeHtml(p.name) + '</b>' +
-            (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') + '</span>' +
-            dayPill(p.hours, usual) + '</button>';
+            (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') +
+            (dayNoRate(p.user_id) ? '<span class="warn-text">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+            '</span>' + dayPill(p.hours, usual) + '</button>';
     }
 
     // Работники (без руководителей) — их «все»; руководитель в списке, если он сегодня на работе.
@@ -5288,10 +5404,12 @@
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
             const kept = (res.kept || []).map((k) =>
                 k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+            const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
                 kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
                 (res.over || []).length
-                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : ''
+                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : '',
+                noRate.length ? t('dayNoRate', { names: noRate.join(', ') }) : ''
             ].filter(Boolean).join('. ');
             toast(msg, (res.over || []).length ? 'error' : 'success');
         });
@@ -5310,6 +5428,7 @@
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(p.name) + '</h3>' +
             '<p class="muted">' + escapeHtml(sub) + '</p>' +
+            (dayNoRate(userId) ? '<p class="warn-text" data-testid="day-norate">' + escapeHtml(t('rateNone')) + '</p>' : '') +
             '<div class="day-chips" data-testid="day-chips">' + [4, 5, 6, 7, 7.5, 8, 8.5, 9, 10, 11].map((v) =>
                 '<button type="button" class="chip' + (cur === v ? ' chip--on' : '') + '" data-dh="' + v + '">' +
                 escapeHtml(fmtNum(v)) + '</button>').join('') + '</div>' +
@@ -5451,6 +5570,7 @@
             '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
+            rateNoticeHtml(s) +
             '<p class="muted my-hours">' + escapeHtml(weekLabel(s.week)) + '</p>' +
             '<div class="stat-row stat-row--2">' +
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.week.hours)) + '</span>' +
@@ -5475,7 +5595,8 @@
             // Данные человека: всё, что можно поменять, — тут же
             '<div class="card" data-testid="person-data">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
+            '<span class="row-line__meta">' + escapeHtml(s.rate_missing
+                ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
             '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
             '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
@@ -5521,6 +5642,26 @@
                 : '<button type="button" class="btn btn--primary btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
         loadPersonGiven(s.id);
+    }
+
+    // Доска #44: нет ставки — сказать и дать указать; часы по 0 € — сколько, на какую
+    // сумму и «Пересчитать». Пересчёт — только этой кнопкой.
+    function rateNoticeHtml(s) {
+        const zero = num(s.zero_hours);
+        const button = (action, cls, label) => '<button type="button" class="btn ' + cls +
+            ' btn--block" data-action="' + action + '">' + escapeHtml(label) + '</button>';
+        if (s.rate_missing) {
+            if (s.is_manager && !zero) return ''; // руководитель без своих часов — не напоминаем
+            return '<div class="card rate-notice" data-testid="rate-notice">' +
+                '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
+                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursUnit(s.zero_hours) })) + '</p>' : '') +
+                button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
+        }
+        if (!zero || s.zero_amount === null) return '';
+        return '<div class="card rate-notice" data-testid="rate-notice">' +
+            '<p>' + escapeHtml(t('zeroHoursSum', {
+                h: fmtHoursUnit(s.zero_hours), sum: fmtMoney(s.zero_amount)
+            })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
     }
 
     function telegramStateText(s) {
@@ -5587,6 +5728,17 @@
                 toast(t('invReturnedN', { item: item ? item.name : '', n: item ? item.qty : '', name: s.name }),
                     'success');
                 await refreshUserSummary();
+            } else if (action === 'person-recalc') {
+                const sum = fmtMoney(s.zero_amount);
+                const ask = t('zeroConfirm', { name: s.name, h: fmtHoursUnit(s.zero_hours), sum: sum });
+                if (!(await askConfirm(ask))) return;
+                try {
+                    await api.recalcZeroRate(s.id, { hours: String(s.zero_hours), amount: String(s.zero_amount) });
+                    toast(t('zeroDone', { sum: sum }), 'success');
+                } catch (err) {
+                    toast(err.message, 'error');
+                }
+                await refreshUserSummary(); // и после отказа: цифры могли измениться
             } else if (action === 'person-tg-off') {
                 if (!(await askConfirm(t('personTgOffConfirm', { name: s.name })))) return;
                 await api.disconnectTelegram(s.id);
@@ -6271,6 +6423,7 @@
             }
             renderNav();
             await (isManager() ? loadManagerDash() : loadToday());
+            if (isManager()) await openRateLink();
             // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
             if (!isManager()) {
                 renderOfflineBanner();
@@ -6281,6 +6434,15 @@
         } catch (err) {
             renderError(err.message || t('network.error'));
         }
+    }
+
+    // Кнопка бота «Указать ставку» открывает приложение с ?rate=<id> (доска #44).
+    async function openRateLink() {
+        const id = parseInt(new URLSearchParams(window.location.search).get('rate'), 10);
+        if (!id) return;
+        await openUserSummary(id);
+        const s = state.summary;
+        if (s && s.id === id && s.rate_missing) openUserEdit(s);
     }
 
     document.addEventListener('DOMContentLoaded', init);

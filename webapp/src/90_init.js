@@ -68,6 +68,7 @@
             }
             renderNav();
             await (isManager() ? loadManagerDash() : loadToday());
+            if (isManager()) await openRateLink();
             // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
             if (!isManager()) {
                 renderOfflineBanner();
@@ -78,6 +79,15 @@
         } catch (err) {
             renderError(err.message || t('network.error'));
         }
+    }
+
+    // Кнопка бота «Указать ставку» открывает приложение с ?rate=<id> (доска #44).
+    async function openRateLink() {
+        const id = parseInt(new URLSearchParams(window.location.search).get('rate'), 10);
+        if (!id) return;
+        await openUserSummary(id);
+        const s = state.summary;
+        if (s && s.id === id && s.rate_missing) openUserEdit(s);
     }
 
     document.addEventListener('DOMContentLoaded', init);

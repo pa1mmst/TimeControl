@@ -5,7 +5,7 @@
 - work_entries никогда не удаляются;
 - любое изменение часов идёт только через update_hours() ниже,
   которая одновременно меняет запись и пишет AuditLog;
-- rate_snapshot берётся из users.hourly_rate в момент создания записи;
+- rate_snapshot — ставка того дня, за который запись (services/rates, доска #44);
 - групповой ввод = N индивидуальных записей с одинаковым entered_by;
 - одна запись = один человек + один день + одно задание (дубли запрещены).
 """
@@ -29,6 +29,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import history_for, log_change
+from app.services.rates import rate_on
 
 ENTITY = "work_entries"
 
@@ -112,8 +113,8 @@ def _new_entry(
         location_id=location_id,
         work_date=work_date,
         hours=hours,
-        # Снимок ставки в момент записи — смена ставки не трогает историю (SPEC п.16)
-        rate_snapshot=Decimal(user.hourly_rate),
+        # Снимок ставки дня работы — смена ставки не трогает записанное (SPEC п.16)
+        rate_snapshot=rate_on(db, user, work_date),
         entered_by=entered_by,
     )
     db.add(entry)

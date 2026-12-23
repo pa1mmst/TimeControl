@@ -26,7 +26,7 @@ import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Numeric, func, or_, select, type_coerce
+from sqlalchemy import Numeric, case, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -39,6 +39,8 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.services import rates
+from app.services.audit import log_change
 from app.tz import TZ, today_local
 
 CENT = Decimal("0.01")
@@ -737,6 +739,79 @@ def _return_written_off(db: Session, advance: Advance, actor_id: int) -> None:
         p.gross = _q(p.gross) + back
 
 
+# ---------- Часы по 0 € (доска #44) ----------
+
+def zero_rate_hours(db: Session, user_ids: list[int] | None = None) -> dict[int, dict]:
+    """Часы, записанные по 0 € и входящие в счёт: {user_id: {hours, amount, entries}}.
+
+    entries — [(запись, ставка её дня)], amount — на сколько вырастет долг после
+    пересчёта. Ставки нет — amount None: считать не по чему. Границы те же, что у
+    owed_by_user: ≤ today и ≥ ledger_floor, иначе показанная сумма не попала бы в долг.
+    """
+    floor = ledger_floor(db)
+
+    def scoped(q):
+        q = q.filter(WorkEntry.work_date <= today_local())
+        if floor is not None:
+            q = q.filter(WorkEntry.work_date >= floor)
+        return q
+
+    q = scoped(db.query(WorkEntry)).filter(WorkEntry.rate_snapshot == 0, WorkEntry.hours > 0)
+    if user_ids is not None:
+        q = q.filter(WorkEntry.user_id.in_(user_ids))
+    by_user: dict[int, list[WorkEntry]] = {}
+    for e in q.order_by(WorkEntry.work_date, WorkEntry.id):
+        by_user.setdefault(e.user_id, []).append(e)
+
+    result = {}
+    for uid, entries in by_user.items():
+        user, rows = db.get(User, uid), rates.history(db, uid)
+        priced = [(e, rate) for e in entries if (rate := rates.pick(rows, user, e.work_date))]
+        if not priced:
+            hours = sum((Decimal(e.hours) for e in entries), ZERO)
+            result[uid] = {"hours": _q(hours), "amount": None, "entries": []}
+            continue
+        # «Долг после − долг до» тем же запросом и с тем же округлением, что в
+        # owed_by_user: иначе показанная сумма расходится с долгом на копейку.
+        # type_coerce: иначе сумма с CASE округляется не так, как сумма по колонке.
+        repriced = type_coerce(
+            case({e.id: rate for e, rate in priced}, value=WorkEntry.id,
+                 else_=WorkEntry.rate_snapshot),
+            WorkEntry.rate_snapshot.type)
+
+        def gross(rate_column, uid=uid):
+            return _q(scoped(db.query(func.sum(WorkEntry.hours * rate_column)))
+                      .filter(WorkEntry.user_id == uid).scalar())
+
+        result[uid] = {
+            "hours": _q(sum((Decimal(e.hours) for e, _ in priced), ZERO)),
+            "amount": gross(repriced) - gross(WorkEntry.rate_snapshot),
+            "entries": priced,
+        }
+    return result
+
+
+def recalc_zero_hours(
+    db: Session, user_id: int, *, actor_id: int, hours: Decimal, amount: Decimal
+) -> dict:
+    """Ставит часам по 0 € ставку их дней. Только по нажатию руководителя, с журналом.
+
+    hours и amount — что он видел; разошлось — 409, ничего не пишется.
+    """
+    with _CLOSE_LOCK:
+        found = zero_rate_hours(db, [user_id]).get(user_id)
+        if found is None or found["amount"] is None:
+            raise AppError(409, "err_nothing_to_recalc")
+        if found["hours"] != _q(hours) or found["amount"] != _q(amount):
+            raise AppError(409, "err_close_stale")
+        for entry, rate in found["entries"]:
+            log_change(db, actor_id=actor_id, entity="work_entries", entity_id=entry.id,
+                       field="rate_snapshot", old_value=entry.rate_snapshot, new_value=rate)
+            entry.rate_snapshot = rate
+        db.commit()
+        return {"hours": found["hours"], "amount": found["amount"]}
+
+
 # ---------- Расчёт по неделям (доска #29) ----------
 
 WEEK_START_KEY = "week_start"
@@ -977,6 +1052,7 @@ def weekly_overview(db: Session, day: date | None) -> dict:
     today = today_local()
     start, cur, ws = clamp_week(db, day)
     data = weekly_by_user(db, today, ws)
+    zero = zero_rate_hours(db)
     rows = []
     for u in db.query(User).order_by(User.name):
         d = data.get(u.id)
@@ -988,12 +1064,15 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         limit = max(d["owed"], ZERO)
         due = [{"week_start": w["start"], "week_end": w["end"], "pay": min(w["remaining"], limit)}
                for w in d["weeks"] if w["status"] == "waiting" and min(w["remaining"], limit) > 0]
-        if not u.is_active and not (p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"]):
+        zero_hours = zero[u.id]["hours"] if u.id in zero else ZERO
+        if not u.is_active and not (
+                p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"] or zero_hours):
             continue
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
-            "rate": _q(u.hourly_rate), **p, "due": due,
-            "open": bool(p["gross"] or p["advances"] or p["to_pay"] or p["ahead"]),
+            "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p, "due": due,
+            "zero_hours": zero_hours,
+            "open": bool(p["gross"] or p["advances"] or p["to_pay"] or p["ahead"] or zero_hours),
         })
     keys = ("hours", "gross", "advances", "remaining", "debt_before", "to_pay", "week_pay")
     totals = {k: _q(sum((r[k] for r in rows), ZERO)) for k in keys}

@@ -443,10 +443,12 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         db.commit()
         _answer_callback(cbq, t(manager.lang, "cb_approved"))
         send_message(req.tg_id, t(req.lang, "approved_ok"))
-        send_message(
-            from_tg,
-            t(manager.lang, "mgr_approved_confirm", name=req.name, phone=req.phone),
-        )
+        # Ставки у нового человека нет: сразу просим её, иначе часы пойдут по 0 € (доска #44).
+        text = t(manager.lang, "mgr_approved_confirm", name=req.name, phone=req.phone)
+        url = mini_app_url()
+        button = {"text": t(manager.lang, "set_rate_btn"), "web_app": {"url": f"{url}?rate={user.id}"}}
+        markup = {"inline_keyboard": [[button]]} if url else None
+        send_message(from_tg, text + "\n" + t(manager.lang, "mgr_set_rate"), reply_markup=markup)
     else:
         req.status = AccessRequestStatus.rejected
         req.decided_at = datetime.now(UTC).replace(tzinfo=None)

@@ -76,7 +76,10 @@
             (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
                 escapeHtml(t('inviteState.' + u.invite_state)) + '</span>' : '') +
             '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>' +
+            (!num(u.hourly_rate) && !u.is_manager
+                ? '<span class="row-line__meta warn-text" data-testid="person-norate-mark">' +
+                  escapeHtml(t('rateNoneShort')) + '</span>'
+                : '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>') +
             '<span class="chev" aria-hidden="true">›</span>' +
             '</div></div>';
     }
@@ -142,11 +145,13 @@
             '</div>';
     }
 
-    // Поле ставки: пусто — 0, число — для API, непонятное — null (не сохраняем).
+    // Поле ставки: пусто или 0 — '' (ставки нет), число — для API, непонятное — null
+    // (не сохраняем). Пустое поле не превращается в 0 € (доска #44).
     function rateFromInput(raw) {
-        if (!String(raw).trim()) return '0';
+        if (!String(raw).trim()) return '';
         const v = parseDecimalInput(raw);
-        return isNaN(v) ? null : v.toFixed(2);
+        if (isNaN(v)) return null;
+        return v ? v.toFixed(2) : '';
     }
 
     // «Добавить человека»: имя, ставка, телефон (по нему бот узнает человека), язык.
@@ -199,13 +204,21 @@
             return;
         }
         const btn = $('#twSubmit');
+        if (btn.disabled) return;
         btn.disabled = true;
+        // Без ставки — только если руководитель это подтвердил (доска #44).
+        if (!rate && !(await askConfirm(t('rateAddWithout')))) {
+            btn.disabled = false;
+            const field = $('#twRate');
+            if (field) field.focus();
+            return;
+        }
         try {
             const person = await api.createUser({
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: rate
+                hourly_rate: rate || '0'
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -223,6 +236,12 @@
 
     // «Изменить» из карточки человека: имя, ставка, телефон.
     function openUserEdit(s) {
+        const hadRate = num(s.rate) ? num(s.rate).toFixed(2) : '';
+        const today = todayIso();
+        // Ставку ввели сегодня — предлагаем её же дату: опечатку исправляют с того же дня.
+        // Она на все дни — дата пустая, и подсказка это говорит (доска #44).
+        const forAll = s.rate_today_from === 'all';
+        const fromValue = forAll ? '' : (s.rate_today_from || today);
         const sheet = openSheet(
             '<div class="row-line">' + avatarHtml(s.id, s.name) +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span></div>' +
@@ -231,7 +250,14 @@
             '<input type="text" id="ueName" value="' + escapeHtml(s.name) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
             '<input type="text" id="ueRate" inputmode="decimal" autocomplete="off" value="' +
-            escapeHtml(String(s.rate)) + '"></label>' +
+            escapeHtml(num(s.rate) ? String(s.rate) : '') + '"></label>' +
+            // Первая ставка действует на все дни — дату спрашиваем только при смене (доска #44)
+            (hadRate
+                ? '<label class="form-field"><span class="form-label">' + escapeHtml(t('rateFrom')) + '</span>' +
+                  '<input type="date" id="ueFrom" value="' + fromValue + '" max="' + today + '">' +
+                  '<span class="form-hint">' + escapeHtml((forAll ? t('rateFromAll') + ' ' : '') + t('rateFromHint')) +
+                  '</span></label>'
+                : '') +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="uePhone" value="' + escapeHtml(s.phone || '') + '">' +
             '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
@@ -240,6 +266,9 @@
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('cancel')) + '</button>' +
             '</form>');
+        const fromEl = sheet.querySelector('#ueFrom');
+        let dateTouched = false;
+        if (fromEl) fromEl.addEventListener('input', () => { dateTouched = true; });
         sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const errEl = sheet.querySelector('#ueError');
@@ -248,18 +277,32 @@
             const name = sheet.querySelector('#ueName').value.trim();
             if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
             const rate = rateFromInput(sheet.querySelector('#ueRate').value);
-            if (rate === null) {
-                errEl.textContent = t('rateBad');
+            if (rate === null || (!rate && hadRate)) {
+                errEl.textContent = rate === null ? t('rateBad') : t('rateRequired');
                 errEl.hidden = false;
                 return;
             }
+            const body = {
+                name: name,
+                phone: sheet.querySelector('#uePhone').value.trim() || null
+            };
+            // Ставку шлём, только если её или дату поменяли: открытая давно карточка
+            // не возвращает ставку, изменённую с другого телефона.
+            // Пустая дата не отправляется: сервер сам решает (все дни или с сегодня).
+            const from = (fromEl && fromEl.value) || '';
             btn.disabled = true;
+            // Цифра та же, а дату трогали — это перенос начала ставки: спрашиваем,
+            // чтобы случайное касание поля не поменяло ставку прошлых дней.
+            const move = rate === hadRate && dateTouched && !!hadRate && !!from &&
+                (await askConfirm(t('rateMoveConfirm', {
+                    sum: fmtMoney(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
+                })));
+            if (rate && (rate !== hadRate || move)) {
+                body.hourly_rate = rate;
+                if (from) body.rate_from = from;
+            }
             try {
-                await api.updateUser(s.id, {
-                    name: name,
-                    hourly_rate: rate,
-                    phone: sheet.querySelector('#uePhone').value.trim() || null
-                });
+                await api.updateUser(s.id, body);
                 toast(t('saved'), 'success');
                 closeSheet();
                 state.users = null; // имя и ставка поменялись — списки перечитаются

@@ -21,11 +21,16 @@
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries] = await Promise.all([
+            const [task, entries, users] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
-                api.taskEntries(taskId)
+                api.taskEntries(taskId),
+                api.getUsers()
             ]);
-            state.heCtx = { task: task, entries: entries, onlyUser: opts.userId || null };
+            state.heCtx = {
+                task: task, entries: entries, onlyUser: opts.userId || null,
+                // доска #44: кому часы запишутся по 0 €
+                noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
+            };
             $('#heTaskTitle').textContent = task.title;
             renderHoursEntry();
         } catch (err) {
@@ -75,7 +80,10 @@
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
             return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
-                '<span class="row-line__name">' + escapeHtml(u.name) + badge + '</span>' + field +
+                '<span class="row-line__name">' + escapeHtml(u.name) + badge +
+                (ctx.noRate.has(u.id)
+                    ? '<span class="badge badge--wait">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+                '</span>' + field +
                 '</div>';
         }).join('');
         updateSaveState();

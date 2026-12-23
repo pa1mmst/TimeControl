@@ -74,8 +74,15 @@ class UserUpdate(BaseModel):
     phone: str | None = None
     lang: Annotated[Lang | None, AfterValidator(_required)] = None
     hourly_rate: Annotated[Decimal | None, AfterValidator(_rate)] = None
+    rate_from: date | None = None  # с какого дня новая ставка; не прислали — с сегодняшнего
     is_manager: Annotated[bool | None, AfterValidator(_required)] = None
     is_active: Annotated[bool | None, AfterValidator(_required)] = None
+
+
+class ZeroRateRecalc(BaseModel):
+    """Что руководитель видел на экране, когда нажал «Пересчитать» (доска #44)."""
+    hours: Decimal
+    amount: Decimal
 
 
 class UserOut(BaseModel):

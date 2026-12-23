@@ -34,6 +34,7 @@ from app.models import (
 from app.services import inventory as inventory_svc
 from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
+from app.services import rates
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -478,6 +479,8 @@ def user_summary(
 
     start = _open_period_start(db, user.id)
     money = _money_for(db, user, start)
+    zero = payroll_service.zero_rate_hours(db, [user.id]).get(user.id)
+    rate_from = rates.entered_today_from(db, user.id)
 
     last_entries = (
         db.query(WorkEntry)
@@ -495,6 +498,12 @@ def user_summary(
         "id": user.id,
         "name": user.name,
         "rate": money["rate"],
+        # Доска #44: нет ставки и часы, записанные по 0 € (amount None — не по чему считать)
+        "rate_missing": not user.hourly_rate,
+        # Ставку ввели сегодня: с какого дня она действует ("all" — на все дни), иначе None
+        "rate_today_from": "all" if rate_from == rates.RATE_EPOCH else rate_from,
+        "zero_hours": payroll_service.money_json(zero["hours"]) if zero else "0.00",
+        "zero_amount": payroll_service.money_json(zero["amount"]) if zero else None,
         "is_active": user.is_active,
         "is_manager": user.is_manager,
         # Для карточки (доска #19): язык человека, телефон и вошёл ли он через бота
