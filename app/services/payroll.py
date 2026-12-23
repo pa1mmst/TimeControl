@@ -26,7 +26,7 @@ import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Numeric, func, or_, select, type_coerce
+from sqlalchemy import Numeric, case, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -771,14 +771,21 @@ def zero_rate_hours(db: Session, user_ids: list[int] | None = None) -> dict[int,
             hours = sum((Decimal(e.hours) for e in entries), ZERO)
             result[uid] = {"hours": _q(hours), "amount": None, "entries": []}
             continue
-        # «Долг после − долг до» с тем же округлением, что у счёта: не сумма по записям.
-        before = Decimal(str(scoped(db.query(type_coerce(
-            func.sum(WorkEntry.hours * WorkEntry.rate_snapshot), Numeric(14, 4))))
-            .filter(WorkEntry.user_id == uid).scalar() or 0))
-        added = sum((Decimal(e.hours) * rate for e, rate in priced), Decimal(0))
+        # «Долг после − долг до» тем же запросом и с тем же округлением, что в
+        # owed_by_user: иначе показанная сумма расходится с долгом на копейку.
+        # type_coerce: иначе сумма с CASE округляется не так, как сумма по колонке.
+        repriced = type_coerce(
+            case({e.id: rate for e, rate in priced}, value=WorkEntry.id,
+                 else_=WorkEntry.rate_snapshot),
+            WorkEntry.rate_snapshot.type)
+
+        def gross(rate_column, uid=uid):
+            return _q(scoped(db.query(func.sum(WorkEntry.hours * rate_column)))
+                      .filter(WorkEntry.user_id == uid).scalar())
+
         result[uid] = {
             "hours": _q(sum((Decimal(e.hours) for e, _ in priced), ZERO)),
-            "amount": _q(before + added) - _q(before),
+            "amount": gross(repriced) - gross(WorkEntry.rate_snapshot),
             "entries": priced,
         }
     return result

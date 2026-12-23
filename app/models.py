@@ -103,6 +103,8 @@ class UserRate(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     from_date: Mapped[date]
     rate: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+    # День, когда руководитель её ввёл. NULL — прежняя ставка, записанная при первой смене.
+    entered_on: Mapped[date | None]
 
 
 # ---------- Заказчики и локации ----------

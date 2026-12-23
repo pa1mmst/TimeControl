@@ -58,6 +58,7 @@ def create_user(
     user = User(**data.model_dump())
     db.add(user)
     db.flush()  # получаем user.id до коммита, чтобы записать аудит
+    rates.record_first(db, user)
     log_change(
         db, actor_id=actor.id, entity="users", entity_id=user.id,
         field="created", old_value=None, new_value=user.name,
@@ -99,6 +100,11 @@ def update_user(
     хранят rate_snapshot и не пересчитываются (SPEC п.16, доска #44).
     Каждое изменённое поле фиксируется в журнале (аудит, п.6).
     """
+    with rates.LOCK:
+        return _update_user(db, user_id, data, actor)
+
+
+def _update_user(db: Session, user_id: int, data: UserUpdate, actor: User) -> User:
     user = db.get(User, user_id)
     if not user:
         raise AppError(404, "err_worker_not_found")

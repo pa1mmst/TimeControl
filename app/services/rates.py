@@ -3,6 +3,7 @@
 Новые часы получают ставку того дня, за который они записаны (rate_on), а не ту, что
 действует в момент ввода. Уже записанные часы смена ставки не трогает (SPEC п.16).
 """
+import threading
 from datetime import date
 from decimal import Decimal
 
@@ -17,6 +18,8 @@ from app.tz import today_local
 
 # Ставка, действовавшая до появления истории: «с начала времён».
 RATE_EPOCH = date(1970, 1, 1)
+# Смена ставки читает историю и пишет в неё: два телефона — по очереди, до commit.
+LOCK = threading.Lock()
 
 
 def history(db: Session, user_id: int) -> list[UserRate]:
@@ -38,14 +41,32 @@ def rate_on(db: Session, user: User, day: date) -> Decimal:
     return pick(history(db, user.id), user, day)
 
 
+def record_first(db: Session, user: User) -> None:
+    """Ставка, с которой человека добавили: запоминаем, что её ввели сегодня. Без commit."""
+    if user.hourly_rate:
+        db.add(UserRate(user_id=user.id, from_date=RATE_EPOCH, rate=user.hourly_rate,
+                        entered_on=today_local()))
+
+
+def _log(db: Session, actor: User, user: User, rate: Decimal, since: date) -> None:
+    log_change(
+        db, actor_id=actor.id, entity="users", entity_id=user.id, field="hourly_rate",
+        old_value=user.hourly_rate, new_value=rate,
+        reason=None if since == RATE_EPOCH else f"from {since.isoformat()}",
+    )
+    user.hourly_rate = rate
+
+
 def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
              since: date | None = None) -> None:
-    """С дня since (по умолчанию — сегодня) ставка rate. Без commit.
+    """С дня since (по умолчанию — сегодня) ставка rate. Без commit; звать под LOCK.
 
     Первая ставка действует на все дни: часы, записанные за прошлые дни, когда ставки
-    ещё не было, другой взять неоткуда. Ставку нельзя стереть в 0 (находка 29).
+    ещё не было, другой взять неоткуда. Если её ввели сегодня и сегодня же меняют
+    (без прошлой даты), это исправление опечатки — тоже на все дни. Ставку нельзя стереть в 0 (находка 29).
     """
     today = today_local()
+    moved = since is not None  # дату назвали: можно перенести начало той же ставки
     since = since or today
     check_rate_date(since)
     current = Decimal(user.hourly_rate or 0)
@@ -53,6 +74,17 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
     if not rate:
         if current:
             raise AppError(400, "err_rate_required")
+        return
+    if (since == today and len(rows) == 1 and rows[0].from_date == RATE_EPOCH
+            and rows[0].entered_on == today):
+        if rate != current:
+            rows[0].rate = rate
+            _log(db, actor, user, rate, RATE_EPOCH)
+        return
+    if moved and rate == current and len(rows) > 1 and rows[-1].from_date < since:
+        # «не с того дня»: до since снова действует предыдущая ставка
+        rows[-1].from_date, rows[-1].entered_on = since, today
+        _log(db, actor, user, rate, since)
         return
     if pick(rows, user, since) == rate and all(
             r.rate == rate for r in rows if r.from_date > since):
@@ -64,10 +96,5 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
             since = RATE_EPOCH
     db.execute(delete(UserRate).where(
         UserRate.user_id == user.id, UserRate.from_date >= since))
-    db.add(UserRate(user_id=user.id, from_date=since, rate=rate))
-    log_change(
-        db, actor_id=actor.id, entity="users", entity_id=user.id, field="hourly_rate",
-        old_value=user.hourly_rate, new_value=rate,
-        reason=None if since == RATE_EPOCH else f"from {since.isoformat()}",
-    )
-    user.hourly_rate = rate
+    db.add(UserRate(user_id=user.id, from_date=since, rate=rate, entered_on=today))
+    _log(db, actor, user, rate, since)

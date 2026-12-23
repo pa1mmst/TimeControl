@@ -29,6 +29,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
         sa.Column("from_date", sa.Date(), nullable=False),
         sa.Column("rate", sa.Numeric(precision=8, scale=2), nullable=False),
+        sa.Column("entered_on", sa.Date(), nullable=True),
         sa.UniqueConstraint("user_id", "from_date", name="uq_rate_user_date"),
     )
     op.create_index("ix_user_rates_user_id", "user_rates", ["user_id"])

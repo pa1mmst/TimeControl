@@ -3088,6 +3088,9 @@
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('cancel')) + '</button>' +
             '</form>');
+        const fromEl = sheet.querySelector('#ueFrom');
+        let dateTouched = false;
+        if (fromEl) fromEl.addEventListener('input', () => { dateTouched = true; });
         sheet.querySelector('#userEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
             const errEl = sheet.querySelector('#ueError');
@@ -3107,11 +3110,9 @@
             };
             // Ставку шлём, только если её или дату поменяли: открытая давно карточка
             // не возвращает ставку, изменённую с другого телефона.
-            const fromEl = sheet.querySelector('#ueFrom');
-            const from = (fromEl && fromEl.value) || today;
-            if (rate && (rate !== hadRate || from !== today)) {
+            if (rate && (rate !== hadRate || dateTouched)) {
                 body.hourly_rate = rate;
-                body.rate_from = from;
+                body.rate_from = (fromEl && fromEl.value) || today;
             }
             btn.disabled = true;
             try {

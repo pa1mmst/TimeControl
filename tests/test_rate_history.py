@@ -4,6 +4,7 @@
 ни внесли. Уже записанные часы смена ставки не трогает; часы по 0 € пересчитывает только
 руководитель, отдельным действием, увидев цифры.
 """
+import threading
 from datetime import timedelta
 from decimal import Decimal
 
@@ -299,3 +300,62 @@ def test_bot_approval_asks_the_manager_for_a_rate(client, world, fake_telegram, 
     assert "Иван" in text and "ставк" in text.lower()
     assert markup["inline_keyboard"][0][0]["web_app"]["url"] == (
         f"https://example.org/app?rate={ivan_id}")
+
+
+# ---------- ревью: опечатка, перенос даты, копейка, два телефона ----------
+
+def test_mistyped_first_rate_fixed_the_same_day_covers_past_days(client, world):
+    set_rate(client, world, "zoe", 120)   # опечатка
+    set_rate(client, world, "zoe", 12)    # сразу исправили
+    write(client, world, "zoe", ago(1), 8)
+    assert rates_of(world, "zoe") == {ago(1): D(12)}
+
+
+def test_mistyped_rate_of_a_person_added_today_covers_past_days(client, world):
+    r = client.post("/api/users", headers=init_for(world["boss"]),
+                    json={"name": "New", "hourly_rate": "120"})
+    assert r.status_code == 200, r.text
+    world["new"] = r.json()["id"]
+    set_rate(client, world, "new", 12)
+    write(client, world, "new", ago(1), 8)
+    assert rates_of(world, "new") == {ago(1): D(12)}
+
+
+def test_start_date_of_a_rate_can_be_moved_later(client, world):
+    set_rate(client, world, "ana", 15, since=ago(10))   # не тот день
+    set_rate(client, world, "ana", 15, since=ago(2))
+    write(client, world, "ana", ago(5), 1)
+    write(client, world, "ana", ago(2), 1)
+    assert rates_of(world, "ana") == {ago(5): D(10), ago(2): D(15)}
+    set_rate(client, world, "ana", 15, since=TODAY)
+    write(client, world, "ana", ago(1), 1)
+    assert rates_of(world, "ana")[ago(1)] == D(10)
+
+
+@pytest.mark.parametrize("hours, rate", [("0.5", "10.05"), ("0.5", "9.95"), ("2.5", "11.11")])
+def test_shown_sum_is_exactly_what_the_debt_grows_by(client, world, hours, rate):
+    write(client, world, "zoe", ago(1), hours)
+    set_rate(client, world, "zoe", rate)
+    s = summary(client, world, "zoe")
+    before = D(s["to_pay_period"])
+    assert recalc(client, world, "zoe", s["zero_hours"], s["zero_amount"]).status_code == 200
+    assert D(summary(client, world, "zoe")["to_pay_period"]) - before == D(s["zero_amount"])
+
+
+def test_two_phones_changing_the_rate_at_once(client, world):
+    barrier = threading.Barrier(2)
+    codes = []
+
+    def change(rate):
+        barrier.wait()
+        codes.append(patch(client, world, "ana", hourly_rate=rate).status_code)
+
+    threads = [threading.Thread(target=change, args=(r,)) for r in ("11", "12")]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert codes == [200, 200]
+    db = SessionLocal()
+    assert db.query(UserRate).count() == 2  # прежняя и одна сегодняшняя
+    db.close()
