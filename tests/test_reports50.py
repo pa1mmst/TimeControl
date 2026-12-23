@@ -176,6 +176,35 @@ def test_client_change_keeps_the_field_of_recorded_hours(client, world):
     assert _fields(_summary(client, world))[(world["north"],)] == 8.0
 
 
+def test_hours_stay_with_the_client_of_their_field_when_the_job_moves(client, world):
+    """Заказчики тёзки: различаем по id, а не по имени."""
+    boss = init_for(world["boss"])
+    client.patch(f"/api/clients/{world['c2']}", headers=boss, json={"name": "Otra"})
+    client.patch(f"/api/tasks/{world['one']}", headers=boss, json={"client_id": world["c2"]})
+    summary = _summary(client, world)
+    row = next(f for f in summary["fields"] if f["ids"] == [world["north"]])
+    assert row["client_name"] == "Finca"
+    hours = {c["client_id"]: float(c["hours"]) for c in summary["clients"]}
+    assert hours == {world["c1"]: 14.0, world["c2"]: 4.0}
+    at_field = _get(client, world, f"/api/reports/location/{world['north']}")
+    assert float(at_field["total_hours"]) == 8.0
+    old_client = _get(client, world, f"/api/reports/client/{world['c1']}")
+    assert float(old_client["total_hours"]) == 14.0
+    new_client = _get(client, world, f"/api/reports/client/{world['c2']}")
+    assert float(new_client["total_hours"]) == 9.0  # 4 ч на «Varios» и 5 ч на «Vieja»
+
+
+def test_person_card_and_own_hours_name_the_field(client, world):
+    db = SessionLocal()
+    ana = db.get(User, world["ana2"])
+    me = {"id": ana.id, "tg_id": ana.tg_id, "name": ana.name}
+    db.close()
+    r = client.get("/api/me/history", headers=init_for(me))
+    assert [e["location"] for e in r.json()] == ["Norte, Sur"], r.text
+    card = _get(client, world, f"/api/users/{world['ana2']}/summary")
+    assert [e["location"] for e in card["last_entries"]] == ["Norte, Sur"]
+
+
 @pytest.mark.parametrize("field", ["north", "south"])
 def test_field_with_hours_is_not_removed(client, world, field):
     r = client.delete(f"/api/clients/{world['c1']}/locations/{world[field]}",
@@ -353,3 +382,18 @@ def test_workers_do_not_see_reports(client, world):
 def test_answers_are_compressed_by_the_app(client, world):
     r = client.get("/app/static/app.js", headers={"Accept-Encoding": "gzip"})
     assert r.headers.get("content-encoding") == "gzip"
+
+
+def test_language_change_reads_as_a_language_not_a_code(client, world):
+    boss = init_for(world["boss"])
+    client.patch(f"/api/users/{world['ana2']}", headers=boss, json={"lang": "uk"})
+    db = SessionLocal()
+    row = db.query(AuditLog).filter_by(entity="users", field="lang").one()
+    assert (row.old_value, row.new_value) == ("ru", "uk")
+    # строки, записанные до исправления, лежат с внутренним именем
+    db.add(AuditLog(actor_id=world["boss"]["id"], entity="users", entity_id=world["ana2"],
+                    field="lang", old_value="Lang.uk", new_value="Lang.es"))
+    db.commit()
+    db.close()
+    details = [i["detail"] for i in _changes(client, world)["items"]]
+    assert details == ["Українська → Español", "Русский → Українська"]

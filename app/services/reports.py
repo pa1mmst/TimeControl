@@ -24,7 +24,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services import payroll
-from app.services.fields import entry_fields
+from app.services.fields import client_of, entry_fields, field_clients, field_names, place
 
 # Общие опции загрузки: снимки связаны с task/location/user —
 # без selectinload каждый доступ e.task / e.location / e.user
@@ -44,15 +44,6 @@ def _date_filter(q, start: date | None, end: date | None):
     return q
 
 
-def _field_names(db: Session) -> dict[int, str]:
-    return dict(db.query(Location.id, Location.name).all())
-
-
-def _place(entry: WorkEntry, names: dict[int, str]) -> str | None:
-    """Где были эти часы: поле, несколько через запятую или None."""
-    return ", ".join(names[i] for i in entry_fields(entry) if i in names) or None
-
-
 def summary_report(db: Session, start: date, end: date) -> dict:
     """Сводка за период: работы, часы и деньги; по людям, заказчикам и полям.
 
@@ -70,7 +61,7 @@ def summary_report(db: Session, start: date, end: date) -> dict:
     statuses = [s for (s,) in db.query(Task.status).filter(Task.id.in_(job_ids))]
 
     clients = {c.id: c.name for c in db.query(Client)}
-    names = _field_names(db)
+    names, owners = field_names(db), field_clients(db)
     people: dict[int, dict] = {}
     by_client: dict[int, dict] = {}
     by_field: dict[tuple, dict] = {}
@@ -78,16 +69,16 @@ def summary_report(db: Session, start: date, end: date) -> dict:
         person = people.setdefault(e.user_id, {
             "user_id": e.user_id, "name": e.user.name, "hours": 0})
         person["hours"] += e.hours
-        cid = e.task.client_id
+        cid = client_of(e, owners)
         client = by_client.setdefault(cid, {
             "client_id": cid, "name": clients.get(cid), "hours": 0})
         client["hours"] += e.hours
         ids = tuple(i for i in entry_fields(e) if i in names)
         # «без поля» — своя строка у каждого заказчика
-        place = by_field.setdefault((cid, ids), {
-            "ids": list(ids), "name": _place(e, names),
+        spot = by_field.setdefault((cid, ids), {
+            "ids": list(ids), "name": place(e, names),
             "client_name": clients.get(cid), "hours": 0})
-        place["hours"] += e.hours
+        spot["hours"] += e.hours
 
     def ordered(rows):
         return sorted(rows, key=lambda r: ((r["name"] or "").lower(), r.get("client_name") or ""))
@@ -124,12 +115,12 @@ def user_report(
         q.options(*_ENTRY_OPTIONS).order_by(WorkEntry.work_date).all()
     )
 
-    names = _field_names(db)
+    names = field_names(db)
     days = [{
         "date": e.work_date,
         "task_id": e.task_id,
         "task": e.task.title,
-        "location": _place(e, names),
+        "location": place(e, names),
         "hours": e.hours,
         "amount": e.hours * e.rate_snapshot,
     } for e in entries]
@@ -206,11 +197,8 @@ def location_report(
     if not loc:
         return None
 
-    q = _date_filter(
-        db.query(WorkEntry).join(Task, WorkEntry.task_id == Task.id)
-        .filter(Task.client_id == loc.client_id),
-        start, end,
-    )
+    # Без отбора по заказчику работы: его могли сменить, а часы остались на поле.
+    q = _date_filter(db.query(WorkEntry), start, end)
     entries = [e for e in q.options(*_ENTRY_OPTIONS).all()
                if entry_fields(e) == [location_id]]
 
@@ -232,20 +220,15 @@ def client_report(
     if not client:
         return None
 
-    # Часы цепляем через задание: у записи может не быть локации,
-    # но задание всегда принадлежит заказчику
-    q = _date_filter(
-        db.query(WorkEntry).join(Task, WorkEntry.task_id == Task.id)
-        .filter(Task.client_id == client_id),
-        start, end,
-    )
-    entries = q.options(*_ENTRY_OPTIONS).all()
-    names = _field_names(db)
+    q = _date_filter(db.query(WorkEntry), start, end)
+    owners = field_clients(db)
+    entries = [e for e in q.options(*_ENTRY_OPTIONS).all() if client_of(e, owners) == client_id]
+    names = field_names(db)
     places: dict[tuple, dict] = {}
     for e in entries:
         ids = tuple(i for i in entry_fields(e) if i in names)
         row = places.setdefault(ids, {
-            "ids": list(ids), "name": _place(e, names) or t_plain(lang, "no_location"),
+            "ids": list(ids), "name": place(e, names) or t_plain(lang, "no_location"),
             "hours": 0})
         row["hours"] += e.hours
 

@@ -98,6 +98,27 @@ module.exports = (SEED) => ({
     await page.waitForSelector('#inventoryList [data-testid="inv-card"]', { state: 'detached', timeout: 6000 });
   },
 
+  // Вещь забрали с другого телефона: после отказа шторка перечитывается.
+  async r50_inventory_taken_elsewhere() {
+    const open = async () => {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.click('.bottom-nav__item[data-nav-target="team"]');
+      await page.click('#teamSegment [data-team-tab="inventory"]');
+      await page.waitForSelector('#inventoryList [data-action="inv-view"]');
+      return page;
+    };
+    const first = await open();
+    await first.click('#inventoryList [data-testid="inv-card"] .inv-counts');
+    await first.waitForSelector('[data-testid="item-sheet"] [data-action="inv-take-all"]');
+    const second = await open();
+    await second.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+    await second.click('#inventoryList [data-action="inv-return-all"]');
+    await second.waitForFunction(() => /на складе/i.test(document.getElementById('inventoryList').innerText));
+    await first.click('[data-testid="item-sheet"] [data-action="inv-delete"]');
+    await first.waitForSelector('[data-testid="item-sheet"] [data-action="inv-take-all"]',
+      { state: 'detached', timeout: 6000 });
+  },
+
   // Узкий телефон: пометка «уже записано» не выходит за край.
   async r50_narrow(data) {
     const { page } = await openApp(SEED.manager.tg_id);

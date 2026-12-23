@@ -32,6 +32,8 @@ from app.tz import TZ
 PAGE = 50
 _PLACE_REASON = re.compile(r"user=(\d+) date=(\d{4}-\d{2}-\d{2})")
 _LONG = 80  # описание и заметки показываем началом
+# Язык называется сам на себя — переводить нечего.
+_LANGS = {"ru": "Русский", "uk": "Українська", "es": "Español"}
 
 
 class _Reader:
@@ -138,6 +140,10 @@ def _people(r: _Reader, row: AuditLog):
         return r.t("log_rate", name=name), detail
     if field == "is_manager":
         return r.t("log_person_manager", name=name), r.change(row)
+    if field == "lang":
+        # До доски #50 в журнал писалось «Lang.uk».
+        return r.t("log_person", name=name), r.change(
+            row, lambda v: _LANGS.get((v or "").removeprefix("Lang."), "—"))
     key = {"name": "log_person_name", "phone": "log_person_phone"}.get(field, "log_person")
     return r.t(key, name=name), r.change(row)
 

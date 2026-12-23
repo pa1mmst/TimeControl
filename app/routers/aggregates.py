@@ -36,6 +36,7 @@ from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
 from app.services.ended import done_day, left_days
+from app.services.fields import field_names, place
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -232,10 +233,7 @@ def me_history(
 ):
     q = (
         db.query(WorkEntry)
-        .options(
-            selectinload(WorkEntry.task),
-            selectinload(WorkEntry.location),
-        )
+        .options(selectinload(WorkEntry.task).selectinload(Task.locations))
         .filter(WorkEntry.user_id == me.id)
     )
     if date_from:
@@ -270,13 +268,14 @@ def me_history(
             return None
         return Decimal(old).quantize(Decimal("0.01"))
 
+    names = field_names(db)
     return [
         {
             "id": e.id,
             "date": e.work_date,
             "task_id": e.task_id,
             "task_title": e.task.title if e.task else None,
-            "location": e.location.name if e.location else None,
+            "location": place(e, names),
             "hours": Decimal(e.hours).quantize(Decimal("0.01")),
             "hours_was": _hours_was(e),
             "corrected": e.id in audit_map,
@@ -487,12 +486,10 @@ def user_summary(
     zero = payroll_service.zero_rate_hours(db, [user.id]).get(user.id)
     rate_from = rates.entered_today_from(db, user.id)
 
+    names = field_names(db)
     last_entries = (
         db.query(WorkEntry)
-        .options(
-            selectinload(WorkEntry.task),
-            selectinload(WorkEntry.location),
-        )
+        .options(selectinload(WorkEntry.task).selectinload(Task.locations))
         .filter(WorkEntry.user_id == user.id)
         .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc())
         .limit(5)
@@ -529,7 +526,7 @@ def user_summary(
             {
                 "date": e.work_date,
                 "task_title": e.task.title if e.task else None,
-                "location": e.location.name if e.location else None,
+                "location": place(e, names),
                 "hours": Decimal(e.hours).quantize(Decimal("0.01")),
             }
             for e in last_entries

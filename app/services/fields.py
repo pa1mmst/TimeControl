@@ -7,11 +7,12 @@
 
 Одно поле — часы его; несколько — видно, что их несколько; ни одного — «без поля».
 Явно названное поле записи (location_id) главнее.
+Заказчик часов — тот, чьё поле: после смены заказчика работы они остаются у прежнего.
 """
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import Task, TaskLocation, WorkEntry
+from app.models import Location, Task, TaskLocation, WorkEntry
 
 
 def _parse(text: str) -> list[int]:
@@ -29,6 +30,25 @@ def entry_fields(entry: WorkEntry) -> list[int]:
     if entry.job_fields is not None:
         return _parse(entry.job_fields)
     return sorted(loc.id for loc in entry.task.locations)
+
+
+def field_names(db: Session) -> dict[int, str]:
+    return dict(db.execute(select(Location.id, Location.name)).all())
+
+
+def field_clients(db: Session) -> dict[int, int]:
+    return dict(db.execute(select(Location.id, Location.client_id)).all())
+
+
+def place(entry: WorkEntry, names: dict[int, str]) -> str | None:
+    """Где были эти часы: поле, несколько через запятую или None."""
+    return ", ".join(names[i] for i in entry_fields(entry) if i in names) or None
+
+
+def client_of(entry: WorkEntry, owners: dict[int, int]) -> int:
+    """id заказчика этих часов: по их полям, без полей — нынешний заказчик работы."""
+    found = {owners[i] for i in entry_fields(entry) if i in owners}
+    return found.pop() if len(found) == 1 else entry.task.client_id
 
 
 def keep_fields(db: Session, task: Task) -> None:

@@ -1082,5 +1082,10 @@ def test_r50_inventory_held_delete(app):
     assert app.query("SELECT COUNT(*) FROM inventory_holdings") == [(0,)]
 
 
+def test_r50_inventory_taken_elsewhere(app):
+    app.run("r50_inventory_taken_elsewhere")
+    assert app.query("SELECT stock FROM inventory_items") == [(1,)]
+
+
 def test_r50_narrow(app):
     app.run("r50_narrow")

@@ -529,14 +529,24 @@
         else if (action === 'inv-delete') {
             const i = invItem(id);
             if (!i) return;
+            const reread = async () => { await invChanged(); openItemSheet(id); };
             invRun(async () => {
                 if (i.given) {
                     // Сначала всё на склад: удалить вещь, которая у людей, сервер не даст.
                     const holders = i.holders || [];
-                    const who = holders.slice(0, 5).map((h) => h.name + ' — ' + t('invPcs', { n: h.qty }))
-                        .join(', ') + (holders.length > 5 ? '…' : '');
-                    if (!(await askConfirm(t('invDeleteHeld', { item: i.name, who: who })))) return;
-                    await api.returnItem(id, { all: true });
+                    // Окно Telegram принимает не больше 256 знаков: лишние имена — «…».
+                    const ask = (n) => t('invDeleteHeld', { item: i.name, who: holders.slice(0, n)
+                        .map((h) => h.name + ' — ' + t('invPcs', { n: h.qty })).join(', ') +
+                        (holders.length > n ? '…' : '') });
+                    let shown = Math.min(holders.length, 5);
+                    while (shown > 1 && ask(shown).length > 256) shown -= 1;
+                    if (!(await askConfirm(ask(shown)))) return;
+                    try {
+                        await api.returnItem(id, { all: true });
+                    } catch (err) {
+                        await reread(); // уже забрали с другого телефона
+                        throw err;
+                    }
                     toast(t('invTookAll', { item: i.name, n: i.total }), 'success');
                     await invChanged();
                     openItemSheet(id); // теперь вещь можно удалить
@@ -547,8 +557,7 @@
                     await api.deleteItem(id);
                 } catch (err) {
                     // Выдали с другого телефона: в открытой шторке ещё нет «Забрать у всех».
-                    await invChanged();
-                    openItemSheet(id);
+                    await reread();
                     throw err;
                 }
                 closeSheet();

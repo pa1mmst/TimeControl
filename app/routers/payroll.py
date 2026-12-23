@@ -16,7 +16,7 @@ from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
 from app.limits import check_advance_date
-from app.models import Advance, AuditLog, Payout, User
+from app.models import Advance, Payout, User
 from app.schemas import (
     AdvanceCreate,
     AdvanceOut,
@@ -30,6 +30,7 @@ from app.schemas import (
 )
 from app.services import payroll as payroll_service
 from app.services.access import lock_writes
+from app.services.audit import log_change
 
 router = APIRouter(
     prefix="/api/payroll",
@@ -72,10 +73,10 @@ def create_advance(
     db.add(a)
     try:
         db.flush()
-        db.add(AuditLog(
-            actor_id=actor.id, entity="advances", entity_id=a.id, field="created",
-            new_value=str(a.amount.quantize(payroll_service.CENT)),
-        ))
+        log_change(
+            db, actor_id=actor.id, entity="advances", entity_id=a.id, field="created",
+            old_value=None, new_value=a.amount.quantize(payroll_service.CENT),
+        )
         pending = Pending(actor.id)
         pending.created("advance", a.user_id, a.id)
         db.commit()
@@ -146,11 +147,11 @@ def update_advance(
     for field, value in payload.items():
         old = getattr(a, field)
         if str(old) != str(value):
-            db.add(AuditLog(
-                actor_id=actor_id, entity="advances", entity_id=a.id,
-                field=field, old_value=str(old), new_value=str(value),
+            log_change(
+                db, actor_id=actor_id, entity="advances", entity_id=a.id,
+                field=field, old_value=old, new_value=value,
                 reason=reason,
-            ))
+            )
             setattr(a, field, value)
     db.commit()
     pending.queue()

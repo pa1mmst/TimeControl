@@ -3,6 +3,8 @@
 Единственная точка, через которую пишется AuditLog, — чтобы формат
 записей был одинаковым во всех модулях.
 """
+from enum import Enum
+
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog
@@ -20,6 +22,8 @@ def log_change(
     reason: str | None = None,
 ) -> AuditLog:
     """Добавляет запись в audit_log. Коммит делает вызывающий код."""
+    # str() у Enum даёт «Lang.uk», а не значение.
+    old_value, new_value = (v.value if isinstance(v, Enum) else v for v in (old_value, new_value))
     rec = AuditLog(
         actor_id=actor_id,
         entity=entity,
