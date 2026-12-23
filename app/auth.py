@@ -5,7 +5,8 @@
 - parse_qsl возвращает ДЕКОДИРОВАННЫЕ пары — data_check_string собирается
   из них (фикс 4a4219f, не менять на сырые URL-encoded значения);
 - hash исключается, ключ = HMAC(bot_token, "WebAppData");
-- initData старше суток отклоняется.
+- initData старше суток отклоняется: приложение, открытое утром, вечером
+  записывает часы (доска #46; было 6 часов).
 
 miniapp.py и deps.get_actor используют одну и ту же функцию.
 """
@@ -58,10 +59,12 @@ def check_init_data(init_data: str) -> dict:
     if not auth_date:
         raise HTTPException(401, "Нет auth_date в initData")
     try:
-        window = int(os.getenv("INIT_DATA_MAX_AGE", "21600"))  # 6 ч
+        window = int(os.getenv("INIT_DATA_MAX_AGE", "86400"))  # 24 ч
         if time.time() - int(auth_date) > window:
             logger.warning("initData: устарел (auth_date=%s)", auth_date)
-            raise HTTPException(401, "initData устарел")
+            # По заголовку приложение отличает «вход устарел» от «вход поддельный»
+            # и говорит закрыть и открыть его снова (доска #46).
+            raise HTTPException(401, "initData устарел", headers={"X-Auth": "expired"})
     except ValueError:
         raise HTTPException(401, "Некорректный auth_date")
 

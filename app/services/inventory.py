@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.errors import AppError
 from app.models import InventoryHolding, InventoryItem, User
+from app.services import once
 from app.services.audit import log_change
 
 MAX_QTY = 100_000
@@ -128,7 +129,10 @@ def held_by(db: Session, user_id: int) -> list[dict]:
                   key=lambda r: r["name"].lower())
 
 
-def _finish(db: Session, item: InventoryItem) -> dict:
+def _finish(db: Session, item: InventoryItem, sent=None, **what) -> dict:
+    """what — что за движение: ключ отправки (sent) пишется той же транзакцией."""
+    if sent is not None:
+        once.remember(db, sent, InventoryItem, item.id, **what)
     try:
         db.commit()
     except (IntegrityError, OperationalError):
@@ -141,7 +145,7 @@ def _finish(db: Session, item: InventoryItem) -> dict:
 
 
 def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
-             holder_id: int | None = None, notes: str | None = None) -> dict:
+             holder_id: int | None = None, notes: str | None = None, sent=None) -> dict:
     """Новый предмет или «докупили» к тому же имени. Ответ: предмет + merged."""
     name = _norm(name or "")
     if not name:
@@ -166,7 +170,7 @@ def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
         _log(db, actor, item, "give", "stock", f"{holder.name} ×{qty}")
     else:
         item.stock += qty
-    return {**_finish(db, item), "merged": merged}
+    return {**_finish(db, item, sent), "merged": merged}
 
 
 def update_item(db: Session, *, actor: User, item_id: int, name: str | None = None,
@@ -192,7 +196,7 @@ def update_item(db: Session, *, actor: User, item_id: int, name: str | None = No
 
 
 def give(db: Session, *, actor: User, item_id: int, user_ids: list[int], qty: int,
-         from_user_id: int | None = None) -> dict:
+         from_user_id: int | None = None, sent=None) -> dict:
     """Каждому из user_ids — по qty штук со склада (или от from_user_id). Всё или ничего."""
     item = _load(db, item_id)
     ids = list(dict.fromkeys(user_ids))  # без повторов, порядок как прислали
@@ -206,11 +210,11 @@ def give(db: Session, *, actor: User, item_id: int, user_ids: list[int], qty: in
         _add_to(item, u.id, qty)
     _log(db, actor, item, "give", _who(db, from_user_id),
          ", ".join(f"{u.name} ×{qty}" for u in people))
-    return _finish(db, item)
+    return _finish(db, item, sent, action="give", item_id=item_id)
 
 
 def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = None,
-              qty: int | None = None, everyone: bool = False) -> dict:
+              qty: int | None = None, everyone: bool = False, sent=None) -> dict:
     """На склад: от одного человека (qty=None — всё) или от всех (everyone=True)."""
     item = _load(db, item_id)
     if user_id is None and not everyone:
@@ -224,7 +228,7 @@ def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = N
         item.stock += sum(h.qty for h in item.holdings)
         item.holdings.clear()
         _log(db, actor, item, "return", back, "stock")
-        return _finish(db, item)
+        return _finish(db, item, sent, action="return", item_id=item_id)
     h = _holding(item, user_id)
     if not h:
         raise AppError(400, "err_inventory_nothing_to_return")
@@ -232,22 +236,22 @@ def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = N
     _take_from(item, user_id, n, db)
     item.stock += n
     _log(db, actor, item, "return", f"{_who(db, user_id)} ×{n}", "stock")
-    return _finish(db, item)
+    return _finish(db, item, sent, action="return", item_id=item_id)
 
 
-def restock(db: Session, *, actor: User, item_id: int, qty: int) -> dict:
+def restock(db: Session, *, actor: User, item_id: int, qty: int, sent=None) -> dict:
     item = _load(db, item_id)
     _log(db, actor, item, "restock", item.stock, f"+{qty}")
     item.stock += qty
-    return _finish(db, item)
+    return _finish(db, item, sent, action="restock", item_id=item_id)
 
 
 def write_off(db: Session, *, actor: User, item_id: int, qty: int,
-              from_user_id: int | None = None) -> dict:
+              from_user_id: int | None = None, sent=None) -> dict:
     item = _load(db, item_id)
     _take_from(item, from_user_id, qty, db)
     _log(db, actor, item, "write_off", f"{_who(db, from_user_id)} ×{qty}", None)
-    return _finish(db, item)
+    return _finish(db, item, sent, action="write_off", item_id=item_id)
 
 
 def delete_item(db: Session, *, actor: User, item_id: int) -> None:
@@ -255,4 +259,5 @@ def delete_item(db: Session, *, actor: User, item_id: int) -> None:
     total = item.stock + sum(h.qty for h in item.holdings)
     _log(db, actor, item, "deleted", f"{item.name} ×{total}", None)
     db.delete(item)
+    once.forget(db, InventoryItem, item_id)
     db.commit()

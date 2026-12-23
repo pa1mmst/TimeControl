@@ -41,6 +41,9 @@ class JobHoursIn(BaseModel):
     work_date: date | None = None
     task_id: int
     hours: Decimal = Field(gt=0, le=24, decimal_places=2)
+    # Что было на экране: user_id -> часы (None — пусто). Отправка из телефона может дойти
+    # позже (доска #46): кому этого не показывали или у кого уже другое — не трогаем.
+    seen: dict[int, Decimal | None] | None = None
 
 
 class PersonHoursIn(BaseModel):
@@ -49,6 +52,8 @@ class PersonHoursIn(BaseModel):
     user_id: int
     # 0 = «не работал(а)»
     hours: Decimal = Field(ge=0, le=24, decimal_places=2)
+    # Что было на экране (None — пусто); не прислали — не сверяем (доска #46).
+    seen: Decimal | None = None
 
 
 @router.get("")
@@ -85,11 +90,13 @@ def copy_day(body: CopyIn, db: Session = Depends(get_db),
 def job_hours(body: JobHoursIn, db: Session = Depends(get_db),
               manager: User = Depends(require_manager_dep)):
     return svc.job_hours(db, actor=manager, d=body.work_date or today_local(),
-                         task_id=body.task_id, hours=body.hours)
+                         task_id=body.task_id, hours=body.hours, seen=body.seen)
 
 
 @router.post("/person-hours")
 def person_hours(body: PersonHoursIn, db: Session = Depends(get_db),
                  manager: User = Depends(require_manager_dep)):
+    check = {"seen": body.seen} if "seen" in body.model_fields_set else {}
     return svc.person_hours(db, actor=manager, d=body.work_date or today_local(),
-                            task_id=body.task_id, user_id=body.user_id, hours=body.hours)
+                            task_id=body.task_id, user_id=body.user_id, hours=body.hours,
+                            **check)

@@ -20,6 +20,7 @@ from app.schemas import (
     LocationOut,
     LocationUpdate,
 )
+from app.services import once
 from app.services.audit import log_change
 
 router = APIRouter(
@@ -37,14 +38,20 @@ def create_client(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    client = Client(**data.model_dump())
+    if client := once.sent_before(db, data, Client):
+        client.repeated = True
+        return client
+    client = Client(**data.model_dump(exclude={"request_id"}))
     db.add(client)
     db.flush()
     log_change(
         db, actor_id=actor.id, entity="clients", entity_id=client.id,
         field="created", old_value=None, new_value=client.name,
     )
-    db.commit()
+    once.remember(db, data, Client, client.id)
+    if done := once.commit(db, data, Client):
+        done.repeated = True
+        return done
     db.refresh(client)
     return client
 
@@ -99,14 +106,20 @@ def create_location(
 ):
     if not db.get(Client, client_id):
         raise AppError(404, "err_client_not_found")
-    loc = Location(client_id=client_id, **data.model_dump())
+    if loc := once.sent_before(db, data, Location, client_id=client_id):
+        loc.repeated = True
+        return loc
+    loc = Location(client_id=client_id, **data.model_dump(exclude={"request_id"}))
     db.add(loc)
     db.flush()
     log_change(
         db, actor_id=actor.id, entity="locations", entity_id=loc.id,
         field="created", old_value=None, new_value=loc.name,
     )
-    db.commit()
+    once.remember(db, data, Location, loc.id, client_id=client_id)
+    if done := once.commit(db, data, Location, client_id=client_id):
+        done.repeated = True
+        return done
     db.refresh(loc)
     return loc
 
@@ -167,6 +180,7 @@ def delete_location(
         TaskLocation.location_id == location_id
     ).delete(synchronize_session=False)
     db.delete(loc)
+    once.forget(db, Location, location_id)
     log_change(
         db, actor_id=actor.id, entity="locations", entity_id=location_id,
         field="deleted", old_value=name, new_value=None,

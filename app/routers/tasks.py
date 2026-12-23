@@ -38,6 +38,7 @@ from app.schemas import (
     TaskShortOut,
     TaskUpdate,
 )
+from app.services import once
 from app.services.audit import log_change
 from app.services.ended import ENTITY_TASK
 from app.tz import today_local
@@ -91,6 +92,8 @@ def create_task(
     if not db.get(User, created_by):
         raise AppError(404, "err_author_not_found")
     _check_dates(data.date_start, data.date_end)
+    if task := once.sent_before(db, data, Task):
+        return TaskOut.model_validate(task).model_copy(update={"repeated": True})
 
     task = Task(
         title=data.title,
@@ -104,11 +107,17 @@ def create_task(
     db.add(task)
     db.flush()  # получаем task.id до коммита, чтобы привязать локации
     _set_locations(task, data.location_ids, db)
-    db.commit()
+    for user_id in dict.fromkeys(data.user_ids):
+        user = db.get(User, user_id)
+        if not user or not user.is_active:
+            raise AppError(404, "err_worker_not_found_or_inactive")
+        db.add(TaskAssignment(task_id=task.id, user_id=user_id))
+    once.remember(db, data, Task, task.id)
+    if done := once.commit(db, data, Task):
+        return TaskOut.model_validate(done).model_copy(update={"repeated": True})
     db.refresh(task)
-    # Уведомления (SPEC п.21): после commit, как в update_task
-    if task.status == TaskStatus.active:
-        notify_task_assigned(db, task)
+    # Сообщений о новом задании при создании нет, как и раньше: людей назначали
+    # отдельными запросами уже после рассылки. Сообщения работнику — доска #49.
     return task
 
 
