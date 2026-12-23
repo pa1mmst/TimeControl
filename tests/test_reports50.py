@@ -203,6 +203,14 @@ def test_new_client_does_not_take_the_fields_of_the_old_one(client, world):
     db.close()
 
 
+def test_new_client_of_a_job_without_fields_is_one_line_in_the_journal(client, world):
+    client.patch(f"/api/tasks/{world['none']}", headers=init_for(world["boss"]),
+                 json={"client_id": world["c1"], "location_ids": []})
+    db = SessionLocal()
+    assert [r.field for r in db.query(AuditLog).filter_by(entity="tasks")] == ["client_id"]
+    db.close()
+
+
 def test_person_card_and_own_hours_name_the_field(client, world):
     db = SessionLocal()
     ana = db.get(User, world["ana2"])

@@ -274,7 +274,8 @@ def update_task(
             keep_fields(db, task)  # записанные часы остаются на прежнем поле
             was = _field_names(db, old)
             _set_locations(task, location_ids, db)
-            _log_task(db, actor, task, "locations", was, _field_names(db, location_ids))
+            if set(location_ids) != old:
+                _log_task(db, actor, task, "locations", was, _field_names(db, location_ids))
     reopened = old_status == TaskStatus.done and task.status == TaskStatus.active
     # Вернули в активные работу, чей конец уже прошёл: иначе в утреннем списке её нет.
     if reopened and "date_end" not in payload and task.date_end and task.date_end < today_local():
