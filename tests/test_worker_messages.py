@@ -3,11 +3,12 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
 
 import app.bot.notifications as notif
 from app.bot.i18n import fmt_date, fmt_money, fmt_number
 from app.db import SessionLocal
-from app.models import Client, Location, Task, TaskStatus, User, WorkerNotice
+from app.models import Client, Location, Payout, Task, TaskStatus, User, WorkerNotice
 from app.tz import today_local
 from tests.conftest import init_for, make_init_data, seed_manager, send_notices
 
@@ -134,7 +135,7 @@ def test_edits_do_not_postpone_the_message_forever(client, boss, tg):
         row.first_at = _now() - notif.LONGEST
         db.commit()
     _hours(client, boss, _job(boss, "Другая"), ana, "3")  # новая правка
-    notif.flush_due(_now())
+    notif.flush_due(_now() + notif.GRACE)
     assert len(_to(tg, ana)) == 1
 
 
@@ -174,7 +175,105 @@ def test_new_task_form_with_people(client, boss, tg):
     assert _to(tg, ana)[0].startswith("🆕")
 
 
+def test_address_change_and_client_rename_reach_people_going_today(client, boss, tg):
+    ana = _person("Ana addr")
+    job = _job(boss, "Лимоны", client="Старый")
+    _assign(client, boss, job, ana)
+    send_notices()
+    with SessionLocal() as db:
+        loc = db.get(Task, job).locations[0]
+        lid, cid = loc.id, loc.client_id
+    url = f"/api/clients/{cid}/locations/{lid}"
+    _call(client, boss, "PATCH", url, json={"address": "Calle 2"})
+    send_notices()
+    assert "Calle 2" in _to(tg, ana)[-1]
+    _call(client, boss, "PATCH", f"/api/clients/{cid}", json={"name": "Новое имя"})
+    send_notices()
+    assert "(Новое имя)" in _to(tg, ana)[-1]
+    _call(client, boss, "DELETE", url)
+    send_notices()
+    assert len(_to(tg, ana)) == 4 and "📍" not in _to(tg, ana)[-1]
+
+
+def test_title_fix_after_hours_does_not_call_to_work_again(client, boss, tg):
+    ana = _person("Ana evening")
+    job = _job(boss, "Апельсин")
+    _assign(client, boss, job, ana)
+    _hours(client, boss, job, ana, "8")
+    send_notices()
+    tg.sent.clear()
+    _call(client, boss, "PATCH", f"/api/tasks/{job}", json={"title": "Апельсины"})
+    send_notices()
+    assert _to(tg, ana) == []
+
+
+def test_job_closed_before_sending_is_not_announced(client, boss, tg):
+    ana = _person("Ana closed")
+    job = _job(boss)
+    _assign(client, boss, job, ana)
+    _call(client, boss, "PATCH", f"/api/tasks/{job}", json={"status": "done"})
+    send_notices()
+    assert _to(tg, ana) == []
+
+
+def test_as_yesterday(client, boss, tg):
+    ana = _person("Ana copy")
+    job = _job(boss, "Вчерашняя")
+    yesterday = (TODAY - timedelta(days=1)).isoformat()
+    _call(client, boss, "POST", "/api/day/assign",
+          json={"task_id": job, "user_ids": [ana["id"]], "work_date": yesterday})
+    send_notices()
+    assert _to(tg, ana) == []  # расстановка за вчера — не «куда ехать»
+    _call(client, boss, "POST", "/api/day/copy", json={})
+    send_notices()
+    assert "Вчерашняя" in _to(tg, ana)[0]
+
+
+def test_app_starts_the_sender(monkeypatch):
+    from app import main
+
+    started = []
+
+    class Stop:
+        def set(self):
+            started.append("stopped")
+
+    def start():
+        started.append("started")
+        return Stop()
+
+    monkeypatch.setattr(main, "start_sender", start)
+    monkeypatch.setattr(main, "setup_webhook", lambda: None)
+    with TestClient(main.app):
+        assert started == ["started"]
+    assert started == ["started", "stopped"]
+
+
 # ---------- часы ----------
+
+def test_group_entry_and_number_sent_to_bot(client, boss, tg):
+    ana, bea = _person("Ana group"), _person("Bea bot")
+    job = _job(boss, "Группа")
+    for p in (ana, bea):
+        _assigned(client, boss, job, p)
+    group = _call(client, boss, "POST", f"/api/tasks/{job}/groups",
+                  json={"reporter_id": ana["id"], "member_ids": [bea["id"]]})
+    _call(client, boss, "POST", "/work-entries/group",
+          json={"group_id": group["id"], "work_date": TODAY.isoformat(), "hours": "5"})
+    send_notices()
+    assert _to(tg, ana) == _to(tg, bea) == [f"🕒 Записано за {fmt_date('ru', TODAY)}: 5 ч"]
+    # руководитель пишет боту число — человек с его работы узнаёт
+    with SessionLocal() as db:
+        chief = User(name="Шеф бот", is_manager=True, tg_id=next(_tg))
+        db.add(chief)
+        db.commit()
+        chief_tg = chief.tg_id
+    solo = _person("Solo bot")
+    _call(client, boss, "POST", "/work-entries",
+          json={"task_id": job, "user_id": _assigned(client, boss, job, solo), "hours": "2",
+                "work_date": (TODAY - timedelta(days=1)).isoformat()})
+    send_notices()
+    assert _to(tg, solo)[-1].endswith(": 2 ч") and chief_tg not in [c for c, _, _ in tg.sent]
 
 def test_correction_says_what_was_and_why(client, boss, tg):
     ana = _person("Ana fix")
@@ -217,6 +316,28 @@ def test_no_message_about_own_actions(client, boss, tg):
 
 
 # ---------- деньги ----------
+
+def test_changed_advance_and_two_payouts_given_at_once(client, boss, tg):
+    ana = _person("Ana two")
+    body = {"user_id": ana["id"], "amount": "30", "date": TODAY.isoformat(), "created_by": boss["id"]}
+    advance = _call(client, boss, "POST", "/api/payroll/advances", json=body)
+    send_notices()
+    _call(client, boss, "PATCH", f"/api/payroll/advances/{advance['id']}",
+          json={"amount": "20", "actor_id": boss["id"]})
+    send_notices()
+    assert _to(tg, ana)[-1] == "✏️ Аванс: 20,00 € (было 30,00 €)"
+    with SessionLocal() as db:  # расчёт и поправка одного дня, «Выплачено» — двумя запросами
+        rows = [Payout(user_id=ana["id"], period_start=TODAY, period_end=TODAY, gross=n,
+                       advances_total=0, net=n) for n in (100, -10)]
+        db.add_all(rows)
+        db.commit()
+        ids = [r.id for r in rows]
+    tg.sent.clear()
+    for pid in ids:
+        _call(client, boss, "PATCH", f"/api/payroll/payouts/{pid}",
+              json={"status": "paid", "actor_id": boss["id"]})
+    send_notices()
+    assert _to(tg, ana) == ["💶 Вам отдали 90,00 €"]
 
 def _owe(client, boss, person, hours="8"):
     _hours(client, boss, _job(boss), person, hours)

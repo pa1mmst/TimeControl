@@ -18,7 +18,6 @@ from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
 from app.models import (
     Client,
-    DayAssignment,
     Location,
     Task,
     TaskAssignment,
@@ -90,10 +89,7 @@ def _watch_job(db: Session, actor: User, task: Task) -> Pending:
     никому не объявляли — всех назначенных.
     """
     pending = Pending(actor.id)
-    for user_id, day in (db.query(DayAssignment.user_id, DayAssignment.work_date)
-                         .filter(DayAssignment.task_id == task.id,
-                                 DayAssignment.work_date >= today_local()).all()):
-        pending.watch(db, "place", user_id, day)
+    pending.watch_jobs(db, [task.id])
     if task.status == TaskStatus.draft:
         for a in task.assignments:
             pending.watch(db, "task", a.user_id, task.id)

@@ -52,6 +52,8 @@ log = logging.getLogger("bot")
 # Сколько тишины ждать после последней правки и сколько — не больше — после первой.
 QUIET = timedelta(seconds=int(os.getenv("NOTIFY_DELAY", "180")))
 LONGEST = max(QUIET, timedelta(minutes=10))
+# И после предела ждём чуть-чуть: «Выплачено» по двум расчётам — два запроса подряд.
+GRACE = min(QUIET, timedelta(seconds=15))
 SEND_EVERY = 20      # как часто смотреть в очередь, секунды
 TEXT_LIMIT = 4000    # у Telegram 4096 на сообщение
 CENT = Decimal("0.01")
@@ -145,6 +147,14 @@ class Pending:
         if user_id != self.actor_id:
             self.items[(user_id, kind, str(ref))] = [None, None]
 
+    def watch_jobs(self, db: Session, task_ids) -> None:
+        """ДО правки работы, поля или заказчика: все, кому с сегодняшнего дня туда ехать."""
+        for user_id, day in db.execute(
+                select(DayAssignment.user_id, DayAssignment.work_date).where(
+                    DayAssignment.task_id.in_(task_ids),
+                    DayAssignment.work_date >= today_local())).all():
+            self.watch(db, "place", user_id, day)
+
     def queue(self) -> None:
         """Вызвать после commit: изменившееся ставит в очередь."""
         if not self.items:
@@ -174,10 +184,22 @@ def _queue(db: Session, items: dict, now: datetime) -> None:
         first = db.execute(select(func.min(WorkerNotice.first_at))
                            .where(WorkerNotice.user_id == user_id)).scalar_one()
         db.execute(update(WorkerNotice).where(WorkerNotice.user_id == user_id)
-                   .values(due_at=min(now + QUIET, first + LONGEST)))
+                   .values(due_at=min(now + QUIET, max(first + LONGEST, now + GRACE))))
 
 
 # ---------- тексты ----------
+
+def _worth_going(db: Session, user_id: int, day: date, was: str | None, now: str) -> bool:
+    """Звать ли: не на уже закрытую работу и не повторно тому, у кого часы там уже записаны."""
+    task_id = json.loads(now)["task"]
+    if was is None:
+        return db.get(Task, task_id).status == TaskStatus.active
+    if json.loads(was)["task"] != task_id:
+        return True
+    return not db.execute(select(WorkEntry.id).where(
+        WorkEntry.user_id == user_id, WorkEntry.task_id == task_id,
+        WorkEntry.work_date == day, WorkEntry.hours > 0)).first()
+
 
 def _places(lang, job: dict) -> list[str]:
     lines = []
@@ -248,8 +270,8 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
         if row.kind != "place":
             continue
         day = date.fromisoformat(row.ref)
-        if day < today:  # ехать уже некуда
-            continue
+        if day < today or (now and not _worth_going(db, user.id, day, row.was, now)):
+            continue  # ехать уже незачем
         blocks.append(_place_text(lang, day, row.was, now))
         if now:
             placed_jobs.add(json.loads(now)["task"])
@@ -283,15 +305,14 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
 
 def _flush_user(user_id: int, now: datetime) -> None:
     with SessionLocal() as db:
+        # Пустой UPDATE занимает запись до чтения: два отправителя не возьмут одно и то же,
+        # а правка, пришедшая сейчас, дождётся и встанет в очередь заново.
+        db.execute(update(WorkerNotice).where(WorkerNotice.id == 0).values(user_id=user_id))
         rows = db.execute(select(WorkerNotice).where(
             WorkerNotice.user_id == user_id, WorkerNotice.due_at <= now)).scalars().all()
         if not rows:
             return
-        claimed = db.execute(delete(WorkerNotice).where(
-            WorkerNotice.id.in_([r.id for r in rows])))
-        if claimed.rowcount != len(rows):  # забрал другой процесс
-            db.rollback()
-            return
+        db.execute(delete(WorkerNotice).where(WorkerNotice.id.in_([r.id for r in rows])))
         user = db.get(User, user_id)
         chat_id, lang, texts = None, None, []
         if user is not None and user.is_active and user.tg_id is not None:  # уволенным не пишем

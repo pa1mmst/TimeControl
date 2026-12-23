@@ -599,6 +599,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     if hours > 0 and rec is None and active and worked_on(db, user, d):
         _place(db, actor, d, task_id, user_id, current)
     if hours <= 0 and rec is not None and rec.task_id == task_id:
+        # «Не работал(а)» — это запись часов, а не новая расстановка: «не ехать» не шлём.
         _unplace(db, actor, rec, current)
     result = _write_hours(db, actor=actor, user=user, task_id=task_id, d=d,
                           hours=hours, pending=pending)
