@@ -739,7 +739,7 @@ def test_invite24_join(app):
 
 # ---------- Доска #42: ввод часов и сумм ----------
 
-def _harvest_hours(app):
+def _harvest_by_user(app):
     return dict(app.query("SELECT user_id, CAST(hours AS REAL) FROM work_entries WHERE task_id=?",
                           app.seed["task_harvest"]))
 
@@ -747,12 +747,12 @@ def _harvest_hours(app):
 def test_input42_comma_for_everyone(app):
     app.run("input42_comma_all")
     s = app.seed
-    assert _harvest_hours(app) == {s[w]["id"]: 7.5 for w in ("worker", "worker2", "worker3")}
+    assert _harvest_by_user(app) == {s[w]["id"]: 7.5 for w in ("worker", "worker2", "worker3")}
 
 
 def test_input42_unclear_hours_are_not_saved(app):
     app.run("input42_unclear_hours")
-    assert _harvest_hours(app) == {}
+    assert _harvest_by_user(app) == {}
 
 
 def test_input42_quick_buttons(app):
@@ -762,7 +762,7 @@ def test_input42_quick_buttons(app):
 def test_input42_retry_after_partial_save(app):
     app.run("input42_partial")
     s = app.seed
-    assert _harvest_hours(app) == {
+    assert _harvest_by_user(app) == {
         s["worker"]["id"]: 5, s["worker2"]["id"]: 6.5, s["worker3"]["id"]: 7}
 
 
