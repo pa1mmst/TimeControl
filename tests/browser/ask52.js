@@ -187,6 +187,40 @@ module.exports = (SEED) => {
       data.ok = true;
     },
 
+    // pytest: у Олега уже 20 ч на другой работе. Записались не все, «назад» — вопрос о
+    // записанном, и шторка задания его не закрывает.
+    async a52_partial(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await page.waitForSelector('#hePeople .he-input');
+      await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '6');
+      await page.fill('#hePeople .he-input[data-user="' + SEED.worker2.id + '"]', '8');
+      await page.click('#heSave');
+      await page.waitForSelector('#heError:not([hidden])');
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await asked(page);
+      await page.waitForTimeout(1000);
+      expect(await sheets(page) === 1, 'вопрос закрыла другая шторка');
+      data.ok = true;
+    },
+
+    // «Да» не дошло: шторка остаётся, кнопки снова нажимаются, повтор завершает.
+    async a52_yes_fails(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openHours(page);
+      await writeAll(page, SEED.task_harvest);
+      await asked(page);
+      await page.route('**/api/tasks/*', (r) => r.abort('failed'));
+      await page.click(SHEET + ' [data-testid="ask-yes"]');
+      await page.waitForFunction((s) => !document.querySelector(s + ' [data-testid="ask-yes"]').disabled &&
+        !document.body.classList.contains('day-busy'), SHEET);
+      await page.unroute('**/api/tasks/*');
+      await page.click(SHEET + ' [data-testid="ask-yes"]');
+      await gone(page);
+      data.ok = true;
+    },
+
     // Без связи часы ложатся в телефон, вопроса нет — ни сразу, ни после отправки.
     async a52_offline(data) {
       const { page } = await openApp(SEED.manager.tg_id);

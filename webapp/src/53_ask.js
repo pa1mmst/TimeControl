@@ -27,11 +27,12 @@
         if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
     }
 
-    // Ответ на отправку пришёл: ушли с экрана, с которого нажали (from), — спрашиваем уже
-    // сейчас (кроме «Часов», там ввод продолжается), остались — когда заполнены jobs().
+    // Ответ на отправку пришёл: остались на экране, с которого нажали (from), — спрашиваем,
+    // когда заполнены jobs(); уже открыли вкладку — сейчас.
     function askAfterSave(from, jobs) {
         if (state.view === from) askIfFilled(jobs());
-        else if (state.view !== 'day-hours') askFlush();
+        // На другом экране ввода не перебиваем: спросим на следующей вкладке.
+        else if (MANAGER_TABS.indexOf(state.view) !== -1) askFlush();
     }
 
     // Забрать записанное и узнать, о каких работах спросить.
@@ -52,7 +53,9 @@
     // экран — не перебиваем: записанное ждёт следующей вкладки.
     function askShow(ask, view, under) {
         if (!ask.jobs.length) return false;
-        if ((state.view === view || MANAGER_TABS.indexOf(state.view) !== -1) && !$('#sheetRoot').innerHTML) {
+        // Под «загрузкой» шторку закроет открывающийся экран — тоже ждём.
+        if (state.view !== 'loading' && !$('#sheetRoot').innerHTML &&
+                (state.view === view || MANAGER_TABS.indexOf(state.view) !== -1)) {
             openAskSheet(ask.jobs, under);
             return true;
         }
@@ -71,10 +74,13 @@
     // under — шторка, вместо которой спросили: вернётся, если ничего не завершили.
     function openAskSheet(jobs, under) {
         let finished = false;
-        const back = () => {
+        let stale = false; // ответ записался не весь: экран под шторкой перечитать
+        const closed = () => {
             const view = state.view;
             setTimeout(() => {
-                if (!finished && state.view === view && !$('#sheetRoot').innerHTML) under();
+                if (state.view !== view) return;
+                if (stale) refreshShown();
+                else if (under && !finished && !$('#sheetRoot').innerHTML) under();
             }, 0);
         };
         const many = jobs.length > 1;
@@ -98,7 +104,7 @@
             'data-testid="ask-yes"' + (many ? ' disabled' : '') + '>' + escapeHtml(yesText()) + '</button>' +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-ask="no" ' +
             'data-testid="ask-no">' + escapeHtml(many ? t('askNoAll') : t('askNo')) + '</button>' +
-            '</div></div>', under ? back : null);
+            '</div></div>', closed);
         sheet.addEventListener('click', (ev) => {
             const tick = ev.target.closest('[data-ask-tick]');
             if (tick) {
@@ -124,13 +130,12 @@
                     await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
                 } catch (err) {
                     finished = false;
+                    stale = done.length > 0; // часть работ могла завершиться
                     buttons.forEach((x) => { x.disabled = false; });
-                    // Часть работ могла завершиться: день под шторкой перечитываем.
-                    if (done.length > 1 && DAY_VIEWS.indexOf(state.view) !== -1) {
-                        await dayRefresh().then(dayRerender, () => {});
-                    }
+                    if (stale && !sheet.isConnected) refreshShown();
                     throw err;
                 }
+                stale = false;
                 // Пока ждали, шторку могли закрыть и открыть другую — чужую не закрываем.
                 if (sheet.isConnected) closeSheet();
                 await refreshShown();

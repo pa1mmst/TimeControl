@@ -1174,6 +1174,22 @@ def test_a52_slow_entry(app):
     assert set(_statuses(app).values()) == {"active"}
 
 
+def test_a52_partial(app):
+    _day_setup(app)
+    s = app.seed
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '20.00', '10.00', 'hourly', ?)",
+        s["worker2"]["id"], s["task_water"], s["today"], s["manager"]["id"])
+    app.run("a52_partial")
+
+
+def test_a52_yes_fails(app):
+    _day_setup(app, placed=True)
+    app.run("a52_yes_fails")
+    assert _statuses(app)[app.seed["task_harvest"]] == "done"
+
+
 def test_a52_hours_entry(app):
     _day_setup(app)
     app.run("a52_hours_entry")

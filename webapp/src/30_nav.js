@@ -87,7 +87,8 @@
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
         const openTask = (opts && opts.openTask) || openTaskSheet;
-        return tid ? done.then(() => openTask(tid)) : done;
+        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
+        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
     }
 
     function showScreen(name) {
