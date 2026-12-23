@@ -228,6 +228,7 @@ def test_group_entry_skips_disabled_members(client, world):
         "group_id": group["id"], "work_date": TODAY.isoformat(), "hours": "8"})
     assert r.status_code == 201, r.text
     assert _hours(job, gone, 0) is None and _hours(job, boss_group, 0) == Decimal(8)
+    assert r.json()["skipped"] == [{"user_id": gone, "reason": "inactive"}]
 
 
 # ---------- 25, 13: завершённая работа ----------
@@ -319,6 +320,7 @@ def test_table_shows_every_day_with_hours(client, world):
     assert m["dates"] == [ago(n).isoformat() for n in (10, 3, 2, 1, 0)]
     cells = {r["name"]: {d: v for d, v in r["cells"].items() if v is not None}
              for r in m["rows"]}
+    assert {r["name"]: r["assigned"] for r in m["rows"]} == {"Ana 26": True, "Bea 26": False}
     assert {d: float(v) for d, v in cells["Ana 26"].items()} == {
         ago(10).isoformat(): 5, ago(0).isoformat(): 6}
     assert [float(v) for v in cells["Bea 26"].values()] == [7]

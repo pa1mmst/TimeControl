@@ -5706,7 +5706,7 @@
                         const v = r.cells[d];
                         const empty = v === null || v === undefined;
                         // Записанное поправить можно всегда, новое — пока принимаются часы.
-                        const tap = !empty || (until && d <= until &&
+                        const tap = !empty || (r.assigned && until && d <= until &&
                             (r.active || (r.left_on && d <= r.left_on)))
                             ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
                             : '';

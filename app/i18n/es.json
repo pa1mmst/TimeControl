@@ -174,6 +174,7 @@
   "err_advance_cancelled": "Este adelanto está anulado. Abra el formulario de nuevo.",
   "err_advance_resend": "Este adelanto ya está registrado con otros datos. Abra el formulario de nuevo y revíselo.",
   "err_day_hours_limit": "{name}: ese día sumaría {hours} h. Un día no tiene más de 24 h.",
+  "saved_group_inactive": "Sin registrar, dados de baja: {skipped}.",
   "saved_group_over": "Sin registrar, pasaría de 24 h en el día: {skipped}.",
   "err_bad_number": "Número no válido",
   "mgr_set_rate": "Indique la tarifa: cuánto se paga por hora. Sin tarifa las horas se cuentan a 0 €.",

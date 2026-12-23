@@ -72,7 +72,8 @@ def _save_group(db: Session, user: User, group: TaskGroup, hours: Decimal) -> st
     text = t(user.lang, "saved_group", hours=hours, date=today_local(),
              task=task.title, created=len(created))
     for reason, key in (("already_has_entry", "saved_group_skipped"),
-                        ("day_limit", "saved_group_over")):
+                        ("day_limit", "saved_group_over"),
+                        ("inactive", "saved_group_inactive")):
         names = [db.get(User, s["user_id"]).name for s in skipped if s["reason"] == reason]
         if names:
             text += "\n" + t(user.lang, key, skipped=", ".join(names))

@@ -438,12 +438,14 @@ def task_matrix(
         .all()
     )
     rows_map = {
-        a.user_id: {"user_id": a.user_id, "name": a.user.name, "cells": {}}
+        a.user_id: {"user_id": a.user_id, "name": a.user.name, "assigned": True, "cells": {}}
         for a in assignments
     }
     for user_id, _, _, name in entries:
-        rows_map.setdefault(user_id, {"user_id": user_id, "name": name, "cells": {}})
-    # Пустая ячейка отключённого нажимается только за дни до отключения.
+        rows_map.setdefault(
+            user_id, {"user_id": user_id, "name": name, "assigned": False, "cells": {}})
+    # Пустая ячейка отключённого нажимается только за дни до отключения, а у человека
+    # без назначения (старые данные) не нажимается: часы ему не создать.
     people = db.query(User).filter(User.id.in_(list(rows_map))).all()
     left = left_days(db, people)
     for u in people:
