@@ -140,6 +140,29 @@ def test_delayed_person_hours_do_not_double_the_day_on_another_job(client, world
     assert _hours(petr, first, day) == ["2.00"]
 
 
+def test_delayed_all_by_does_not_raise_hours_over_a_new_second_job(client, world):
+    """4 ч уже на работе, «всем по 8» ждёт связи, а на другой работе появились ещё 4."""
+    petr, day = world["petr"], _ago(12)
+    first = _job(client, world, "Первая", petr, day=day)
+    job = {"work_date": day, "task_id": first, "hours": "4"}
+    assert client.post("/api/day/hours", json=job, headers=world["h"]).status_code == 200
+    second = client.post("/api/tasks", json={
+        "title": "Вторая", "client_id": world["client"]["id"], "status": "active",
+        "created_by": world["boss"]["id"], "date_start": day, "user_ids": [petr["id"]],
+    }, headers=world["h"]).json()["id"]
+    # запись из задания: человек остаётся расставленным на первой работе
+    r = client.post("/work-entries", json={"task_id": second, "work_date": day, "hours": "4",
+                                           "user_id": petr["id"]}, headers=world["h"])
+    assert r.status_code == 201, r.text
+    uid = str(petr["id"])
+    late = {**job, "hours": "8", "seen": {uid: "4"}, "seen_other": {uid: "0"}}
+    r = client.post("/api/day/hours", json=late, headers=world["h"])
+    # на работе больше никого: писать некому, но и не удваиваем
+    assert r.status_code == 200, r.text
+    assert [k["name"] for k in r.json()["kept"]] == ["Пётр"]
+    assert _hours(petr, first, day) == ["4.00"]
+
+
 def test_edit_of_an_entry_does_not_overwrite_a_later_change(client, world):
     petr, day = world["petr"], _ago(11)
     task = _job(client, world, "Правка", petr, day=day)
@@ -247,7 +270,7 @@ def test_same_key_with_other_data_is_refused(client, world):
     _twice(client, world, "/api/users", body)
     r = client.post("/api/users", json={**body, "name": "Мария Л."}, headers=world["h"])
     assert r.status_code == 409
-    assert "уже записано" in r.json()["detail"]
+    assert "не записано" in r.json()["detail"]
     assert _count(User, name="Мария") == 1 and _count(User, name="Мария Л.") == 0
     with SessionLocal() as db:
         assert db.query(AuditLog).filter_by(entity="users", new_value="Мария").count() == 1

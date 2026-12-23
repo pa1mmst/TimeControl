@@ -167,12 +167,14 @@
     // Фоновая отправка: появилась сеть, приложение снова на экране, таймер.
     async function outboxSync() {
         renderOutboxBar();
-        if (!state.user || !isManager() || !outboxWaiting().length) return false;
+        const before = state.user && isManager() ? outboxWaiting().length : 0;
+        if (!before) return false;
         const sent = Object.values(await outboxFlush());
-        if (!sent.length) return false;
-        toast(t('outboxSent', { n: sent.length }), 'success');
-        state.tasks = null;
-        return true;
+        if (sent.length) {
+            toast(t('outboxSent', { n: sent.length }), 'success');
+            state.tasks = null;
+        }
+        return outboxWaiting().length < before;
     }
 
     // Что ещё ждёт по этой работе за этот день.
@@ -185,7 +187,7 @@
     function applyOp(p, op, other) {
         const b = op.body;
         if (op.kind === 'job') {
-            if (!(p.user_id in b.seen) || p.own) return p;
+            if (!(p.user_id in b.seen) || p.own || p.off) return p;
             if (num(p.hours) !== num(b.seen[p.user_id]) && num(p.hours) !== num(b.hours)) return p;
             // часы на другой работе и больше 24 ч за день «Всем по» не пишет
             if (!num(p.hours) && other > 0) return p;
@@ -193,7 +195,8 @@
             return Object.assign({}, p, { hours: b.hours, pending: true });
         }
         if (b.user_id !== p.user_id) return p;
-        return Object.assign({}, p, { hours: b.hours, own: num(b.hours) > 0, pending: true });
+        const off = !num(b.hours);
+        return Object.assign({}, p, { hours: b.hours, own: !off, off: off, pending: true });
     }
 
     // Отправка op поверх списка работ дня.
@@ -279,7 +282,7 @@
             (items.length ? items.map(row).join('')
                 : '<p class="muted">' + escapeHtml(t('outboxEmpty')) + '</p>') +
             '<div class="sheet__actions">' +
-            (items.some((x) => !x.note) ? '<button type="button" class="btn btn--primary btn--block" data-outbox-send>' +
+            (items.some((x) => !x.note && !x.error) ? '<button type="button" class="btn btn--primary btn--block" data-outbox-send>' +
                 escapeHtml(t('outboxSendNow')) + '</button>' : '') +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button></div>');
@@ -296,8 +299,6 @@
             const send = ev.target.closest('[data-outbox-send]');
             if (!send) return;
             send.disabled = true;
-            // «Отправить сейчас» пробует и отклонённые ещё раз
-            outboxWrite(outboxAll().map((it) => Object.assign({}, it, { error: undefined })));
             await outboxSync();
             closeSheet();
             if (outboxWaiting().length) toast(outboxSavedText(), 'error');
@@ -338,7 +339,7 @@
 
     function keyFromOtherForm(scope) {
         const rec = keysLoad()[keyScope(scope)];
-        return !!rec && rec.form !== formNow();
+        return !!rec && (!rec.form || rec.form !== formNow()); // без шторки — не угадываем
     }
 
     async function sendOnce(scope, send) {
@@ -388,7 +389,8 @@
         return Array.from(document.querySelectorAll(
             '.screen:not([hidden]) input, .screen:not([hidden]) textarea, #sheetRoot input, #sheetRoot textarea'))
             .some((el) => ['text', 'tel', 'number', 'textarea'].indexOf(el.type) !== -1 &&
-                el.offsetParent !== null && el.value.trim() !== '' && el.value !== el.defaultValue);
+                el.offsetParent !== null && el.value.trim() !== '' &&
+                (el.value !== el.defaultValue || el.classList.contains('he-input')));
     }
 
     async function closeApp() {
@@ -424,8 +426,9 @@
         renderScreenDates();
         try {
             if (DAY_VIEWS.indexOf(view) !== -1) {
+                const newDay = isOld(state.dayAt);
                 await dayRefresh();
-                if (state.view !== view || sheetOpen()) return;
+                if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
                 else if (view === 'day-job') renderDayJob();
@@ -472,7 +475,8 @@
             if (document.visibilityState !== 'visible' || !isManager()) return;
             if (outboxWaiting().length) outboxSync().then((sent) => { if (sent) refreshShown(); });
             // приложение на экране пережило полночь
-            else if (isOld(state.dayAt) && DAY_VIEWS.indexOf(state.view) !== -1) refreshShown();
+            if (state.view === 'hours-entry') heDateLabel();
+            if (isOld(state.dayAt) && DAY_VIEWS.indexOf(state.view) !== -1) refreshShown();
         }, OUTBOX_RETRY_MS);
     }
 

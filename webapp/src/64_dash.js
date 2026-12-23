@@ -492,10 +492,16 @@
         return dayRun(async () => {
             // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
             const seen = {};
-            job.people.forEach((p) => { seen[p.user_id] = dayWas(p); });
+            const seenOther = {};
+            const entries = dayEntriesOf(day);
+            job.people.filter((p) => !p.off).forEach((p) => {
+                seen[p.user_id] = dayWas(p);
+                seenOther[p.user_id] = String(otherHours(day.date, taskId, p.user_id, entries));
+            });
             const out = await outboxSubmit([{
                 kind: 'job',
-                body: { work_date: day.date, task_id: taskId, hours: c.toFixed(2), seen: seen },
+                body: { work_date: day.date, task_id: taskId, hours: c.toFixed(2), seen: seen,
+                    seen_other: seenOther },
                 label: { job: job.title, h: c }
             }]);
             if (out.refused.length) throw new Error(out.refused[0].error);

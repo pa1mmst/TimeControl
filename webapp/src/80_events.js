@@ -209,6 +209,7 @@
         $('#heReason').addEventListener('input', updateSaveState);
         $('#heDate').addEventListener('change', () => {
             heDateLabel();
+            heLoadDay($('#heDate').value);
             renderHoursEntry();
         });
         $('#heDateBtn').addEventListener('click', () => $('#heDate').showPicker && $('#heDate').showPicker());

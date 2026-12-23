@@ -1008,6 +1008,17 @@ def test_off_move_again(app):
     assert app.query("SELECT stock FROM inventory_items WHERE name=?", "Секатор №3") == [(3,)]
 
 
+def test_off_not_worked_then_all(app):
+    _day_setup(app, placed=True)
+    app.run("off_not_worked_then_all")
+    assert [r for r in _today_hours(app) if r[1]] == _trio_hours(app, 8.0, 8.0)
+
+
+def test_off_return_again(app):
+    app.run("off_return_again")
+    assert app.query("SELECT COUNT(*) FROM inventory_holdings") == [(0,)]
+
+
 def test_off_new_task(app):
     app.run("off_new_task")
     task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")

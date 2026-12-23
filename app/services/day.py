@@ -462,7 +462,8 @@ def _notify(db: Session, notify: list) -> None:
 
 
 def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal,
-              seen: dict[int, Decimal | None] | None = None) -> dict:
+              seen: dict[int, Decimal | None] | None = None,
+              seen_other: dict[int, Decimal] | None = None) -> dict:
     """
     «Записать всем по N ч»: всем, кто в этот день на этой работе.
 
@@ -515,6 +516,9 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         has = e is not None and e.hours and Decimal(e.hours) > 0
         now = _hours(e.hours) if has else ZERO
         changed = seen is not None and now != hours and now != _hours(seen.get(u.id) or 0)
+        # Пока отправка ждала, на другой работе появились часы: день не удваиваем.
+        changed = changed or (seen_other is not None and now < hours
+                              and elsewhere.get(u.id, ZERO) > seen_other.get(u.id, ZERO))
         if changed or (has and _separate(managers, placed.get(u.id), e)):
             kept.append({"user_id": u.id, "name": u.name, "hours": now if has else None})
             continue

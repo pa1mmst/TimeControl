@@ -158,6 +158,46 @@ module.exports = (SEED) => {
       await barGone(page);
     },
 
+    // Без связи «не работал» и потом «всем по»: итог считает только тех, кому запишется.
+    async off_not_worked_then_all(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openHours(page);
+      await page.context().setOffline(true);
+      await page.click(job + ' [data-testid="day-row"][data-user="' + SEED.worker3.id + '"]');
+      await page.click('.sheet [data-testid="day-not-worked"]');
+      await barShown(page);
+      await allHours(page);
+      await page.click(HOURS + ' [data-testid="day-hours-done"]');
+      data.total = await text(page, DASH + ' [data-testid="day-hours-total"]');
+      expect(data.total === '16 ч', 'итог без связи: ' + data.total);
+      await page.context().setOffline(false);
+      await fire(page, 'online');
+      await barGone(page);
+    },
+
+    // «На склад» одним тапом: ответ потерян, вещь снова у человека — спрашиваем.
+    async off_return_again(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await tab(page, 'team');
+      await page.click('#teamSegment [data-team-tab="inventory"]');
+      await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
+      const back = '#inventoryList [data-action="inv-return-all"]';
+      await page.route('**/return', async (r) => { await r.fetch(); await r.abort('failed'); });
+      await page.click(back);
+      await page.waitForFunction(() => document.getElementById('toastRoot').innerText
+        .includes('Ошибка сети'), null, { timeout: 8000 });
+      await page.unroute('**/return');
+      // ту же вещь выдали снова (с другого телефона) и опять забирают
+      const items = await page.evaluate(async () => (await fetch('/api/inventory',
+        { headers: { 'X-Telegram-Init-Data': window.Telegram.WebApp.initData } })).json());
+      await otherPhone('/api/inventory/' + items[0].id + '/give', { user_ids: [SEED.worker.id], qty: 1 });
+      await page.click(back);
+      await page.waitForFunction(() => window.__tgCalls.some((c) => c.name === 'showConfirm'));
+      await page.waitForFunction(() => !document.querySelector('[data-action="inv-return-all"]'),
+        null, { timeout: 8000 });
+      data.done = true;
+    },
+
     // Часы из задания без связи: лежат в телефоне, а если человека тем временем записали
     // на другой работе — не удваиваются и видно почему.
     async off_entry_elsewhere(data) {

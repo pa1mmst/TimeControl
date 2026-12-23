@@ -44,6 +44,7 @@ class JobHoursIn(BaseModel):
     # Что было на экране: user_id -> часы (None — пусто). Отправка из телефона может дойти
     # позже (доска #46): кому этого не показывали или у кого уже другое — не трогаем.
     seen: dict[int, Decimal | None] | None = None
+    seen_other: dict[int, Decimal] | None = None
 
 
 class PersonHoursIn(BaseModel):
@@ -91,7 +92,7 @@ def copy_day(body: CopyIn, db: Session = Depends(get_db),
 def job_hours(body: JobHoursIn, db: Session = Depends(get_db),
               manager: User = Depends(require_manager_dep)):
     return svc.job_hours(db, actor=manager, d=body.work_date or today_local(),
-                         task_id=body.task_id, hours=body.hours, seen=body.seen)
+                         task_id=body.task_id, hours=body.hours, seen=body.seen, seen_other=body.seen_other)
 
 
 @router.post("/person-hours")

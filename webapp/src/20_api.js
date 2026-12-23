@@ -85,12 +85,13 @@
         onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
         // Склад: «уже записано» на ключ из прошлой шторки может значить и повтор,
         // и такое же движение ещё раз — спрашиваем человека.
-        async moveSame(path, body) {
-            const older = keyFromOtherForm(path + JSON.stringify(body));
-            const res = await this.onceSame(path, body);
-            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.onceSame(path, body);
+        async askRepeat(scope, path, body) {
+            const older = keyFromOtherForm(scope);
+            const res = await this.once(scope, path, body);
+            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.once(scope, path, body);
             return res;
         },
+        moveSame(path, body) { return this.askRepeat(path + JSON.stringify(body), path, body); },
         createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
@@ -144,7 +145,7 @@
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },
-        createItem(body) { return this.once('form:item', '/inventory', body); },
+        createItem(body) { return this.askRepeat('form:item', '/inventory', body); },
         giveItem(itemId, body) {
             return this.moveSame('/inventory/' + entry_id(itemId) + '/give', body);
         },

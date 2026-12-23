@@ -52,6 +52,12 @@
             { quiet: true, timeout: SEND_TIMEOUT_MS }).then((list) => ({ date: date, list: list }));
     }
 
+    // Другой день на экране: пока есть связь, читаем, где в этот день записаны люди.
+    function heLoadDay(date) {
+        const ctx = state.heCtx;
+        if (ctx) heDayEntries(date).then((d) => { ctx.dayEntries = d; }, () => {});
+    }
+
     // Что телефон знает о часах этого дня: прочитанное с сервера, иначе «Сегодня» / «Вчера».
     function heKnownEntries(ctx, date) {
         if (ctx.dayEntries && ctx.dayEntries.date === date) return ctx.dayEntries.list;
