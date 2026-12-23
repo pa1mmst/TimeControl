@@ -777,7 +777,7 @@ def test_input42_same_advance_after_closing_the_form(app):
     app.run("input42_advance_again")
     rows = app.query("SELECT CAST(amount AS REAL) FROM advances WHERE user_id=? ORDER BY id",
                      app.seed["worker2"]["id"])
-    assert rows == [(15.5,), (16.0,), (16.0,)]
+    assert rows == [(15.5,), (16.0,), (16.0,), (17.0,), (17.0,)]
 
 
 def test_input42_hours_messages(app):

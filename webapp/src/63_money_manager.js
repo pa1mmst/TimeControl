@@ -487,6 +487,8 @@
                 const name = who.options ? who.options[who.selectedIndex].text
                     : sheet.querySelector('.sheet__title').textContent;
                 if (await askConfirm(t('advAgainConfirm', { name: name, sum: fmtMoney(amount) }))) {
+                    // Ключ второго аванса — тоже этой формы: его повтор не спрашивает снова.
+                    sheet.dataset.advOwn = advRequestId(sig);
                     saved = await send();
                     advForget(sig);
                 }

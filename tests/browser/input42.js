@@ -112,7 +112,8 @@ module.exports = (SEED) => {
     async input42_advance_again() {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="money"]');
-      await loseAnswer(page, '**/api/payroll/advances', [1, 3]);
+      // 6-й — первая отправка 17 €, 8-й — уже подтверждённый второй аванс на 17 €.
+      await loseAnswer(page, '**/api/payroll/advances', [1, 3, 6, 8]);
       for (const [amount, answer] of [['15,50', false], ['16', true]]) {
         await giveAdvance(page, amount);
         await page.waitForSelector('#advError:not([hidden])', { timeout: 5000 });
@@ -123,8 +124,17 @@ module.exports = (SEED) => {
         await toast(page, answer ? 'Аванс выдан' : 'уже был записан');
         await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
       }
+      // Ответ на подтверждённый второй аванс тоже потерялся: повторное нажатие в той же
+      // форме — это повтор, а не повод спросить снова и записать третий.
+      await giveAdvance(page, '17');
+      await page.waitForSelector('#advError:not([hidden])', { timeout: 5000 });
+      await page.locator('.sheet__backdrop').click({ position: { x: 5, y: 5 } });
+      await giveAdvance(page, '17');
+      await page.waitForSelector('#advError:not([hidden])', { timeout: 5000 });
+      await page.click('.sheet [data-action="pay-advance"]');
+      await toast(page, 'уже был записан');
       const asked = await confirms(page);
-      expect(asked.length === 2 && asked[0].includes('Олег Иванов'), 'вопрос: ' + asked.join(' | '));
+      expect(asked.length === 3 && asked[0].includes('Олег Иванов'), 'вопрос: ' + asked.join(' | '));
     },
 
     // Отказ сервера на экране часов: имя один раз, общая причина тоже один раз.
