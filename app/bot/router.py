@@ -463,8 +463,8 @@ def _handle_callback(db: Session, cbq: dict) -> None:
 
     if _user_by_tg(db, req.tg_id) is not None:
         # этот Telegram уже вошёл другим путём — решать нечего
-        if _decide(db, req, manager, AccessRequestStatus.approved):
-            db.commit()
+        _decide(db, req, manager, AccessRequestStatus.approved)
+        db.commit()  # и когда решил другой: не держать запись, пока отвечаем Telegram
         _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
         return
 
