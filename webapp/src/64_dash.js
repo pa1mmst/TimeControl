@@ -60,13 +60,19 @@
         return '<span class="pill ' + cls + '">' + escapeHtml(fmtHoursUnit(hours)) + '</span>';
     }
 
+    // Доска #44: у этого человека ещё нет ставки — его часы запишутся по 0 €.
+    function dayNoRate(userId) {
+        return ((state.day && state.day.crew) || []).some((c) => c.user_id === userId && c.no_rate);
+    }
+
     // Строка человека: нажатие — шторка его часов за этот день на этой работе.
     function dayRow(which, job, p, usual, sub) {
         return '<button type="button" class="day-row" data-testid="day-row" data-action="day-person" ' +
             'data-day="' + which + '" data-task="' + job.task_id + '" data-user="' + p.user_id + '">' +
             '<span class="day-row__who"><b>' + escapeHtml(p.name) + '</b>' +
-            (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') + '</span>' +
-            dayPill(p.hours, usual) + '</button>';
+            (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') +
+            (dayNoRate(p.user_id) ? '<span class="warn-text">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+            '</span>' + dayPill(p.hours, usual) + '</button>';
     }
 
     // Работники (без руководителей) — их «все»; руководитель в списке, если он сегодня на работе.
@@ -395,10 +401,12 @@
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
             const kept = (res.kept || []).map((k) =>
                 k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+            const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
                 kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
                 (res.over || []).length
-                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : ''
+                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : '',
+                noRate.length ? t('dayNoRate', { names: noRate.join(', ') }) : ''
             ].filter(Boolean).join('. ');
             toast(msg, (res.over || []).length ? 'error' : 'success');
         });
@@ -417,6 +425,7 @@
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(p.name) + '</h3>' +
             '<p class="muted">' + escapeHtml(sub) + '</p>' +
+            (dayNoRate(userId) ? '<p class="warn-text" data-testid="day-norate">' + escapeHtml(t('rateNone')) + '</p>' : '') +
             '<div class="day-chips" data-testid="day-chips">' + [4, 5, 6, 7, 7.5, 8, 8.5, 9, 10, 11].map((v) =>
                 '<button type="button" class="chip' + (cur === v ? ' chip--on' : '') + '" data-dh="' + v + '">' +
                 escapeHtml(fmtNum(v)) + '</button>').join('') + '</div>' +

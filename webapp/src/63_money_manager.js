@@ -110,6 +110,10 @@
         const st = r.status === 'waiting' ? '' : weekStatusText(r);
         if (st) notes.push(st);
         if (num(r.ahead) > 0) notes.push(t('weekAhead', { sum: fmtMoney(r.ahead) }));
+        // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — карточка).
+        const warn = num(r.zero_hours)
+            ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
+            : (!num(r.rate) && !r.is_manager ? t('rateNoneShort') : '');
         return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
             '<button class="row-line row-line--btn pay-person" data-testid="pay-row"' +
             ' data-action="pay-person" data-user="' + escapeHtml(r.user_id) + '">' +
@@ -117,7 +121,9 @@
             '<span class="pay-person__sub muted">' + escapeHtml(sub) + '</span>' +
             (notes.length
                 ? '<span class="pay-person__sub pay-person__notes" data-testid="pay-notes">' +
-                  escapeHtml(notes.join(' · ')) + '</span>' : '') + '</span>' +
+                  escapeHtml(notes.join(' · ')) + '</span>' : '') +
+            (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
+                escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
             escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
             payButtonsHtml(r) + '</div>';
@@ -437,7 +443,8 @@
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
             sheet.querySelector('[data-testid="person-rate"]').textContent =
-                fmtMoney(s.rate) + '/' + t('hoursUnit') +
+                (s.rate_missing && !s.is_manager
+                    ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =

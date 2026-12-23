@@ -30,6 +30,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import log_change
+from app.services.rates import rate_on
 from app.services.work_entries import check_day_limit
 from app.tz import today_local
 
@@ -246,7 +247,8 @@ def day_view(db: Session, d: date | None = None) -> dict:
         "date": d,
         "prev_date": prev,
         "crew": [
-            {"user_id": u.id, "name": u.name, "is_manager": bool(u.is_manager)}
+            {"user_id": u.id, "name": u.name, "is_manager": bool(u.is_manager),
+             "no_rate": not u.hourly_rate}
             for u in sorted(crew, key=lambda u: u.name.lower())
         ],
         "open_jobs": [
@@ -356,8 +358,8 @@ def _write_hours(db: Session, *, actor: User, user: User, task_id: int, d: date,
         _ensure_task_assignment(db, task_id, user.id)
         db.add(WorkEntry(
             user_id=user.id, task_id=task_id, work_date=d, hours=hours,
-            # Снимок ставки в момент записи (SPEC п.16)
-            rate_snapshot=Decimal(user.hourly_rate or 0), entered_by=actor.id,
+            # Снимок ставки дня работы (SPEC п.16, доска #44)
+            rate_snapshot=rate_on(db, user, d), entered_by=actor.id,
         ))
         return "created"
     old = Decimal(entry.hours)

@@ -15,8 +15,16 @@ from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
 from app.models import User
-from app.schemas import InviteOut, InviteRequest, UserCreate, UserOut, UserUpdate
-from app.services import invites
+from app.schemas import (
+    InviteOut,
+    InviteRequest,
+    UserCreate,
+    UserOut,
+    UserUpdate,
+    ZeroRateRecalc,
+)
+from app.services import invites, rates
+from app.services import payroll as payroll_service
 from app.services.audit import log_change
 from app.tz import TZ
 
@@ -87,15 +95,19 @@ def update_user(
 ):
     """
     Изменение сотрудника, в т.ч. ставки.
-    Смена ставки безопасна для истории: старые work_entries хранят
-    rate_snapshot и не пересчитываются (SPEC п.16).
+    Новая ставка действует с rate_from (по умолчанию — сегодня); старые work_entries
+    хранят rate_snapshot и не пересчитываются (SPEC п.16, доска #44).
     Каждое изменённое поле фиксируется в журнале (аудит, п.6).
     """
     user = db.get(User, user_id)
     if not user:
         raise AppError(404, "err_worker_not_found")
     # exclude_unset: трогаем только присланные поля
-    for field, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    since = changes.pop("rate_from", None)
+    if "hourly_rate" in changes:
+        rates.set_rate(db, actor=actor, user=user, rate=changes.pop("hourly_rate"), since=since)
+    for field, value in changes.items():
         old = getattr(user, field)
         if str(old) != str(value):
             log_change(
@@ -150,6 +162,24 @@ def deactivate_user(
     db.refresh(user)
     _with_state(db, user)
     return user
+
+
+@router.post("/{user_id}/recalc-zero-rate")
+def recalc_zero_rate(
+    user_id: int,
+    data: ZeroRateRecalc,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Часы, записанные по 0 €, пересчитать по ставке их дней (доска #44).
+
+    hours и amount — то, что руководитель видел: если уже другое (двойное нажатие,
+    второй телефон), — 409 и ничего не меняется.
+    """
+    user = _get(db, user_id)
+    done = payroll_service.recalc_zero_hours(
+        db, user.id, actor_id=actor.id, hours=data.hours, amount=data.amount)
+    return payroll_service.money_json(done)
 
 
 # ---------- Приглашение по ссылке (доска #24) ----------

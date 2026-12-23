@@ -478,6 +478,7 @@ def user_summary(
 
     start = _open_period_start(db, user.id)
     money = _money_for(db, user, start)
+    zero = payroll_service.zero_rate_hours(db, [user.id]).get(user.id)
 
     last_entries = (
         db.query(WorkEntry)
@@ -495,6 +496,10 @@ def user_summary(
         "id": user.id,
         "name": user.name,
         "rate": money["rate"],
+        # Доска #44: нет ставки и часы, записанные по 0 € (amount None — не по чему считать)
+        "rate_missing": not user.hourly_rate,
+        "zero_hours": payroll_service.money_json(zero["hours"]) if zero else "0.00",
+        "zero_amount": payroll_service.money_json(zero["amount"]) if zero else None,
         "is_active": user.is_active,
         "is_manager": user.is_manager,
         # Для карточки (доска #19): язык человека, телефон и вошёл ли он через бота

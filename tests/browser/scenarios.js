@@ -461,6 +461,7 @@ Object.assign(scenarios, require('./invite24')(SEED));
 // Доска #42: ввод часов и сумм.
 Object.assign(scenarios, require('./input42')(SEED));
 Object.assign(scenarios, require('./cancel43')(SEED));
+Object.assign(scenarios, require('./rate44')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

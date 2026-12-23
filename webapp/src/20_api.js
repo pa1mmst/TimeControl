@@ -98,6 +98,10 @@
         updateUser(userId, body) {
             return this.request('/users/' + entry_id(userId), { method: 'PATCH', body: body });
         },
+        recalcZeroRate(userId, body) {
+            return this.request('/users/' + entry_id(userId) + '/recalc-zero-rate',
+                { method: 'POST', body: body });
+        },
         createClient(body) { return this.request('/clients', { method: 'POST', body: body }); },
         updateClient(clientId, body) {
             return this.request('/clients/' + entry_id(clientId), { method: 'PATCH', body: body });

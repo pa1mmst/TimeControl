@@ -1214,6 +1214,10 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .team-inactive .person-row { opacity: .75; }
 
 .form-hint { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+/* Доска #44: «нет ставки» и часы по 0 € — цветной текст */
+.warn-text, .day-row__who span.warn-text { color: var(--warn); }
+.rate-notice { margin: 8px 0; }
+.rate-notice p { margin: 0 0 8px; }
 .lang-pick { display: inline-flex; }
 
 /* Карточка человека */

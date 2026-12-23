@@ -99,7 +99,7 @@ async function openApp(tgId, opts) {
     }
   });
   if (opts.beforeGoto) await opts.beforeGoto(page, ctx);
-  await page.goto(BASE + '/', { waitUntil: 'load' });
+  await page.goto(BASE + (opts.path || '/'), { waitUntil: 'load' });
   // Приложение готово, когда скрыт экран загрузки.
   await page.waitForFunction(() => {
     const l = document.getElementById('screenLoading');

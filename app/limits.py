@@ -25,6 +25,13 @@ def check_hours_date(d: date) -> None:
     check_not_too_old(d)
 
 
+def check_rate_date(d: date) -> None:
+    """С какого дня действует новая ставка: не из будущего и не старше полугода."""
+    if d > today_local():
+        raise AppError(409, "err_rate_future")
+    check_not_too_old(d)
+
+
 def check_advance_date(d: date) -> None:
     if d > today_local():
         raise AppError(409, "err_advance_future")

@@ -175,5 +175,10 @@
   "err_advance_resend": "Este adelanto ya está registrado con otros datos. Abra el formulario de nuevo y revíselo.",
   "err_day_hours_limit": "{name}: ese día sumaría {hours} h. Un día no tiene más de 24 h.",
   "saved_group_over": "Sin registrar, pasaría de 24 h en el día: {skipped}.",
-  "err_bad_number": "Número no válido"
+  "err_bad_number": "Número no válido",
+  "mgr_set_rate": "Indique la tarifa: cuánto se paga por hora. Sin tarifa las horas se cuentan a 0 €.",
+  "set_rate_btn": "Poner tarifa",
+  "err_rate_required": "Escriba una tarifa mayor que cero",
+  "err_rate_future": "No se puede poner una tarifa con fecha futura",
+  "err_nothing_to_recalc": "No hay nada que recalcular"
 }

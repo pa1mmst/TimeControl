@@ -820,3 +820,63 @@ def test_cancel43_search_by_name(app):
 def test_cancel43_report_shows_only_what_is_owed(app):
     app.run("cancel43_report")
 
+
+
+# ---------- Доска #44: ставка по дням и часы по 0 € ----------
+
+def _no_rate_ivan(app, *, placed: str | None = None):
+    """Иван без ставки и с 8 часами по 0 € за вчера."""
+    ivan = app.seed["worker3"]["id"]
+    today = date.fromisoformat(app.seed["today"])
+    app.seed["yesterday"] = (today - timedelta(days=1)).isoformat()
+    app.execute("UPDATE users SET hourly_rate=0 WHERE id=?", ivan)
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot,"
+        " pay_type, entered_by) VALUES (?, ?, ?, 8, 0, 'hourly', ?)",
+        ivan, app.seed["task_harvest"], app.seed["yesterday"], app.seed["manager"]["id"])
+    if placed:
+        app.execute(
+            "INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+            " VALUES (?, ?, ?, ?)",
+            placed, ivan, app.seed["task_harvest"], app.seed["manager"]["id"])
+    return ivan
+
+
+def test_rate44_recalc_zero_hours(app):
+    ivan = _no_rate_ivan(app)
+    app.run("rate44_recalc")
+    assert app.query("SELECT CAST(rate_snapshot AS REAL) FROM work_entries WHERE user_id=?",
+                     ivan) == [(12.0,)]
+
+
+def test_rate44_edit_keeps_rate_and_dates_the_new_one(app):
+    _no_rate_ivan(app)
+    app.run("rate44_edit")
+    petr = app.seed["worker"]["id"]
+    rows = app.query("SELECT from_date, CAST(rate AS REAL) FROM user_rates WHERE user_id=?"
+                     " ORDER BY from_date", petr)
+    assert rows == [("1970-01-01", 12.5), (app.seed["yesterday"], 14.0)], rows
+    # записанные сегодня часы остались по прежней ставке
+    assert app.query("SELECT CAST(rate_snapshot AS REAL) FROM work_entries WHERE user_id=?",
+                     petr) == [(12.5,)]
+
+
+def test_rate44_add_without_rate_asks_first(app):
+    app.run("rate44_add")
+    assert app.query("SELECT CAST(hourly_rate AS REAL) FROM users WHERE name=?",
+                     "Новый Без Ставки") == [(0.0,)]
+
+
+def test_rate44_missing_rate_on_hours_screens(app):
+    _no_rate_ivan(app, placed=app.seed["today"])
+    app.run("rate44_day")
+
+
+def test_rate44_missing_rate_on_task_hours(app):
+    _no_rate_ivan(app)
+    app.run("rate44_task_hours")
+
+
+def test_rate44_bot_button_opens_the_card(app):
+    _no_rate_ivan(app)
+    app.run("rate44_link")

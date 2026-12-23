@@ -37,6 +37,7 @@
             '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
+            rateNoticeHtml(s) +
             '<p class="muted my-hours">' + escapeHtml(weekLabel(s.week)) + '</p>' +
             '<div class="stat-row stat-row--2">' +
             '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.week.hours)) + '</span>' +
@@ -61,7 +62,8 @@
             // Данные человека: всё, что можно поменять, — тут же
             '<div class="card" data-testid="person-data">' +
             '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
+            '<span class="row-line__meta">' + escapeHtml(s.rate_missing
+                ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
             '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
             '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
@@ -107,6 +109,26 @@
                 : '<button type="button" class="btn btn--primary btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
         loadPersonGiven(s.id);
+    }
+
+    // Доска #44: нет ставки — сказать и дать указать; часы по 0 € — сколько, на какую
+    // сумму и «Пересчитать». Пересчёт — только этой кнопкой.
+    function rateNoticeHtml(s) {
+        const zero = num(s.zero_hours);
+        const button = (action, cls, label) => '<button type="button" class="btn ' + cls +
+            ' btn--block" data-action="' + action + '">' + escapeHtml(label) + '</button>';
+        if (s.rate_missing) {
+            if (s.is_manager && !zero) return ''; // руководитель без своих часов — не напоминаем
+            return '<div class="card rate-notice" data-testid="rate-notice">' +
+                '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
+                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursUnit(s.zero_hours) })) + '</p>' : '') +
+                button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
+        }
+        if (!zero || s.zero_amount === null) return '';
+        return '<div class="card rate-notice" data-testid="rate-notice">' +
+            '<p>' + escapeHtml(t('zeroHoursSum', {
+                h: fmtHoursUnit(s.zero_hours), sum: fmtMoney(s.zero_amount)
+            })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
     }
 
     function telegramStateText(s) {
@@ -173,6 +195,17 @@
                 toast(t('invReturnedN', { item: item ? item.name : '', n: item ? item.qty : '', name: s.name }),
                     'success');
                 await refreshUserSummary();
+            } else if (action === 'person-recalc') {
+                const sum = fmtMoney(s.zero_amount);
+                const ask = t('zeroConfirm', { name: s.name, h: fmtHoursUnit(s.zero_hours), sum: sum });
+                if (!(await askConfirm(ask))) return;
+                try {
+                    await api.recalcZeroRate(s.id, { hours: String(s.zero_hours), amount: String(s.zero_amount) });
+                    toast(t('zeroDone', { sum: sum }), 'success');
+                } catch (err) {
+                    toast(err.message, 'error');
+                }
+                await refreshUserSummary(); // и после отказа: цифры могли измениться
             } else if (action === 'person-tg-off') {
                 if (!(await askConfirm(t('personTgOffConfirm', { name: s.name })))) return;
                 await api.disconnectTelegram(s.id);
