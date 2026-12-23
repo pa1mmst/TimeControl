@@ -4,6 +4,7 @@
 остаться без доступа; уволенного можно вернуть по номеру телефона; после отказа
 можно попроситься снова; защитные заголовки; чужой запрос к боту — всегда 403.
 """
+import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -12,15 +13,17 @@ from itertools import count
 
 import pytest
 from fastapi import Depends
+from sqlalchemy import update
 
 from app.bot import router as bot_router
 from app.bot.telegram import WEBHOOK_SECRET
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.deps import require_actor, require_manager_dep
 from app.errors import AppError
 from app.main import app
 from app.models import (
     AccessRequest,
+    AccessRequestStatus,
     AuditLog,
     Client,
     Task,
@@ -575,3 +578,46 @@ def test_two_managers_answer_one_request_at_once(client, fake_telegram, boss,
     assert not (restored and status == "rejected")
     told = [m for m in _to(fake_telegram, tg)]
     assert len(told) == 1, told
+
+
+@pytest.mark.parametrize("case", ["already_signed_in", "other_was_first", "cannot_restore"])
+def test_database_is_free_while_telegram_answers_an_undecided_press(
+        client, fake_telegram, boss, monkeypatch, case):
+    """UPDATE, не изменивший строк, тоже держит запись SQLite: до сети транзакция закрыта."""
+    tg = next(_tg)
+    _share(client, tg, f"34622{tg}")
+    db = SessionLocal()
+    req = db.query(AccessRequest).filter_by(tg_id=tg).one().id
+    db.close()
+    look_up = bot_router._user_by_tg
+
+    def decided_meanwhile(db_, tg_id):
+        if tg_id != tg:
+            return look_up(db_, tg_id)
+        other = SessionLocal()
+        other.execute(update(AccessRequest).where(AccessRequest.id == req)
+                      .values(status=AccessRequestStatus.rejected))
+        other.commit()
+        other.close()
+        return object() if case == "already_signed_in" else None
+
+    if case != "cannot_restore":
+        monkeypatch.setattr(bot_router, "_user_by_tg", decided_meanwhile)
+    free = []
+
+    def answer(cbq, text):
+        probe = sqlite3.connect(engine.url.database, timeout=0)
+        try:
+            probe.execute("BEGIN IMMEDIATE")
+            free.append(True)
+        except sqlite3.OperationalError:
+            free.append(False)
+        finally:
+            probe.close()
+
+    monkeypatch.setattr(bot_router, "_answer_callback", answer)
+    # вернуть карточку работающего человека нельзя
+    data = f"acc:restore:{req}:{boss['id']}" if case == "cannot_restore" else f"acc:approve:{req}"
+    _press(client, boss["tg"], data)
+
+    assert free == [True]
