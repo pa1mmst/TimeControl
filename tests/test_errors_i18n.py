@@ -81,7 +81,7 @@ def test_every_app_error_key_translated():
     keys = set()
     for src in _app_sources().values():
         keys |= set(re.findall(r'AppError\(\s*\d+,\s*"(\w+)"', src))
-    assert "err_last_manager" in keys and "err_assign_first" in keys
+    assert "err_deactivate_self" in keys and "err_assign_first" in keys
     for lang in ("ru", "uk", "es"):
         data = json.loads((_APP / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         assert sorted(keys - set(data)) == [], lang
@@ -107,5 +107,6 @@ def test_new_error_texts_in_user_language():
         "Спочатку призначте на завдання працівників: [3, 5]"
     assert t_plain("es", "err_location_foreign", id=7) == \
         "El campo 7 no existe o pertenece a otro cliente"
-    assert t_plain("es", "err_last_manager") == "No se puede desactivar al último responsable activo"
+    assert t_plain("es", "err_demote_self") == \
+        "No puede quitarse a sí mismo los permisos de responsable"
 

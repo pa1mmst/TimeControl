@@ -239,7 +239,6 @@
             "payRowToPay": "К выплате",
             "myMoney": "Мои деньги",
             "language": "Язык",
-            "offlineQueued": "{n} записей ждут отправки",
             "moneyTitle": "Деньги",
             "moneyGiveAdvance": "Выдать аванс",
             "advWho": "Кому",
@@ -385,6 +384,10 @@
             "personDeactivated": "Убрано из списка: {name}",
             "personRestore": "Вернуть в список",
             "personRestored": "Снова в списке: {name}",
+            "personLeftOffer": "С этим телефоном раньше работал(а) {name}. Прежние часы и деньги — в старой карточке.",
+            "personLeftRate": "Новая ставка {sum} — с сегодняшнего дня.",
+            "personLeftRestore": "Вернуть старую карточку",
+            "personLeftNew": "Это другой человек — добавить",
             "invGive": "Выдать предмет",
             "invGiveTo": "Выдать: {name}",
             "invPickItem": "Какой предмет?",
@@ -692,7 +695,6 @@
             "payRowToPay": "До виплати",
             "myMoney": "Мої гроші",
             "language": "Мова",
-            "offlineQueued": "{n} записів чекають відправки",
             "moneyTitle": "Гроші",
             "moneyGiveAdvance": "Видати аванс",
             "advWho": "Кому",
@@ -838,6 +840,10 @@
             "personDeactivated": "Прибрано зі списку: {name}",
             "personRestore": "Повернути до списку",
             "personRestored": "Знову в списку: {name}",
+            "personLeftOffer": "З цим телефоном раніше працював(ла) {name}. Колишні години та гроші — у старій картці.",
+            "personLeftRate": "Нова ставка {sum} — з сьогоднішнього дня.",
+            "personLeftRestore": "Повернути стару картку",
+            "personLeftNew": "Це інша людина — додати",
             "invGive": "Видати предмет",
             "invGiveTo": "Видати: {name}",
             "invPickItem": "Який предмет?",
@@ -1145,7 +1151,6 @@
             "payRowToPay": "A pagar",
             "myMoney": "Mi dinero",
             "language": "Idioma",
-            "offlineQueued": "{n} registros esperando envío",
             "moneyTitle": "Dinero",
             "moneyGiveAdvance": "Dar adelanto",
             "advWho": "Para quién",
@@ -1291,6 +1296,10 @@
             "personDeactivated": "Quitado de la lista: {name}",
             "personRestore": "Volver a la lista",
             "personRestored": "De nuevo en la lista: {name}",
+            "personLeftOffer": "Con este teléfono trabajó antes {name}. Sus horas y dinero anteriores están en la ficha antigua.",
+            "personLeftRate": "Nueva tarifa {sum}: desde hoy.",
+            "personLeftRestore": "Recuperar la ficha antigua",
+            "personLeftNew": "Es otra persona: añadir",
             "invGive": "Entregar un objeto",
             "invGiveTo": "Entregar a: {name}",
             "invPickItem": "¿Qué objeto?",
@@ -1686,63 +1695,6 @@
         el.hidden = false;
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
-    }
-
-    /* ========================================================
-     * 5b. v5: офлайн-очередь самоввода часов (SPEC §22). Ввода часов у
-     * работника в приложении больше нет (доска #27), но часы, записанные
-     * раньше без сети, должны дойти: очередь только отправляется.
-     * localStorage может быть недоступен (приватный режим) —
-     * тогда очередь просто не работает, обычный путь.
-     * ======================================================== */
-    const QUEUE_KEY = 'tc_offline_queue';
-
-    function queueLoad() {
-        try {
-            const arr = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-            return Array.isArray(arr) ? arr : [];
-        } catch (e) { return []; }
-    }
-    function queueSave(arr) {
-        try { localStorage.setItem(QUEUE_KEY, JSON.stringify(arr)); } catch (e) { /* нет storage */ }
-    }
-    function queueGet() { return queueLoad(); }
-    function queueRemove(id) {
-        queueSave(queueLoad().filter((it) => it.id !== id));
-    }
-    function queueCount() { return queueLoad().length; }
-
-    /* сетевая ошибка? (fetch бросил / браузер офлайн) */
-    function isNetError(err) {
-        return !navigator.onLine || (err && err.message === t('network.error'));
-    }
-
-    /* прогон очереди: успех или отказ по самим данным (409 «уже есть») → убрать;
-       нет связи, устарел вход или сбой сервера → оставить и прекратить прогон (доска #46) */
-    async function syncQueue() {
-        if (!queueCount()) { renderOfflineBanner(); return; }
-        const before = queueCount();
-        for (const it of queueGet()) {
-            try {
-                await api.createEntry(it.payload);
-                queueRemove(it.id);
-            } catch (err) {
-                if (isNetError(err) || outboxStops(err)) break;
-                queueRemove(it.id);
-            }
-        }
-        renderOfflineBanner();
-        // Перечитываем экран, только если что-то ушло: иначе без сети вместо
-        // уже показанного экрана появилась бы ошибка загрузки.
-        if (queueCount() < before && state.view === 'today' && !isManager()) await loadToday();
-    }
-
-    function renderOfflineBanner() {
-        const box = $('#offlineBanner');
-        if (!box) return;
-        const n = queueCount();
-        box.hidden = n === 0;
-        if (n) box.textContent = '⏳ ' + t('offlineQueued', { n: n });
     }
 
     /* ========================================================
@@ -2222,7 +2174,7 @@
         document.addEventListener('visibilitychange', onAppShown);
         if (tg && typeof tg.onEvent === 'function') tg.onEvent('activated', onAppShown);
         window.addEventListener('online', () => {
-            if (!isManager()) { syncQueue(); return; }
+            if (!isManager()) return;
             outboxSync().then((sent) => { if (sent) refreshShown(); });
         });
         setInterval(() => {
@@ -2327,6 +2279,7 @@
                 let detail = data && data.detail ? data.detail : 'HTTP ' + response.status;
                 if (typeof detail !== 'string') detail = JSON.stringify(detail);
                 const err = new Error(detail);
+                err.data = data;
                 // код ошибки от API (напр. 401 not_registered/deactivated)
                 if (data && data.detail && typeof data.detail === 'object' && data.detail.code) {
                     err.code = data.detail.code;
@@ -3781,6 +3734,7 @@
             '<div class="form-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
             '<div id="twLang" data-value="' + lang + '">' + langPickHtml('tw-lang', lang) + '</div></div>' +
             '<p class="form-error" id="twError" hidden></p>' +
+            '<div class="form" id="twLeft" data-testid="person-left" hidden></div>' +
             '<button type="submit" class="btn btn--primary btn--block" id="twSubmit">' +
             escapeHtml(t('save')) + '</button>' +
             '</form>');
@@ -3794,6 +3748,8 @@
         }
         const name = sheet.querySelector('#twName');
         if (name) name.focus();
+        // другой номер — другое предложение: прежнее убираем
+        sheet.querySelector('#twPhone').addEventListener('input', hideOldCard);
     }
 
     function pickTwLang(lang) {
@@ -3803,8 +3759,63 @@
         box.innerHTML = langPickHtml('tw-lang', lang);
     }
 
-    async function submitTeamAdd(event) {
-        event.preventDefault();
+    function hideOldCard() {
+        const box = $('#twLeft');
+        if (!box) return;
+        box.hidden = true;
+        box.innerHTML = '';
+        $('#twSubmit').hidden = false;
+    }
+
+    // Доска #48: номер как у отключённого — вернуть старую карточку или добавить нового.
+    function offerOldCard(person, rate) {
+        const box = $('#twLeft');
+        const newRate = rate && num(rate) !== num(person.hourly_rate) ? rate : '';
+        const line = (text) => '<p>' + escapeHtml(text) + '</p>';
+        box.innerHTML =
+            line(t('personLeftOffer', { name: person.name })) +
+            (newRate ? line(t('personLeftRate', { sum: fmtMoney(newRate) + '/' + t('hoursUnit') })) : '') +
+            '<button type="button" class="btn btn--primary btn--block" id="twRestore">' +
+            escapeHtml(t('personLeftRestore')) + '</button>' +
+            '<button type="button" class="btn btn--ghost btn--block" id="twAnyway">' +
+            escapeHtml(t('personLeftNew')) + '</button>';
+        box.hidden = false;
+        $('#twSubmit').hidden = true;
+        $('#twRestore').addEventListener('click', (ev) => restoreOldCard(ev.currentTarget, person, newRate));
+        $('#twAnyway').addEventListener('click', (ev) => {
+            ev.currentTarget.disabled = true;
+            submitTeamAdd(null, true);
+        });
+        box.scrollIntoView({ block: 'nearest' });
+    }
+
+    async function restoreOldCard(btn, person, newRate) {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const body = { is_active: true };
+        if (newRate) body.hourly_rate = newRate;
+        try {
+            const back = await api.updateUser(person.id, body);
+            closeSheet();
+            toast(t('personRestored', { name: back.name }), 'success');
+            const reload = loadTeam();
+            // Ещё не заходил в приложение — сразу приглашение, как новому.
+            if (back.phone && !back.is_manager && back.invite_state !== 'joined') {
+                openInviteSheet(back.id, back.name);
+            }
+            await reload;
+        } catch (e) {
+            btn.disabled = false;
+            const errEl = $('#twError');
+            if (!errEl) return;
+            errEl.textContent = e.message;
+            errEl.hidden = false;
+        }
+    }
+
+    // anyway — «это другой человек»: добавить, хотя номер как у отключённого.
+    async function submitTeamAdd(event, anyway) {
+        if (event) event.preventDefault();
         const errEl = $('#twError');
         errEl.hidden = true;
         const name = $('#twName').value.trim();
@@ -3823,9 +3834,10 @@
         }
         const btn = $('#twSubmit');
         if (btn.disabled) return;
+        hideOldCard();
         btn.disabled = true;
         // Без ставки — только если руководитель это подтвердил (доска #44).
-        if (!rate && !(await askConfirm(t('rateAddWithout')))) {
+        if (!rate && !anyway && !(await askConfirm(t('rateAddWithout')))) {
             btn.disabled = false;
             const field = $('#twRate');
             if (field) field.focus();
@@ -3838,7 +3850,8 @@
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: rate || '0'
+                hourly_rate: rate || '0',
+                add_anyway: !!anyway
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -3850,6 +3863,10 @@
         } catch (e) {
             draftKeep('form:person', draft);
             btn.disabled = false;
+            if (e.data && e.data.code === 'phone_of_left') {
+                offerOldCard(e.data.person, rate);
+                return;
+            }
             errEl.textContent = e.message;
             errEl.hidden = false;
         }
@@ -4928,9 +4945,7 @@
         if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
         const show = (html) => {
             renderScreenDates();
-            $('#todayBody').innerHTML =
-                '<p class="wk-offline" id="offlineBanner" hidden></p>' + html;
-            renderOfflineBanner();
+            $('#todayBody').innerHTML = html;
         };
         try {
             const fresh = await api.meToday();
@@ -4947,11 +4962,9 @@
     }
 
     function renderToday() {
-        $('#todayBody').innerHTML =
-            '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
+        $('#todayBody').innerHTML = todayJobsHtml();
         renderMyHours();
         renderMyMoney();
-        renderOfflineBanner();
         showScreen('today');
     }
 
@@ -7402,10 +7415,6 @@
                 await openRateLink();
                 // доска #46: часы, не отправленные в прошлый раз
                 if (await outboxSync()) await refreshShown();
-            } else {
-                // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
-                renderOfflineBanner();
-                syncQueue();
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

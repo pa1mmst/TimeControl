@@ -97,9 +97,7 @@
         if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
         const show = (html) => {
             renderScreenDates();
-            $('#todayBody').innerHTML =
-                '<p class="wk-offline" id="offlineBanner" hidden></p>' + html;
-            renderOfflineBanner();
+            $('#todayBody').innerHTML = html;
         };
         try {
             const fresh = await api.meToday();
@@ -116,11 +114,9 @@
     }
 
     function renderToday() {
-        $('#todayBody').innerHTML =
-            '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
+        $('#todayBody').innerHTML = todayJobsHtml();
         renderMyHours();
         renderMyMoney();
-        renderOfflineBanner();
         showScreen('today');
     }
 

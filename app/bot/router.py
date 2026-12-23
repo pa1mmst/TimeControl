@@ -1,10 +1,13 @@
 """
 Webhook бота: привязка аккаунта по номеру телефона (в том числе по
-ссылке-приглашению, `/start <код>`) + аварийный ввод часов.
+ссылке-приглашению, `/start <код>`) + аварийный ввод часов руководителя.
 
-Сценарий ввода (для учётчика без интернета в Mini App, SPEC п.22):
-  - человек пишет боту число: "8" или "7.5" — часы за СЕГОДНЯ;
-  - если у него ровно один вариант (одна группа, где он учётчик, или одно
+Часы пишет только руководитель (доска #48): на сообщения работника бот отвечает
+этим и даёт кнопку приложения.
+
+Сценарий ввода (руководитель без интернета в Mini App, SPEC п.22):
+  - пишет боту число: "8" или "7.5" — часы за СЕГОДНЯ;
+  - если у него ровно один вариант (одна группа, где он старший, или одно
     активное задание) — запись создаётся сразу;
   - если заданий несколько — бот присылает inline-кнопки (h:<task>:<hours>);
     формы "8 /t12" и "8 /g5" по-прежнему работают, но больше не предлагаются.
@@ -16,12 +19,12 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.bot.i18n import t
+from app.bot.i18n import t, t_plain
 from app.bot.telegram import WEBHOOK_SECRET, mini_app_url, send_message
 from app.db import get_db
 from app.errors import AppError
@@ -34,7 +37,7 @@ from app.models import (
     TaskStatus,
     User,
 )
-from app.services import invites
+from app.services import invites, returning
 from app.services import work_entries as svc
 from app.tz import today_local
 
@@ -109,9 +112,11 @@ def _pick_task_reply(user: User, tasks: list[Task], hours: Decimal) -> dict:
 
 
 def _handle_hours(db: Session, user: User, text: str) -> str | dict:
+    """Число от руководителя. Работника сюда не пускают (webhook)."""
     m = HOURS_RE.match(text)
     if not m:
-        return t(user.lang, "hours_help")
+        return {"text": t(user.lang, "hours_help"),
+                "reply_markup": _open_app_keyboard(user.lang)}
     hours = Decimal(m.group(1).replace(",", "."))
     if not (0 < hours <= 24):
         return t(user.lang, "hours_bad_value")
@@ -304,12 +309,19 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
         db.add(req)
     elif req.status == AccessRequestStatus.pending:
         return t(lang, "request_pending"), None
-    elif req.status == AccessRequestStatus.rejected:
-        return t(lang, "rejected_info"), None
-    else:  # одобряли раньше, потом Telegram отключили — спрашиваем заново
-        req.name, req.phone, req.lang = name, phone, lang
-        req.status = AccessRequestStatus.pending
-        req.decided_at = req.decided_by = None
+    else:
+        # Отклоняли или одобряли раньше (потом Telegram отключили) — спрашиваем заново
+        # (доска #48). Условный UPDATE: тот же контакт дважды — одна заявка.
+        again = db.execute(
+            update(AccessRequest)
+            .where(AccessRequest.id == req.id,
+                   AccessRequest.status != AccessRequestStatus.pending)
+            .values(name=name, phone=phone, lang=lang,
+                    status=AccessRequestStatus.pending, decided_at=None, decided_by=None)
+        )
+        if again.rowcount != 1:
+            db.rollback()
+            return t(lang, "request_pending"), None
     try:
         db.commit()
     except IntegrityError:  # тот же контакт пришёл дважды
@@ -319,27 +331,28 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
     # уведомить всех активных руководителей с кнопками решения
     username = from_user.get("username")
     username_part = f"\nUsername: @{username}" if username else ""
-    username_part = html.escape(username_part, quote=False)
+    # Номер уволенного: кроме новой карточки предлагаем вернуть старую (доска #48).
+    left = returning.left_with_phone(db, phone, invites.phones_match)
+    old = left[0] if left else None
     managers = db.execute(
         select(User).where(User.is_manager.is_(True), User.is_active.is_(True))
     ).scalars().all()
     for m in managers:
         if m.tg_id:
-            kb = {
-                "inline_keyboard": [[
-                    {"text": t(m.lang, "approve_btn"),
-                     "callback_data": f"acc:approve:{req.id}"},
-                    {"text": t(m.lang, "reject_btn"),
-                     "callback_data": f"acc:reject:{req.id}"},
-                ]]
-            }
-            send_message(
-                m.tg_id,
-                t(m.lang, "mgr_new_request", name=html.escape(name, quote=False),
-                  phone=html.escape(phone, quote=False),
-                  username=username_part),
-                reply_markup=kb,
-            )
+            rows = [[
+                {"text": t(m.lang, "approve_btn"),
+                 "callback_data": f"acc:approve:{req.id}"},
+                {"text": t(m.lang, "reject_btn"),
+                 "callback_data": f"acc:reject:{req.id}"},
+            ]]
+            # t() сам экранирует значения: второй раз не надо
+            text = t(m.lang, "mgr_new_request", name=name, phone=phone,
+                     username=username_part)
+            if old is not None:
+                rows.insert(0, [{"text": t_plain(m.lang, "restore_btn", name=old.name),
+                                 "callback_data": f"acc:restore:{req.id}:{old.id}"}])
+                text += "\n\n" + t(m.lang, "mgr_request_left", name=old.name)
+            send_message(m.tg_id, text, reply_markup={"inline_keyboard": rows})
     return t(lang, "request_sent"), None
 
 
@@ -365,6 +378,11 @@ def _handle_pick_callback(db: Session, cbq: dict, data: str) -> None:
     if user is None:
         return
     chat_id = (cbq.get("message") or {}).get("chat", {}).get("id", from_tg)
+    if not user.is_manager:  # кнопка из старого сообщения бота
+        _answer_callback(cbq, t_plain(user.lang, "hours_by_manager"))
+        send_message(chat_id, t(user.lang, "hours_by_manager"),
+                     reply_markup=_open_app_keyboard(user.lang))
+        return
 
     m = PICK_RE.match(data)
     hours = Decimal(m.group(2)) if m else Decimal(0)
@@ -403,10 +421,12 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         _handle_pick_callback(db, cbq, data)
         return
     parts = data.split(":")
-    if len(parts) != 3 or parts[0] != "acc":
+    if len(parts) < 3 or parts[0] != "acc":
         return
     action, req_id = parts[1], parts[2]
-    if action not in ("approve", "reject") or not req_id.isdigit():
+    # acc:approve:<заявка>, acc:reject:<заявка>, acc:restore:<заявка>:<человек>
+    want = {"approve": 3, "reject": 3, "restore": 4}.get(action)
+    if len(parts) != want or not all(p.isdigit() for p in parts[2:]):
         return
 
     from_tg = cbq["from"]["id"]
@@ -432,7 +452,9 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
         return
 
-    if action == "approve":
+    if action == "restore":
+        _restore_old_card(db, cbq, manager, req, int(parts[3]))
+    elif action == "approve":
         user = User(
             tg_id=req.tg_id, name=req.name, phone=req.phone,
             lang=req.lang, is_active=True, is_manager=False,
@@ -443,7 +465,8 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         req.decided_by = manager.id
         db.commit()
         _answer_callback(cbq, t(manager.lang, "cb_approved"))
-        send_message(req.tg_id, t(req.lang, "approved_ok"))
+        send_message(req.tg_id, t(req.lang, "approved_ok"),
+                     reply_markup=_open_app_keyboard(req.lang))
         # Ставки у нового человека нет: сразу просим её, иначе часы пойдут по 0 € (доска #44).
         text = t(manager.lang, "mgr_approved_confirm", name=req.name, phone=req.phone)
         url = mini_app_url()
@@ -461,6 +484,29 @@ def _handle_callback(db: Session, cbq: dict) -> None:
             from_tg,
             t(manager.lang, "mgr_rejected_confirm", name=req.name, phone=req.phone),
         )
+
+
+def _restore_old_card(db: Session, cbq: dict, manager: User, req: AccessRequest,
+                      user_id: int) -> None:
+    """Кнопка «Вернуть»: заявка достаётся старой карточке, новая не создаётся."""
+    person = db.get(User, user_id)
+    if not returning.can_restore_for(person, req.phone):
+        _answer_callback(cbq, t_plain(manager.lang, "cb_cannot_restore"))
+        return
+    returning.restore(db, actor=manager, user=person, tg_id=req.tg_id)
+    req.status = AccessRequestStatus.approved
+    req.decided_at = datetime.now(UTC).replace(tzinfo=None)
+    req.decided_by = manager.id
+    try:
+        db.commit()
+    except IntegrityError:  # этот Telegram только что вошёл другим путём
+        db.rollback()
+        _answer_callback(cbq, t_plain(manager.lang, "cb_already_processed"))
+        return
+    _answer_callback(cbq, t_plain(manager.lang, "cb_restored"))
+    send_message(person.tg_id, t(person.lang, "approved_ok"),
+                 reply_markup=_open_app_keyboard(person.lang))
+    send_message(cbq["from"]["id"], t(manager.lang, "mgr_restored", name=person.name))
 
 
 def _answer_callback(cbq: dict, text: str) -> None:
@@ -482,18 +528,33 @@ def _answer_callback(cbq: dict, text: str) -> None:
 
 # ---------- webhook ----------
 
-@router.post("/webhook")
-def telegram_webhook(
-    update: dict = Body(...),
+def _check_secret(
     secret: str | None = Header(None, alias="X-Telegram-Bot-Api-Secret-Token"),
-    db: Session = Depends(get_db),
-):
+) -> None:
     if not WEBHOOK_SECRET:
         # Секрет не настроен — webhook не должен работать вообще (аудит, п.4).
         raise HTTPException(503, "webhook не настроен")
-    if not hmac.compare_digest(secret or "", WEBHOOK_SECRET):
+    # Сравниваем байты: на строке не из ASCII compare_digest падает (доска #48).
+    if not hmac.compare_digest((secret or "").encode(), WEBHOOK_SECRET.encode()):
         raise HTTPException(403, "bad secret")
 
+
+async def _signed_update(request: Request, _: None = Depends(_check_secret)) -> dict:
+    """Тело читаем только после секрета: чужой запрос получает 403, что бы в нём ни было."""
+    try:
+        update_ = await request.json()
+    except ValueError:
+        raise HTTPException(422, "bad update") from None
+    if not isinstance(update_, dict):
+        raise HTTPException(422, "bad update")
+    return update_
+
+
+@router.post("/webhook")
+def telegram_webhook(
+    update: dict = Depends(_signed_update),
+    db: Session = Depends(get_db),
+):
     msg = update.get("message")
     cbq = update.get("callback_query")
     if cbq:
@@ -534,7 +595,11 @@ def telegram_webhook(
         return {"ok": True}
 
     if text.startswith("/start"):
-        send_message(chat_id, t(user.lang, "already_linked", name=user.name))
+        send_message(chat_id, t(user.lang, "already_linked", name=user.name),
+                     reply_markup=_open_app_keyboard(user.lang))
+    elif not user.is_manager:
+        send_message(chat_id, t(user.lang, "hours_by_manager"),
+                     reply_markup=_open_app_keyboard(user.lang))
     else:
         reply = _handle_hours(db, user, text)
         if isinstance(reply, dict):

@@ -170,6 +170,7 @@
             '<div class="form-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
             '<div id="twLang" data-value="' + lang + '">' + langPickHtml('tw-lang', lang) + '</div></div>' +
             '<p class="form-error" id="twError" hidden></p>' +
+            '<div class="form" id="twLeft" data-testid="person-left" hidden></div>' +
             '<button type="submit" class="btn btn--primary btn--block" id="twSubmit">' +
             escapeHtml(t('save')) + '</button>' +
             '</form>');
@@ -183,6 +184,8 @@
         }
         const name = sheet.querySelector('#twName');
         if (name) name.focus();
+        // другой номер — другое предложение: прежнее убираем
+        sheet.querySelector('#twPhone').addEventListener('input', hideOldCard);
     }
 
     function pickTwLang(lang) {
@@ -192,8 +195,63 @@
         box.innerHTML = langPickHtml('tw-lang', lang);
     }
 
-    async function submitTeamAdd(event) {
-        event.preventDefault();
+    function hideOldCard() {
+        const box = $('#twLeft');
+        if (!box) return;
+        box.hidden = true;
+        box.innerHTML = '';
+        $('#twSubmit').hidden = false;
+    }
+
+    // Доска #48: номер как у отключённого — вернуть старую карточку или добавить нового.
+    function offerOldCard(person, rate) {
+        const box = $('#twLeft');
+        const newRate = rate && num(rate) !== num(person.hourly_rate) ? rate : '';
+        const line = (text) => '<p>' + escapeHtml(text) + '</p>';
+        box.innerHTML =
+            line(t('personLeftOffer', { name: person.name })) +
+            (newRate ? line(t('personLeftRate', { sum: fmtMoney(newRate) + '/' + t('hoursUnit') })) : '') +
+            '<button type="button" class="btn btn--primary btn--block" id="twRestore">' +
+            escapeHtml(t('personLeftRestore')) + '</button>' +
+            '<button type="button" class="btn btn--ghost btn--block" id="twAnyway">' +
+            escapeHtml(t('personLeftNew')) + '</button>';
+        box.hidden = false;
+        $('#twSubmit').hidden = true;
+        $('#twRestore').addEventListener('click', (ev) => restoreOldCard(ev.currentTarget, person, newRate));
+        $('#twAnyway').addEventListener('click', (ev) => {
+            ev.currentTarget.disabled = true;
+            submitTeamAdd(null, true);
+        });
+        box.scrollIntoView({ block: 'nearest' });
+    }
+
+    async function restoreOldCard(btn, person, newRate) {
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const body = { is_active: true };
+        if (newRate) body.hourly_rate = newRate;
+        try {
+            const back = await api.updateUser(person.id, body);
+            closeSheet();
+            toast(t('personRestored', { name: back.name }), 'success');
+            const reload = loadTeam();
+            // Ещё не заходил в приложение — сразу приглашение, как новому.
+            if (back.phone && !back.is_manager && back.invite_state !== 'joined') {
+                openInviteSheet(back.id, back.name);
+            }
+            await reload;
+        } catch (e) {
+            btn.disabled = false;
+            const errEl = $('#twError');
+            if (!errEl) return;
+            errEl.textContent = e.message;
+            errEl.hidden = false;
+        }
+    }
+
+    // anyway — «это другой человек»: добавить, хотя номер как у отключённого.
+    async function submitTeamAdd(event, anyway) {
+        if (event) event.preventDefault();
         const errEl = $('#twError');
         errEl.hidden = true;
         const name = $('#twName').value.trim();
@@ -212,9 +270,10 @@
         }
         const btn = $('#twSubmit');
         if (btn.disabled) return;
+        hideOldCard();
         btn.disabled = true;
         // Без ставки — только если руководитель это подтвердил (доска #44).
-        if (!rate && !(await askConfirm(t('rateAddWithout')))) {
+        if (!rate && !anyway && !(await askConfirm(t('rateAddWithout')))) {
             btn.disabled = false;
             const field = $('#twRate');
             if (field) field.focus();
@@ -227,7 +286,8 @@
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: rate || '0'
+                hourly_rate: rate || '0',
+                add_anyway: !!anyway
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -239,6 +299,10 @@
         } catch (e) {
             draftKeep('form:person', draft);
             btn.disabled = false;
+            if (e.data && e.data.code === 'phone_of_left') {
+                offerOldCard(e.data.person, rate);
+                return;
+            }
             errEl.textContent = e.message;
             errEl.hidden = false;
         }

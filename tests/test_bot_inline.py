@@ -1,4 +1,8 @@
-"""Выбор задания inline-кнопками вместо «8 /t12» (ТЗ этап 1, п. 4.5)."""
+"""Выбор задания inline-кнопками вместо «8 /t12» (ТЗ этап 1, п. 4.5).
+
+Числом часы присылает только руководитель (доска #48); работнику бот отказывает —
+это проверяет tests/test_access48.py.
+"""
 import pytest
 
 from app.bot.telegram import WEBHOOK_SECRET
@@ -20,7 +24,7 @@ TG = 424242
 def world(fresh_db):
     db = SessionLocal()
     boss = User(name="Босс2", is_manager=True, is_active=True, tg_id=424200)
-    w = User(name="Рабочий", is_active=True, tg_id=TG, lang="ru")
+    w = User(name="Бригадир", is_manager=True, is_active=True, tg_id=TG, lang="ru")
     db.add_all([boss, w])
     db.flush()
     c = Client(name="Заказчик")

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app.bot.router import router as bot_router
 from app.bot.telegram import setup_webhook
 from app.errors import AppError, app_error_handler, validation_error_handler
+from app.headers import security_headers
 from app.routers import (
     aggregates,
     clients,
@@ -48,6 +49,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.middleware("http")(security_headers)
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(miniapp.router)

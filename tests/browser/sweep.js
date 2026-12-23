@@ -1,5 +1,5 @@
 // Сценарии «сети безопасности» перед рефакторингом (этап 2 ТЗ): обход экранов
-// руководителя и работника, правка часов, деньги, офлайн-очередь, языки.
+// руководителя и работника, правка часов, деньги, языки.
 // Подключаются из scenarios.js. Сид — tests/browser/seed.py:
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   у Петра «Секатор №3», Иван (worker3) назначен на «Сбор урожая — томаты» без часов.
@@ -105,18 +105,6 @@ async function closeAnySheet(page) {
   if (await b.count()) await b.click();
   else await page.locator('.sheet__backdrop').click({ position: { x: 5, y: 5 } });
   await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
-}
-
-const OFFLINE_KEY = 'tc_offline_queue';
-
-// Часы, записанные без сети прежней версией приложения, лежат в очереди телефона.
-async function queueHours(page, taskId, day) {
-  await page.evaluate(([k, id, d]) => {
-    localStorage.setItem(k, JSON.stringify([{
-      id: Date.now(), payload: { task_id: id, work_date: d, hours: '8.00' },
-      created_at: new Date().toISOString(),
-    }]));
-  }, [OFFLINE_KEY, taskId, day]);
 }
 
 const EXPECT = {
@@ -626,46 +614,6 @@ module.exports = (SEED) => {
       expect(/выплачено \d\d\.\d\d/.test(body), 'у людей нет статуса «выплачено»: ' + body);
       expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
         'после выплаты остались кнопки');
-    },
-
-    /* ---------- Работник: офлайн-очередь ---------- */
-
-    // Очередь с записью: без сети — плашка; сеть вернулась (событие online) — запись ушла.
-    async worker_offline_queue(data) {
-      const { page } = await openApp(SEED.worker.tg_id);
-      await page.context().setOffline(true);
-      await queueHours(page, SEED.task_harvest, SEED.today);
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      await page.waitForSelector('#offlineBanner', { state: 'visible', timeout: 5000 });
-      const banner = await text(page, '#offlineBanner');
-      data.banner = banner;
-      expect(/^⏳ 1 /.test(banner), 'нет плашки очереди: ' + banner);
-      await page.context().setOffline(false);
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
-        OFFLINE_KEY, { timeout: 6000 });
-      await page.waitForFunction(() => {
-        const b = document.getElementById('offlineBanner');
-        return b && b.hidden;
-      }, null, { timeout: 4000 });
-      // дубль (сервер ответит 409): очередь всё равно очищается, лишней записи нет
-      await queueHours(page, SEED.task_harvest, SEED.today);
-      await page.evaluate(() => window.dispatchEvent(new Event('online')));
-      await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
-        OFFLINE_KEY, { timeout: 6000 });
-    },
-
-    // То же, но очередь уходит при следующем запуске приложения (перезагрузка страницы).
-    async worker_offline_reload(data) {
-      const { page } = await openApp(SEED.worker.tg_id);
-      await queueHours(page, SEED.task_harvest, SEED.today);
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '[]').length === 0,
-        OFFLINE_KEY, { timeout: 8000 });
-      await page.waitForFunction(() => {
-        const l = document.getElementById('screenLoading');
-        return l && l.hidden;
-      }, null, { timeout: 8000 });
     },
 
     /* ---------- Языки ---------- */

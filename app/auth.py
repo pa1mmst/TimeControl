@@ -51,7 +51,8 @@ def check_init_data(init_data: str) -> dict:
         secret_key, data_check_string.encode(), hashlib.sha256
     ).hexdigest()
 
-    if not hmac.compare_digest(calculated, received_hash):
+    # байты: подпись приходит от кого угодно, на не-ASCII строке compare_digest падает
+    if not hmac.compare_digest(calculated.encode(), received_hash.encode()):
         logger.warning("initData: подпись не совпала (user_raw=%s)", pairs.get("user", "")[:80])
         raise HTTPException(401, "Подпись initData не совпадает")
 

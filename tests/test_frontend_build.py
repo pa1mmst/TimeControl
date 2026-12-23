@@ -22,10 +22,9 @@ def test_app_js_is_fresh_build():
 
 
 def test_pages_have_no_inline_scripts():
-    """CSP из deploy/Caddyfile (script-src без 'unsafe-inline') не выполняет встроенные
-    скрипты, а локальный uvicorn и браузерные тесты CSP не шлют — новая страница
-    осталась бы пустой. В index.html встроенный скрипт был и раньше (только тема)."""
-    pages = [p for p in (ROOT / "webapp").glob("*.html") if p.name != "index.html"]
+    """CSP приложения (app/headers.py, script-src без 'unsafe-inline') не выполняет
+    встроенные скрипты и onclick= — такая страница осталась бы пустой."""
+    pages = list((ROOT / "webapp").glob("*.html"))
     assert pages
     for page in pages:
         html = re.sub(r"<!--.*?-->", "", page.read_text(encoding="utf-8"), flags=re.DOTALL)
