@@ -396,8 +396,11 @@
             const kept = (res.kept || []).map((k) =>
                 k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
-                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : ''].filter(Boolean).join('. ');
-            toast(msg, 'success');
+                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
+                (res.over || []).length
+                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : ''
+            ].filter(Boolean).join('. ');
+            toast(msg, (res.over || []).length ? 'error' : 'success');
         });
     }
 
@@ -442,13 +445,13 @@
             if (b) save(num(b.getAttribute('data-dh')));
         });
         sheet.querySelector('#dhOtherSave').addEventListener('click', () => {
-            const v = parseFloat(String(sheet.querySelector('#dhOther').value).trim().replace(',', '.'));
-            if (!(v > 0 && v <= 24)) {
+            const v = parseDecimalInput(sheet.querySelector('#dhOther').value);
+            if (!hoursInRange(v)) {
                 errEl.textContent = t('hoursBad');
                 errEl.hidden = false;
                 return;
             }
-            save(Math.round(v * 100) / 100);
+            save(v);
         });
         sheet.querySelector('#dhNotWorked').addEventListener('click', () => save(0));
     }

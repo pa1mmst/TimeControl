@@ -168,7 +168,7 @@
             (!week && due.length + (rest > 0 ? 1 : 0) > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
-            '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +
+            '<input type="text" id="payAmount" inputmode="decimal" autocomplete="off" value="' +
             escapeHtml(limit) + '"></label>' +
             '<p class="pay-note muted">' +
             escapeHtml(week ? t('payRestWeekNote') : t('payRestNote')) + '</p>' +
@@ -181,11 +181,11 @@
         const errBox = sheet.querySelector('#payError');
         input.addEventListener('input', () => {
             errBox.hidden = true;
-            const v = parseFloat(input.value);
+            const v = parseDecimalInput(input.value);
             btn.textContent = t('payGive', { sum: fmtMoney(v > 0 ? v : 0) });
         });
         btn.addEventListener('click', async () => {
-            const v = Math.round(parseFloat(input.value) * 100) / 100;
+            const v = parseDecimalInput(input.value);
             if (!(v > 0) || v > num(limit)) {
                 errBox.textContent = t('payAmountError', { sum: fmtMoney(limit) });
                 errBox.hidden = false;
@@ -371,9 +371,9 @@
             '<div class="form">' +
             '<input type="hidden" id="advUser" value="' + escapeHtml(userId) + '">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
-            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<input type="text" id="advAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
-            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
             escapeHtml(t('moneyGiveAdvance')) + '</button>' +
@@ -383,7 +383,7 @@
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         amount.addEventListener('input', () => {
-            const v = parseFloat(amount.value);
+            const v = parseDecimalInput(amount.value);
             btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoney(v) }) : t('moneyGiveAdvance');
         });
         try {
@@ -416,13 +416,45 @@
             users.map((u) => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + '</option>').join('') +
             '</select></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
-            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<input type="text" id="advAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
-            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
             '</div>');
         return sheet;
+    }
+
+    // Ключ отправки аванса. Пока ответа нет (пропала связь), повтор с теми же человеком,
+    // суммой и датой идёт с тем же ключом, и сервер не запишет аванс второй раз.
+    // После ответа ключ забывается: следующий такой же аванс — новый.
+    const ADV_PENDING_KEY = 'tc_adv_pending';
+
+    function advPendingLoad() {
+        if (!state.advPending) {
+            try { state.advPending = JSON.parse(localStorage.getItem(ADV_PENDING_KEY) || '{}') || {}; }
+            catch (e) { state.advPending = {}; }
+        }
+        return state.advPending;
+    }
+
+    function advPendingSave() {
+        try { localStorage.setItem(ADV_PENDING_KEY, JSON.stringify(state.advPending)); }
+        catch (e) { /* нет storage — ключ живёт, пока открыто приложение */ }
+    }
+
+    function advRequestId(sig) {
+        const pending = advPendingLoad();
+        if (!pending[sig]) {
+            pending[sig] = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+            advPendingSave();
+        }
+        return pending[sig];
+    }
+
+    function advForget(sig) {
+        delete advPendingLoad()[sig];
+        advPendingSave();
     }
 
     async function createAdvance() {
@@ -431,21 +463,26 @@
         const errBox = sheet.querySelector('#advError');
         const showErr = (msg) => { errBox.textContent = msg; errBox.hidden = false; };
         const userId = parseInt(sheet.querySelector('#advUser').value, 10);
-        const amount = parseFloat(sheet.querySelector('#advAmount').value);
+        const amount = parseDecimalInput(sheet.querySelector('#advAmount').value);
         const date = sheet.querySelector('#advDate').value || todayIso();
         if (!userId) { showErr(t('advWhoError')); return; }
         if (!(amount > 0)) { showErr(t('advAmountError')); return; }
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
+        const sig = [userId, amount.toFixed(2), date].join('|');
         try {
-            await api.createAdvance({
+            const saved = await api.createAdvance({
                 user_id: userId, amount: amount.toFixed(2),
-                date: date, created_by: state.user.id
+                date: date, created_by: state.user.id, request_id: advRequestId(sig)
             });
+            advForget(sig);
             closeSheet();
-            toast(t('advSaved'), 'success');
+            toast(t(saved.repeated ? 'advRepeated' : 'advSaved'), 'success');
             await refreshMoneyTable();
         } catch (err) {
+            // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,
+            // при сбое или истёкшем входе прошлая отправка могла дойти: ключ остаётся.
+            if ([400, 404, 409, 422].indexOf(err.status) !== -1) advForget(sig);
             btn.disabled = false;
             showErr(err.message);
         }

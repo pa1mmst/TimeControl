@@ -38,6 +38,15 @@
         return isNaN(n) ? 0 : n;
     }
 
+    // Число, набранное руками (часы, деньги): «7,5» и «7.5» — семь с половиной. Всё
+    // непонятное («8:30», «1.000», «7 ч») — NaN, а не та часть, что удалось прочитать.
+    function parseDecimalInput(raw) {
+        const s = String(raw === null || raw === undefined ? '' : raw).trim();
+        return /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(s) ? parseFloat(s.replace(',', '.')) : NaN;
+    }
+
+    function hoursInRange(v) { return v > 0 && v <= 24; }
+
     // Число часов без единицы, с точкой: для value полей ввода и для API.
     function fmtHours(v) {
         const n = num(v);

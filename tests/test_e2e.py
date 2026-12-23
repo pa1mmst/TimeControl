@@ -4,7 +4,7 @@
 Сценарий выполняется один раз в модульной фикстуре scenario; тесты
 проверяют сохранённые ответы и снимки уведомлений.
 """
-from datetime import date
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -14,7 +14,9 @@ from app.models import TaskLocation, User
 from app.tz import today_local
 from tests.conftest import init_for, seed_manager
 
-D1, D2 = date(2026, 8, 24), date(2026, 8, 25)
+# Не фиксированные числа: часы старше MAX_BACKDATE_DAYS сервер не принимает.
+D1 = today_local() - timedelta(days=121)
+D2, D3 = D1 + timedelta(days=1), D1 + timedelta(days=2)
 
 
 @pytest.fixture(scope="module")
@@ -185,7 +187,7 @@ def scenario(fresh_db, client, fake_telegram):
         headers=init_for(w1))
     client.patch(f"/api/tasks/{tid}", json={"status": "done"}, headers=boss_h)
     st["r812"] = client.post("/work-entries", json={
-        "task_id": tid, "work_date": "2026-08-26", "hours": "2"},
+        "task_id": tid, "work_date": D3.isoformat(), "hours": "2"},
         headers=init_for(w1))
 
     # ---------- 9. Дашборд руководителя ----------
@@ -496,7 +498,7 @@ def test_10b_me_history_correction(scenario):
 
 def test_10c_me_money_open_period(scenario):
     m = scenario["me_money"]
-    assert m["period_start"] == date(2026, 8, 26).isoformat() \
+    assert m["period_start"] == D3.isoformat() \
         and Decimal(str(m["earned"])) == 0 and Decimal(str(m["to_pay"])) == 0 \
         and m["last_payout"] is not None \
         and Decimal(str(m["last_payout"]["amount"])) == 125, str(m)[:200]
@@ -527,7 +529,7 @@ def test_10e_task_matrix(scenario):
 def test_10f_user_summary(scenario):
     s = scenario["user_summary"]
     assert Decimal(str(s["rate"])) == Decimal("12.50") \
-        and s["period_start"] == date(2026, 8, 26).isoformat() \
+        and s["period_start"] == D3.isoformat() \
         and Decimal(str(s["hours_period"])) == 0 \
         and len(s["last_entries"]) >= 1 \
         and any(e["task_title"] == "Сбор урожая" for e in s["last_entries"]), (

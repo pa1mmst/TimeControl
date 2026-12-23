@@ -8,28 +8,74 @@ from decimal import Decimal
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic_core import PydanticCustomError
 
+from app.limits import MAX_AMOUNT, MAX_RATE
 from app.models import Lang, PayoutStatus, TaskStatus
+
+CENT = Decimal("0.01")
+
+# ---------- Проверки значений (доска #42) ----------
+# Тип ошибки — ключ из app/i18n: validation_error_handler отдаёт его текстом
+# на языке человека (app/errors.py).
+
+
+def _invalid(key: str, **params):
+    raise PydanticCustomError(key, key, params)
+
+
+def _required(value):
+    """Поле можно не присылать, но прислать пустым (null) — нельзя."""
+    if value is None:
+        _invalid("err_field_required")
+    return value
+
+
+def _filled(value: str | None) -> str:
+    value = _required(value).strip()
+    if not value:
+        _invalid("err_field_required")
+    return value
+
+
+def _rate(value: Decimal | None) -> Decimal:
+    value = _required(value)
+    if not 0 <= value <= MAX_RATE or value != value.quantize(CENT):
+        _invalid("err_rate_range", max=int(MAX_RATE))
+    return value
+
+
+def _amount(value: Decimal | None) -> Decimal:
+    value = _required(value)
+    if not 0 < value <= MAX_AMOUNT or value != value.quantize(CENT):
+        _invalid("err_amount_range", max=int(MAX_AMOUNT))
+    return value
+
+
+Name = Annotated[str, AfterValidator(_filled)]
+NewName = Annotated[str | None, AfterValidator(_filled)]  # в правке: не прислали — не меняем
+Rate = Annotated[Decimal, AfterValidator(_rate)]
+Amount = Annotated[Decimal, AfterValidator(_amount)]
 
 # ---------- Сотрудники ----------
 
 class UserCreate(BaseModel):
     """Что руководитель заполняет при создании сотрудника."""
-    name: str
+    name: Name
     phone: str | None = None
     lang: Lang = Lang.ru
-    hourly_rate: Decimal = Decimal(0)
+    hourly_rate: Rate = Decimal(0)
     is_manager: bool = False
 
 
 class UserUpdate(BaseModel):
     """Все поля необязательные: меняем только то, что прислали."""
-    name: str | None = None
+    name: NewName = None
     phone: str | None = None
-    lang: Lang | None = None
-    hourly_rate: Decimal | None = None
-    is_manager: bool | None = None
-    is_active: bool | None = None
+    lang: Annotated[Lang | None, AfterValidator(_required)] = None
+    hourly_rate: Annotated[Decimal | None, AfterValidator(_rate)] = None
+    is_manager: Annotated[bool | None, AfterValidator(_required)] = None
+    is_active: Annotated[bool | None, AfterValidator(_required)] = None
 
 
 class UserOut(BaseModel):
@@ -65,14 +111,14 @@ class InviteOut(BaseModel):
 # ---------- Заказчики ----------
 
 class ClientCreate(BaseModel):
-    name: str
+    name: Name
     notes: str | None = None
 
 
 class ClientUpdate(BaseModel):
-    name: str | None = None
+    name: NewName = None
     notes: str | None = None
-    is_active: bool | None = None
+    is_active: Annotated[bool | None, AfterValidator(_required)] = None
 
 
 class LocationOut(BaseModel):
@@ -116,7 +162,7 @@ MapUrl = Annotated[str | None, AfterValidator(_web_url)]
 
 
 class LocationCreate(BaseModel):
-    name: str
+    name: Name
     address: Address = None
     map_url: MapUrl = None
     lat: float | None = None
@@ -124,7 +170,7 @@ class LocationCreate(BaseModel):
 
 
 class LocationUpdate(BaseModel):
-    name: str | None = None
+    name: NewName = None
     address: Address = None
     map_url: MapUrl = None
     lat: float | None = None
@@ -142,7 +188,7 @@ class UserShort(BaseModel):
 
 
 class TaskCreate(BaseModel):
-    title: str
+    title: Name
     description: str | None = None
     client_id: int
     # Список id локаций этого заказчика. Может быть пустым:
@@ -157,9 +203,9 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = None
+    title: NewName = None
     description: str | None = None
-    status: TaskStatus | None = None
+    status: Annotated[TaskStatus | None, AfterValidator(_required)] = None
     date_start: date | None = None
     date_end: date | None = None
     # Если прислать список — состав локаций полностью заменится на него
@@ -241,15 +287,17 @@ class TaskOut(BaseModel):
 
 class AdvanceCreate(BaseModel):
     user_id: int
-    amount: Decimal
+    amount: Amount
     date: date
     comment: str | None = None
     created_by: int
+    # Ключ отправки формы: повтор после потерянного ответа не создаёт второй аванс.
+    request_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AdvanceUpdate(BaseModel):
     """Исправление аванса. Деньги не удаляются — только правка с аудитом."""
-    amount: Decimal | None = None
+    amount: Annotated[Decimal | None, AfterValidator(_amount)] = None
     comment: str | None = None
     actor_id: int
     reason: str | None = None
@@ -264,6 +312,7 @@ class AdvanceOut(BaseModel):
     date: date
     comment: str | None
     created_by: int
+    repeated: bool = False  # этот аванс уже был записан раньше, второй не создан
 
 
 class PayrollRow(BaseModel):

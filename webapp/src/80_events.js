@@ -163,6 +163,16 @@
             }
             renderHoursEntry();
         });
+        // Нажатие на 4–12 не уводит курсор из поля (клавиатура не прыгает)…
+        $('#heQuick').addEventListener('mousedown', (ev) => ev.preventDefault());
+        // …а выбранный человек запоминается и на случай, если телефон всё же увёл.
+        $('#hePeople').addEventListener('focusin', (ev) => {
+            if (!ev.target.classList.contains('he-input') || !state.heCtx) return;
+            state.heCtx.sel = parseInt(ev.target.getAttribute('data-user'), 10);
+            document.querySelectorAll('#hePeople .he-input').forEach((inp) => {
+                inp.classList.toggle('he-input--on', inp === ev.target);
+            });
+        });
         $('#heQuick').addEventListener('click', (ev) => {
             const chip = ev.target.closest('[data-quick]');
             if (!chip) return;
@@ -171,8 +181,11 @@
                 const top = $('#heSameVal');
                 if (top) { top.value = v; renderHoursEntry(); }
             } else {
-                const focused = document.activeElement;
-                if (focused && focused.classList.contains('he-input')) focused.value = v;
+                const inputs = document.querySelectorAll('#hePeople .he-input');
+                const target = inputs.length === 1 ? inputs[0]
+                    : document.querySelector('#hePeople .he-input--on');
+                if (!target) { toast(t('hoursPickPerson'), 'error'); return; }
+                target.value = v;
                 updateSaveState();
             }
         });

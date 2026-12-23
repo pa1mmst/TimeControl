@@ -140,7 +140,11 @@
             "hoursUnit": "ч",
             "errorTitle": "Не удалось загрузить",
             "retry": "Повторить",
-            "hoursBad": "Часы должны быть от 0.25 до 24",
+            "hoursBad": "Впишите часы числом, например 8 или 7,5 (не больше 24)",
+            "rateBad": "Впишите ставку числом, например 12 или 12,50",
+            "hoursPickPerson": "Сначала нажмите на поле нужного человека",
+            "dayOverLimit": "Не записано, вышло бы больше 24 ч за день: {names}",
+            "advRepeated": "Этот аванс уже был записан, второй раз не добавлен",
             "reportsTitle": "Отчёты",
             "tabPayouts": "Выплаты",
             "tabReports": "Отчёты",
@@ -197,7 +201,7 @@
             "advWho": "Кому",
             "advAmountLabel": "Сумма, €",
             "advDateLabel": "Дата",
-            "advAmountError": "Введите сумму больше нуля",
+            "advAmountError": "Впишите сумму числом больше нуля, например 20 или 12,50",
             "advSaved": "Аванс выдан",
             "moneyHours": "Часы",
             "moneyEarned": "Заработано",
@@ -428,7 +432,7 @@
             "payRestNote": "Если отдали только часть, остальное останется долгом.",
             "payRestWeekNote": "Если отдали только часть, остальное останется долгом за эту неделю.",
             "payGive": "Отдано {sum}",
-            "payAmountError": "Впишите сумму больше нуля и не больше {sum}",
+            "payAmountError": "Впишите сумму числом, например 20 или 12,50: больше нуля и не больше {sum}",
             "payWeekAll": "Отметить всем за эту неделю: {sum}",
             "payWeekAllConfirm": "{r}. Отдали деньги за эту неделю всем: {n} чел., {sum}?",
             "payMarked": "Отмечено: выплачено",
@@ -518,7 +522,11 @@
             "hoursUnit": "год",
             "errorTitle": "Не вдалося завантажити",
             "retry": "Повторити",
-            "hoursBad": "Години мають бути від 0.25 до 24",
+            "hoursBad": "Впишіть години числом, наприклад 8 або 7,5 (не більше 24)",
+            "rateBad": "Впишіть ставку числом, наприклад 12 або 12,50",
+            "hoursPickPerson": "Спочатку натисніть на поле потрібної людини",
+            "dayOverLimit": "Не записано, вийшло б понад 24 год за день: {names}",
+            "advRepeated": "Цей аванс уже був записаний, вдруге не додано",
             "reportsTitle": "Звіти",
             "tabPayouts": "Виплати",
             "tabReports": "Звіти",
@@ -575,7 +583,7 @@
             "advWho": "Кому",
             "advAmountLabel": "Сума, €",
             "advDateLabel": "Дата",
-            "advAmountError": "Введіть суму більше нуля",
+            "advAmountError": "Впишіть суму числом більше нуля, наприклад 20 або 12,50",
             "advSaved": "Аванс видано",
             "moneyHours": "Години",
             "moneyEarned": "Зароблено",
@@ -806,7 +814,7 @@
             "payRestNote": "Якщо віддали лише частину, решта залишиться боргом.",
             "payRestWeekNote": "Якщо віддали лише частину, решта залишиться боргом за цей тиждень.",
             "payGive": "Віддано {sum}",
-            "payAmountError": "Впишіть суму більше нуля і не більше {sum}",
+            "payAmountError": "Впишіть суму числом, наприклад 20 або 12,50: більше нуля і не більше {sum}",
             "payWeekAll": "Позначити всім за цей тиждень: {sum}",
             "payWeekAllConfirm": "{r}. Віддали гроші за цей тиждень всім: {n} осіб, {sum}?",
             "payMarked": "Позначено: виплачено",
@@ -896,7 +904,11 @@
             "hoursUnit": "h",
             "errorTitle": "No se pudo cargar",
             "retry": "Reintentar",
-            "hoursBad": "Las horas deben ser de 0.25 a 24",
+            "hoursBad": "Escriba las horas como número, por ejemplo 8 o 7,5 (máximo 24)",
+            "rateBad": "Escriba la tarifa como número, por ejemplo 12 o 12,50",
+            "hoursPickPerson": "Primero toque la casilla de la persona",
+            "dayOverLimit": "Sin registrar, pasaría de 24 h en el día: {names}",
+            "advRepeated": "Este adelanto ya estaba registrado, no se ha añadido otra vez",
             "reportsTitle": "Informes",
             "tabPayouts": "Pagos",
             "tabReports": "Informes",
@@ -953,7 +965,7 @@
             "advWho": "Para quién",
             "advAmountLabel": "Importe, €",
             "advDateLabel": "Fecha",
-            "advAmountError": "Introduce un importe mayor que cero",
+            "advAmountError": "Escriba un importe mayor que cero, por ejemplo 20 o 12,50",
             "advSaved": "Adelanto entregado",
             "moneyHours": "Horas",
             "moneyEarned": "Ganado",
@@ -1184,7 +1196,7 @@
             "payRestNote": "Si solo se paga una parte, el resto queda pendiente.",
             "payRestWeekNote": "Si solo se paga una parte, el resto de esta semana queda pendiente.",
             "payGive": "Pagado {sum}",
-            "payAmountError": "Escriba una cantidad mayor que cero y no mayor que {sum}",
+            "payAmountError": "Escriba la cantidad como número, por ejemplo 20 o 12,50: mayor que cero y no mayor que {sum}",
             "payWeekAll": "Pagado a todos esta semana: {sum}",
             "payWeekAllConfirm": "{r}. ¿Se ha pagado esta semana a todos: {n} pers., {sum}?",
             "payMarked": "Marcado como pagado",
@@ -1270,6 +1282,15 @@
         const n = parseFloat(v);
         return isNaN(n) ? 0 : n;
     }
+
+    // Число, набранное руками (часы, деньги): «7,5» и «7.5» — семь с половиной. Всё
+    // непонятное («8:30», «1.000», «7 ч») — NaN, а не та часть, что удалось прочитать.
+    function parseDecimalInput(raw) {
+        const s = String(raw === null || raw === undefined ? '' : raw).trim();
+        return /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(s) ? parseFloat(s.replace(',', '.')) : NaN;
+    }
+
+    function hoursInRange(v) { return v > 0 && v <= 24; }
 
     // Число часов без единицы, с точкой: для value полей ввода и для API.
     function fmtHours(v) {
@@ -2128,6 +2149,7 @@
         $('#heError').hidden = true;
         $('#heReasonField').hidden = true;
         $('#heSame').checked = false;
+        delete $('#hePeople').dataset.typedFor; // набранное в прошлый раз не переносим
         opts = opts || {};
         const heDay = opts.date || todayIso();
         $('#heDate').value = heDay;
@@ -2154,10 +2176,7 @@
         if (!ctx) return;
         const same = $('#heSame').checked;
         const date = $('#heDate').value;
-        const existing = {};
-        (ctx.entries || []).forEach((e) => {
-            if (e.work_date === date) existing[e.user_id] = num(e.hours);
-        });
+        const existing = heExisting(ctx, date);
         ctx.existing = existing;
 
         const people = (ctx.task.assignments || []).map((a) => a.user)
@@ -2167,7 +2186,16 @@
             box.innerHTML = '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>';
             return;
         }
-        const sameVal = $('#heSameVal') ? num($('#heSameVal').value) : 8;
+        const sameVal = $('#heSameVal') ? parseDecimalInput($('#heSameVal').value) : 8;
+        // Набранное переживает перерисовку (после частичной записи), но не смену дня.
+        const key = ctx.task.id + '|' + date;
+        const typed = {};
+        if (box.dataset.typedFor === key) {
+            box.querySelectorAll('.he-input').forEach((inp) => {
+                typed[inp.getAttribute('data-user')] = inp.value;
+            });
+        }
+        box.dataset.typedFor = key;
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
@@ -2177,10 +2205,12 @@
             // показываем их цифру, а не общую.
             const field = same
                 ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
-                  escapeHtml(fmtHours(has ? existing[u.id] : sameVal)) + '</span>'
-                : '<div class="he-input-wrap"><input class="he-input" inputmode="decimal" ' +
+                  escapeHtml(has ? fmtHours(existing[u.id])
+                      : hoursInRange(sameVal) ? fmtHours(sameVal) : '—') + '</span>'
+                : '<div class="he-input-wrap"><input class="he-input' +
+                  (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
-                  'value="" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
+                  'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
             return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
                 '<span class="row-line__name">' + escapeHtml(u.name) + badge + '</span>' + field +
                 '</div>';
@@ -2188,18 +2218,46 @@
         updateSaveState();
     }
 
+    function heExisting(ctx, date) {
+        const existing = {};
+        (ctx.entries || []).forEach((e) => {
+            if (e.work_date === date) existing[e.user_id] = num(e.hours);
+        });
+        return existing;
+    }
+
     function heValues() {
         const same = $('#heSame').checked;
         if (same) {
-            const v = $('#heSameVal') ? num($('#heSameVal').value) : 0;
+            const v = $('#heSameVal') ? parseDecimalInput($('#heSameVal').value) : 0;
             return { same: true, value: v };
         }
         const vals = {};
         document.querySelectorAll('#hePeople .he-input').forEach((inp) => {
-            const raw = inp.value.trim().replace(',', '.');
-            if (raw !== '') vals[parseInt(inp.getAttribute('data-user'), 10)] = parseFloat(raw);
+            if (inp.value.trim() !== '') {
+                vals[parseInt(inp.getAttribute('data-user'), 10)] = parseDecimalInput(inp.value);
+            }
         });
         return { same: false, values: vals };
+    }
+
+    function heName(userId) {
+        const a = (state.heCtx.task.assignments || []).find((x) => x.user.id === Number(userId));
+        return a ? a.user.name : '#' + userId;
+    }
+
+    // Что исправить: текст про первое непонятное поле или null. Само поле помечается.
+    function heBadInput() {
+        let message = null;
+        document.querySelectorAll('#screenHoursEntry .he-input').forEach((inp) => {
+            const bad = inp.value.trim() !== '' && !hoursInRange(parseDecimalInput(inp.value));
+            inp.classList.toggle('he-input--bad', bad);
+            if (bad && !message) {
+                const uid = inp.getAttribute('data-user');
+                message = (uid ? heName(uid) + ': ' : '') + t('hoursBad');
+            }
+        });
+        return message;
     }
 
     function heHasChanges() {
@@ -2240,59 +2298,85 @@
         const reasonField = $('#heReasonField');
         const needReason = heNeedsReason();
         reasonField.hidden = !needReason;
+        const bad = heBadInput();
         const hasAny = heHasChanges();
         const reasonOk = !needReason || $('#heReason').value.trim().length > 0;
-        save.disabled = !(hasAny && reasonOk);
+        save.disabled = !!(state.heCtx && state.heCtx.saving) || !!bad || !(hasAny && reasonOk);
         const allDone = $('#heSame').checked && !heSameTargets().length;
-        hint.textContent = save.disabled
+        hint.textContent = bad || (save.disabled
             ? (allDone ? t('hoursSameAllDone')
                 : hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
-            : '';
+            : '');
+    }
+
+    // Отказ по одному человеку (4xx) не останавливает остальных; сеть, вход и сбой
+    // сервера — прерывают: дальше будет то же самое.
+    function heStops(err) {
+        return err.message === t('network.error') || err.status === 401 || err.status >= 500;
+    }
+
+    async function heSaveEach(people, save) {
+        const failed = [];
+        for (const uid of people) {
+            try {
+                await save(uid);
+            } catch (err) {
+                if (heStops(err)) throw err;
+                failed.push(heName(uid) + ': ' + err.message);
+            }
+        }
+        if (failed.length) throw new Error(failed.join('; '));
     }
 
     async function submitHoursEntry() {
         const ctx = state.heCtx;
-        if (!ctx) return;
+        if (!ctx || ctx.saving) return;
         const errEl = $('#heError');
         errEl.hidden = true;
         const date = $('#heDate').value;
         const reason = $('#heReason').value.trim() || null;
         const v = heValues();
+        if (heBadInput()) { updateSaveState(); return; }
+        const shown = ctx.existing || {};
         const btn = $('#heSave');
+        ctx.saving = true;
         btn.disabled = true;
 
         try {
+            // Перечитываем записи перед сохранением: прошлая попытка могла записать часть
+            // людей, а ответ — не дойти. Записанное второй раз не отправляем.
+            ctx.entries = await api.taskEntries(ctx.task.id);
+            const now = heExisting(ctx, date);
+            ctx.existing = now;
             if (v.same) {
-                if (!(v.value > 0 && v.value <= 24)) throw new Error(t('hoursBad'));
                 // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
                 // не меняются (их правят по одному, с причиной).
-                for (const u of heSameTargets()) {
-                    await api.createEntry({
-                        task_id: ctx.task.id, work_date: date,
-                        hours: v.value.toFixed(2), user_id: u.id
-                    });
-                }
+                await heSaveEach(heSameTargets().map((u) => u.id), (uid) => api.createEntry({
+                    task_id: ctx.task.id, work_date: date,
+                    hours: v.value.toFixed(2), user_id: uid
+                }));
             } else {
-                for (const uid of Object.keys(v.values)) {
+                await heSaveEach(Object.keys(v.values).map(Number), async (uid) => {
                     const hours = v.values[uid];
-                    if (!(hours > 0 && hours <= 24)) throw new Error(t('hoursBad'));
-                    const was = ctx.existing[uid];
+                    const was = now[uid];
+                    if (was === hours) return;
+                    // Пока экран был открыт, часы этому человеку записали или поменяли:
+                    // молча не переписываем, сначала показываем.
+                    if (was !== shown[uid]) throw new Error(t('alreadyEntered', { n: fmtHours(was) }));
                     if (was !== undefined) {
-                        if (num(was) === hours) continue;
                         if (!reason) throw new Error(t('hoursHintReason'));
-                        const mine = (ctx.entries || []).find(
-                            (e) => e.user_id === Number(uid) && e.work_date === date);
-                        await api.updateEntry(mine.id, {
-                            hours: hours.toFixed(2), reason: reason
-                        });
+                        const mine = ctx.entries.find(
+                            (e) => e.user_id === uid && e.work_date === date);
+                        await api.updateEntry(mine.id, { hours: hours.toFixed(2), reason: reason });
                     } else {
                         await api.createEntry({
                             task_id: ctx.task.id, work_date: date,
-                            hours: hours.toFixed(2), user_id: Number(uid)
+                            hours: hours.toFixed(2), user_id: uid
                         });
                     }
-                }
+                });
             }
+            ctx.saving = false;
             toast(t('hoursSaved'), 'success');
             state.tasks = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
@@ -2303,19 +2387,16 @@
             else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
         } catch (err) {
-            // «Всем одинаково» могло записать часть людей: перечитываем записи,
-            // чтобы повторное «Сохранить» не создавало их второй раз.
-            if (v.same) {
-                try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
-                renderHoursEntry();
-            }
+            // Часть людей могла записаться: перечитываем записи и показываем, у кого
+            // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.
+            ctx.saving = false;
+            try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
+            renderHoursEntry();
             errEl.textContent = err.message;
             errEl.hidden = false;
-            btn.disabled = false;
             updateSaveState();
         }
     }
-
     /* ========================================================
      * 13c. Язык. Переключатель RU · ES · UK — на виду, в заголовке «Сегодня»
      *      руководителя и работника (доска #11), и ещё на вкладке «Люди».
@@ -2762,6 +2843,13 @@
             '</div>';
     }
 
+    // Поле ставки: пусто — 0, число — для API, непонятное — null (не сохраняем).
+    function rateFromInput(raw) {
+        if (!String(raw).trim()) return '0';
+        const v = parseDecimalInput(raw);
+        return isNaN(v) ? null : v.toFixed(2);
+    }
+
     // «Добавить человека»: имя, ставка, телефон (по нему бот узнает человека), язык.
     function openTeamAdd() {
         const lang = state.lang || 'ru';
@@ -2771,7 +2859,7 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
             '<input type="text" id="twName" required autocomplete="off"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
-            '<input type="number" id="twRate" min="0" step="0.01" inputmode="decimal" placeholder="12.50"></label>' +
+            '<input type="text" id="twRate" inputmode="decimal" autocomplete="off" placeholder="12.50"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="twPhone" autocomplete="off">' +
             '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
@@ -2805,6 +2893,12 @@
             errEl.hidden = false;
             return;
         }
+        const rate = rateFromInput($('#twRate').value);
+        if (rate === null) {
+            errEl.textContent = t('rateBad');
+            errEl.hidden = false;
+            return;
+        }
         const btn = $('#twSubmit');
         btn.disabled = true;
         try {
@@ -2812,7 +2906,7 @@
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: $('#twRate').value ? $('#twRate').value : '0'
+                hourly_rate: rate
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -2837,7 +2931,7 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
             '<input type="text" id="ueName" value="' + escapeHtml(s.name) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
-            '<input type="number" id="ueRate" min="0" step="0.01" inputmode="decimal" value="' +
+            '<input type="text" id="ueRate" inputmode="decimal" autocomplete="off" value="' +
             escapeHtml(String(s.rate)) + '"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="uePhone" value="' + escapeHtml(s.phone || '') + '">' +
@@ -2854,11 +2948,17 @@
             errEl.hidden = true;
             const name = sheet.querySelector('#ueName').value.trim();
             if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
+            const rate = rateFromInput(sheet.querySelector('#ueRate').value);
+            if (rate === null) {
+                errEl.textContent = t('rateBad');
+                errEl.hidden = false;
+                return;
+            }
             btn.disabled = true;
             try {
                 await api.updateUser(s.id, {
                     name: name,
-                    hourly_rate: sheet.querySelector('#ueRate').value || '0',
+                    hourly_rate: rate,
                     phone: sheet.querySelector('#uePhone').value.trim() || null
                 });
                 toast(t('saved'), 'success');
@@ -4204,7 +4304,7 @@
             (!week && due.length + (rest > 0 ? 1 : 0) > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payGiven')) + '</span>' +
-            '<input type="number" id="payAmount" min="0.01" step="0.01" inputmode="decimal" value="' +
+            '<input type="text" id="payAmount" inputmode="decimal" autocomplete="off" value="' +
             escapeHtml(limit) + '"></label>' +
             '<p class="pay-note muted">' +
             escapeHtml(week ? t('payRestWeekNote') : t('payRestNote')) + '</p>' +
@@ -4217,11 +4317,11 @@
         const errBox = sheet.querySelector('#payError');
         input.addEventListener('input', () => {
             errBox.hidden = true;
-            const v = parseFloat(input.value);
+            const v = parseDecimalInput(input.value);
             btn.textContent = t('payGive', { sum: fmtMoney(v > 0 ? v : 0) });
         });
         btn.addEventListener('click', async () => {
-            const v = Math.round(parseFloat(input.value) * 100) / 100;
+            const v = parseDecimalInput(input.value);
             if (!(v > 0) || v > num(limit)) {
                 errBox.textContent = t('payAmountError', { sum: fmtMoney(limit) });
                 errBox.hidden = false;
@@ -4407,9 +4507,9 @@
             '<div class="form">' +
             '<input type="hidden" id="advUser" value="' + escapeHtml(userId) + '">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
-            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<input type="text" id="advAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
-            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
             escapeHtml(t('moneyGiveAdvance')) + '</button>' +
@@ -4419,7 +4519,7 @@
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         amount.addEventListener('input', () => {
-            const v = parseFloat(amount.value);
+            const v = parseDecimalInput(amount.value);
             btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoney(v) }) : t('moneyGiveAdvance');
         });
         try {
@@ -4452,13 +4552,45 @@
             users.map((u) => '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + '</option>').join('') +
             '</select></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advAmountLabel')) + '</span>' +
-            '<input type="number" id="advAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>' +
+            '<input type="text" id="advAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('advDateLabel')) + '</span>' +
-            '<input type="date" id="advDate" value="' + todayIso() + '"></label>' +
+            '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
             '</div>');
         return sheet;
+    }
+
+    // Ключ отправки аванса. Пока ответа нет (пропала связь), повтор с теми же человеком,
+    // суммой и датой идёт с тем же ключом, и сервер не запишет аванс второй раз.
+    // После ответа ключ забывается: следующий такой же аванс — новый.
+    const ADV_PENDING_KEY = 'tc_adv_pending';
+
+    function advPendingLoad() {
+        if (!state.advPending) {
+            try { state.advPending = JSON.parse(localStorage.getItem(ADV_PENDING_KEY) || '{}') || {}; }
+            catch (e) { state.advPending = {}; }
+        }
+        return state.advPending;
+    }
+
+    function advPendingSave() {
+        try { localStorage.setItem(ADV_PENDING_KEY, JSON.stringify(state.advPending)); }
+        catch (e) { /* нет storage — ключ живёт, пока открыто приложение */ }
+    }
+
+    function advRequestId(sig) {
+        const pending = advPendingLoad();
+        if (!pending[sig]) {
+            pending[sig] = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+            advPendingSave();
+        }
+        return pending[sig];
+    }
+
+    function advForget(sig) {
+        delete advPendingLoad()[sig];
+        advPendingSave();
     }
 
     async function createAdvance() {
@@ -4467,21 +4599,26 @@
         const errBox = sheet.querySelector('#advError');
         const showErr = (msg) => { errBox.textContent = msg; errBox.hidden = false; };
         const userId = parseInt(sheet.querySelector('#advUser').value, 10);
-        const amount = parseFloat(sheet.querySelector('#advAmount').value);
+        const amount = parseDecimalInput(sheet.querySelector('#advAmount').value);
         const date = sheet.querySelector('#advDate').value || todayIso();
         if (!userId) { showErr(t('advWhoError')); return; }
         if (!(amount > 0)) { showErr(t('advAmountError')); return; }
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
+        const sig = [userId, amount.toFixed(2), date].join('|');
         try {
-            await api.createAdvance({
+            const saved = await api.createAdvance({
                 user_id: userId, amount: amount.toFixed(2),
-                date: date, created_by: state.user.id
+                date: date, created_by: state.user.id, request_id: advRequestId(sig)
             });
+            advForget(sig);
             closeSheet();
-            toast(t('advSaved'), 'success');
+            toast(t(saved.repeated ? 'advRepeated' : 'advSaved'), 'success');
             await refreshMoneyTable();
         } catch (err) {
+            // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,
+            // при сбое или истёкшем входе прошлая отправка могла дойти: ключ остаётся.
+            if ([400, 404, 409, 422].indexOf(err.status) !== -1) advForget(sig);
             btn.disabled = false;
             showErr(err.message);
         }
@@ -4884,8 +5021,11 @@
             const kept = (res.kept || []).map((k) =>
                 k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
-                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : ''].filter(Boolean).join('. ');
-            toast(msg, 'success');
+                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
+                (res.over || []).length
+                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : ''
+            ].filter(Boolean).join('. ');
+            toast(msg, (res.over || []).length ? 'error' : 'success');
         });
     }
 
@@ -4930,13 +5070,13 @@
             if (b) save(num(b.getAttribute('data-dh')));
         });
         sheet.querySelector('#dhOtherSave').addEventListener('click', () => {
-            const v = parseFloat(String(sheet.querySelector('#dhOther').value).trim().replace(',', '.'));
-            if (!(v > 0 && v <= 24)) {
+            const v = parseDecimalInput(sheet.querySelector('#dhOther').value);
+            if (!hoursInRange(v)) {
                 errEl.textContent = t('hoursBad');
                 errEl.hidden = false;
                 return;
             }
-            save(Math.round(v * 100) / 100);
+            save(v);
         });
         sheet.querySelector('#dhNotWorked').addEventListener('click', () => save(0));
     }
@@ -5663,6 +5803,16 @@
             }
             renderHoursEntry();
         });
+        // Нажатие на 4–12 не уводит курсор из поля (клавиатура не прыгает)…
+        $('#heQuick').addEventListener('mousedown', (ev) => ev.preventDefault());
+        // …а выбранный человек запоминается и на случай, если телефон всё же увёл.
+        $('#hePeople').addEventListener('focusin', (ev) => {
+            if (!ev.target.classList.contains('he-input') || !state.heCtx) return;
+            state.heCtx.sel = parseInt(ev.target.getAttribute('data-user'), 10);
+            document.querySelectorAll('#hePeople .he-input').forEach((inp) => {
+                inp.classList.toggle('he-input--on', inp === ev.target);
+            });
+        });
         $('#heQuick').addEventListener('click', (ev) => {
             const chip = ev.target.closest('[data-quick]');
             if (!chip) return;
@@ -5671,8 +5821,11 @@
                 const top = $('#heSameVal');
                 if (top) { top.value = v; renderHoursEntry(); }
             } else {
-                const focused = document.activeElement;
-                if (focused && focused.classList.contains('he-input')) focused.value = v;
+                const inputs = document.querySelectorAll('#hePeople .he-input');
+                const target = inputs.length === 1 ? inputs[0]
+                    : document.querySelector('#hePeople .he-input--on');
+                if (!target) { toast(t('hoursPickPerson'), 'error'); return; }
+                target.value = v;
                 updateSaveState();
             }
         });

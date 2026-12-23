@@ -142,6 +142,13 @@
             '</div>';
     }
 
+    // Поле ставки: пусто — 0, число — для API, непонятное — null (не сохраняем).
+    function rateFromInput(raw) {
+        if (!String(raw).trim()) return '0';
+        const v = parseDecimalInput(raw);
+        return isNaN(v) ? null : v.toFixed(2);
+    }
+
     // «Добавить человека»: имя, ставка, телефон (по нему бот узнает человека), язык.
     function openTeamAdd() {
         const lang = state.lang || 'ru';
@@ -151,7 +158,7 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
             '<input type="text" id="twName" required autocomplete="off"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
-            '<input type="number" id="twRate" min="0" step="0.01" inputmode="decimal" placeholder="12.50"></label>' +
+            '<input type="text" id="twRate" inputmode="decimal" autocomplete="off" placeholder="12.50"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="twPhone" autocomplete="off">' +
             '<span class="form-hint">' + escapeHtml(t('workerPhoneHint')) + '</span></label>' +
@@ -185,6 +192,12 @@
             errEl.hidden = false;
             return;
         }
+        const rate = rateFromInput($('#twRate').value);
+        if (rate === null) {
+            errEl.textContent = t('rateBad');
+            errEl.hidden = false;
+            return;
+        }
         const btn = $('#twSubmit');
         btn.disabled = true;
         try {
@@ -192,7 +205,7 @@
                 name: name,
                 phone: phone || null,
                 lang: $('#twLang').getAttribute('data-value') || 'ru',
-                hourly_rate: $('#twRate').value ? $('#twRate').value : '0'
+                hourly_rate: rate
             });
             closeSheet();
             toast(t('personAdded', { name: name }), 'success');
@@ -217,7 +230,7 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
             '<input type="text" id="ueName" value="' + escapeHtml(s.name) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerRate')) + '</span>' +
-            '<input type="number" id="ueRate" min="0" step="0.01" inputmode="decimal" value="' +
+            '<input type="text" id="ueRate" inputmode="decimal" autocomplete="off" value="' +
             escapeHtml(String(s.rate)) + '"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerPhone')) + '</span>' +
             '<input type="tel" id="uePhone" value="' + escapeHtml(s.phone || '') + '">' +
@@ -234,11 +247,17 @@
             errEl.hidden = true;
             const name = sheet.querySelector('#ueName').value.trim();
             if (!name || btn.disabled) { sheet.querySelector('#ueName').focus(); return; }
+            const rate = rateFromInput(sheet.querySelector('#ueRate').value);
+            if (rate === null) {
+                errEl.textContent = t('rateBad');
+                errEl.hidden = false;
+                return;
+            }
             btn.disabled = true;
             try {
                 await api.updateUser(s.id, {
                     name: name,
-                    hourly_rate: sheet.querySelector('#ueRate').value || '0',
+                    hourly_rate: rate,
                     phone: sheet.querySelector('#uePhone').value.trim() || null
                 });
                 toast(t('saved'), 'success');
