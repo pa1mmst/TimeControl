@@ -6,6 +6,8 @@
 До опознания пользователя (401) тексты остаются простыми строками.
 """
 from fastapi import HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.bot.i18n import t_plain
@@ -29,3 +31,19 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
         {"detail": exc.render(lang)}, status_code=exc.status_code,
         headers=getattr(exc, "headers", None),
     )
+
+
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    """Проверки значений из app/schemas: тип ошибки «err_…» — ключ перевода.
+    Остальные ошибки формата отдаются как раньше."""
+    for error in exc.errors():
+        if error["type"].startswith("err_"):
+            lang = getattr(request.state, "lang", None)
+            text = t_plain(lang, error["type"], **(error.get("ctx") or {}))
+            return JSONResponse({"detail": text}, status_code=422)
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except ValueError:
+        # NaN или бесконечность в теле: стандартный ответ не может их повторить (был 500).
+        text = t_plain(getattr(request.state, "lang", None), "err_bad_number")
+        return JSONResponse({"detail": text}, status_code=422)

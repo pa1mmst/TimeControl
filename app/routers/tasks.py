@@ -69,6 +69,11 @@ def _set_locations(task: Task, location_ids: list[int], db: Session):
         db.add(TaskLocation(task_id=task.id, location_id=loc_id))
 
 
+def _check_dates(date_start, date_end) -> None:
+    if date_start and date_end and date_end < date_start:
+        raise AppError(400, "err_date_end_before_start")
+
+
 # ---------- Задания ----------
 
 @router.post("", response_model=TaskOut)
@@ -83,6 +88,7 @@ def create_task(
         raise AppError(404, "err_client_not_found")
     if not db.get(User, created_by):
         raise AppError(404, "err_author_not_found")
+    _check_dates(data.date_start, data.date_end)
 
     task = Task(
         title=data.title,
@@ -177,6 +183,9 @@ def update_task(
     old_status = task.status
     payload = data.model_dump(exclude_unset=True)
     location_ids = payload.pop("location_ids", None)
+    if "date_start" in payload or "date_end" in payload:
+        _check_dates(payload.get("date_start", task.date_start),
+                     payload.get("date_end", task.date_end))
     for field, value in payload.items():
         setattr(task, field, value)
     if location_ids is not None:

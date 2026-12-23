@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.bot.notifications import notify_hours_corrected
 from app.errors import AppError
+from app.limits import MAX_DAY_HOURS, check_hours_date
 from app.models import (
     Task,
     TaskAssignment,
@@ -81,6 +82,26 @@ def _entry_exists(db: Session, user_id: int, task_id: int, work_date: date) -> b
     ).first() is not None
 
 
+def hours_of_day(db: Session, user_id: int, work_date: date) -> Decimal:
+    """Все часы человека за день по всем работам."""
+    return Decimal(db.execute(
+        select(func.coalesce(func.sum(WorkEntry.hours), 0)).where(
+            WorkEntry.user_id == user_id, WorkEntry.work_date == work_date)
+    ).scalar_one())
+
+
+def check_day_limit(db: Session, user: User, work_date: date) -> None:
+    """Не больше 24 ч в сутки (доска #42). Вызывать после flush и только когда часы
+    растут: записанное раньше сверх предела можно исправлять вниз. Сумма считается
+    уже внутри пишущей транзакции, поэтому два телефона предел не обойдут."""
+    total = hours_of_day(db, user.id, work_date)
+    if total > MAX_DAY_HOURS:
+        name = user.name
+        db.rollback()
+        raise WorkEntryError(409, "err_day_hours_limit", name=name,
+                             hours=format(total.normalize(), "f"))
+
+
 def _new_entry(
     db: Session, *, user: User, task_id: int, work_date: date,
     hours: Decimal, location_id: int | None, entered_by: int,
@@ -132,6 +153,7 @@ def create_entry(
     _get_task_for_work(db, task_id)
     _check_assignment(db, task_id, target_id)
     _check_location(db, task_id, location_id)
+    check_hours_date(work_date)
     if _entry_exists(db, target_id, task_id, work_date):
         raise WorkEntryError(409, "err_entry_exists")
 
@@ -140,6 +162,8 @@ def create_entry(
         hours=hours, location_id=location_id, entered_by=actor.id,
     )
     try:
+        db.flush()
+        check_day_limit(db, target, work_date)
         db.commit()
     except IntegrityError:
         # Гонка при двойном нажатии/офлайн-синке: уникальность БД
@@ -173,6 +197,7 @@ def create_group_entries(
 
     _get_task_for_work(db, group.task_id)
     _check_location(db, group.task_id, location_id)
+    check_hours_date(work_date)
 
     members = db.execute(
         select(User)
@@ -183,6 +208,7 @@ def create_group_entries(
         raise WorkEntryError(409, "err_group_empty")
 
     created: list[WorkEntry] = []
+    added: list[User] = []
     skipped: list[dict] = []
     for member in members:
         if member.id in exclude:
@@ -191,12 +217,19 @@ def create_group_entries(
         if _entry_exists(db, member.id, group.task_id, work_date):
             skipped.append({"user_id": member.id, "reason": "already_has_entry"})
             continue
+        if hours_of_day(db, member.id, work_date) + hours > MAX_DAY_HOURS:
+            skipped.append({"user_id": member.id, "reason": "day_limit"})
+            continue
+        added.append(member)
         created.append(_new_entry(
             db, user=member, task_id=group.task_id, work_date=work_date,
             hours=hours, location_id=location_id, entered_by=actor.id,
         ))
 
     try:
+        db.flush()
+        for member in added:
+            check_day_limit(db, member, work_date)
         db.commit()
     except IntegrityError:
         # Гонка при офлайн-синке: часть записей уже создана параллельным
@@ -239,6 +272,9 @@ def update_hours(
         new_value=new_hours,
         reason=reason,
     )
+    if new_hours > Decimal(old):
+        db.flush()
+        check_day_limit(db, db.get(User, entry.user_id), entry.work_date)
     db.commit()  # запись и аудит фиксируются атомарно
     db.refresh(entry)
     # Сотрудник должен видеть, что часы изменили (SPEC п.9).

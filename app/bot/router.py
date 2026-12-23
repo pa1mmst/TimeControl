@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.bot.i18n import t
 from app.bot.telegram import WEBHOOK_SECRET, mini_app_url, send_message
 from app.db import get_db
+from app.errors import AppError
 from app.models import (
     AccessRequest,
     AccessRequestStatus,
@@ -35,7 +36,6 @@ from app.models import (
 )
 from app.services import invites
 from app.services import work_entries as svc
-from app.services.work_entries import WorkEntryError
 from app.tz import today_local
 
 router = APIRouter(prefix="/bot", tags=["bot"])
@@ -71,10 +71,11 @@ def _save_group(db: Session, user: User, group: TaskGroup, hours: Decimal) -> st
     )
     text = t(user.lang, "saved_group", hours=hours, date=today_local(),
              task=task.title, created=len(created))
-    already = [s["user_id"] for s in skipped if s["reason"] == "already_has_entry"]
-    if already:
-        names = [db.get(User, uid).name for uid in already]
-        text += "\n" + t(user.lang, "saved_group_skipped", skipped=", ".join(names))
+    for reason, key in (("already_has_entry", "saved_group_skipped"),
+                        ("day_limit", "saved_group_over")):
+        names = [db.get(User, s["user_id"]).name for s in skipped if s["reason"] == reason]
+        if names:
+            text += "\n" + t(user.lang, key, skipped=", ".join(names))
     return text
 
 
@@ -157,7 +158,7 @@ def _handle_hours(db: Session, user: User, text: str) -> str | dict:
             lines.append(t(user.lang, "target_self_line", hours=hours,
                            id=tk.id, task=tk.title))
         return "\n".join(lines)
-    except WorkEntryError as e:
+    except AppError as e:
         return t(user.lang, "entry_error", detail=e.render(user.lang))
 
 
@@ -378,7 +379,7 @@ def _handle_pick_callback(db: Session, cbq: dict, data: str) -> None:
                              work_date=today_local(), hours=hours)
             text = t(user.lang, "saved_pick", hours=_hours_str(hours),
                      task=task.title)
-        except WorkEntryError as e:
+        except AppError as e:
             text = t(user.lang, "entry_error", detail=e.render(user.lang))
     _answer_callback(cbq, html.unescape(text)[:200])
     send_message(chat_id, text)

@@ -694,7 +694,8 @@ body.tg-back .btn-back { display: none; }
     -webkit-appearance: none;
     appearance: none;
 }
-.he-input:focus { border-color: var(--accent); }
+.he-input:focus, .he-input--on { border-color: var(--accent); }
+.he-input--bad, .he-input--bad:focus { border-color: var(--danger); }
 
 .he-unit {
     font-size: 14px;

@@ -142,7 +142,7 @@ def test_05_job_not_running_today_is_refused(client, world):
 def test_06_hours_for_everyone_on_a_job(client, world):
     a = world["ids"][0]
     res = _post(client, world, "hours", {"task_id": world["mand"], "hours": "8"})
-    assert res == {"people": 3, "created": 3, "changed": 0, "same": 0, "kept": []}
+    assert res == {"people": 3, "created": 3, "changed": 0, "same": 0, "kept": [], "over": []}
     day = _get(client, world)["today"]
     assert [Decimal(p["hours"]) for p in _job(day, world["mand"])["people"]] == [8, 8, 8]
     assert day["with_hours"] == 3 and Decimal(day["hours_total"]) == 24

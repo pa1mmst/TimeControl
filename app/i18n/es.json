@@ -163,5 +163,14 @@
   "err_invite_manager": "Las invitaciones son solo para trabajadores",
   "err_invite_inactive": "Esta persona ya no trabaja: primero devuélvala a la lista",
   "err_invite_conflict": "La invitación acaba de cambiar. Repita",
-  "err_tg_off_self": "No puede desconectar su propio Telegram"
+  "err_tg_off_self": "No puede desconectar su propio Telegram",
+  "err_field_required": "Rellene el campo obligatorio",
+  "err_rate_range": "La tarifa es un número de 0 a {max} € por hora, con dos decimales como máximo",
+  "err_amount_range": "El importe debe ser mayor que cero y no mayor que {max} €, con dos decimales como máximo",
+  "err_date_too_old": "La fecha es demasiado antigua (más de {days} días). Revise el año.",
+  "err_advance_future": "No se puede registrar un adelanto con fecha futura. Revise la fecha.",
+  "err_advance_resend": "Este adelanto ya está registrado con otros datos. Abra el formulario de nuevo y revíselo.",
+  "err_day_hours_limit": "{name}: ese día sumaría {hours} h. Un día no tiene más de 24 h.",
+  "saved_group_over": "Sin registrar, pasaría de 24 h en el día: {skipped}.",
+  "err_bad_number": "Número no válido"
 }

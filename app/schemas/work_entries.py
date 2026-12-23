@@ -52,7 +52,7 @@ class WorkEntryOut(BaseModel):
 
 class SkippedMember(BaseModel):
     user_id: int
-    reason: str  # "already_has_entry" | "excluded"
+    reason: str  # "already_has_entry" | "excluded" | "day_limit"
 
 
 class GroupEntryResult(BaseModel):

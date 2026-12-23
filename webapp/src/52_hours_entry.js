@@ -8,6 +8,11 @@
         $('#heError').hidden = true;
         $('#heReasonField').hidden = true;
         $('#heSame').checked = false;
+        // Поле «всем одинаково» от прошлого раза убираем вместе с галочкой.
+        const top = document.querySelector('.he-input-wrap--top');
+        if (top) top.remove();
+        $('#heSameHint').hidden = true;
+        delete $('#hePeople').dataset.typedFor; // набранное в прошлый раз не переносим
         opts = opts || {};
         const heDay = opts.date || todayIso();
         $('#heDate').value = heDay;
@@ -34,10 +39,7 @@
         if (!ctx) return;
         const same = $('#heSame').checked;
         const date = $('#heDate').value;
-        const existing = {};
-        (ctx.entries || []).forEach((e) => {
-            if (e.work_date === date) existing[e.user_id] = num(e.hours);
-        });
+        const existing = heExisting(ctx, date);
         ctx.existing = existing;
 
         const people = (ctx.task.assignments || []).map((a) => a.user)
@@ -47,7 +49,16 @@
             box.innerHTML = '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>';
             return;
         }
-        const sameVal = $('#heSameVal') ? num($('#heSameVal').value) : 8;
+        const sameVal = $('#heSameVal') ? parseDecimalInput($('#heSameVal').value) : 8;
+        // Набранное переживает перерисовку (после частичной записи), но не смену дня.
+        const key = ctx.task.id + '|' + date;
+        const typed = {};
+        if (box.dataset.typedFor === key) {
+            box.querySelectorAll('.he-input').forEach((inp) => {
+                typed[inp.getAttribute('data-user')] = inp.value;
+            });
+        }
+        box.dataset.typedFor = key;
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
@@ -57,10 +68,12 @@
             // показываем их цифру, а не общую.
             const field = same
                 ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
-                  escapeHtml(fmtHours(has ? existing[u.id] : sameVal)) + '</span>'
-                : '<div class="he-input-wrap"><input class="he-input" inputmode="decimal" ' +
+                  escapeHtml(has ? fmtHours(existing[u.id])
+                      : hoursInRange(sameVal) ? fmtHours(sameVal) : '—') + '</span>'
+                : '<div class="he-input-wrap"><input class="he-input' +
+                  (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
-                  'value="" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
+                  'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
             return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
                 '<span class="row-line__name">' + escapeHtml(u.name) + badge + '</span>' + field +
                 '</div>';
@@ -68,18 +81,46 @@
         updateSaveState();
     }
 
+    function heExisting(ctx, date) {
+        const existing = {};
+        (ctx.entries || []).forEach((e) => {
+            if (e.work_date === date) existing[e.user_id] = num(e.hours);
+        });
+        return existing;
+    }
+
     function heValues() {
         const same = $('#heSame').checked;
         if (same) {
-            const v = $('#heSameVal') ? num($('#heSameVal').value) : 0;
+            const v = $('#heSameVal') ? parseDecimalInput($('#heSameVal').value) : 0;
             return { same: true, value: v };
         }
         const vals = {};
         document.querySelectorAll('#hePeople .he-input').forEach((inp) => {
-            const raw = inp.value.trim().replace(',', '.');
-            if (raw !== '') vals[parseInt(inp.getAttribute('data-user'), 10)] = parseFloat(raw);
+            if (inp.value.trim() !== '') {
+                vals[parseInt(inp.getAttribute('data-user'), 10)] = parseDecimalInput(inp.value);
+            }
         });
         return { same: false, values: vals };
+    }
+
+    function heName(userId) {
+        const a = (state.heCtx.task.assignments || []).find((x) => x.user.id === Number(userId));
+        return a ? a.user.name : '#' + userId;
+    }
+
+    // Что исправить: текст про первое непонятное поле или null. Само поле помечается.
+    function heBadInput() {
+        let message = null;
+        document.querySelectorAll('#screenHoursEntry .he-input').forEach((inp) => {
+            const bad = inp.value.trim() !== '' && !hoursInRange(parseDecimalInput(inp.value));
+            inp.classList.toggle('he-input--bad', bad);
+            if (bad && !message) {
+                const uid = inp.getAttribute('data-user');
+                message = (uid ? heName(uid) + ': ' : '') + t('hoursBad');
+            }
+        });
+        return message;
     }
 
     function heHasChanges() {
@@ -120,59 +161,89 @@
         const reasonField = $('#heReasonField');
         const needReason = heNeedsReason();
         reasonField.hidden = !needReason;
+        const bad = heBadInput();
         const hasAny = heHasChanges();
         const reasonOk = !needReason || $('#heReason').value.trim().length > 0;
-        save.disabled = !(hasAny && reasonOk);
+        save.disabled = !!(state.heCtx && state.heCtx.saving) || !!bad || !(hasAny && reasonOk);
         const allDone = $('#heSame').checked && !heSameTargets().length;
-        hint.textContent = save.disabled
+        hint.textContent = bad || (save.disabled
             ? (allDone ? t('hoursSameAllDone')
                 : hasAny ? t('hoursHintReason') : t('hoursHintEmpty'))
-            : '';
+            : '');
+    }
+
+    // Отказ по одному человеку (4xx) не останавливает остальных; сеть, вход и сбой
+    // сервера — прерывают: дальше будет то же самое.
+    function heStops(err) {
+        return err.message === t('network.error') || err.status === 401 || err.status >= 500;
+    }
+
+    async function heSaveEach(people, save) {
+        const failed = new Map(); // текст отказа -> имена: общую причину не повторяем
+        for (const uid of people) {
+            try {
+                await save(uid);
+            } catch (err) {
+                if (heStops(err)) throw err;
+                failed.set(err.message, (failed.get(err.message) || []).concat(heName(uid)));
+            }
+        }
+        if (!failed.size) return;
+        // Часть отказов сервер уже подписал именем («Пётр: …») — второй раз не подписываем.
+        throw new Error(Array.from(failed, ([message, names]) =>
+            names.length === 1 && message.indexOf(names[0] + ': ') === 0
+                ? message : names.join(', ') + ': ' + message).join('; '));
     }
 
     async function submitHoursEntry() {
         const ctx = state.heCtx;
-        if (!ctx) return;
+        if (!ctx || ctx.saving) return;
         const errEl = $('#heError');
         errEl.hidden = true;
         const date = $('#heDate').value;
         const reason = $('#heReason').value.trim() || null;
         const v = heValues();
+        if (heBadInput()) { updateSaveState(); return; }
+        const shown = ctx.existing || {};
         const btn = $('#heSave');
+        ctx.saving = true;
         btn.disabled = true;
 
         try {
+            // Перечитываем записи перед сохранением: прошлая попытка могла записать часть
+            // людей, а ответ — не дойти. Записанное второй раз не отправляем.
+            ctx.entries = await api.taskEntries(ctx.task.id);
+            const now = heExisting(ctx, date);
+            ctx.existing = now;
             if (v.same) {
-                if (!(v.value > 0 && v.value <= 24)) throw new Error(t('hoursBad'));
                 // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
                 // не меняются (их правят по одному, с причиной).
-                for (const u of heSameTargets()) {
-                    await api.createEntry({
-                        task_id: ctx.task.id, work_date: date,
-                        hours: v.value.toFixed(2), user_id: u.id
-                    });
-                }
+                await heSaveEach(heSameTargets().map((u) => u.id), (uid) => api.createEntry({
+                    task_id: ctx.task.id, work_date: date,
+                    hours: v.value.toFixed(2), user_id: uid
+                }));
             } else {
-                for (const uid of Object.keys(v.values)) {
+                await heSaveEach(Object.keys(v.values).map(Number), async (uid) => {
                     const hours = v.values[uid];
-                    if (!(hours > 0 && hours <= 24)) throw new Error(t('hoursBad'));
-                    const was = ctx.existing[uid];
+                    const was = now[uid];
+                    if (was === hours) return;
+                    // Пока экран был открыт, часы этому человеку записали или поменяли:
+                    // молча не переписываем, сначала показываем.
+                    if (was !== shown[uid]) throw new Error(t('alreadyEntered', { n: fmtHours(was) }));
                     if (was !== undefined) {
-                        if (num(was) === hours) continue;
                         if (!reason) throw new Error(t('hoursHintReason'));
-                        const mine = (ctx.entries || []).find(
-                            (e) => e.user_id === Number(uid) && e.work_date === date);
-                        await api.updateEntry(mine.id, {
-                            hours: hours.toFixed(2), reason: reason
-                        });
+                        const mine = ctx.entries.find(
+                            (e) => e.user_id === uid && e.work_date === date);
+                        await api.updateEntry(mine.id, { hours: hours.toFixed(2), reason: reason });
                     } else {
                         await api.createEntry({
                             task_id: ctx.task.id, work_date: date,
-                            hours: hours.toFixed(2), user_id: Number(uid)
+                            hours: hours.toFixed(2), user_id: uid
                         });
                     }
-                }
+                });
             }
+            ctx.saving = false;
             toast(t('hoursSaved'), 'success');
             state.tasks = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
@@ -183,16 +254,13 @@
             else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
         } catch (err) {
-            // «Всем одинаково» могло записать часть людей: перечитываем записи,
-            // чтобы повторное «Сохранить» не создавало их второй раз.
-            if (v.same) {
-                try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
-                renderHoursEntry();
-            }
+            // Часть людей могла записаться: перечитываем записи и показываем, у кого
+            // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.
+            ctx.saving = false;
+            try { ctx.entries = await api.taskEntries(ctx.task.id); } catch (e) { /* покажем исходную ошибку */ }
+            renderHoursEntry();
             errEl.textContent = err.message;
             errEl.hidden = false;
-            btn.disabled = false;
             updateSaveState();
         }
     }
-

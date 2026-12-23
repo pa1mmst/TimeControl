@@ -276,6 +276,7 @@ class Advance(Base):
     __tablename__ = "advances"
     __table_args__ = (
         Index("ix_adv_user_date", "user_id", "date"),
+        Index("uq_advance_request", "request_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -284,6 +285,8 @@ class Advance(Base):
     date: Mapped[date]
     comment: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Ключ отправки формы (доска #42): повтор после потерянного ответа не второй аванс.
+    request_id: Mapped[str | None] = mapped_column(String(64))
 
 
 class Payout(Base):

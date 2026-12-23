@@ -8,12 +8,13 @@ from dotenv import load_dotenv
 load_dotenv()  # читает .env из рабочей папки (BOT_TOKEN и т.д.)
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.bot.router import router as bot_router
 from app.bot.telegram import setup_webhook
-from app.errors import AppError, app_error_handler
+from app.errors import AppError, app_error_handler, validation_error_handler
 from app.routers import (
     aggregates,
     clients,
@@ -48,6 +49,7 @@ app = FastAPI(
 )
 
 app.add_exception_handler(AppError, app_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(miniapp.router)
 app.include_router(invite.router)  # вход по приглашению: ещё не пользователь (#24)
 app.include_router(users.router)

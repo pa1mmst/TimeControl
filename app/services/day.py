@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.bot.notifications import notify_hours_corrected
 from app.errors import AppError
+from app.limits import MAX_DAY_HOURS, check_hours_date, check_not_too_old
 from app.models import (
     DayAssignment,
     Task,
@@ -29,6 +30,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import log_change
+from app.services.work_entries import check_day_limit
 from app.tz import today_local
 
 ENTITY_DAY = "day_assignments"
@@ -133,8 +135,13 @@ def _unplace(db: Session, actor: User, rec: DayAssignment,
     db.delete(rec)
 
 
-def _commit(db: Session) -> None:
+def _commit(db: Session, grown: list[User] | None = None, d: date | None = None) -> None:
+    """grown — у кого часы за день d выросли: им проверяется предел в 24 ч."""
     try:
+        if grown:
+            db.flush()
+            for user in grown:
+                check_day_limit(db, user, d)
         db.commit()
     except IntegrityError:
         # Двойное нажатие: параллельный запрос успел раньше (uq_day_user,
@@ -380,8 +387,9 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
       (нажал на человека, поправил в задании, записал до расстановки на эту работу);
     - у кого в этот день уже есть часы на другой работе.
     Остальные (часы от «Всем по», 0 = «не работал(а)», пустые) получают N.
+    Кому вышло бы больше 24 ч в сутки, не меняются и возвращаются в «over».
     """
-    _no_future_hours(d)
+    check_hours_date(d)
     task = db.get(Task, task_id)
     if task is None:
         raise AppError(404, "err_task_not_found")
@@ -392,8 +400,10 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     day_entries = db.execute(select(WorkEntry).where(WorkEntry.work_date == d)).scalars().all()
     here = {e.user_id: e for e in day_entries if e.task_id == task_id}
     ids |= {uid for uid, e in here.items() if e.hours and Decimal(e.hours) > 0}
-    elsewhere = {e.user_id for e in day_entries
-                 if e.task_id != task_id and e.hours and Decimal(e.hours) > 0}
+    elsewhere: dict[int, Decimal] = {}
+    for e in day_entries:
+        if e.task_id != task_id and e.hours and Decimal(e.hours) > 0:
+            elsewhere[e.user_id] = elsewhere.get(e.user_id, ZERO) + Decimal(e.hours)
     users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
     users = sorted((u for u in users if u.is_active), key=lambda u: u.name.lower())
     if not users:
@@ -409,6 +419,8 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}
     kept: list[dict] = []
+    over: list[dict] = []
+    grown: list[User] = []
     for u in users:
         e = here.get(u.id)
         has = e is not None and e.hours and Decimal(e.hours) > 0
@@ -418,13 +430,18 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         if not has and u.id in elsewhere:
             kept.append({"user_id": u.id, "name": u.name, "hours": None})
             continue
+        if hours > (Decimal(e.hours) if has else ZERO):
+            if elsewhere.get(u.id, ZERO) + hours > MAX_DAY_HOURS:
+                over.append({"user_id": u.id, "name": u.name})
+                continue
+            grown.append(u)
         done[_write_hours(db, actor=actor, user=u, task_id=task_id, d=d,
                           hours=hours, notify=notify)] += 1
         if u.id in placed:
             placed[u.id].all_hours = hours
-    _commit(db)
+    _commit(db, grown, d)
     _notify(db, notify)
-    return {"people": len(users) - len(kept), **done, "kept": kept}
+    return {"people": len(users) - len(kept) - len(over), **done, "kept": kept, "over": over}
 
 
 def person_hours(db: Session, *, actor: User, d: date, task_id: int,
@@ -446,6 +463,8 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     ).scalar_one_or_none()
     has_entry = entry_hours is not None
     has_entry_hours = has_entry and Decimal(entry_hours) > 0
+    if not has_entry and hours > 0:
+        check_not_too_old(d)  # новые часы; записанные раньше можно исправить
     if not user.is_active and not has_entry_hours:
         # Ушедшему уже записанные часы поправить можно (как update_hours), новые — нет.
         raise AppError(404, "err_worker_not_found_or_inactive")
@@ -463,6 +482,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
         _unplace(db, actor, rec, current)
     result = _write_hours(db, actor=actor, user=user, task_id=task_id, d=d,
                           hours=hours, notify=notify)
-    _commit(db)
+    grew = hours > (Decimal(entry_hours) if has_entry else ZERO)
+    _commit(db, [user] if grew else None, d)
     _notify(db, notify)
     return {"result": result}

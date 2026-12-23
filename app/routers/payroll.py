@@ -8,11 +8,13 @@ initData, actor_id из тела запроса игнорируется (схе
 from datetime import date
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
+from app.limits import check_advance_date
 from app.models import Advance, AuditLog, Payout, User
 from app.schemas import (
     AdvanceCreate,
@@ -37,6 +39,18 @@ router = APIRouter(
 
 # ---------- Авансы ----------
 
+def _sent_before(db: Session, data: AdvanceCreate) -> AdvanceOut | None:
+    """Аванс, уже записанный этой отправкой формы (ответ мог не дойти)."""
+    if not data.request_id:
+        return None
+    a = db.query(Advance).filter(Advance.request_id == data.request_id).first()
+    if a is None:
+        return None
+    if (a.user_id, a.amount, a.date) != (data.user_id, data.amount, data.date):
+        raise AppError(409, "err_advance_resend")
+    return AdvanceOut.model_validate(a).model_copy(update={"repeated": True})
+
+
 @router.post("/advances", response_model=AdvanceOut)
 def create_advance(
     data: AdvanceCreate,
@@ -45,12 +59,22 @@ def create_advance(
 ):
     if not db.get(User, data.user_id):
         raise AppError(404, "err_worker_not_found")
+    if done := _sent_before(db, data):
+        return done
+    check_advance_date(data.date)
     payload = data.model_dump()
     # Actor из подписанного initData; поле created_by из тела игнорируем.
     payload["created_by"] = actor.id
     a = Advance(**payload)
     db.add(a)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Тот же запрос пришёл дважды одновременно: второй отдаёт уже записанный.
+        db.rollback()
+        if done := _sent_before(db, data):
+            return done
+        raise
     db.refresh(a)
     return a
 

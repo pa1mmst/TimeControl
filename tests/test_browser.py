@@ -735,3 +735,60 @@ def test_invite24_join(app):
     result = app.run("invite24_join")
     rows = app.query("SELECT tg_id FROM users WHERE name=?", "Нина Новая")
     assert rows == [(result["data"]["tg"],)], rows
+
+
+# ---------- Доска #42: ввод часов и сумм ----------
+
+def _harvest_by_user(app):
+    return dict(app.query("SELECT user_id, CAST(hours AS REAL) FROM work_entries WHERE task_id=?",
+                          app.seed["task_harvest"]))
+
+
+def test_input42_comma_for_everyone(app):
+    app.run("input42_comma_all")
+    s = app.seed
+    assert _harvest_by_user(app) == {s[w]["id"]: 7.5 for w in ("worker", "worker2", "worker3")}
+
+
+def test_input42_unclear_hours_are_not_saved(app):
+    app.run("input42_unclear_hours")
+    assert _harvest_by_user(app) == {}
+
+
+def test_input42_quick_buttons(app):
+    app.run("input42_chips")
+
+
+def test_input42_retry_after_partial_save(app):
+    app.run("input42_partial")
+    s = app.seed
+    assert _harvest_by_user(app) == {
+        s["worker"]["id"]: 5, s["worker2"]["id"]: 6.5, s["worker3"]["id"]: 7}
+
+
+def test_input42_resent_advance_is_written_once(app):
+    app.run("input42_advance_retry")
+    rows = app.query("SELECT CAST(amount AS REAL) FROM advances WHERE user_id=?",
+                     app.seed["worker2"]["id"])
+    assert rows == [(15.5,), (15.5,)]  # один из-за повтора не задвоен, второй — намеренный
+
+
+def test_input42_same_advance_after_closing_the_form(app):
+    app.run("input42_advance_again")
+    rows = app.query("SELECT CAST(amount AS REAL) FROM advances WHERE user_id=? ORDER BY id",
+                     app.seed["worker2"]["id"])
+    assert rows == [(15.5,), (16.0,), (16.0,), (17.0,), (17.0,)]
+
+
+def test_input42_hours_messages(app):
+    app.run("input42_hours_messages")
+
+
+def test_input42_reopened_hours_screen(app):
+    app.run("input42_reopen")
+
+
+def test_input42_rate_with_comma(app):
+    app.run("input42_rate")
+    assert app.query("SELECT CAST(hourly_rate AS REAL) FROM users WHERE name='Новенький'") == [(12.5,)]
+
