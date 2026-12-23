@@ -76,6 +76,25 @@ module.exports = (SEED) => {
         null, { timeout: 5000 });
     },
 
+    // Дату трогали, а цифру нет: ставка переносится только после «да».
+    async rate44_date_only() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await tab(page, 'team');
+      await page.click('#teamList .person-row[data-user-id="' + SEED.worker.id + '"]');
+      const save = async (yes) => {
+        await page.click('[data-action="person-edit"]');
+        await page.fill('#ueFrom', SEED.yesterday);
+        await answer(page, yes);
+        await page.click('#userEditForm button[type="submit"]');
+        await toast(page, 'Сохранено');
+        await page.waitForFunction(() => !document.querySelector('#userEditForm'), null, { timeout: 5000 });
+        const asked = (await confirms(page)).pop().replace(/[\u00a0\u202f]/g, ' ');
+        expect(asked.includes('12,50 €') && asked.includes('более ранних'), 'вопрос: ' + asked);
+      };
+      await save(false);
+      await save(true);
+    },
+
     // «Добавить человека» без ставки — только после «да».
     async rate44_add() {
       const { page } = await openApp(SEED.manager.tg_id);

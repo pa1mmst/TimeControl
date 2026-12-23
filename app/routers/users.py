@@ -108,6 +108,8 @@ def _update_user(db: Session, user_id: int, data: UserUpdate, actor: User) -> Us
     user = db.get(User, user_id)
     if not user:
         raise AppError(404, "err_worker_not_found")
+    # Свою карточку уже прочитала проверка входа, до LOCK: берём то, что в базе сейчас.
+    db.refresh(user)
     # exclude_unset: трогаем только присланные поля
     changes = data.model_dump(exclude_unset=True)
     since = changes.pop("rate_from", None)

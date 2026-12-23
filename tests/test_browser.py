@@ -880,3 +880,10 @@ def test_rate44_missing_rate_on_task_hours(app):
 def test_rate44_bot_button_opens_the_card(app):
     _no_rate_ivan(app)
     app.run("rate44_link")
+
+
+def test_rate44_date_only_change_asks_first(app):
+    _no_rate_ivan(app)
+    app.run("rate44_date_only")
+    # ставка одна и та же на все дни: переносить нечего, истории не появляется
+    assert app.query("SELECT COUNT(*) FROM user_rates") == [(0,)]

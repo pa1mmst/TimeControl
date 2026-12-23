@@ -283,11 +283,18 @@
             };
             // Ставку шлём, только если её или дату поменяли: открытая давно карточка
             // не возвращает ставку, изменённую с другого телефона.
-            if (rate && (rate !== hadRate || dateTouched)) {
-                body.hourly_rate = rate;
-                body.rate_from = (fromEl && fromEl.value) || today;
-            }
+            const from = (fromEl && fromEl.value) || today;
             btn.disabled = true;
+            // Цифра та же, а дату трогали — это перенос начала ставки: спрашиваем,
+            // чтобы случайное касание поля не поменяло ставку прошлых дней.
+            const move = rate === hadRate && dateTouched && !!hadRate &&
+                (await askConfirm(t('rateMoveConfirm', {
+                    sum: fmtMoney(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
+                })));
+            if (rate && (rate !== hadRate || move)) {
+                body.hourly_rate = rate;
+                body.rate_from = from;
+            }
             try {
                 await api.updateUser(s.id, body);
                 toast(t('saved'), 'success');

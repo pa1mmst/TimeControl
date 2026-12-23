@@ -359,3 +359,11 @@ def test_two_phones_changing_the_rate_at_once(client, world):
     db = SessionLocal()
     assert db.query(UserRate).count() == 2  # прежняя и одна сегодняшняя
     db.close()
+
+
+def test_mistyped_backdated_rate_fixed_the_same_day_keeps_its_date(client, world):
+    set_rate(client, world, "ana", 150, since=ago(10))  # хотел 15
+    set_rate(client, world, "ana", 15, since=TODAY)     # поле даты не трогал
+    write(client, world, "ana", ago(5), 8)
+    write(client, world, "ana", ago(11), 8)
+    assert rates_of(world, "ana") == {ago(5): D(15), ago(11): D(10)}

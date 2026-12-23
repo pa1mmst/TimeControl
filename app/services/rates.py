@@ -62,8 +62,9 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
     """С дня since (по умолчанию — сегодня) ставка rate. Без commit; звать под LOCK.
 
     Первая ставка действует на все дни: часы, записанные за прошлые дни, когда ставки
-    ещё не было, другой взять неоткуда. Если её ввели сегодня и сегодня же меняют
-    (без прошлой даты), это исправление опечатки — тоже на все дни. Ставку нельзя стереть в 0 (находка 29).
+    ещё не было, другой взять неоткуда. Другая цифра без прошлой даты в тот же день,
+    когда ставку ввели, — исправление опечатки: меняется число, а дата, с которой
+    ставка действует, остаётся. Ставку нельзя стереть в 0 (находка 29).
     """
     today = today_local()
     moved = since is not None  # дату назвали: можно перенести начало той же ставки
@@ -75,11 +76,11 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
         if current:
             raise AppError(400, "err_rate_required")
         return
-    if (since == today and len(rows) == 1 and rows[0].from_date == RATE_EPOCH
-            and rows[0].entered_on == today):
-        if rate != current:
-            rows[0].rate = rate
-            _log(db, actor, user, rate, RATE_EPOCH)
+    last = rows[-1] if rows else None
+    if (rate != current and since == today and last is not None
+            and last.entered_on == today and last.from_date < today):
+        last.rate = rate
+        _log(db, actor, user, rate, last.from_date)
         return
     if moved and rate == current and len(rows) > 1 and rows[-1].from_date < since:
         # «не с того дня»: до since снова действует предыдущая ставка

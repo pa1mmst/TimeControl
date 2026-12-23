@@ -150,6 +150,7 @@
             "rateAddWithout": "Ставка не указана. Пока её нет, часы считаются по 0 €. Добавить без ставки?",
             "rateFrom": "Новая ставка действует с",
             "rateFromHint": "Уже записанные часы не меняются",
+            "rateMoveConfirm": "Ставка {sum} действует с {date}. Для более ранних дней останется прежняя. Так?",
             "zeroHours": "Записано по 0 €: {h}",
             "zeroHoursSum": "Записано по 0 €: {h}. По ставке это {sum}",
             "zeroRecalc": "Пересчитать",
@@ -564,6 +565,7 @@
             "rateAddWithout": "Ставку не вказано. Поки її немає, години рахуються по 0 €. Додати без ставки?",
             "rateFrom": "Нова ставка діє з",
             "rateFromHint": "Уже записані години не змінюються",
+            "rateMoveConfirm": "Ставка {sum} діє з {date}. Для раніших днів залишиться попередня. Так?",
             "zeroHours": "Записано по 0 €: {h}",
             "zeroHoursSum": "Записано по 0 €: {h}. За ставкою це {sum}",
             "zeroRecalc": "Перерахувати",
@@ -978,6 +980,7 @@
             "rateAddWithout": "No ha puesto la tarifa. Sin ella las horas se cuentan a 0 €. ¿Añadir sin tarifa?",
             "rateFrom": "La nueva tarifa vale desde",
             "rateFromHint": "Las horas ya anotadas no cambian",
+            "rateMoveConfirm": "La tarifa {sum} vale desde el {date}. Los días anteriores siguen con la anterior. ¿Correcto?",
             "zeroHours": "Anotado a 0 €: {h}",
             "zeroHoursSum": "Anotado a 0 €: {h}. Con la tarifa son {sum}",
             "zeroRecalc": "Recalcular",
@@ -3110,11 +3113,18 @@
             };
             // Ставку шлём, только если её или дату поменяли: открытая давно карточка
             // не возвращает ставку, изменённую с другого телефона.
-            if (rate && (rate !== hadRate || dateTouched)) {
-                body.hourly_rate = rate;
-                body.rate_from = (fromEl && fromEl.value) || today;
-            }
+            const from = (fromEl && fromEl.value) || today;
             btn.disabled = true;
+            // Цифра та же, а дату трогали — это перенос начала ставки: спрашиваем,
+            // чтобы случайное касание поля не поменяло ставку прошлых дней.
+            const move = rate === hadRate && dateTouched && !!hadRate &&
+                (await askConfirm(t('rateMoveConfirm', {
+                    sum: fmtMoney(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
+                })));
+            if (rate && (rate !== hadRate || move)) {
+                body.hourly_rate = rate;
+                body.rate_from = from;
+            }
             try {
                 await api.updateUser(s.id, body);
                 toast(t('saved'), 'success');
