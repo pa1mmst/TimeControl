@@ -47,8 +47,9 @@ ENTITY_DAY = "day_assignments"
 ENTITY_HOURS = "work_entries"
 ZERO = Decimal("0.00")
 NOT_SENT = object()  # «что было на экране» не прислали — не сверяем
-# Сколько дней на работе никого не было, чтобы она ушла из утреннего списка (доска #45).
-QUIET_DAYS = 14
+# Сколько полных дней на работе никого не было, чтобы спросить «Закрыть?» (доска #52).
+QUIET_DAYS = 2
+KEEP_OPEN = "keep_open"  # «Нет, ещё продолжим» в журнале изменений задания
 
 
 # ---------- проверки ----------
@@ -183,10 +184,9 @@ def _managers(db: Session) -> set[int]:
     return set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
 
 
-def _quiet_jobs(db: Session, tasks: list[Task], d: date) -> set[int]:
-    """Работы, на которых QUIET_DAYS дней никого не было: ни расстановки, ни часов,
-    сами они не начались и не возвращались в активные за это время. Только список:
-    ни статус, ни часы не меняются; поставили человека — работа снова в списке."""
+def _last_there(db: Session, tasks: list[Task]) -> dict[int, date]:
+    """task_id -> последний день, когда на работе кто-то был (расстановка или часы); без
+    людей — когда она началась, появилась или вернулась в активные."""
     ids = [t.id for t in tasks]
     seen: dict[int, date] = {}
 
@@ -209,14 +209,39 @@ def _quiet_jobs(db: Session, tasks: list[Task], d: date) -> set[int]:
     for task_id, day in last_changes(
             db, ENTITY_TASK, ids, "status", TaskStatus.active.value).items():
         note(task_id, day)
+    return seen
+
+
+def _kept_open(db: Session, ids: list[int]) -> dict[int, date]:
+    """task_id -> день последнего «Нет, ещё продолжим»."""
+    return last_changes(db, ENTITY_TASK, ids, KEEP_OPEN, str(True))
+
+
+def _quiet_jobs(db: Session, tasks: list[Task], d: date) -> list[tuple[Task, int]]:
+    """О каких работах спросить «Закрыть?»: QUIET_DAYS полных дней никого не было, сегодня
+    тоже пусто, и после «Нет» прошло столько же. Рядом — сколько дней пусто. Только вопрос:
+    ни статус, ни часы не меняются. Ещё не начавшаяся работа сюда не попадает."""
+    seen = _last_there(db, tasks)
+    kept = _kept_open(db, [t.id for t in tasks])
     since = d - timedelta(days=QUIET_DAYS)
-    return {task_id for task_id in ids if seen[task_id] < since}
+    quiet = [t for t in tasks if max(seen[t.id], kept.get(t.id, seen[t.id])) < since]
+    quiet.sort(key=lambda t: (seen[t.id], t.title.lower(), t.id))
+    return [(t, (d - seen[t.id]).days - 1) for t in quiet]
 
 
 # ---------- чтение: экран «Сегодня» ----------
 
 def _hours(v) -> Decimal:
     return Decimal(v).quantize(Decimal("0.01"))
+
+
+def _job_card(t: Task) -> dict:
+    return {
+        "task_id": t.id,
+        "title": t.title,
+        "client_name": t.client.name if t.client else None,
+        "location_names": [loc.name for loc in t.locations],
+    }
 
 
 def _day(db: Session, d: date) -> dict:
@@ -302,28 +327,18 @@ def day_view(db: Session, d: date | None = None) -> dict:
     today = _day(db, d)
     yesterday = _day(db, prev)
     y_count = {j["task_id"]: len(j["people"]) for j in yesterday["jobs"]}
-    open_jobs = db.execute(
+    active = db.execute(
         select(Task)
         .options(selectinload(Task.client), selectinload(Task.locations))
         .where(Task.status == TaskStatus.active)
     ).scalars().all()
     open_jobs = sorted(
-        (t for t in open_jobs if _runs_on(t, d)),
+        (t for t in active if _runs_on(t, d)),
         key=lambda t: (-y_count.get(t.id, 0), t.title.lower(), t.id),
     )
     crew = db.execute(
         select(User).where(User.is_active.is_(True))
     ).scalars().all()
-    quiet = _quiet_jobs(db, open_jobs, d)
-
-    def job_card(t: Task) -> dict:
-        return {
-            "task_id": t.id,
-            "title": t.title,
-            "client_name": t.client.name if t.client else None,
-            "location_names": [loc.name for loc in t.locations],
-            "yesterday_count": y_count.get(t.id, 0),
-        }
 
     return {
         "date": d,
@@ -333,11 +348,61 @@ def day_view(db: Session, d: date | None = None) -> dict:
              "no_rate": not u.hourly_rate}
             for u in sorted(crew, key=lambda u: u.name.lower())
         ],
-        "open_jobs": [job_card(t) for t in open_jobs if t.id not in quiet],
-        "old_jobs": [job_card(t) for t in open_jobs if t.id in quiet],
+        "open_jobs": [{**_job_card(t), "yesterday_count": y_count.get(t.id, 0)}
+                      for t in open_jobs],
+        # и с прошедшим концом: активная, а в утреннем списке её уже нет
+        "quiet_jobs": [{**_job_card(t), "quiet_days": days}
+                       for t, days in _quiet_jobs(db, active, d)],
         "today": today,
         "yesterday": yesterday,
     }
+
+
+# ---------- «Работу закончили?» (доска #52) ----------
+
+def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
+    """О каких из только что записанных работ спросить «Закончили?». written — (работа, день).
+
+    Не спрашиваем: часы не за сегодня и не за вчера; работа уже не активна; на ней
+    расставлены люди на более поздний день; часов за этот день на ней нет («не работал(а)»);
+    сегодня уже ответили «Нет».
+    """
+    today = today_local()
+    kept = _kept_open(db, [task_id for task_id, _ in written])
+    jobs: dict[int, Task] = {}
+    for task_id, d in written:
+        if d not in (today, today - timedelta(days=1)) or kept.get(task_id) == today:
+            continue
+        task = db.get(Task, task_id)
+        if task is None or task.status != TaskStatus.active:
+            continue
+        later = db.execute(select(DayAssignment.id).where(
+            DayAssignment.task_id == task_id, DayAssignment.work_date > d)).first()
+        worked = db.execute(select(WorkEntry.id).where(
+            WorkEntry.task_id == task_id, WorkEntry.work_date == d, WorkEntry.hours > 0)).first()
+        if later is None and worked is not None:
+            jobs[task_id] = task
+    return {"jobs": [_job_card(t) for t in
+                     sorted(jobs.values(), key=lambda t: (t.title.lower(), t.id))]}
+
+
+def keep_open(db: Session, *, actor: User, task_ids: list[int]) -> dict:
+    """«Нет, ещё продолжим»: работа остаётся как была, в журнале — отметка. По ней в этот
+    день больше не спрашиваем, а о пустых днях — только ещё через QUIET_DAYS."""
+    lock_writes(db)  # двойное нажатие и два телефона — одна отметка в день
+    ids = list(dict.fromkeys(task_ids))
+    kept = _kept_open(db, ids)
+    today = today_local()
+    done = 0
+    for task_id in ids:
+        task = db.get(Task, task_id)
+        if task is None or task.status != TaskStatus.active or kept.get(task_id) == today:
+            continue
+        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task_id,
+                   field=KEEP_OPEN, old_value=False, new_value=True)
+        done += 1
+    db.commit()
+    return {"kept": done}
 
 
 # ---------- утро: расставить людей ----------

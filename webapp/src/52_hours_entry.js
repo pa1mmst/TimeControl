@@ -306,13 +306,22 @@
             ctx.saving = false;
             if (out.queued) toast(outboxSavedText(), 'error');
             else toast(t('hoursSaved'), 'success');
+            // Доска #52: закончили ли работу — узнаём до возврата, чтобы шторка задания
+            // не успела открыться под вопросом.
+            out.sent.forEach((s) => {
+                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
+            });
+            const ask = await askTake();
+            let under = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
             const stack = state.navStack;
-            if (stack[stack.length - 1] === 'hours-entry') await navBack();
-            else { state.heCtx = null; await Promise.resolve(goBackHome()); }
+            if (stack[stack.length - 1] === 'hours-entry') {
+                await navBack(ask.length ? { openTask: (id) => { under = () => openTaskSheet(id); } } : null);
+            } else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
+            if (ask.length) openAskSheet(ask, under);
         } catch (err) {
             // Часть людей могла записаться: перечитываем записи и показываем, у кого
             // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.

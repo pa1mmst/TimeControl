@@ -233,6 +233,7 @@
   "log_since": "desde {date}",
   "log_job_new": "Trabajo nuevo: {job}",
   "log_job_done": "Trabajo terminado: {job}",
+  "log_job_kept": "El trabajo sigue: {job}",
   "log_job_cancelled": "Trabajo anulado: {job}",
   "log_job_reopened": "Trabajo activo de nuevo: {job}",
   "log_job_started": "Trabajo abierto: {job}",

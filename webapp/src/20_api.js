@@ -196,6 +196,14 @@
         day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
+        // Доска #52: о каких из записанных работ спросить «Закончили?»; тихо — без связи не спрашиваем.
+        dayAskFinished(jobs) {
+            return this.request('/day/ask-finished',
+                { method: 'POST', body: { jobs: jobs }, quiet: true, timeout: SEND_TIMEOUT_MS });
+        },
+        dayKeepOpen(taskIds) {
+            return this.request('/day/keep-open', { method: 'POST', body: { task_ids: taskIds } });
+        },
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },

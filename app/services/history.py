@@ -158,6 +158,8 @@ def _jobs(r: _Reader, row: AuditLog):
         if key is None:
             key = "log_job_reopened" if old == "done" else "log_job_started"
         return r.t(key, job=job), ""
+    if field == "keep_open":
+        return r.t("log_job_kept", job=job), ""
     if field == "client_id":
         return r.t("log_job_client", job=job), r.change(row, lambda v: r.client(int(v)))
     key = {"title": "log_job_title", "description": "log_job_descr",

@@ -908,7 +908,7 @@ def test_rate44_second_change_the_same_day_keeps_the_shown_date(app):
         (petr, app.seed["today"], 15.0), (ivan, "1970-01-01", 13.0)]), rows
 
 
-# ---------- Доска #45: вчера, старые и завершённые работы (tests/browser/ended.js) ----------
+# ---------- Доска #45: вчера и завершённые работы (tests/browser/ended.js) ----------
 
 def _placed_yesterday(app):
     s = app.seed
@@ -928,16 +928,6 @@ def test_e45_yesterday_all(app):
                      " ORDER BY user_id", app.seed["today"])
     assert [(r[0], float(r[1])) for r in rows] == [
         (app.seed[k]["id"], 8.0) for k in ("worker", "worker2", "worker3")], rows
-
-
-def test_e45_old_job(app):
-    s = app.seed
-    _day_setup(app)
-    app.execute("DELETE FROM work_entries WHERE task_id=?", s["task_water"])
-    app.execute("UPDATE tasks SET date_start=date(?, '-60 day'), created_at=datetime('now', '-60 day')"
-                " WHERE id=?", s["today"], s["task_water"])
-    app.run("e45_old_job")
-    assert _placed_today(app) == [(s["worker"]["id"], s["task_water"])]
 
 
 def test_e45_task_screen(app):
@@ -1089,3 +1079,104 @@ def test_r50_inventory_taken_elsewhere(app):
 
 def test_r50_narrow(app):
     app.run("r50_narrow")
+
+
+# ---------- Доска #52: «Работу закончили?» (сценарии в tests/browser/ask52.js) ----------
+
+def _third_job(app, *, people=True):
+    """Ещё одна работа — «Обрезка»; people — на ней сегодня второй работник."""
+    s = app.seed
+    app.execute(
+        "INSERT INTO tasks (id, title, client_id, status, date_start, created_by, created_at)"
+        " VALUES (60, 'Обрезка', (SELECT client_id FROM tasks WHERE id=?), 'active',"
+        " NULL, ?, datetime('now'))", s["task_harvest"], s["manager"]["id"])
+    s["task_third"] = 60
+    if people:
+        app.execute("INSERT INTO task_assignments (task_id, user_id) VALUES (60, ?)", s["worker"]["id"])
+
+
+def _place_today(app, worker, task_id):
+    s = app.seed
+    app.execute(
+        "INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+        s["today"], s[worker]["id"], task_id, s["manager"]["id"])
+
+
+def _statuses(app):
+    return dict(app.query("SELECT id, status FROM tasks"))
+
+
+def _kept(app):
+    return sorted(r[0] for r in app.query(
+        "SELECT entity_id FROM audit_log WHERE entity='tasks' AND field='keep_open'"))
+
+
+def test_a52_one_yes(app):
+    _day_setup(app, placed=True)
+    app.run("a52_one_yes")
+    assert _statuses(app)[app.seed["task_harvest"]] == "done"
+    assert len(app.query("SELECT 1 FROM work_entries WHERE work_date=?", app.seed["today"])) == 3
+
+
+def _three_jobs(app):
+    _day_setup(app)
+    _third_job(app)
+    s = app.seed
+    _place_today(app, "worker", s["task_harvest"])
+    _place_today(app, "worker2", s["task_water"])
+    _place_today(app, "worker3", s["task_third"])
+
+
+def test_a52_three(app):
+    _three_jobs(app)
+    app.run("a52_three")
+    s = app.seed
+    statuses = _statuses(app)
+    assert [statuses[t] for t in (s["task_harvest"], s["task_water"], s["task_third"])] == [
+        "active", "done", "active"]
+    assert _kept(app) == sorted([s["task_harvest"], s["task_third"]])
+
+
+def test_a52_leave(app):
+    _three_jobs(app)
+    app.run("a52_leave")
+    assert set(_statuses(app).values()) == {"active"}
+    assert _kept(app) == []  # закрыли без ответа
+
+
+def test_a52_back_no(app):
+    _three_jobs(app)
+    app.run("a52_back_no")
+    assert set(_statuses(app).values()) == {"active"}
+    assert _kept(app) == [app.seed["task_harvest"]]
+
+
+def test_a52_fix_yesterday(app):
+    _day_setup(app, yesterday=True)
+    app.run("a52_fix_yesterday")
+
+
+@pytest.mark.parametrize("scenario", ["a52_one_by_one", "a52_offline"])
+def test_a52_placed(app, scenario):
+    _day_setup(app, placed=True)
+    app.run(scenario)
+    assert set(_statuses(app).values()) == {"active"}
+
+
+def test_a52_hours_entry(app):
+    _day_setup(app)
+    app.run("a52_hours_entry")
+    assert _statuses(app)[app.seed["task_harvest"]] == "done"
+
+
+def test_a52_cards(app):
+    s = app.seed
+    _day_setup(app)
+    _third_job(app, people=False)
+    app.execute(
+        "UPDATE tasks SET date_start=date(?, '-10 day'), created_at=datetime('now', '-10 day')"
+        " WHERE id IN (?, 60)", s["today"], s["task_water"])
+    app.run("a52_cards")
+    statuses = _statuses(app)
+    assert (statuses[s["task_water"]], statuses[60]) == ("active", "done")
+    assert _kept(app) == [s["task_water"]]

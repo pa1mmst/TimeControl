@@ -973,6 +973,10 @@ body.tg-back .btn-back { display: none; }
 .day-empty { text-align: center; padding: 20px var(--pad); }
 .day-job, .day-off, .day-yesterday, .day-empty, .day-pick { margin-bottom: 12px; }
 .day-empty__title { font-size: 18px; font-weight: 700; }
+/* «Закрыть?» — о работе, где никого не было (доска #52) */
+.ask-card { margin: 12px 0; }
+.ask-card p { margin: 0 0 12px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.ask-card .btn + .btn { margin-top: 8px; }
 .day-link {
     display: inline-block;
     margin-top: 14px;

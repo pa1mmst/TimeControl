@@ -1,4 +1,4 @@
-// Доска #45: забытый вчерашний вечер одной кнопкой, старые работы, экран задания
+// Доска #45: забытый вчерашний вечер одной кнопкой, экран задания
 // (изменить, вернуть в активные), кого не поставило «Как вчера». Данные перед
 // сценарием готовит pytest (tests/test_browser.py, раздел «Доска #45»).
 'use strict';
@@ -32,29 +32,11 @@ module.exports = (SEED) => ({
     expect(data.title === 'Часы за вчера', 'заголовок: ' + data.title);
     await page.click(job + ' [data-testid="day-all-hours"]');
     await toastHas(page, 'Записано');
+    await page.click('.sheet [data-testid="ask-no"]');
+    await page.waitForSelector('.sheet', { state: 'detached' });
     await page.click('#screenDayHours [data-testid="day-hours-done"]');
     await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-yesterday"]');
     expect(await page.locator(DASH + ' [data-testid="day-hours-y"]').count() === 0, 'кнопка «за вчера» осталась');
-  },
-
-  // pytest: на «Поливе» давно никого не было.
-  async e45_old_job(data) {
-    const { page } = await openApp(SEED.manager.tg_id);
-    await page.click(DASH + ' [data-testid="day-assign"]');
-    await page.waitForSelector('#screenDayJob:not([hidden]) [data-testid="day-old"]');
-    const water = '#screenDayJob [data-testid="day-pick-job"][data-task="' + SEED.task_water + '"]';
-    expect(await page.locator(water).count() === 0, '«Полив» не убран из утреннего списка');
-    data.button = norm(await text(page, '#screenDayJob [data-testid="day-old"]'));
-    expect(data.button === 'Давно никого не было: 1', 'кнопка: ' + data.button);
-    await page.click('#screenDayJob [data-testid="day-old"]');
-    await page.click(water);
-    await page.waitForSelector('#screenDayPeople:not([hidden])');
-    const step = norm(await text(page, '#screenDayPeople .day-step'));
-    expect(step.includes('Полив'), 'шаг 2 без названия: ' + step);
-    await page.click('#screenDayPeople [data-testid="day-check"][data-user="' + SEED.worker.id + '"]');
-    await page.click('#screenDayPeople [data-testid="day-assign-ok"]');
-    await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-job"]', { timeout: 6000 });
-    await toastHas(page, 'Полив');
   },
 
   // pytest: «Полив» завершён; «Пустая» — без людей и с началом в будущем.

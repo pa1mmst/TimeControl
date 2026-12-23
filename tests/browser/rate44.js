@@ -152,6 +152,8 @@ module.exports = (SEED) => {
       await shot(page, '6-day-hours');
       await page.click('#dayHoursBody [data-testid="day-all-hours"][data-task="' + SEED.task_harvest + '"]');
       await toast(page, 'Без ставки, часы по 0 €: Иван Петров');
+      // доска #52: сегодняшние часы — спрашивает, закончили ли
+      await page.click('.sheet [data-testid="ask-no"]');
       await page.click('#dayHoursBody ' + row);
       await page.waitForSelector('[data-testid="day-norate"]', { timeout: 3000 });
       await shot(page, '7-day-person');
