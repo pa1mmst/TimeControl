@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.bot.notifications import notify_hours_corrected
+from app.bot.notifications import Pending
 from app.errors import AppError
 from app.limits import MAX_DAY_HOURS, check_hours_date
 from app.models import (
@@ -107,8 +107,7 @@ def check_day_limit(db: Session, user: User, work_date: date) -> None:
     if total > MAX_DAY_HOURS:
         name = user.name
         db.rollback()
-        raise WorkEntryError(409, "err_day_hours_limit", name=name,
-                             hours=format(total.normalize(), "f"))
+        raise WorkEntryError(409, "err_day_hours_limit", name=name, hours=total)
 
 
 def _new_entry(
@@ -154,6 +153,8 @@ def create_entry(
     if _entry_exists(db, target_id, task_id, work_date):
         raise WorkEntryError(409, "err_entry_exists")
 
+    pending = Pending(actor.id)
+    pending.watch(db, "hours", target_id, work_date)
     entry = _new_entry(
         db, user=target, task_id=task_id, work_date=work_date,
         hours=hours, location_id=location_id, entered_by=actor.id,
@@ -167,6 +168,7 @@ def create_entry(
         # (uq_we_user_task_date) сработала раньше проверки в коде (аудит, п.27).
         db.rollback()
         raise WorkEntryError(409, "err_entry_exists") from None
+    pending.queue()
     db.refresh(entry)
     return entry
 
@@ -205,6 +207,7 @@ def create_group_entries(
     created: list[WorkEntry] = []
     added: list[User] = []
     skipped: list[dict] = []
+    pending = Pending(actor.id)
     for member in members:
         if member.id in exclude:
             skipped.append({"user_id": member.id, "reason": "excluded"})
@@ -219,6 +222,7 @@ def create_group_entries(
         if hours_of_day(db, member.id, work_date) + hours > MAX_DAY_HOURS:
             skipped.append({"user_id": member.id, "reason": "day_limit"})
             continue
+        pending.watch(db, "hours", member.id, work_date)
         added.append(member)
         created.append(_new_entry(
             db, user=member, task_id=group.task_id, work_date=work_date,
@@ -235,6 +239,7 @@ def create_group_entries(
         # запросом — уникальность БД (uq_we_user_task_date) отклонила вставку.
         db.rollback()
         raise WorkEntryError(409, "err_sync_conflict") from None
+    pending.queue()
     for e in created:
         db.refresh(e)
     return created, skipped
@@ -261,8 +266,11 @@ def update_hours(
         raise WorkEntryError(409, "err_same_value")
     if was is not None and Decimal(old) != was:
         raise WorkEntryError(409, "err_hours_changed", name=db.get(User, entry.user_id).name,
-                             h=f"{Decimal(old).normalize():f}")
+                             h=Decimal(old))
 
+    pending = Pending(actor.id)
+    # Сотрудник должен видеть, что часы изменили (SPEC п.9), и почему.
+    pending.watch(db, "hours", entry.user_id, entry.work_date, note=reason)
     entry.hours = new_hours
     log_change(
         db,
@@ -278,10 +286,8 @@ def update_hours(
         db.flush()
         check_day_limit(db, db.get(User, entry.user_id), entry.work_date)
     db.commit()  # запись и аудит фиксируются атомарно
+    pending.queue()
     db.refresh(entry)
-    # Сотрудник должен видеть, что часы изменили (SPEC п.9).
-    # Уведомление не может завалить операцию — send_message глотает ошибки.
-    notify_hours_corrected(db, entry, old, new_hours, reason)
     return entry
 
 

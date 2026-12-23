@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
+from app.models import User
 from app.services.reports import (
     client_report,
     location_report,
@@ -69,9 +70,10 @@ def report_client(
     start: date | None = None,
     end: date | None = None,
     db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
 ):
     """Все локации, задания, люди и общее число часов заказчика (SPEC п.18)."""
-    data = client_report(db, client_id, start, end)
+    data = client_report(db, client_id, start, end, actor.lang)
     if data is None:
         raise AppError(404, "err_client_not_found")
     return data

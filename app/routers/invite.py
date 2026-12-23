@@ -7,12 +7,13 @@
 """
 import json
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
 from app.auth import check_init_data
 from app.bot.telegram import bot_username
 from app.db import get_db
+from app.errors import AppError
 from app.services import invites
 
 router = APIRouter(prefix="/api/invite", tags=["invite"])
@@ -26,7 +27,7 @@ def _signed(
     try:
         tg_id = int(json.loads(pairs["user"])["id"])
     except (KeyError, TypeError, ValueError):
-        raise HTTPException(401, "Нет данных пользователя в initData")
+        raise AppError(401, "err_auth_invalid")
     return tg_id, pairs.get("start_param", "")
 
 

@@ -503,3 +503,25 @@ class SentRequest(Base):
     entity_id: Mapped[int]
     digest: Mapped[str] = mapped_column(String(64))  # что именно отправляли
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+# ---------- Сообщения работнику (доска #49) ----------
+
+class WorkerNotice(Base):
+    """
+    Что ещё не сказано человеку в Telegram: расстановка, часы, деньги. Строка копит
+    правки и уходит одним сообщением, когда они затихли (app/bot/notifications).
+    was — то, что человек знал до первой из этих правок (None — ничего): если к
+    отправке стало так же, писать не о чем. Отправленные строки удаляются.
+    """
+    __tablename__ = "worker_notices"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "ref", name="uq_notice"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))    # place | task | hours | advance | payout
+    ref: Mapped[str] = mapped_column(String(32))    # день или id записи
+    was: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)  # причина правки часов
+    first_at: Mapped[datetime]                      # UTC
+    due_at: Mapped[datetime] = mapped_column(index=True)

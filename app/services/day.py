@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.bot.notifications import notify_hours_corrected
+from app.bot.notifications import Pending
 from app.errors import AppError
 from app.limits import MAX_DAY_HOURS, check_hours_date, check_not_too_old
 from app.models import (
@@ -332,6 +332,12 @@ def day_view(db: Session, d: date | None = None) -> dict:
 
 # ---------- утро: расставить людей ----------
 
+def _queue_places(pending: Pending, d: date) -> None:
+    """«Куда ехать» (доска #49). Расстановка за прошлые дни — запись задним числом."""
+    if d >= today_local():
+        pending.queue()
+
+
 def assign(db: Session, *, actor: User, d: date, task_id: int,
            user_ids: list[int], mode: str = "set") -> dict:
     """
@@ -349,6 +355,9 @@ def assign(db: Session, *, actor: User, d: date, task_id: int,
         if not u.is_active and not (u.id in current and current[u.id].task_id == task_id):
             raise AppError(404, "err_worker_not_found_or_inactive")
     picked = {u.id for u in people}
+    pending = Pending(actor.id)
+    for uid in picked | {r.user_id for r in current.values() if r.task_id == task_id}:
+        pending.watch(db, "place", uid, d)
     changed = 0
     for u in people:
         changed += _place(db, actor, d, task_id, u.id, current)
@@ -360,6 +369,7 @@ def assign(db: Session, *, actor: User, d: date, task_id: int,
                 _unplace(db, actor, rec, current)
                 removed += 1
     _commit(db)
+    _queue_places(pending, d)
     return {"placed": len(people), "changed": changed, "removed": removed}
 
 
@@ -369,8 +379,11 @@ def unassign(db: Session, *, actor: User, d: date, user_id: int) -> dict:
     rec = current.get(user_id)
     if rec is None:
         return {"removed": 0}
+    pending = Pending(actor.id)
+    pending.watch(db, "place", user_id, d)
     _unplace(db, actor, rec, current)
     _commit(db)
+    _queue_places(pending, d)
     return {"removed": 1}
 
 
@@ -403,6 +416,7 @@ def copy_day(db: Session, *, actor: User, d: date, src: date | None = None) -> d
     users = {u.id: u for u in db.execute(
         select(User).where(User.id.in_(list(source)))).scalars()}
     placed, skipped = 0, []
+    pending = Pending(actor.id)
     for uid, task_id in source.items():
         if uid in current or not users.get(uid):
             continue
@@ -418,16 +432,18 @@ def copy_day(db: Session, *, actor: User, d: date, src: date | None = None) -> d
             skipped.append({"name": users[uid].name, "why": why,
                             "job": task.title if task else f"#{task_id}"})
             continue
+        pending.watch(db, "place", uid, d)
         _place(db, actor, d, task_id, uid, current)
         placed += 1
     _commit(db)
+    _queue_places(pending, d)
     return {"placed": placed, "skipped": sorted(skipped, key=lambda r: r["name"].lower())}
 
 
 # ---------- вечер: часы ----------
 
 def _write_hours(db: Session, *, actor: User, user: User, task_id: int, d: date,
-                 hours: Decimal, notify: list) -> str:
+                 hours: Decimal, pending: Pending) -> str:
     """Создать запись или поменять часы (UPDATE + audit_log). Возвращает что сделано."""
     entry = db.execute(
         select(WorkEntry).where(
@@ -437,6 +453,7 @@ def _write_hours(db: Session, *, actor: User, user: User, task_id: int, d: date,
     if entry is None:
         if hours <= 0:
             return "same"
+        pending.watch(db, "hours", user.id, d)
         _ensure_task_assignment(db, task_id, user.id)
         db.add(WorkEntry(
             user_id=user.id, task_id=task_id, work_date=d, hours=hours,
@@ -447,18 +464,11 @@ def _write_hours(db: Session, *, actor: User, user: User, task_id: int, d: date,
     old = Decimal(entry.hours)
     if old == hours:
         return "same"
+    pending.watch(db, "hours", user.id, d)
     entry.hours = hours
     log_change(db, actor_id=actor.id, entity=ENTITY_HOURS, entity_id=entry.id,
                field="hours", old_value=old, new_value=hours)
-    notify.append((entry, old, hours))
     return "changed"
-
-
-def _notify(db: Session, notify: list) -> None:
-    # Сотрудник видит, что часы изменили (SPEC п.9). После commit; ошибки
-    # отправки не валят операцию (send_message их глотает).
-    for entry, old, new in notify:
-        notify_hours_corrected(db, entry, old, new, None)
 
 
 def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal,
@@ -506,7 +516,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         raise AppError(409, "err_job_nobody")
     managers = _managers(db)
 
-    notify: list = []
+    pending = Pending(actor.id)
     done = {"created": 0, "changed": 0, "same": 0}
     kept: list[dict] = []
     over: list[dict] = []
@@ -531,11 +541,11 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
                 continue
             grown.append(u)
         done[_write_hours(db, actor=actor, user=u, task_id=task_id, d=d,
-                          hours=hours, notify=notify)] += 1
+                          hours=hours, pending=pending)] += 1
         if u.id in placed:
             placed[u.id].all_hours = hours
     _commit(db, grown, d)
-    _notify(db, notify)
+    pending.queue()
     return {"people": len(users) - len(kept) - len(over), **done,
             "kept": kept + gone, "over": over}
 
@@ -563,7 +573,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
         # Пока отправка ждала связи, часы поменяли с другого телефона: не переписываем.
         now = _hours(entry_hours or 0)
         if now != _hours(hours) and now != _hours(seen or 0):
-            raise AppError(409, "err_hours_changed", name=user.name, h=f"{now.normalize():f}")
+            raise AppError(409, "err_hours_changed", name=user.name, h=now)
         # То же про другие работы: человека тем временем записали там — день не удваиваем.
         if seen_other is not None and hours > 0 and now != _hours(hours):
             other = _hours(db.execute(
@@ -572,8 +582,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
                     WorkEntry.work_date == d)
             ).scalar_one())
             if other > seen_other:
-                raise AppError(409, "err_hours_elsewhere", name=user.name,
-                               h=f"{other.normalize():f}")
+                raise AppError(409, "err_hours_elsewhere", name=user.name, h=other)
     has_entry_hours = has_entry and Decimal(entry_hours) > 0
     if not has_entry and hours > 0:
         check_not_too_old(d)  # новые часы; записанные раньше можно исправить
@@ -586,14 +595,14 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     active = task.status == TaskStatus.active
     current = _placements(db, d)
     rec = current.get(user_id)
-    notify: list = []
+    pending = Pending(actor.id)
     if hours > 0 and rec is None and active and worked_on(db, user, d):
         _place(db, actor, d, task_id, user_id, current)
     if hours <= 0 and rec is not None and rec.task_id == task_id:
         _unplace(db, actor, rec, current)
     result = _write_hours(db, actor=actor, user=user, task_id=task_id, d=d,
-                          hours=hours, notify=notify)
+                          hours=hours, pending=pending)
     grew = hours > (Decimal(entry_hours) if has_entry else ZERO)
     _commit(db, [user] if grew else None, d)
-    _notify(db, notify)
+    pending.queue()
     return {"result": result}

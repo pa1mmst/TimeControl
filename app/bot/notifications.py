@@ -1,102 +1,329 @@
 """
-Уведомления (SPEC п.21). Вызываются из сервисов/роутеров других модулей.
-Не поднимают исключений: если у человека нет tg_id или Telegram недоступен,
-бизнес-операция всё равно завершается успешно.
+Сообщения работнику в Telegram (SPEC п.21, доска #49): куда ехать, сколько часов
+записано, что отдали. Одним коротким сообщением на языке человека.
+
+Правки не уходят по одной. Кто меняет данные, пишет так:
+
+    pending = Pending(actor.id)
+    pending.watch(db, "hours", user_id, work_date)   # ДО изменения
+    ... изменение и db.commit() ...
+    pending.queue()                                  # после commit
+
+Строка очереди (worker_notices) помнит, что человек знал до первой правки. Когда
+правки затихли (QUIET), flush_due() сравнивает это с тем, что в базе сейчас:
+стало так же — писать не о чем.
+
+Здесь ничего не поднимает исключений наружу после commit: сбой очереди или
+Telegram не мешает записи часов и денег.
 """
-from sqlalchemy import select
+import html
+import json
+import logging
+import os
+import threading
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
-from app.bot.i18n import t
-from app.bot.telegram import send_message
+from app.bot.i18n import fmt_money, t
+from app.bot.telegram import mini_app_url, send_message
+from app.db import SessionLocal
 from app.models import (
+    Advance,
+    DayAssignment,
     Location,
+    Payout,
+    PayoutStatus,
     Task,
     TaskAssignment,
-    TaskGroup,
     TaskLocation,
+    TaskStatus,
     User,
     WorkEntry,
+    WorkerNotice,
 )
+from app.tz import today_local
+
+log = logging.getLogger("bot")
+
+# Сколько тишины ждать после последней правки и сколько — не больше — после первой.
+QUIET = timedelta(seconds=int(os.getenv("NOTIFY_DELAY", "180")))
+LONGEST = max(QUIET, timedelta(minutes=10))
+SEND_EVERY = 20      # как часто смотреть в очередь, секунды
+TEXT_LIMIT = 4000    # у Telegram 4096 на сообщение
+CENT = Decimal("0.01")
 
 
-def _fmt_dates(task: Task, lang) -> str:
-    if not task.date_start and not task.date_end:
-        return t(lang, "no_dates")
-    return f"{task.date_start or '…'} — {task.date_end or '…'}"
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
-def _location_block(db: Session, task: Task, lang) -> str:
-    """Локации задания с send_to_reporter=True (SPEC п.4)."""
-    rows = db.execute(
+def open_app_keyboard(lang, url: str | None) -> dict | None:
+    if not url:
+        return None
+    return {"inline_keyboard": [[{"text": t(lang, "open_app_btn"),
+                                  "web_app": {"url": url}}]]}
+
+
+# ---------- что сейчас в базе (то, что человек должен знать) ----------
+
+def _job(db: Session, task: Task) -> dict:
+    """Всё о работе, что попадает в сообщение «куда ехать»."""
+    places = db.execute(
         select(Location)
         .join(TaskLocation, TaskLocation.location_id == Location.id)
-        .where(TaskLocation.task_id == task.id,
-               TaskLocation.send_to_reporter.is_(True))
+        .where(TaskLocation.task_id == task.id, TaskLocation.send_to_reporter.is_(True))
+        .order_by(Location.id)
     ).scalars().all()
-    parts = []
-    for loc in rows:
-        details = "\n".join(p for p in (loc.address, loc.map_url) if p)
-        parts.append(t(lang, "notif_location", name=loc.name, details=details))
-    return "\n".join(parts)
-
-
-def notify_task_assigned(db: Session, task: Task) -> None:
-    """
-    Разослать назначенным: 'новое задание'.
-    Локацию получают учётчики групп и одиночки (им некому её передать);
-    рядовым участникам групп локацию доносит учётчик — как в SPEC п.4.
-    Вызывать при переводе задания в active (или при назначении на активное).
-    """
-    assignments = db.execute(
-        select(TaskAssignment).where(TaskAssignment.task_id == task.id)
-    ).scalars().all()
-    reporter_ids = {
-        g.reporter_id for g in db.execute(
-            select(TaskGroup).where(TaskGroup.task_id == task.id)
-        ).scalars().all()
+    return {
+        "task": task.id,
+        "title": task.title,
+        "client": task.client.name if task.client else None,
+        "places": [[p.name, p.address, p.map_url] for p in places],
     }
-    for a in assignments:
-        user = db.get(User, a.user_id)
-        if user is None or not user.is_active or user.tg_id is None:
+
+
+def _state(db: Session, user_id: int, kind: str, ref: str) -> str | None:
+    """Строка, по которой видно, изменилось ли что-то для человека. None — сказать нечего."""
+    if kind == "place":
+        task_id = db.execute(select(DayAssignment.task_id).where(
+            DayAssignment.user_id == user_id,
+            DayAssignment.work_date == date.fromisoformat(ref))).scalar_one_or_none()
+        if task_id is None:
+            return None
+        return json.dumps(_job(db, db.get(Task, task_id)), ensure_ascii=False)
+    if kind == "task":
+        task = db.get(Task, int(ref))
+        assigned = db.execute(select(TaskAssignment.id).where(
+            TaskAssignment.task_id == int(ref), TaskAssignment.user_id == user_id)).first()
+        if (task is None or not assigned or task.status != TaskStatus.active
+                or (task.date_end is not None and task.date_end < today_local())):
+            return None
+        start = task.date_start.isoformat() if task.date_start else None
+        return json.dumps({**_job(db, task), "start": start}, ensure_ascii=False)
+    if kind == "hours":
+        count, total = db.execute(
+            select(func.count(WorkEntry.id), func.sum(WorkEntry.hours)).where(
+                WorkEntry.user_id == user_id,
+                WorkEntry.work_date == date.fromisoformat(ref))).one()
+        return str(Decimal(total).quantize(CENT)) if count else None
+    if kind == "advance":
+        advance = db.get(Advance, int(ref))
+        if advance is None or advance.cancelled_at is not None:
+            return None
+        return str(Decimal(advance.amount).quantize(CENT))
+    payout = db.get(Payout, int(ref))
+    if payout is None or payout.cancelled_at is not None or payout.status != PayoutStatus.paid:
+        return None  # расчёт закрыт, а денег ещё не давали
+    return str(Decimal(payout.net).quantize(CENT))
+
+
+# ---------- очередь ----------
+
+class Pending:
+    """Что изменение может поменять для людей. Тому, кто меняет, о себе не пишем."""
+
+    def __init__(self, actor_id: int):
+        self.actor_id = actor_id
+        self.items: dict[tuple[int, str, str], list] = {}
+
+    def watch(self, db: Session, kind: str, user_id: int, ref, note: str | None = None) -> None:
+        """Вызвать ДО изменения: запоминает, как было."""
+        if user_id == self.actor_id:
+            return
+        key = (user_id, kind, ref.isoformat() if isinstance(ref, date) else str(ref))
+        if key not in self.items:
+            self.items[key] = [_state(db, *key), note]
+        elif note:
+            self.items[key][1] = note
+
+    def created(self, kind: str, user_id: int, ref: int) -> None:
+        """Только что созданная запись: раньше человек о ней не знал."""
+        if user_id != self.actor_id:
+            self.items[(user_id, kind, str(ref))] = [None, None]
+
+    def queue(self) -> None:
+        """Вызвать после commit: изменившееся ставит в очередь."""
+        if not self.items:
+            return
+        try:
+            with SessionLocal() as db:
+                _queue(db, self.items, _now())
+                db.commit()
+        except Exception:
+            log.exception("сообщения работнику не поставлены в очередь")
+
+
+def _queue(db: Session, items: dict, now: datetime) -> None:
+    users = set()
+    for (user_id, kind, ref), (was, note) in items.items():
+        if _state(db, user_id, kind, ref) == was:
             continue
-        text = t(user.lang, "notif_new_task",
-                 title=task.title,
-                 client=task.client.name if task.client else "—",
-                 dates=_fmt_dates(task, user.lang))
-        if user.id in reporter_ids or a.group_id is None:
-            block = _location_block(db, task, user.lang)
-            if block:
-                text += "\n" + block
-        send_message(user.tg_id, text)
+        row = insert(WorkerNotice).values(
+            user_id=user_id, kind=kind, ref=ref, was=was, note=note,
+            first_at=now, due_at=now + QUIET)
+        # Уже ждёт: «как было» остаётся от первой правки, причина — от последней
+        # (без причины — пусто: прежняя к новым часам не относится).
+        db.execute(row.on_conflict_do_update(
+            index_elements=["user_id", "kind", "ref"], set_={"note": row.excluded.note}))
+        users.add(user_id)
+    for user_id in users:  # всё о человеке уходит вместе
+        first = db.execute(select(func.min(WorkerNotice.first_at))
+                           .where(WorkerNotice.user_id == user_id)).scalar_one()
+        db.execute(update(WorkerNotice).where(WorkerNotice.user_id == user_id)
+                   .values(due_at=min(now + QUIET, first + LONGEST)))
 
 
-def notify_task_changed(db: Session, task: Task, what: str) -> None:
-    """Разослать назначенным: 'задание изменено'. what — короткое описание."""
-    assignments = db.execute(
-        select(TaskAssignment).where(TaskAssignment.task_id == task.id)
-    ).scalars().all()
-    for a in assignments:
-        user = db.get(User, a.user_id)
-        if user is None or not user.is_active or user.tg_id is None:
+# ---------- тексты ----------
+
+def _places(lang, job: dict) -> list[str]:
+    lines = []
+    for name, address, map_url in job["places"]:
+        details = "".join("\n" + html.escape(x, quote=False) for x in (address, map_url) if x)
+        lines.append(t(lang, "notif_location", name=name) + details)
+    return lines
+
+
+def _job_text(lang, key: str, job: dict, **params) -> str:
+    title = f"{job['title']} ({job['client']})" if job["client"] else job["title"]
+    return "\n".join([t(lang, key, job=title, **params), *_places(lang, job)])
+
+
+def _place_text(lang, day: date, was: str | None, now: str | None) -> str:
+    if now is None:
+        return t(lang, "notif_place_off", date=day, job=json.loads(was)["title"])
+    return _job_text(lang, "notif_place", json.loads(now), date=day)
+
+
+def _hours_text(lang, day: date, was: str | None, now: str | None, note: str | None) -> str:
+    hours = Decimal(now or 0)
+    if was is None:
+        return t(lang, "notif_hours", date=day, hours=hours) if hours else ""
+    if hours == Decimal(was):
+        return ""
+    text = t(lang, "notif_hours_changed", date=day, hours=hours, old=Decimal(was))
+    return text + ("\n" + t(lang, "notif_reason", reason=note) if note else "")
+
+
+def _money_lines(db: Session, lang, rows: list[tuple[str, str, str | None, str | None]]) -> list[str]:
+    """rows — (kind, ref, was, now). Выплаты одной отправки — одной суммой."""
+    lines = []
+    given = sum((Decimal(now) for kind, _, was, now in rows
+                 if kind == "payout" and was is None and now), Decimal(0))
+    taken = sum((Decimal(was) for kind, _, was, now in rows
+                 if kind == "payout" and was and now is None), Decimal(0))
+    if given > 0:
+        lines.append(t(lang, "notif_paid", amount=fmt_money(lang, given)))
+    if taken > 0:
+        lines.append(t(lang, "notif_paid_cancelled", amount=fmt_money(lang, taken)))
+    for kind, ref, was, now in rows:
+        if kind != "advance":
             continue
-        send_message(user.tg_id, t(user.lang, "notif_task_changed",
-                                   title=task.title, what=what))
+        if now is None:
+            lines.append(t(lang, "notif_advance_cancelled", amount=fmt_money(lang, was)))
+        elif was is None:
+            day = db.get(Advance, int(ref)).date
+            lines.append(t(lang, "notif_advance", amount=fmt_money(lang, now), date=day))
+        else:
+            lines.append(t(lang, "notif_advance_changed",
+                           old=fmt_money(lang, was), amount=fmt_money(lang, now)))
+    return lines
 
 
-def notify_hours_corrected(
-    db: Session, entry: WorkEntry, old_hours, new_hours, reason: str | None,
-) -> None:
-    """
-    Сотрудник должен ВИДЕТЬ, что часы изменили (SPEC п.9).
-    Вызывать из svc.update_hours после commit.
-    """
-    user = db.get(User, entry.user_id)
-    if user is None or user.tg_id is None:
-        return
-    task = db.get(Task, entry.task_id)
-    send_message(user.tg_id, t(
-        user.lang, "notif_hours_corrected",
-        date=entry.work_date, task=task.title if task else f"#{entry.task_id}",
-        old=old_hours, new=new_hours,
-        reason=reason or t(user.lang, "no_reason"),
-    ))
+def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
+    """Тексты сообщений человеку (обычно один) или пусто, если всё осталось как было."""
+    lang, today = user.lang, today_local()
+    changed = []
+    for row in rows:
+        now = _state(db, user.id, row.kind, row.ref)
+        if now != row.was:
+            changed.append((row, now))
+    changed.sort(key=lambda c: (c[0].kind, c[0].ref))
+
+    blocks, placed_jobs = [], set()
+    for row, now in changed:
+        if row.kind != "place":
+            continue
+        day = date.fromisoformat(row.ref)
+        if day < today:  # ехать уже некуда
+            continue
+        blocks.append(_place_text(lang, day, row.was, now))
+        if now:
+            placed_jobs.add(json.loads(now)["task"])
+    for row, now in changed:
+        if row.kind == "task" and row.was is None:
+            job = json.loads(now)
+            if job["task"] in placed_jobs:
+                continue
+            start = date.fromisoformat(job["start"]) if job["start"] else None
+            key = "notif_new_task_from" if start and start > today else "notif_new_task"
+            blocks.append(_job_text(lang, key, job, date=start))
+    hours = [_hours_text(lang, date.fromisoformat(row.ref), row.was, now, row.note)
+             for row, now in changed if row.kind == "hours"]
+    money = _money_lines(db, lang, [(row.kind, row.ref, row.was, now)
+                                    for row, now in changed
+                                    if row.kind in ("advance", "payout")])
+    blocks += ["\n".join(x for x in hours if x), "\n".join(money)]
+
+    messages: list[str] = []
+    for block in (b for b in blocks if b):
+        if messages and len(messages[-1]) + len(block) + 2 <= TEXT_LIMIT:
+            messages[-1] += "\n\n" + block
+            continue
+        messages.append("")
+        for line in block.split("\n"):  # длинный блок делим по строкам
+            if messages[-1] and len(messages[-1]) + len(line) + 1 > TEXT_LIMIT:
+                messages.append("")
+            messages[-1] += ("\n" if messages[-1] else "") + line
+    return messages
+
+
+def _flush_user(user_id: int, now: datetime) -> None:
+    with SessionLocal() as db:
+        rows = db.execute(select(WorkerNotice).where(
+            WorkerNotice.user_id == user_id, WorkerNotice.due_at <= now)).scalars().all()
+        if not rows:
+            return
+        claimed = db.execute(delete(WorkerNotice).where(
+            WorkerNotice.id.in_([r.id for r in rows])))
+        if claimed.rowcount != len(rows):  # забрал другой процесс
+            db.rollback()
+            return
+        user = db.get(User, user_id)
+        chat_id, lang, texts = None, None, []
+        if user is not None and user.is_active and user.tg_id is not None:  # уволенным не пишем
+            chat_id, lang, texts = user.tg_id, user.lang, _compose(db, user, rows)
+        db.commit()
+    for text in texts:
+        send_message(chat_id, text, reply_markup=open_app_keyboard(lang, mini_app_url()))
+
+
+def flush_due(now: datetime | None = None) -> None:
+    """Отправить всё, что отлежалось."""
+    now = now or _now()
+    with SessionLocal() as db:
+        users = db.execute(select(WorkerNotice.user_id).distinct()
+                           .where(WorkerNotice.due_at <= now)).scalars().all()
+    for user_id in users:
+        try:
+            _flush_user(user_id, now)
+        except Exception:
+            log.exception("сообщение работнику %s не отправлено", user_id)
+
+
+def start_sender() -> threading.Event:
+    """Фоновый поток, который разбирает очередь. Возвращает «стоп»."""
+    stop = threading.Event()
+
+    def loop():
+        while not stop.wait(SEND_EVERY):
+            try:
+                flush_due()
+            except Exception:
+                log.exception("очередь сообщений не прочитана")
+
+    threading.Thread(target=loop, daemon=True, name="notices").start()
+    return stop

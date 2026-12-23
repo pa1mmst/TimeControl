@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.bot.notifications import Pending
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
@@ -75,6 +76,8 @@ def create_advance(
             actor_id=actor.id, entity="advances", entity_id=a.id, field="created",
             new_value=str(a.amount.quantize(payroll_service.CENT)),
         ))
+        pending = Pending(actor.id)
+        pending.created("advance", a.user_id, a.id)
         db.commit()
     except IntegrityError:
         # Тот же запрос пришёл дважды одновременно: второй отдаёт уже записанный.
@@ -82,6 +85,7 @@ def create_advance(
         if done := _sent_before(db, data):
             return done
         raise
+    pending.queue()
     db.refresh(a)
     return a
 
@@ -136,6 +140,8 @@ def update_advance(
     actor_id = actor.id  # actor из подписанного initData
     if payload.get("amount") is not None:  # «30» и «30.00» — в журнале одинаково
         payload["amount"] = payload["amount"].quantize(payroll_service.CENT)
+    pending = Pending(actor_id)
+    pending.watch(db, "advance", a.user_id, a.id)
     for field, value in payload.items():
         old = getattr(a, field)
         if str(old) != str(value):
@@ -146,6 +152,7 @@ def update_advance(
             ))
             setattr(a, field, value)
     db.commit()
+    pending.queue()
     db.refresh(a)
     return a
 

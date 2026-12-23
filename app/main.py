@@ -12,8 +12,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.bot.notifications import start_sender
 from app.bot.router import router as bot_router
-from app.bot.telegram import setup_webhook
+from app.bot.telegram import BOT_TOKEN, setup_webhook
 from app.errors import AppError, app_error_handler, validation_error_handler
 from app.headers import security_headers
 from app.routers import (
@@ -36,7 +37,11 @@ from app.version import RUNNING_COMMIT
 async def lifespan(_app: FastAPI):
     """Старт/остановка приложения (замена устаревшего on_event, аудит п.15)."""
     setup_webhook()  # no-op, если BOT_TOKEN/BOT_WEBHOOK_URL не заданы
+    # Сообщения работнику копятся и уходят, когда правки затихли (доска #49).
+    stop = start_sender() if BOT_TOKEN else None
     yield
+    if stop:
+        stop.set()
 
 
 # В проде (ENV=prod) документация API закрыта (аудит, п.5).
