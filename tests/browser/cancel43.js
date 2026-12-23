@@ -37,6 +37,8 @@ module.exports = (SEED) => {
       await page.evaluate(() => { window.__tgConfirmAnswer = false; });
       await page.click(list + ' [data-kind="payout"]');
       await page.waitForFunction(() => window.__tgCalls.some((c) => c.name === 'showConfirm'));
+      // кнопка снова активна — значит, ответ «Нет» уже получен
+      await page.waitForSelector(list + ' [data-kind="payout"]:not([disabled])');
       expect(await page.locator(list + ' .given--off').count() === 0, 'отменили без согласия');
 
       await page.evaluate(() => { window.__tgConfirmAnswer = true; });
@@ -74,6 +76,13 @@ module.exports = (SEED) => {
       await page.evaluate(() => window.__tgPress('BackButton'));
       await page.waitForSelector('#screenMoney:not([hidden])', { timeout: 6000 });
       await contains(page, row('worker'), '50,00 €');
+
+      // из «остальных» в карточку и назад — тот же раскрытый список
+      await page.click('#screenMoney .pay-rest > summary');
+      await page.click('#screenMoney .pay-rest [data-testid="pay-row"]');
+      await page.waitForSelector('#screenUserSummary:not([hidden])', { timeout: 6000 });
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.waitForSelector('#screenMoney .pay-rest[open]', { timeout: 6000 });
     },
 
     // Поиск по имени: видны только подходящие, курсор остаётся в поле.

@@ -317,6 +317,65 @@ def test_cancel_advance_written_off_by_old_close(client, world):
         ("-10.00", "0.00")]
 
 
+def close(client, w, day):
+    r = client.post("/api/payroll/close", headers=init_for(w["boss"]),
+                    json={"period_end": day.isoformat()})
+    assert r.status_code == 200, r.text
+    return r.json()[0]["id"]
+
+
+@pytest.mark.parametrize("later_day", [TODAY, OLD], ids=["after", "backdated"])
+def test_cancel_written_off_advance_keeps_later_advance(client, world, later_day):
+    """Ревью #43: аванс, выданный после старого расчёта, не «заслоняет» ошибочный."""
+    hours(world, OLD, 5)
+    wrong = advance(client, world, 100, day=OLD)
+    close(client, world, OLD)
+    later = advance(client, world, 100, day=later_day)
+
+    cancel(client, world, "advances", wrong)
+
+    # отработано 50 €, отдано 100 €
+    check_sums(client, world, -50)
+    cancel(client, world, "advances", later)
+    check_sums(client, world, 50)
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_cancel_both_advances_of_an_old_negative_close(client, world, order):
+    hours(world, OLD, 5)
+    ids = [advance(client, world, 10, day=OLD), advance(client, world, 100, day=OLD)]
+    close(client, world, OLD)
+    given = [10, 100]
+
+    cancel(client, world, "advances", ids[order[0]])
+    check_sums(client, world, max(50 - given[order[1]], 0))
+    cancel(client, world, "advances", ids[order[1]])
+    check_sums(client, world, 50)
+
+
+def test_two_closes_of_one_day_are_one_handout(client, world):
+    """Ревью #43: +100 и поправка −30 в один день — отдали 70 одной суммой."""
+    hours(world, OLD, 10)
+    first = close(client, world, OLD)
+    aid = advance(client, world, 30, day=OLD)
+    second = close(client, world, OLD)
+    for pid in (first, second):
+        client.patch(f"/api/payroll/payouts/{pid}", headers=init_for(world["boss"]),
+                     json={"status": "paid", "actor_id": world["boss"]["id"]})
+
+    items = [i for i in history(client, world)["items"] if i["kind"] == "payout"]
+    assert [D(i["amount"]) for i in items] == [70]
+    assert D(preview(client, world, OLD, TODAY)[world["ana"]]["paid"]) == 70
+
+    assert cancel(client, world, "payouts", items[0]["id"]).status_code == 200
+
+    check_sums(client, world, 70)  # аванс настоящий, выплаты не было
+    items = [i for i in history(client, world)["items"] if i["kind"] == "payout"]
+    assert [(D(i["amount"]), bool(i["cancelled_at"])) for i in items] == [(70, True)]
+    cancel(client, world, "advances", aid)
+    check_sums(client, world, 100)
+
+
 def test_cancelled_advance_is_not_editable_or_resent(client, world):
     hours(world, TODAY, 8)
     aid = advance(client, world, 20, request_id="key-1")

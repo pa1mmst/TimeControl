@@ -123,6 +123,21 @@
             payButtonsHtml(r) + '</div>';
     }
 
+    // Уходя из «Денег» (карточка человека) или перерисовывая их, запоминаем место.
+    function savePayPlace() {
+        const rest = $('#payTable .pay-rest');
+        state.payPlace = { y: window.scrollY, rest: !!(rest && rest.open) };
+    }
+
+    function restorePayPlace() {
+        const place = state.payPlace;
+        if (!place || state.view !== 'money') return;
+        state.payPlace = null;
+        const rest = $('#payTable .pay-rest');
+        if (rest && place.rest) rest.open = true;
+        window.scrollTo(0, place.y);
+    }
+
     // «Найти…»: прячет чужие строки, не перерисовывая список (курсор остаётся в поле).
     function filterPayRows() {
         const box = $('#payTable');
@@ -381,6 +396,7 @@
                 filterPayRows();
             });
             filterPayRows();
+            restorePayPlace();
             box.querySelector('#weekStart').addEventListener('change', (ev) => {
                 saveWeekStart(parseInt(ev.target.value, 10));
             });

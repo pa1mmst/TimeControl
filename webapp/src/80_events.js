@@ -8,7 +8,7 @@
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
-                else if (target === 'money') { state.payQuery = ''; loadMoney(); }
+                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
                 else openWorkerTab(target);
@@ -74,7 +74,10 @@
                 else if (action === 'pay-all') payAll(btn);
                 else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
-                else if (action === 'pay-person') openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-person') {
+                    savePayPlace();
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();
                 else if (action === 'given-cancel') {

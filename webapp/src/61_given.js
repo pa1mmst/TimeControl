@@ -113,6 +113,7 @@
                 toast(err.message, 'error');
             }
             // Список, суммы в «Деньгах» и карточка — свежие.
+            if (state.view === 'money') savePayPlace();
             await Promise.all([
                 refreshGivenSheet(),
                 state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable()

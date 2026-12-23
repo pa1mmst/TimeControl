@@ -4307,6 +4307,7 @@
                 toast(err.message, 'error');
             }
             // Список, суммы в «Деньгах» и карточка — свежие.
+            if (state.view === 'money') savePayPlace();
             await Promise.all([
                 refreshGivenSheet(),
                 state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable()
@@ -4460,6 +4461,21 @@
             '<span class="pay-person__net">' +
             escapeHtml(fmtMoney(state.payWeekData.is_current ? r.to_pay : r.week_pay)) + '</span></button>' +
             payButtonsHtml(r) + '</div>';
+    }
+
+    // Уходя из «Денег» (карточка человека) или перерисовывая их, запоминаем место.
+    function savePayPlace() {
+        const rest = $('#payTable .pay-rest');
+        state.payPlace = { y: window.scrollY, rest: !!(rest && rest.open) };
+    }
+
+    function restorePayPlace() {
+        const place = state.payPlace;
+        if (!place || state.view !== 'money') return;
+        state.payPlace = null;
+        const rest = $('#payTable .pay-rest');
+        if (rest && place.rest) rest.open = true;
+        window.scrollTo(0, place.y);
     }
 
     // «Найти…»: прячет чужие строки, не перерисовывая список (курсор остаётся в поле).
@@ -4720,6 +4736,7 @@
                 filterPayRows();
             });
             filterPayRows();
+            restorePayPlace();
             box.querySelector('#weekStart').addEventListener('change', (ev) => {
                 saveWeekStart(parseInt(ev.target.value, 10));
             });
@@ -5909,7 +5926,7 @@
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
-                else if (target === 'money') { state.payQuery = ''; loadMoney(); }
+                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
                 else openWorkerTab(target);
@@ -5975,7 +5992,10 @@
                 else if (action === 'pay-all') payAll(btn);
                 else if (action === 'pay-mark') markPaid(parseInt(btn.getAttribute('data-row'), 10), btn);
                 else if (action === 'pay-advance') createAdvance();
-                else if (action === 'pay-person') openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'pay-person') {
+                    savePayPlace();
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();
                 else if (action === 'given-cancel') {

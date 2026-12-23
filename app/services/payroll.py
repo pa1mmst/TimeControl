@@ -82,9 +82,9 @@ def preview_period(db: Session, start: date, end: date) -> list[dict]:
         .all()
     )
     paid: dict[int, Decimal] = {}
-    for p in _given_payouts(db):
-        if p.cancelled_at is None and start <= _given_day(p) <= end:
-            paid[p.user_id] = paid.get(p.user_id, ZERO) + Decimal(p.net)
+    for given, amount in _given(db):
+        if given[0].cancelled_at is None and start <= _given_day(given) <= end:
+            paid[given[0].user_id] = paid.get(given[0].user_id, ZERO) + amount
     owed = {uid: r["net"] for uid, r in owed_by_user(db, today_local()).items() if r["net"]}
     work_map = {w.user_id: w for w in work}
     user_ids = set(work_map) | set(advances) | set(paid) | set(owed)
@@ -584,23 +584,34 @@ def _payment_ids(db: Session) -> set[int]:
     ))
 
 
-def _given_payouts(db: Session, user_id: int | None = None) -> list[Payout]:
-    """Выплаты, по которым деньги отдавали, вместе с отменёнными.
+def _given(db: Session, user_id: int | None = None) -> list[tuple[list[Payout], Decimal]]:
+    """Выдачи денег по выплатам: (строки payouts одной выдачи, сумма), с отменёнными.
 
-    Это выплаты по человеку и расчёты, отмеченные «Выплачено». Расчёт без отметки —
-    ещё не отданные деньги (или записи до доски #27, о которых ничего не известно).
+    Выдача — выплата по человеку или расчёты одного дня, отмеченные «Выплачено»: их
+    отдавали одной суммой, как на «Деньгах» (второй расчёт дня — поправки, бывает с
+    минусом). Расчёт без отметки — ещё не отданные деньги (или записи до доски #27,
+    о которых ничего не известно).
     """
     payments = _payment_ids(db)
     q = db.query(Payout)
     if user_id is not None:
         q = q.filter(Payout.user_id == user_id)
-    return [p for p in q.order_by(Payout.id)
-            if p.net > 0 and (p.status == PayoutStatus.paid or p.id in payments)]
+    groups: dict[tuple, list[Payout]] = {}
+    for p in q.order_by(Payout.id):
+        if p.id in payments:
+            key = (p.id,)
+        elif p.status == PayoutStatus.paid:
+            key = (p.user_id, p.period_end, p.cancelled_at)
+        else:
+            continue
+        groups.setdefault(key, []).append(p)
+    sums = [(rows, sum((Decimal(p.net) for p in rows), ZERO)) for rows in groups.values()]
+    return [(rows, amount) for rows, amount in sums if amount > 0]
 
 
-def _given_day(p: Payout) -> date:
+def _given_day(rows: list[Payout]) -> date:
     """День, когда отдали деньги (конец периода выплаты бывает раньше)."""
-    return p.paid_at.date() if p.paid_at else p.period_end
+    return max(p.paid_at.date() if p.paid_at else p.period_end for p in rows)
 
 
 def given_history(db: Session, user_id: int | None = None, limit: int = HISTORY_LIMIT) -> dict:
@@ -609,10 +620,10 @@ def given_history(db: Session, user_id: int | None = None, limit: int = HISTORY_
     if user_id is not None:
         advances = advances.filter(Advance.user_id == user_id)
     items = [{
-        "kind": "payout", "id": p.id, "user_id": p.user_id, "amount": p.net,
-        "date": _given_day(p), "week": p.for_week,
-        "cancelled_at": p.cancelled_at, "cancelled_by": p.cancelled_by,
-    } for p in _given_payouts(db, user_id)] + [{
+        "kind": "payout", "id": rows[0].id, "user_id": rows[0].user_id, "amount": amount,
+        "date": _given_day(rows), "week": rows[0].for_week,
+        "cancelled_at": rows[0].cancelled_at, "cancelled_by": rows[0].cancelled_by,
+    } for rows, amount in _given(db, user_id)] + [{
         "kind": "advance", "id": a.id, "user_id": a.user_id, "amount": a.amount,
         "date": a.date, "week": None,
         "cancelled_at": a.cancelled_at, "cancelled_by": a.cancelled_by,
@@ -628,14 +639,16 @@ def given_history(db: Session, user_id: int | None = None, limit: int = HISTORY_
     return {"items": shown, "more": len(items) > limit}
 
 
-def _mark_cancelled(db: Session, model, record, amount: Decimal, actor_id: int) -> bool:
+def _mark_cancelled(
+    db: Session, model, record, amount: Decimal, actor_id: int, when: datetime | None = None
+) -> bool:
     """Ставит отметку отмены, если её ещё нет: второй телефон ничего не меняет и в
     журнал не пишет."""
     changed = (
         db.query(model)
         .filter(model.id == record.id, model.cancelled_at.is_(None))
         .update({
-            model.cancelled_at: datetime.now(TZ).replace(tzinfo=None),
+            model.cancelled_at: when or datetime.now(TZ).replace(tzinfo=None),
             model.cancelled_by: actor_id,
         }, synchronize_session=False)
     )
@@ -648,15 +661,27 @@ def _mark_cancelled(db: Session, model, record, amount: Decimal, actor_id: int) 
 
 
 def cancel_payout(db: Session, payout_id: int, actor_id: int) -> Payout:
-    """Деньги на самом деле не отдавали: долг возвращается, запись остаётся в списке."""
+    """Деньги на самом деле не отдавали: долг возвращается, запись остаётся в списке.
+
+    Расчёты одного дня отдавали одной суммой — отменяются тоже вместе (см. _given).
+    """
     with _CLOSE_LOCK:
         p = db.get(Payout, payout_id)
         if not p:
             raise AppError(404, "err_payout_not_found")
         if p.cancelled_at is None:
-            if p.status != PayoutStatus.paid and p.id not in _payment_ids(db):
-                raise AppError(409, "err_payout_not_given")
-            _mark_cancelled(db, Payout, p, p.net, actor_id)
+            payments = _payment_ids(db)
+            rows = [p]
+            if p.id not in payments:
+                if p.status != PayoutStatus.paid:
+                    raise AppError(409, "err_payout_not_given")
+                rows = [r for r in db.query(Payout).filter(
+                    LIVE_PAYOUT, Payout.user_id == p.user_id, Payout.period_end == p.period_end,
+                    Payout.status == PayoutStatus.paid,
+                ) if r.id not in payments]
+            when = datetime.now(TZ).replace(tzinfo=None)  # одна отметка — одна выдача в списке
+            for r in rows:
+                _mark_cancelled(db, Payout, r, r.net, actor_id, when)
             db.commit()
             db.refresh(p)
         return p
@@ -669,52 +694,52 @@ def cancel_advance(db: Session, advance_id: int, actor_id: int) -> Advance:
         if not a:
             raise AppError(404, "err_advance_not_found")
         if a.cancelled_at is None:
-            counted = _counted_in_payouts(db, a)
             if _mark_cancelled(db, Advance, a, a.amount, actor_id):
-                _return_written_off(db, a, counted, actor_id)
+                _return_written_off(db, a, actor_id)
             db.commit()
             db.refresh(a)
         return a
 
 
-def _counted_in_payouts(db: Session, advance: Advance) -> Decimal:
-    """Какую часть аванса уже зачли расчёты и выплаты (считаем, что зачли в последнюю
-    очередь: сначала — то, что ещё нигде не учтено)."""
-    today = today_local()
-    floor = ledger_floor(db)
-    if advance.date > today or (floor is not None and advance.date < floor):
-        return ZERO  # в счёт не входил, значит и зачтён быть не мог
-    q = db.query(func.sum(Advance.amount)).filter(
-        LIVE_ADVANCE, Advance.user_id == advance.user_id, Advance.date <= today)
-    if floor is not None:
-        q = q.filter(Advance.date >= floor)
-    counted = (db.query(func.sum(Payout.advances_total))
-               .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id).scalar())
-    outstanding = max(_q(q.scalar()) - _q(counted), ZERO)
-    return max(_q(advance.amount) - outstanding, ZERO)
-
-
-def _return_written_off(db: Session, advance: Advance, counted: Decimal, actor_id: int) -> None:
+def _return_written_off(db: Session, advance: Advance, actor_id: int) -> None:
     """Общий расчёт с минусом (аванс больше заработка) «списывал» этот минус. Если аванса
-    не было, списывать было нечего: иначе после отмены минус стал бы долгом человеку."""
-    if counted <= 0:
+    не было, списывать было нечего: иначе после отмены минус стал бы долгом человеку.
+
+    Расчёты и выплаты зачитывают авансы в порядке записи, поэтому видно, какой расчёт
+    зачёл именно этот: тот, на чей отрезок нарастающей суммы зачтённого он приходится.
+    Выданные позже его не заслоняют. Поправляется gross, а не advances_total: по
+    advances_total строится этот самый отрезок для следующей отмены.
+    """
+    floor = ledger_floor(db)
+    if floor is not None and advance.date < floor:
         return
-    closes = (db.query(Payout)
-              .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id, Payout.net < 0,
-                      Payout.period_end >= advance.date)
-              .order_by(Payout.period_end, Payout.id))
-    for p in closes:
+    amount = _q(advance.amount)
+    counted_to = ZERO
+    live = (db.query(Payout)
+            .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id).order_by(Payout.id))
+    for p in live:
+        counted_from, counted_to = counted_to, counted_to + _q(p.advances_total)
+        if p.net >= 0 or p.period_end < advance.date:
+            continue
+        # Сколько авансов этот расчёт мог зачесть раньше нашего (и отменённые тоже:
+        # на момент расчёта они были).
+        q = db.query(func.sum(Advance.amount)).filter(
+            Advance.user_id == advance.user_id, Advance.id < advance.id,
+            Advance.date <= p.period_end)
+        if floor is not None:
+            q = q.filter(Advance.date >= floor)
+        before = _q(q.scalar())
+        counted = min(before + amount, counted_to) - max(before, counted_from)
         back = min(counted, -_q(p.net))
         if back <= 0:
-            break
+            continue
         db.add(AuditLog(
             actor_id=actor_id, entity="payouts", entity_id=p.id, field="written_off",
             old_value=str(_q(p.net)), new_value=str(_q(p.net) + back),
             reason=f"advance {advance.id} cancelled",
         ))
         p.net = _q(p.net) + back
-        p.advances_total = _q(p.advances_total) - back
-        counted -= back
+        p.gross = _q(p.gross) + back
 
 
 # ---------- Расчёт по неделям (доска #29) ----------
