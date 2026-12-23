@@ -194,6 +194,15 @@ def test_hours_stay_with_the_client_of_their_field_when_the_job_moves(client, wo
     assert float(new_client["total_hours"]) == 9.0  # 4 ч на «Varios» и 5 ч на «Vieja»
 
 
+def test_new_client_does_not_take_the_fields_of_the_old_one(client, world):
+    r = client.patch(f"/api/tasks/{world['one']}", headers=init_for(world["boss"]),
+                     json={"client_id": world["c2"], "location_ids": [world["north"]]})
+    assert r.status_code == 400, r.text
+    db = SessionLocal()
+    assert db.get(Task, world["one"]).client_id == world["c1"]
+    db.close()
+
+
 def test_person_card_and_own_hours_name_the_field(client, world):
     db = SessionLocal()
     ana = db.get(User, world["ana2"])

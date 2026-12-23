@@ -251,7 +251,8 @@ def update_task(
     payload = data.model_dump(exclude_unset=True)
     location_ids = payload.pop("location_ids", None)
     client_id = payload.get("client_id")
-    if client_id is not None and client_id != task.client_id:
+    moved = client_id is not None and client_id != task.client_id
+    if moved:
         if not db.get(Client, client_id):
             raise AppError(404, "err_client_not_found")
         _log_task(db, actor, task, "client_id", task.client_id, client_id)
@@ -269,7 +270,7 @@ def update_task(
         setattr(task, field, value)
     if location_ids is not None:
         old = _field_ids(db, task)
-        if set(location_ids) != old:
+        if moved or set(location_ids) != old:  # у нового заказчика прежние поля — ошибка
             keep_fields(db, task)  # записанные часы остаются на прежнем поле
             was = _field_names(db, old)
             _set_locations(task, location_ids, db)
