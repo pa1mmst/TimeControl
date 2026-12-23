@@ -363,7 +363,27 @@ def test_two_phones_changing_the_rate_at_once(client, world):
 
 def test_mistyped_backdated_rate_fixed_the_same_day_keeps_its_date(client, world):
     set_rate(client, world, "ana", 150, since=ago(10))  # хотел 15
-    set_rate(client, world, "ana", 15, since=TODAY)     # поле даты не трогал
+    assert summary(client, world, "ana")["rate_today_from"] == ago(10).isoformat()
+    set_rate(client, world, "ana", 15)                  # дату не назвал
     write(client, world, "ana", ago(5), 8)
     write(client, world, "ana", ago(11), 8)
     assert rates_of(world, "ana") == {ago(5): D(15), ago(11): D(10)}
+
+
+def test_named_date_is_obeyed_on_the_day_another_rate_was_entered(client, world):
+    """Ревью: «12 с такого-то», следом «15 с сегодня» — 15 не уходит в прошлые дни."""
+    set_rate(client, world, "ana", 12, since=ago(20))
+    set_rate(client, world, "ana", 15, since=TODAY)
+    for day in (ago(25), ago(5), TODAY):
+        write(client, world, "ana", day, 1)
+    assert rates_of(world, "ana") == {ago(25): D(10), ago(5): D(12), TODAY: D(15)}
+
+
+def test_raise_from_today_right_after_the_first_rate(client, world):
+    assert summary(client, world, "zoe")["rate_today_from"] is None
+    set_rate(client, world, "zoe", 10)
+    assert summary(client, world, "zoe")["rate_today_from"] == "all"
+    set_rate(client, world, "zoe", 12, since=TODAY)
+    write(client, world, "zoe", ago(5), 1)
+    write(client, world, "zoe", TODAY, 1)
+    assert rates_of(world, "zoe") == {ago(5): D(10), TODAY: D(12)}

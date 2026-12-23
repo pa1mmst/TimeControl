@@ -95,6 +95,35 @@ module.exports = (SEED) => {
       await save(true);
     },
 
+    // Вторая правка ставки в тот же день: форма показывает дату, которая и сохранится.
+    async rate44_same_day() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      const save = async (rate, from) => {
+        await page.fill('#ueRate', rate);
+        if (from) await page.fill('#ueFrom', from);
+        await page.click('#userEditForm button[type="submit"]');
+        await page.waitForFunction((r) => !document.querySelector('#userEditForm') &&
+          document.querySelector('#userSummaryBody').innerText.includes(r + ',00'), rate, { timeout: 5000 });
+      };
+      const open = async (id) => {
+        await tab(page, 'team');
+        await page.click('#teamList .person-row[data-user-id="' + id + '"]');
+        await page.click('[data-action="person-edit"]');
+      };
+      await open(SEED.worker.id);
+      await save('14', SEED.yesterday);
+      await page.click('[data-action="person-edit"]');
+      expect(await page.inputValue('#ueFrom') === SEED.yesterday, 'дата: ' + await page.inputValue('#ueFrom'));
+      await save('15', SEED.today);
+      await open(SEED.worker3.id);
+      await save('12');
+      await page.click('[data-action="person-edit"]');
+      expect(await page.inputValue('#ueFrom') === '', 'дата: ' + await page.inputValue('#ueFrom'));
+      expect((await text(page, '#userEditForm')).includes('на все дни'), await text(page, '#userEditForm'));
+      await shot(page, '10-same-day');
+      await save('13');
+    },
+
     // «Добавить человека» без ставки — только после «да».
     async rate44_add() {
       const { page } = await openApp(SEED.manager.tg_id);

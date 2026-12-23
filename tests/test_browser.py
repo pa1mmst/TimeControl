@@ -887,3 +887,14 @@ def test_rate44_date_only_change_asks_first(app):
     app.run("rate44_date_only")
     # ставка одна и та же на все дни: переносить нечего, истории не появляется
     assert app.query("SELECT COUNT(*) FROM user_rates") == [(0,)]
+
+
+def test_rate44_second_change_the_same_day_keeps_the_shown_date(app):
+    _no_rate_ivan(app)
+    app.run("rate44_same_day")
+    rows = app.query("SELECT user_id, from_date, CAST(rate AS REAL) FROM user_rates"
+                     " ORDER BY user_id, from_date")
+    petr, ivan = app.seed["worker"]["id"], app.seed["worker3"]["id"]
+    assert sorted(rows) == sorted([
+        (petr, "1970-01-01", 12.5), (petr, app.seed["yesterday"], 14.0),
+        (petr, app.seed["today"], 15.0), (ivan, "1970-01-01", 13.0)]), rows

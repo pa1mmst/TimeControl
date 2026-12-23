@@ -41,6 +41,16 @@ def rate_on(db: Session, user: User, day: date) -> Decimal:
     return pick(history(db, user.id), user, day)
 
 
+def entered_today_from(db: Session, user_id: int) -> date | None:
+    """С какого дня действует ставка, введённая сегодня (RATE_EPOCH — на все дни).
+
+    Форма ставки показывает этот день: опечатку исправляют с той же даты. None — ставку
+    сегодня не вводили.
+    """
+    rows = history(db, user_id)
+    return rows[-1].from_date if rows and rows[-1].entered_on == today_local() else None
+
+
 def record_first(db: Session, user: User) -> None:
     """Ставка, с которой человека добавили: запоминаем, что её ввели сегодня. Без commit."""
     if user.hourly_rate:
@@ -62,9 +72,10 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
     """С дня since (по умолчанию — сегодня) ставка rate. Без commit; звать под LOCK.
 
     Первая ставка действует на все дни: часы, записанные за прошлые дни, когда ставки
-    ещё не было, другой взять неоткуда. Другая цифра без прошлой даты в тот же день,
-    когда ставку ввели, — исправление опечатки: меняется число, а дата, с которой
-    ставка действует, остаётся. Ставку нельзя стереть в 0 (находка 29).
+    ещё не было, другой взять неоткуда. Дату не назвали, а ставку ввели сегодня же —
+    это исправление опечатки: меняется число, а день, с которого ставка действует,
+    остаётся. Названная дата исполняется всегда, иначе экран показывал бы одно, а
+    часы считались по другому. Ставку нельзя стереть в 0 (находка 29).
     """
     today = today_local()
     moved = since is not None  # дату назвали: можно перенести начало той же ставки
@@ -77,8 +88,7 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
             raise AppError(400, "err_rate_required")
         return
     last = rows[-1] if rows else None
-    if (rate != current and since == today and last is not None
-            and last.entered_on == today and last.from_date < today):
+    if not moved and rate != current and last is not None and last.entered_on == today:
         last.rate = rate
         _log(db, actor, user, rate, last.from_date)
         return
