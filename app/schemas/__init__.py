@@ -404,17 +404,6 @@ class OwedOut(BaseModel):
     unpaid: list[UnpaidPayout]
 
 
-class PayrollClose(BaseModel):
-    # period_start необязателен: расчёт закрывает всё, что должны по period_end
-    # (поправки задним числом тоже). Если передан — проверяется пересечение.
-    period_start: date | None = None
-    period_end: date
-    created_by: int | None = None
-    # Что руководитель видел и подтвердил: {user_id: «должны сейчас»} по каждому,
-    # кого закрываем. Если суммы или люди изменились — 409 err_close_stale.
-    expected: dict[int, Annotated[Decimal, Field(max_digits=12, decimal_places=2)]] | None = None
-
-
 Money = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
 
 

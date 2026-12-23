@@ -24,12 +24,12 @@ from app.schemas import (
     OwedOut,
     PayoutOut,
     PayoutStatusUpdate,
-    PayrollClose,
     PayrollPay,
     PayrollRow,
     WeekStartIn,
 )
 from app.services import payroll as payroll_service
+from app.services.access import lock_writes
 
 router = APIRouter(
     prefix="/api/payroll",
@@ -114,6 +114,7 @@ def update_advance(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
+    lock_writes(db)
     a = db.get(Advance, advance_id)
     if not a:
         raise AppError(404, "err_advance_not_found")
@@ -197,6 +198,12 @@ def weeks(week: date | None = None, db: Session = Depends(get_db)):
     return payroll_service.money_json(payroll_service.weekly_overview(db, week))
 
 
+@router.get("/week-start")
+def get_week_start(db: Session = Depends(get_db)):
+    """С какого дня считаем и какая сейчас неделя: отчёты берут ту же, что «Деньги»."""
+    return payroll_service.current_week(db)
+
+
 @router.put("/week-start")
 def set_week_start(
     data: WeekStartIn,
@@ -205,19 +212,6 @@ def set_week_start(
 ):
     """С какого дня недели считаем (0 — понедельник … 6 — воскресенье)."""
     return {"start_day": payroll_service.set_week_start(db, data.week_start, actor.id)}
-
-
-@router.post("/close", response_model=list[PayoutOut])
-def close_period(
-    data: PayrollClose,
-    db: Session = Depends(get_db),
-):
-    """Закрыть расчёт по period_end: payout каждому, кому что-то должны."""
-    if data.period_start is not None and data.period_end < data.period_start:
-        raise AppError(400, "err_date_end_before_start")
-    return payroll_service.close_period(
-        db, data.period_start, data.period_end, data.expected
-    )
 
 
 # ---------- Выплаты ----------

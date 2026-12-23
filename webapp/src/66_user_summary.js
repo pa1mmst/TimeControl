@@ -100,7 +100,7 @@
                     '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
-                    escapeHtml(fmtHours(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
+                    escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
                 : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
             // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
             (s.is_active

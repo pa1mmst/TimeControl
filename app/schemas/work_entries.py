@@ -29,8 +29,8 @@ class GroupEntryCreate(BaseModel):
 
 
 class WorkEntryUpdate(BaseModel):
-    """Правка часов. Только руководитель (SPEC п.9)."""
-    hours: Decimal = Field(gt=0, le=24, decimal_places=2)
+    """Правка часов. Только руководитель (SPEC п.9). 0 — «не работал(а)»."""
+    hours: Decimal = Field(ge=0, le=24, decimal_places=2)
     # Причина по SPEC "желательна" — поле опциональное, но UI должен её просить.
     reason: str | None = None
     # Что было на экране: часы поменяли с тех пор — не переписываем (доска #46).

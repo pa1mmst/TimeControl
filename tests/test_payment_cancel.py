@@ -221,7 +221,7 @@ def test_cancel_twice_from_two_phones(client, world):
 
 def test_cancel_closed_period_marked_paid(client, world):
     hours(world, OLD, 10)
-    r = client.post("/api/payroll/close", headers=init_for(world["boss"]),
+    r = client.post("/_test/close", headers=init_for(world["boss"]),
                     json={"period_end": OLD.isoformat()})
     pid = r.json()[0]["id"]
     # пока деньги не отданы, отменять нечего
@@ -304,7 +304,7 @@ def test_cancel_advance_written_off_by_old_close(client, world):
     """Старый общий расчёт «списал» перебор аванса: отмена не должна превратить его в долг."""
     hours(world, OLD, 1)
     aid = advance(client, world, 20, day=OLD)
-    r = client.post("/api/payroll/close", headers=init_for(world["boss"]),
+    r = client.post("/_test/close", headers=init_for(world["boss"]),
                     json={"period_end": OLD.isoformat()})
     assert D(r.json()[0]["net"]) == -10
     check_sums(client, world, 0)
@@ -318,7 +318,7 @@ def test_cancel_advance_written_off_by_old_close(client, world):
 
 
 def close(client, w, day):
-    r = client.post("/api/payroll/close", headers=init_for(w["boss"]),
+    r = client.post("/_test/close", headers=init_for(w["boss"]),
                     json={"period_end": day.isoformat()})
     assert r.status_code == 200, r.text
     return r.json()[0]["id"]

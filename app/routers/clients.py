@@ -12,7 +12,7 @@ from app.bot.notifications import Pending
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
-from app.models import Client, Location, Task, TaskLocation, User, WorkEntry
+from app.models import Client, Location, Task, TaskLocation, User
 from app.schemas import (
     ClientCreate,
     ClientOut,
@@ -22,7 +22,9 @@ from app.schemas import (
     LocationUpdate,
 )
 from app.services import once
+from app.services.access import lock_writes
 from app.services.audit import log_change
+from app.services.fields import release_field
 
 router = APIRouter(
     prefix="/api/clients",
@@ -80,6 +82,7 @@ def update_client(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
+    lock_writes(db)
     client = db.get(Client, client_id)
     if not client:
         raise AppError(404, "err_client_not_found")
@@ -154,6 +157,7 @@ def update_location(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
+    lock_writes(db)
     loc = db.get(Location, location_id)
     if not loc or loc.client_id != client_id:
         raise AppError(404, "err_location_not_found")
@@ -181,13 +185,12 @@ def delete_location(
     """Удалить локацию заказчика. Связки с заданиями (task_locations)
     снимаются; локацию, по которой уже есть часы, удалять нельзя —
     иначе история часов потеряет место работы."""
+    lock_writes(db)
     loc = db.get(Location, location_id)
     if not loc or loc.client_id != client_id:
         raise AppError(404, "err_location_not_found")
-    used = db.execute(
-        select(WorkEntry.id).where(WorkEntry.location_id == location_id)
-    ).first()
-    if used:
+    if not release_field(db, location_id):
+        db.rollback()
         raise AppError(400, "err_location_has_hours")
     name = loc.name
     pending = _watch_places(db, actor, location_id)

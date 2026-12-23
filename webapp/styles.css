@@ -297,6 +297,21 @@ body.tg-back .btn-back { display: none; }
 .matrix-cell--empty { color: var(--muted); opacity: .5; }
 .matrix-cell--tap { cursor: pointer; }
 .matrix-cell--tap:active { background: var(--border, rgba(0, 0, 0, .08)); }
+/* Таблица открывается с последних дней: имена остаются на месте (доска #50) */
+.matrix tbody th, .matrix thead th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--bg);
+    max-width: 40vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Отчёты и «кто что менял»: длинное переносится, а не обрезается */
+.rep-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rep-note { display: block; font-size: 14px; }
+.change__what { font-weight: 600; overflow-wrap: anywhere; }
+.change__detail { font-size: 14px; overflow-wrap: anywhere; }
 
 /* ============================================================
    КНОПКИ (48px)
@@ -508,6 +523,7 @@ body.tg-back .btn-back { display: none; }
 
 .form input[type="text"],
 .form input[type="date"],
+.form-field input[type="date"],
 .form input[type="number"],
 .form input[type="tel"],
 .form textarea,
@@ -692,7 +708,9 @@ body.tg-back .btn-back { display: none; }
 }
 
 .he-row { padding: 10px 0; }
-.he-row .badge { margin-left: 8px; }
+/* Пометка «уже записано …» — своей строкой под именем, на узком экране не за краем */
+.he-row .row-line__name { white-space: normal; overflow-wrap: anywhere; }
+.he-row .badge { display: block; }
 
 .he-input-wrap {
     display: flex;

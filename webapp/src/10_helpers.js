@@ -47,12 +47,6 @@
 
     function hoursInRange(v) { return v > 0 && v <= 24; }
 
-    // Число часов без единицы, с точкой: для value полей ввода и для API.
-    function fmtHours(v) {
-        const n = num(v);
-        return (n % 1 === 0) ? String(n) : n.toFixed(2).replace(/0$/, '');
-    }
-
     function localeTag() {
         return state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU';
     }
@@ -64,11 +58,13 @@
         }) + ' €';
     }
 
-    // Часы для показа: «8 ч», «7,5 ч».
-    function fmtHoursUnit(v) {
-        return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 }) +
-            ' ' + t('hoursUnit');
+    // Часы для показа: «8», «7,5» — одним видом на всех экранах (доска #50).
+    function fmtHoursNum(v) {
+        return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 });
     }
+
+    // То же с единицей: «8 ч», «7,5 ч».
+    function fmtHoursUnit(v) { return fmtHoursNum(v) + ' ' + t('hoursUnit'); }
 
     // «Сегодня» — по зоне хозяйства (её присылает /users/me), а не по зоне телефона:
     // у руководителя в другой стране около полуночи уже другая дата. Считаем на каждый

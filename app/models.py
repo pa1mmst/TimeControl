@@ -271,6 +271,9 @@ class WorkEntry(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), index=True)
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"))
+    # Поля работы («3,5»), какими они были до их смены (services/fields, доска #50).
+    # None — не меняли: действуют сегодняшние поля работы.
+    job_fields: Mapped[str | None] = mapped_column(String(200))
     work_date: Mapped[date] = mapped_column(index=True)
     hours: Mapped[Decimal] = mapped_column(Numeric(4, 2))  # напр. 7.50
     # Снимок ставки на момент записи — смена ставки не меняет историю (SPEC п.16)

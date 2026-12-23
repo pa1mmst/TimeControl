@@ -162,6 +162,12 @@
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
         },
+        weekStart() { return this.request('/payroll/week-start'); },
+        repSummary(start, end) { return this.request('/reports/summary?start=' + start + '&end=' + end); },
+        repUser(userId, start, end) {
+            return this.request('/reports/user/' + entry_id(userId) + '?start=' + start + '&end=' + end);
+        },
+        repChanges(before) { return this.request('/reports/changes' + (before ? '?before=' + before : '')); },
         payPreview(start, end) {
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },

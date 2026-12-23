@@ -28,18 +28,40 @@ import hashlib
 import hmac
 import json
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 import pytest
+from fastapi import Depends
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 import app.bot.notifications as notif_mod
 import app.bot.router as bot_router_mod
 import app.models
-from app.db import Base, SessionLocal, engine
+from app.db import Base, SessionLocal, engine, get_db
+from app.deps import require_manager_dep
 from app.main import app
 from app.models import User
+from app.schemas import PayoutOut
+from app.services import payroll as payroll_service
+
+
+# Общий расчёт приложение больше не вызывает, и адрес убран (доска #50). Старые расчёты
+# в базе остались, и тесты заводят их тем же сервисом — через адрес только для тестов.
+class _Close(BaseModel):
+    period_start: date | None = None
+    period_end: date
+    created_by: int | None = None
+    expected: dict[int, Decimal] | None = None
+
+
+@app.post("/_test/close", response_model=list[PayoutOut],
+          dependencies=[Depends(require_manager_dep)])
+def _close_period(data: _Close, db: Session = Depends(get_db)):
+    return payroll_service.close_period(db, data.period_start, data.period_end, data.expected)
 
 
 @pytest.fixture(scope="module", autouse=True)

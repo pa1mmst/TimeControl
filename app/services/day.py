@@ -29,6 +29,7 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.services.access import lock_writes
 from app.services.audit import log_change
 from app.services.ended import (
     ENTITY_TASK,
@@ -145,6 +146,15 @@ def _unplace(db: Session, actor: User, rec: DayAssignment,
     _log_place(db, actor, rec, rec.task_id, None)
     current.pop(rec.user_id, None)
     db.delete(rec)
+
+
+def unplace_idle(db: Session, actor: User, entry: WorkEntry) -> None:
+    """Часы стали 0 — «не работал(а)»: человек снимается с этой работы в этот день,
+    иначе «Всем по N» вернёт часы. Без commit."""
+    current = _placements(db, entry.work_date)
+    rec = current.get(entry.user_id)
+    if rec is not None and rec.task_id == entry.task_id:
+        _unplace(db, actor, rec, current)
 
 
 def _commit(db: Session, grown: list[User] | None = None, d: date | None = None) -> None:
@@ -489,6 +499,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     доска #46): пишем только этим людям; у кого часы с тех пор поменяли — в «kept».
     """
     check_hours_date(d)
+    lock_writes(db)
     task = db.get(Task, task_id)
     if task is None:
         raise AppError(404, "err_task_not_found")
@@ -559,6 +570,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     Человек без расстановки на этот день ставится на эту работу.
     """
     _no_future_hours(d)
+    lock_writes(db)
     task = db.get(Task, task_id)
     if task is None:
         raise AppError(404, "err_task_not_found")

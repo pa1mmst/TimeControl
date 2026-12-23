@@ -61,11 +61,11 @@
         if (mine && num(mine.hours) === num(b.hours)) return {}; // записано: ответ тогда не дошёл
         const refuse = (message) => { const err = new Error(message); err.status = 409; throw err; };
         if (num(mine && mine.hours) !== num(b.was)) {
-            refuse(t('alreadyEntered', { n: fmtHours(mine && mine.hours) }));
+            refuse(t('alreadyEntered', { n: fmtHoursNum(mine && mine.hours) }));
         }
         // Пока отправка ждала, человеку записали часы на другой работе: день не удваиваем.
         const other = entries.reduce((sum, e) => (e.task_id === b.task_id ? sum : sum + num(e.hours)), 0);
-        if (other > num(b.other)) refuse(t('otherJobHours', { n: fmtHours(other) }));
+        if (num(b.hours) > 0 && other > num(b.other)) refuse(t('otherJobHours', { n: fmtHoursNum(other) }));
         if (mine) {
             return post('/work-entries/' + entry_id(mine.id),
                 { hours: b.hours, reason: b.reason, was: String(num(mine.hours)) }, 'PATCH');

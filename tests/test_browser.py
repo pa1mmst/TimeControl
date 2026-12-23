@@ -1046,3 +1046,41 @@ def test_off_stale_worker(app):
 
 def test_off_keep_place(app):
     app.run("off_keep_place")
+
+
+# ---------- Доска #50: отчёты, «кто что менял», мелочи экранов (tests/browser/reports50.js) ----------
+
+def _entry(app, user, task, day, hours, rate, location=None):
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, location_id, work_date, hours, rate_snapshot, "
+        "pay_type, entered_by) VALUES (?, ?, ?, ?, ?, ?, 'hourly', ?)",
+        app.seed[user]["id"], app.seed[task], location, day, hours, rate, app.seed["manager"]["id"],
+    )
+
+
+def test_r50_reports(app):
+    second = app.query("SELECT id FROM locations WHERE name='Поле 2'")[0][0]
+    app.execute("INSERT INTO task_locations (task_id, location_id, send_to_reporter) VALUES (?, ?, 0)",
+                app.seed["task_harvest"], second)
+    _entry(app, "worker3", "task_harvest", app.seed["today"], 3, "11.00")
+    app.run("r50_reports")
+
+
+def test_r50_matrix_long(app):
+    for back in range(1, 41):
+        day = (date.fromisoformat(app.seed["today"]) - timedelta(days=back)).isoformat()
+        _entry(app, "worker", "task_water", day, 1, "12.50")
+    app.run("r50_matrix_long")
+    rows = app.query("SELECT hours FROM work_entries WHERE user_id=? AND task_id=? AND work_date=?",
+                     app.seed["worker"]["id"], app.seed["task_water"], app.seed["today"])
+    assert [float(r[0]) for r in rows] == [0.0], rows
+
+
+def test_r50_inventory_held_delete(app):
+    app.run("r50_inventory_held_delete")
+    assert app.query("SELECT COUNT(*) FROM inventory_items") == [(0,)]
+    assert app.query("SELECT COUNT(*) FROM inventory_holdings") == [(0,)]
+
+
+def test_r50_narrow(app):
+    app.run("r50_narrow")

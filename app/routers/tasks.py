@@ -9,7 +9,7 @@ API заданий: создание, назначение людей, груп�
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.bot.notifications import Pending
@@ -39,8 +39,10 @@ from app.schemas import (
     TaskUpdate,
 )
 from app.services import once
+from app.services.access import lock_writes
 from app.services.audit import log_change
 from app.services.ended import ENTITY_TASK
+from app.services.fields import keep_fields
 from app.tz import today_local
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -96,6 +98,22 @@ def _watch_job(db: Session, actor: User, task: Task) -> Pending:
     return pending
 
 
+def _log_task(db: Session, actor: User, task: Task, field: str, old, new) -> None:
+    log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
+               field=field, old_value=old, new_value=new)
+
+
+def _field_ids(db: Session, task: Task) -> set[int]:
+    return set(db.scalars(
+        select(TaskLocation.location_id).where(TaskLocation.task_id == task.id)))
+
+
+def _field_names(db: Session, ids) -> str | None:
+    """Поля для журнала — названиями: снятое поле потом могут удалить."""
+    names = db.scalars(select(Location.name).where(Location.id.in_(ids)).order_by(Location.id))
+    return ", ".join(names) or None
+
+
 # ---------- Задания ----------
 
 @router.post("", response_model=TaskOut)
@@ -131,6 +149,8 @@ def create_task(
         if not user or not user.is_active:
             raise AppError(404, "err_worker_not_found_or_inactive")
         db.add(TaskAssignment(task_id=task.id, user_id=user_id))
+    log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
+               field="created", old_value=None, new_value=task.title)
     once.remember(db, data, Task, task.id)
     pending = Pending(actor.id)
     for user_id in data.user_ids:
@@ -224,6 +244,7 @@ def update_task(
     actor: User = Depends(require_manager_dep),
 ):
     # Руководительское действие: actor обязан быть is_manager.
+    lock_writes(db)
     task = _get_task(task_id, db)
     old_status = task.status
     pending = _watch_job(db, actor, task)
@@ -233,8 +254,7 @@ def update_task(
     if client_id is not None and client_id != task.client_id:
         if not db.get(Client, client_id):
             raise AppError(404, "err_client_not_found")
-        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
-                   field="client_id", old_value=task.client_id, new_value=client_id)
+        _log_task(db, actor, task, "client_id", task.client_id, client_id)
         # Поля прежнего заказчика у задания остаться не могут.
         if location_ids is None:
             location_ids = []
@@ -242,19 +262,26 @@ def update_task(
         _check_dates(payload.get("date_start", task.date_start),
                      payload.get("date_end", task.date_end))
     for field, value in payload.items():
+        if field in ("title", "description", "date_start", "date_end"):
+            old = getattr(task, field)
+            if old != value:
+                _log_task(db, actor, task, field, old, value)
         setattr(task, field, value)
     if location_ids is not None:
-        _set_locations(task, location_ids, db)
+        old = _field_ids(db, task)
+        if set(location_ids) != old:
+            keep_fields(db, task)  # записанные часы остаются на прежнем поле
+            was = _field_names(db, old)
+            _set_locations(task, location_ids, db)
+            _log_task(db, actor, task, "locations", was, _field_names(db, location_ids))
     reopened = old_status == TaskStatus.done and task.status == TaskStatus.active
     # Вернули в активные работу, чей конец уже прошёл: иначе в утреннем списке её нет.
     if reopened and "date_end" not in payload and task.date_end and task.date_end < today_local():
-        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
-                   field="date_end", old_value=task.date_end, new_value=None)
+        _log_task(db, actor, task, "date_end", task.date_end, None)
         task.date_end = None
     if task.status != old_status:
         # По этому дню потом видно, за какие дни ещё пишутся часы (доска #45).
-        log_change(db, actor_id=actor.id, entity=ENTITY_TASK, entity_id=task.id,
-                   field="status", old_value=old_status.value, new_value=task.status.value)
+        _log_task(db, actor, task, "status", old_status.value, task.status.value)
     db.commit()
     db.refresh(task)
     if reopened:

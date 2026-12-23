@@ -92,15 +92,15 @@
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
-                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) }) +
+                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHoursNum(existing[u.id]) }) +
                     (heWaiting(ctx, date, u.id) ? ' · ' + t('notSentMark') : '')) + '</span>'
                 : '';
             // «Всем одинаково» не трогает уже записанные часы: у таких людей
             // показываем их цифру, а не общую.
             const field = same
                 ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
-                  escapeHtml(has ? fmtHours(existing[u.id])
-                      : hoursInRange(sameVal) ? fmtHours(sameVal) : '—') + '</span>'
+                  escapeHtml(has ? fmtHoursNum(existing[u.id])
+                      : hoursInRange(sameVal) ? fmtHoursNum(sameVal) : '—') + '</span>'
                 : '<div class="he-input-wrap"><input class="he-input' +
                   (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
@@ -177,7 +177,10 @@
     function heBadInput() {
         let message = null;
         document.querySelectorAll('#screenHoursEntry .he-input').forEach((inp) => {
-            const bad = inp.value.trim() !== '' && !hoursInRange(parseDecimalInput(inp.value));
+            const v = parseDecimalInput(inp.value);
+            // 0 — «не работал(а)»: только там, где часы уже записаны.
+            const zero = v === 0 && !!inp.getAttribute('data-was');
+            const bad = inp.value.trim() !== '' && !hoursInRange(v) && !zero;
             inp.classList.toggle('he-input--bad', bad);
             if (bad && !message) {
                 const uid = inp.getAttribute('data-user');
@@ -291,7 +294,7 @@
                     if (was === hours) return;
                     // Пока экран был открыт, часы этому человеку записали или поменяли:
                     // молча не переписываем, сначала показываем.
-                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHours(was) }));
+                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHoursNum(was) }));
                     else if (was !== undefined && !reason) fail(uid, t('hoursHintReason'));
                     else add(uid, hours, was);
                 });

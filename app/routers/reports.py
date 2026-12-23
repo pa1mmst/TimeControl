@@ -5,16 +5,19 @@
 """
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
 from app.models import User
+from app.services.history import PAGE, changes
+from app.services.payroll import money_json
 from app.services.reports import (
     client_report,
     location_report,
+    summary_report,
     task_report,
     user_report,
 )
@@ -25,6 +28,23 @@ router = APIRouter(
     tags=["reports"],
     dependencies=[Depends(require_manager_dep)],
 )
+
+
+@router.get("/summary")
+def report_summary(start: date, end: date, db: Session = Depends(get_db)):
+    """Вкладка «Отчёты»: работы, часы и деньги за период; по людям, заказчикам, полям."""
+    return money_json(summary_report(db, start, end))
+
+
+@router.get("/changes")
+def report_changes(
+    before: int | None = None,
+    limit: int = Query(PAGE, ge=1, le=200),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """«Кто что менял»: журнал изменений словами, новое сверху."""
+    return changes(db, actor.lang, before=before, limit=limit)
 
 
 @router.get("/user/{user_id}")

@@ -29,6 +29,7 @@ from app.models import (
     User,
     WorkEntry,
 )
+from app.services.access import lock_writes
 from app.services.audit import history_for, log_change
 from app.services.ended import check_takes_hours, check_worked_on, worked_on
 from app.services.rates import rate_on
@@ -257,6 +258,7 @@ def update_hours(
     if not actor.is_manager:
         raise WorkEntryError(403, "err_edit_manager_only")
 
+    lock_writes(db)  # «было» в истории и сверка was — по тому, что записано сейчас
     entry = db.get(WorkEntry, entry_id)
     if entry is None:
         raise WorkEntryError(404, "err_entry_not_found")
@@ -267,6 +269,8 @@ def update_hours(
     if was is not None and Decimal(old) != was:
         raise WorkEntryError(409, "err_hours_changed", name=db.get(User, entry.user_id).name,
                              h=Decimal(old))
+
+    from app.services import day  # day сам берёт отсюда check_day_limit
 
     pending = Pending(actor.id)
     # Сотрудник должен видеть, что часы изменили (SPEC п.9), и почему.
@@ -282,6 +286,8 @@ def update_hours(
         new_value=new_hours,
         reason=reason,
     )
+    if not new_hours:
+        day.unplace_idle(db, actor, entry)
     if new_hours > Decimal(old):
         db.flush()
         check_day_limit(db, db.get(User, entry.user_id), entry.work_date)

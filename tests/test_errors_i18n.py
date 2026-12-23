@@ -47,13 +47,13 @@ CLOSE = {"period_start": "2026-01-15", "period_end": "2026-02-15", "created_by":
 
 
 def test_uk_manager_overlap_has_worker_name(client, seeded):
-    r = client.post("/api/payroll/close", json=CLOSE, headers=_hdr(BOSS_UK_TG))
+    r = client.post("/_test/close", json=CLOSE, headers=_hdr(BOSS_UK_TG))
     assert r.status_code == 400
     assert r.json()["detail"] == "Період перетинається із вже закритим розрахунком: Хуан"
 
 
 def test_ru_manager_overlap_has_worker_name(client, seeded):
-    r = client.post("/api/payroll/close", json=CLOSE, headers=_hdr(BOSS_RU_TG))
+    r = client.post("/_test/close", json=CLOSE, headers=_hdr(BOSS_RU_TG))
     assert r.status_code == 400
     assert r.json()["detail"] == "Период пересекается с уже закрытым расчётом: Хуан"
 

@@ -9,6 +9,7 @@ load_dotenv()  # читает .env из рабочей папки (BOT_TOKEN и 
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -55,6 +56,8 @@ app = FastAPI(
 )
 
 app.middleware("http")(security_headers)
+# Сжимает само приложение (доска #50): настройки веб-сервера перед ним не меняются.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(miniapp.router)

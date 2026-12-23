@@ -266,7 +266,7 @@ def test_recalc_is_for_the_manager_only(client, world):
 def test_recalculated_hours_add_to_debt_after_a_payout(client, world):
     """Часы по 0 € в уже рассчитанном периоде после пересчёта становятся долгом."""
     write(client, world, "zoe", ago(3), 8)
-    r = client.post("/api/payroll/close", headers=init_for(world["boss"]),
+    r = client.post("/_test/close", headers=init_for(world["boss"]),
                     json={"period_end": TODAY.isoformat()})
     assert r.status_code == 200, r.text
     set_rate(client, world, "zoe", 12)

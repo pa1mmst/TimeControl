@@ -530,8 +530,27 @@
             const i = invItem(id);
             if (!i) return;
             invRun(async () => {
+                if (i.given) {
+                    // Сначала всё на склад: удалить вещь, которая у людей, сервер не даст.
+                    const holders = i.holders || [];
+                    const who = holders.slice(0, 5).map((h) => h.name + ' — ' + t('invPcs', { n: h.qty }))
+                        .join(', ') + (holders.length > 5 ? '…' : '');
+                    if (!(await askConfirm(t('invDeleteHeld', { item: i.name, who: who })))) return;
+                    await api.returnItem(id, { all: true });
+                    toast(t('invTookAll', { item: i.name, n: i.total }), 'success');
+                    await invChanged();
+                    openItemSheet(id); // теперь вещь можно удалить
+                    return;
+                }
                 if (!(await askConfirm(t('invDeleteConfirm', { item: i.name, n: i.total })))) return;
-                await api.deleteItem(id);
+                try {
+                    await api.deleteItem(id);
+                } catch (err) {
+                    // Выдали с другого телефона: в открытой шторке ещё нет «Забрать у всех».
+                    await invChanged();
+                    openItemSheet(id);
+                    throw err;
+                }
                 closeSheet();
                 toast(t('invDeleted', { item: i.name }), 'success');
                 await invChanged();

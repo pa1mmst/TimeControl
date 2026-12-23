@@ -14,6 +14,7 @@
         const body = $('#reportsBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         if (state.reportsTab === 'payouts') renderPayoutsTab(body);
+        else if (state.reportsTab === 'changes') renderChangesTab(body);
         else renderManagerSummary(body);
     }
 
@@ -26,10 +27,33 @@
             '</div>';
     }
 
+    // Даты и пустое место под данные. Неделя — та же, что в «Деньгах» (доска #50).
+    // false — пока грузили, открыли другую вкладку отчётов.
+    async function renderPeriod(body, tab, rest) {
+        try {
+            const w = await api.weekStart();
+            if (state.reportsTab !== tab) return false;
+            body.innerHTML = periodPickerHtml(w.week_start, w.week_end) + rest;
+            return true;
+        } catch (err) {
+            if (state.reportsTab === tab) {
+                body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+            }
+            return false;
+        }
+    }
+
     async function renderManagerSummary(body) {
-        const [ws, we] = weekRange();
-        body.innerHTML = periodPickerHtml(ws, we) + '<div id="repData"></div>';
-        await refreshManagerSummary();
+        if (await renderPeriod(body, 'summary', '<div id="repData"></div>')) {
+            await refreshManagerSummary();
+        }
+    }
+
+    // Строка «название — часы»; длинное название переносится, а не обрезается.
+    function repLineHtml(name, note, hours) {
+        return '<div class="row-line"><span class="rep-name">' + escapeHtml(name) +
+            (note ? '<span class="rep-note muted">' + escapeHtml(note) + '</span>' : '') + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(hours)) + '</span></div>';
     }
 
     async function refreshManagerSummary() {
@@ -38,83 +62,115 @@
         const box = $('#repData');
         box.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
-            const [tasks, entries, payRows] = await Promise.all([
-                api.getAllTasks(), api.getEntries('date_from=' + start + '&date_to=' + end),
-                api.payPreview(start, end)
-            ]);
-            const total = tasks.length;
-            const active = tasks.filter((tk) => tk.status === 'active').length;
-            const done = tasks.filter((tk) => tk.status === 'done').length;
-            const hours = entries.reduce((s, e) => s + num(e.hours), 0);
-            // Деньги считает бэкенд (/payroll/preview: часы × ставка по каждому человеку);
-            // общего итога за период API не отдаёт — складываем готовые суммы по людям.
-            const payroll = (payRows || []).reduce((s, r) => s + num(r.gross), 0);
-
-            const byUser = {};
-            const byClient = {};
-            const taskClient = {};
-            (state.tasks || []).concat(tasks).forEach((tk) => {
-                taskClient[tk.id] = tk.client_name;
-            });
-            entries.forEach((e) => {
-                byUser[e.user_id] = (byUser[e.user_id] || 0) + num(e.hours);
-                const cn = taskClient[e.task_id];
-                if (cn) byClient[cn] = (byClient[cn] || 0) + num(e.hours);
-            });
-            const users = state.users || await api.getUsers();
-            state.users = users;
-            const nameOf = (id) => {
-                const u = users.find((x) => x.id === Number(id));
-                return u ? u.name : '#' + id;
-            };
-
-            const myHours = entries
-                .filter((e) => e.user_id === state.user.id)
-                .reduce((s, e) => s + num(e.hours), 0);
-
+            const r = await api.repSummary(start, end);
+            const mine = r.people.find((p) => p.user_id === state.user.id);
+            const none = '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>';
+            const stat = (value, label) => '<div class="stat"><span class="stat__value">' +
+                escapeHtml(value) + '</span><span class="stat__label">' + escapeHtml(label) + '</span></div>';
             box.innerHTML =
                 '<div class="stat-row stat-row--2">' +
-                statCell(t('repTasksTotal'), total) +
-                statCell(t('repTasksActive'), active) +
-                statCell(t('repTasksDone'), done) +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(hours)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('repHoursTotal')) + '</span></div>' +
+                statCell(t('repTasksTotal'), r.jobs.total) +
+                statCell(t('repTasksActive'), r.jobs.active) +
+                statCell(t('repTasksDone'), r.jobs.done) +
+                stat(fmtHoursUnit(r.hours), t('repHoursTotal')) +
                 '</div>' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(payroll)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('repPayroll')) + '</span></div>' +
+                stat(fmtMoney(r.gross), t('repPayroll')) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByWorker')) + '</h3>' +
-                (Object.keys(byUser).length
-                    ? Object.keys(byUser).map((uid) =>
-                        '<div class="row-line"><span>' + escapeHtml(nameOf(uid)) + '</span>' +
-                        '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(byUser[uid])) +
-                        '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
+                (r.people.length
+                    ? '<div class="list">' + r.people.map((p) =>
+                        '<button type="button" class="row-line row-line--btn" data-action="rep-person"' +
+                        ' data-user="' + p.user_id + '"><span class="rep-name">' + escapeHtml(p.name) +
+                        '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(p.hours)) +
+                        ' ›</span></button>').join('') + '</div>'
+                    : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
-                (Object.keys(byClient).length
-                    ? Object.keys(byClient).map((cn) =>
-                        '<div class="row-line"><span>' + escapeHtml(cn) + '</span>' +
-                        '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(byClient[cn])) +
-                        '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
-                (myHours > 0
-                    ? '<p class="muted my-hours">' + escapeHtml(t('repMyHours', { n: fmtHours(myHours) })) + '</p>'
+                (r.clients.length
+                    ? r.clients.map((c) => repLineHtml(c.name, '', c.hours)).join('') : none) +
+                '<h3 class="sheet__h3">' + escapeHtml(t('repByField')) + '</h3>' +
+                (r.fields.length
+                    ? r.fields.map((f) => repLineHtml(f.name || t('repNoField'),
+                        [f.client_name, f.ids.length > 1 ? t('repSeveralFields') : '']
+                            .filter(Boolean).join(' · '), f.hours)).join('')
+                    : none) +
+                (mine
+                    ? '<p class="muted my-hours">' + escapeHtml(t('repMyHours', { n: fmtHoursNum(mine.hours) })) + '</p>'
                     : '');
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
 
+    // Часы одного человека по дням за выбранные даты.
+    async function openRepPerson(userId) {
+        const start = $('#repStart').value;
+        const end = $('#repEnd').value;
+        const close = '<div class="sheet__actions"><button type="button" class="btn btn--ghost btn--block"' +
+            ' data-action="close-sheet">' + escapeHtml(t('close')) + '</button></div>';
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        try {
+            const r = await api.repUser(userId, start, end);
+            const days = r.days.filter((d) => num(d.hours) > 0).reverse();
+            sheet.innerHTML = '<div data-testid="rep-person">' +
+                '<div class="card-title sheet__title">' + escapeHtml(r.user.name) + '</div>' +
+                '<p class="muted">' + escapeHtml(fmtDateRange(start, end) + ' · ' +
+                    fmtHoursUnit(r.total_hours)) + '</p>' +
+                (days.length
+                    ? days.map((d) => repLineHtml(fmtDateHuman(d.date) + ' · ' + d.task,
+                        d.location || '', d.hours)).join('')
+                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
+                close + '</div>';
+        } catch (err) {
+            sheet.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>' + close;
+        }
+    }
+
+    /* ---------- Кто что менял (доска #50) ---------- */
+    async function renderChangesTab(body) {
+        body.innerHTML = '<p class="muted">' + escapeHtml(t('changesTitle')) + '</p>' +
+            '<div class="list" id="chData" data-testid="changes"></div>' +
+            '<button type="button" class="btn btn--ghost btn--block" id="chMore" data-action="changes-more"' +
+            ' hidden>' + escapeHtml(t('changesMore')) + '</button>';
+        state.changesNext = null;
+        await loadChanges();
+    }
+
+    async function loadChanges() {
+        const list = $('#chData');
+        const more = $('#chMore');
+        if (!list || !more || more.disabled) return;
+        more.disabled = true;
+        try {
+            const page = await api.repChanges(state.changesNext);
+            if (!list.isConnected) return; // открыли другую вкладку
+            const items = page.items.map((c) =>
+                '<div class="card change"><div class="card-sub"><span>' +
+                escapeHtml(c.when + ' · ' + c.who) + '</span></div>' +
+                '<div class="change__what">' + escapeHtml(c.what) + '</div>' +
+                (c.detail ? '<div class="change__detail">' + escapeHtml(c.detail) + '</div>' : '') +
+                '</div>').join('');
+            if (state.changesNext === null) {
+                list.innerHTML = items || '<p class="screen-message">' + escapeHtml(t('changesEmpty')) + '</p>';
+            } else list.insertAdjacentHTML('beforeend', items);
+            state.changesNext = page.next;
+            more.hidden = page.next === null;
+        } catch (err) {
+            if (state.changesNext === null) {
+                list.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+            } else toast(err.message, 'error');
+        } finally {
+            more.disabled = false;
+        }
+    }
+
     /* ---------- Выплаты (вкладка, только руководитель) ---------- */
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
-        const [start, end] = weekRange();
-        body.innerHTML =
-            periodPickerHtml(start, end) +
+        const shown = await renderPeriod(body, 'payouts',
             '<div class="form-row">' +
             '<button class="btn btn--primary" data-action="pay-preview">' + escapeHtml(t('payPreview')) + '</button>' +
             '</div>' +
-            '<div id="payData"></div>';
-        await refreshPayPreview();
+            '<div id="payData"></div>');
+        if (shown) await refreshPayPreview();
     }
 
     async function refreshPayPreview() {

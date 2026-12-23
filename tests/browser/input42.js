@@ -45,7 +45,7 @@ module.exports = (SEED) => {
       const page = await openHarvest();
       await page.check('#heSame');
       await page.fill('#heSameVal', '7,5');
-      expect((await text(page, '#hePeople')).includes('7.5'), 'в строках: ' + await text(page, '#hePeople'));
+      expect((await text(page, '#hePeople')).includes('7,5'), 'в строках: ' + await text(page, '#hePeople'));
       await page.click('#heSave');
       await toast(page, 'Часы сохранены');
     },
