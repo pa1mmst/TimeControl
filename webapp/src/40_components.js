@@ -1,14 +1,6 @@
     /* ========================================================
      * 9. Общие куски экранов: периоды, карточка задания, плитка итога
      * ======================================================== */
-    function weekRange() {
-        const d = new Date(todayIso() + 'T00:00:00');
-        const day = (d.getDay() + 6) % 7; // Пн=0
-        const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
-        const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 6);
-        return [isoOf(mon), isoOf(sun)];
-    }
-
     function isoOf(d) {
         return d.getFullYear() + '-' +
             String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -30,7 +22,7 @@
         const canEnter = opts.canEnter && task.status === 'active';
         const enteredLine = canEnter
             ? (hoursToday > 0
-                ? '<div class="card-sub"><span>' + escapeHtml(t('enteredToday', { n: fmtHours(hoursToday) })) + '</span></div>'
+                ? '<div class="card-sub"><span>' + escapeHtml(t('enteredToday', { n: fmtHoursNum(hoursToday) })) + '</span></div>'
                 : '<div class="card-sub"><span class="muted">' + escapeHtml(t('notEnteredToday')) + '</span></div>')
             : '';
         const enterBtn = canEnter
@@ -45,7 +37,7 @@
             (opts.hideStatus ? '' : '<span class="badge badge--' + escapeHtml(task.status) + '">' +
                 escapeHtml(statusLabel(task.status)) + '</span>') +
             (hoursToday > 0
-                ? '<span class="card-hours">' + escapeHtml(fmtHours(hoursToday)) + ' ' + escapeHtml(t('hoursUnit')) + '</span>'
+                ? '<span class="card-hours">' + escapeHtml(fmtHoursNum(hoursToday)) + ' ' + escapeHtml(t('hoursUnit')) + '</span>'
                 : '') +
             '</div>' +
             enteredLine + enterBtn +

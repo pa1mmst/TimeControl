@@ -78,7 +78,7 @@ def close(client, w, end, start=None):
     payload = {"period_end": end.isoformat()}
     if start:
         payload["period_start"] = start.isoformat()
-    return client.post("/api/payroll/close", json=payload, headers=init_for(w["boss"]))
+    return client.post("/_test/close", json=payload, headers=init_for(w["boss"]))
 
 
 def test_owed_before_any_payroll(client, world):

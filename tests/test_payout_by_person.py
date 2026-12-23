@@ -249,7 +249,7 @@ def test_hours_backdated_before_the_first_payment_are_owed(client, world):
     assert D(o["by"][w["ana"]]["net"]) == 100  # 120 часами − 20 аванса
     assert D(o["by"][w["bob"]]["net"]) == 40
     # Общий расчёт после выплаты ничего не отрезает и не уводит в минус.
-    r = client.post("/api/payroll/close", json={
+    r = client.post("/_test/close", json={
         "period_end": TODAY.isoformat(), "expected": {str(w["ana"]): "100", str(w["bob"]): "40"},
     }, headers=init_for(w["boss"]))
     assert r.status_code in (200, 201), r.text

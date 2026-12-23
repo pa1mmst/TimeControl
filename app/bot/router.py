@@ -40,6 +40,7 @@ from app.models import (
 )
 from app.services import invites, returning
 from app.services import work_entries as svc
+from app.services.audit import log_change
 from app.tz import today_local
 
 router = APIRouter(prefix="/bot", tags=["bot"])
@@ -479,6 +480,9 @@ def _handle_callback(db: Session, cbq: dict) -> None:
             lang=req.lang, is_active=True, is_manager=False,
         )
         db.add(user)
+        db.flush()
+        log_change(db, actor_id=manager.id, entity="users", entity_id=user.id,
+                   field="created", old_value=None, new_value=user.name)
         db.commit()
         _answer_callback(cbq, t(manager.lang, "cb_approved"))
         send_message(req.tg_id, t(req.lang, "approved_ok"),

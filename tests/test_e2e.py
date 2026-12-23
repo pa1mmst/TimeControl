@@ -138,7 +138,7 @@ def scenario(fresh_db, client, fake_telegram):
                       headers=boss_h).json()
     st["preview"] = prev
 
-    closed = client.post("/api/payroll/close", json={
+    closed = client.post("/_test/close", json={
         "period_start": D1.isoformat(), "period_end": D2.isoformat(),
         "created_by": boss["id"]}, headers=boss_h)
     assert closed.status_code == 200, closed.text
@@ -161,7 +161,7 @@ def scenario(fresh_db, client, fake_telegram):
     st["r83"] = client.patch(f"/work-entries/{target['id']}", json={"hours": "1"},
                              headers=init_for(w2))
     st["r84"] = client.get("/work-entries", headers=init_for(w3))
-    st["r85"] = client.post("/api/payroll/close", json={
+    st["r85"] = client.post("/_test/close", json={
         "period_start": D1.isoformat(), "period_end": D2.isoformat(),
         "created_by": boss["id"]}, headers=boss_h)
     st["r86"] = client.patch(f"/api/payroll/advances/{adv.json()['id']}",

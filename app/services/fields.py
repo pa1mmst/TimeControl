@@ -1,0 +1,93 @@
+"""
+Поле записанных часов (доска #50, аудит #41, находка 16).
+
+Дневная запись часов поля не называет: работали там, где работа. Пока поля у работы не
+меняли, это её сегодняшние поля. Перед тем как их поменять, прежние запоминаются на
+самих часах (work_entries.job_fields), чтобы старая работа не переехала на новое поле.
+
+Одно поле — часы его; несколько — видно, что их несколько; ни одного — «без поля».
+Явно названное поле записи (location_id) главнее.
+Заказчик часов — тот, чьё поле: после смены заказчика работы они остаются у прежнего.
+"""
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.models import Location, Task, TaskLocation, WorkEntry
+
+
+def _parse(text: str) -> list[int]:
+    return [int(x) for x in text.split(",") if x]
+
+
+def _join(ids) -> str:
+    return ",".join(str(i) for i in sorted(ids))
+
+
+def entry_fields(entry: WorkEntry) -> list[int]:
+    """id полей этих часов. Задание и его поля грузит вызывающий (selectinload)."""
+    if entry.location_id is not None:
+        return [entry.location_id]
+    if entry.job_fields is not None:
+        return _parse(entry.job_fields)
+    return sorted(loc.id for loc in entry.task.locations)
+
+
+def field_names(db: Session) -> dict[int, str]:
+    return dict(db.execute(select(Location.id, Location.name)).all())
+
+
+def field_clients(db: Session) -> dict[int, int]:
+    return dict(db.execute(select(Location.id, Location.client_id)).all())
+
+
+def place(entry: WorkEntry, names: dict[int, str]) -> str | None:
+    """Где были эти часы: поле, несколько через запятую или None."""
+    return ", ".join(names[i] for i in entry_fields(entry) if i in names) or None
+
+
+def client_of(entry: WorkEntry, owners: dict[int, int]) -> int:
+    """id заказчика этих часов: по их полям, без полей — нынешний заказчик работы."""
+    found = {owners[i] for i in entry_fields(entry) if i in owners}
+    return found.pop() if len(found) == 1 else entry.task.client_id
+
+
+def keep_fields(db: Session, task: Task) -> None:
+    """ДО смены полей работы: записанные часы остаются на прежних. Без commit.
+
+    Полей у работы не было — ничего не запоминаем: добавленное потом относится и к ним.
+    """
+    ids = db.scalars(select(TaskLocation.location_id).where(TaskLocation.task_id == task.id)).all()
+    if not ids:
+        return
+    db.execute(update(WorkEntry).where(
+        WorkEntry.task_id == task.id, WorkEntry.location_id.is_(None),
+        WorkEntry.job_fields.is_(None),
+    ).values(job_fields=_join(ids)))
+
+
+def release_field(db: Session, location_id: int) -> bool:
+    """Можно ли удалить поле: False — на нём есть часы.
+
+    Если можно, убирает его из запомненных на пустых записях (0 ч): SQLite выдаёт id
+    удалённых строк заново, и они не должны переехать на новое поле. Без commit.
+    """
+    linked = set(db.scalars(
+        select(TaskLocation.task_id).where(TaskLocation.location_id == location_id)))
+    remembered = []
+    for entry in db.scalars(select(WorkEntry).where(
+            (WorkEntry.location_id == location_id)
+            | WorkEntry.task_id.in_(linked) | WorkEntry.job_fields.is_not(None))):
+        if entry.location_id == location_id:
+            return False
+        if entry.location_id is not None:
+            continue
+        if entry.job_fields is None:
+            if entry.task_id in linked and entry.hours > 0:
+                return False
+        elif location_id in _parse(entry.job_fields):
+            if entry.hours > 0:
+                return False
+            remembered.append(entry)
+    for entry in remembered:
+        entry.job_fields = _join(i for i in _parse(entry.job_fields) if i != location_id)
+    return True

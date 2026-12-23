@@ -14,6 +14,21 @@ from app.errors import AppError
 from app.models import User
 
 
+def lock_writes(db: Session) -> None:
+    """Занять запись до чтения того, что попадёт в журнал как «было» (доска #50).
+
+    Два запроса читают одно и то же старое значение, и журнал врёт. UPDATE, не меняющий
+    строк, открывает пишущую транзакцию SQLite: второй ждёт commit первого. Прочитанное
+    до этого забывается, чтобы читать уже то, что тот записал. Звать до первого изменения.
+    """
+    try:
+        db.execute(update(User).where(User.id == 0).values(is_active=User.is_active))
+    except OperationalError:
+        db.rollback()
+        raise AppError(409, "err_try_again") from None
+    db.expire_all()
+
+
 def lock_access(db: Session, actor: User) -> None:
     """Занять запись и проверить, что actor всё ещё руководитель со своим Telegram.
 

@@ -375,7 +375,7 @@ def test_closed_period_speaks_only_when_money_is_given(client, boss, tg):
     ana = _person("Ana close")
     _owe(client, boss, ana)
     tg.sent.clear()
-    closed = _call(client, boss, "POST", "/api/payroll/close",
+    closed = _call(client, boss, "POST", "/_test/close",
                    json={"period_end": TODAY.isoformat()})
     [payout] = [p for p in closed if p["user_id"] == ana["id"]]
     send_notices()

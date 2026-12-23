@@ -2,7 +2,13 @@
      * 20. Events
      * ======================================================== */
     function bindEvents() {
-        if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
+        // «Назад» Telegram при открытой шторке закрывает её (доска #50).
+        if (tg && tg.BackButton) {
+            tg.BackButton.onClick(() => {
+                if ($('#sheetRoot').innerHTML) closeSheet();
+                else navBack();
+            });
+        }
         // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -77,6 +83,9 @@
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
+                else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'changes-more') loadChanges();
+                else if (action === 'mx-earlier') showEarlierDays();
                 else if (action === 'pay-week') stepPayWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'wk-week') stepMyWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10), btn.getAttribute('data-week'));
@@ -108,6 +117,7 @@
             // Тап по ячейке «человек × день» на экране задания
             const mxCell = ev.target.closest('[data-mx-user]');
             if (mxCell && state.matrixTaskId) {
+                saveMatrixPlace(); // «назад» вернёт к тому же дню
                 openHoursEntry(state.matrixTaskId, {
                     date: mxCell.getAttribute('data-mx-date'),
                     userId: parseInt(mxCell.getAttribute('data-mx-user'), 10)
@@ -117,6 +127,7 @@
             // Тап по карточке задания (кроме кнопки внутри; карточки — только у руководителя)
             const taskCard = ev.target.closest('[data-task-id]');
             if (taskCard && !ev.target.closest('[data-action]')) {
+                state.matrixView = null; // открыли из списка — снова с последних дней
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }

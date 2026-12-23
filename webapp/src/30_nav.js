@@ -32,7 +32,8 @@
 
     function navSync() {
         if (!tg || !tg.BackButton) return;
-        if (state.navStack.length > 1) tg.BackButton.show();
+        const sheet = $('#sheetRoot').innerHTML; // со шторкой «назад» нужен и на вкладке
+        if (state.navStack.length > 1 || sheet) tg.BackButton.show();
         else tg.BackButton.hide();
     }
 

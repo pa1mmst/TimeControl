@@ -426,7 +426,7 @@
             "invWriteOffOk": "Списать {n} шт.",
             "invWrittenOffN": "{item}: списано {n} шт.",
             "invDelete": "Удалить предмет из списка",
-            "invDeleteConfirm": "Удалить «{item}» совсем? Все {n} шт., и те, что у людей, пропадут из списка.",
+            "invDeleteConfirm": "Удалить «{item}» совсем? Все {n} шт. пропадут из списка.",
             "invDeleted": "Удалено: {item}",
             "invOnHands": "{name}: на руках {n} шт.",
             "invHowMany": "Сколько?",
@@ -534,7 +534,16 @@
             "daySkippedPlaced": "Остальные на местах: {n}",
             "daySkipOff": "отключён(а)",
             "daySkipDone": "работа «{job}» завершена",
-            "daySkipDates": "работа «{job}» сегодня не идёт"
+            "daySkipDates": "работа «{job}» сегодня не идёт",
+            "tabChanges": "Изменения",
+            "changesTitle": "Кто что менял",
+            "changesMore": "Показать ещё",
+            "changesEmpty": "Пока никто ничего не менял",
+            "repByField": "По полям",
+            "repNoField": "Без поля",
+            "repSeveralFields": "несколько полей",
+            "matrixEarlier": "‹ Раньше",
+            "invDeleteHeld": "«{item}» на руках: {who}. Удалить можно только со склада. Забрать у всех на склад?"
         },
         "uk": {
             "otherJobHours": "За цей день уже є {n} год на іншій роботі. Перевірте й запишіть знову.",
@@ -883,7 +892,7 @@
             "invWriteOffOk": "Списати {n} шт.",
             "invWrittenOffN": "{item}: списано {n} шт.",
             "invDelete": "Видалити предмет зі списку",
-            "invDeleteConfirm": "Видалити «{item}» зовсім? Усі {n} шт., і ті, що в людей, зникнуть зі списку.",
+            "invDeleteConfirm": "Видалити «{item}» зовсім? Усі {n} шт. зникнуть зі списку.",
             "invDeleted": "Видалено: {item}",
             "invOnHands": "{name}: на руках {n} шт.",
             "invHowMany": "Скільки?",
@@ -991,7 +1000,16 @@
             "daySkippedPlaced": "Решта на місцях: {n}",
             "daySkipOff": "відключений(а)",
             "daySkipDone": "роботу «{job}» завершено",
-            "daySkipDates": "робота «{job}» сьогодні не йде"
+            "daySkipDates": "робота «{job}» сьогодні не йде",
+            "tabChanges": "Зміни",
+            "changesTitle": "Хто що змінював",
+            "changesMore": "Показати ще",
+            "changesEmpty": "Поки ніхто нічого не змінював",
+            "repByField": "По полях",
+            "repNoField": "Без поля",
+            "repSeveralFields": "кілька полів",
+            "matrixEarlier": "‹ Раніше",
+            "invDeleteHeld": "«{item}» на руках: {who}. Видалити можна лише зі складу. Забрати в усіх на склад?"
         },
         "es": {
             "otherJobHours": "Ese día ya hay {n} h en otro trabajo. Revise y vuelva a anotar.",
@@ -1340,7 +1358,7 @@
             "invWriteOffOk": "Dar de baja {n} uds.",
             "invWrittenOffN": "{item}: {n} uds. dadas de baja",
             "invDelete": "Quitar el objeto de la lista",
-            "invDeleteConfirm": "¿Quitar «{item}» del todo? Las {n} uds., también las repartidas, desaparecerán de la lista.",
+            "invDeleteConfirm": "¿Quitar «{item}» del todo? Las {n} uds. desaparecerán de la lista.",
             "invDeleted": "Quitado: {item}",
             "invOnHands": "{name} tiene {n} uds.",
             "invHowMany": "¿Cuántas?",
@@ -1448,7 +1466,16 @@
             "daySkippedPlaced": "Los demás ya están en su sitio: {n}",
             "daySkipOff": "dado de baja",
             "daySkipDone": "el trabajo «{job}» está terminado",
-            "daySkipDates": "el trabajo «{job}» no toca hoy"
+            "daySkipDates": "el trabajo «{job}» no toca hoy",
+            "tabChanges": "Cambios",
+            "changesTitle": "Quién cambió qué",
+            "changesMore": "Ver más",
+            "changesEmpty": "Todavía no hay cambios",
+            "repByField": "Por campo",
+            "repNoField": "Sin campo",
+            "repSeveralFields": "varios campos",
+            "matrixEarlier": "‹ Antes",
+            "invDeleteHeld": "«{item}» está repartido: {who}. Solo se puede quitar desde el almacén. ¿Recoger todo al almacén?"
         }
     };
 
@@ -1521,12 +1548,6 @@
 
     function hoursInRange(v) { return v > 0 && v <= 24; }
 
-    // Число часов без единицы, с точкой: для value полей ввода и для API.
-    function fmtHours(v) {
-        const n = num(v);
-        return (n % 1 === 0) ? String(n) : n.toFixed(2).replace(/0$/, '');
-    }
-
     function localeTag() {
         return state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU';
     }
@@ -1538,11 +1559,13 @@
         }) + ' €';
     }
 
-    // Часы для показа: «8 ч», «7,5 ч».
-    function fmtHoursUnit(v) {
-        return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 }) +
-            ' ' + t('hoursUnit');
+    // Часы для показа: «8», «7,5» — одним видом на всех экранах (доска #50).
+    function fmtHoursNum(v) {
+        return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 });
     }
+
+    // То же с единицей: «8 ч», «7,5 ч».
+    function fmtHoursUnit(v) { return fmtHoursNum(v) + ' ' + t('hoursUnit'); }
 
     // «Сегодня» — по зоне хозяйства (её присылает /users/me), а не по зоне телефона:
     // у руководителя в другой стране около полуночи уже другая дата. Считаем на каждый
@@ -1763,11 +1786,11 @@
         if (mine && num(mine.hours) === num(b.hours)) return {}; // записано: ответ тогда не дошёл
         const refuse = (message) => { const err = new Error(message); err.status = 409; throw err; };
         if (num(mine && mine.hours) !== num(b.was)) {
-            refuse(t('alreadyEntered', { n: fmtHours(mine && mine.hours) }));
+            refuse(t('alreadyEntered', { n: fmtHoursNum(mine && mine.hours) }));
         }
         // Пока отправка ждала, человеку записали часы на другой работе: день не удваиваем.
         const other = entries.reduce((sum, e) => (e.task_id === b.task_id ? sum : sum + num(e.hours)), 0);
-        if (other > num(b.other)) refuse(t('otherJobHours', { n: fmtHours(other) }));
+        if (num(b.hours) > 0 && other > num(b.other)) refuse(t('otherJobHours', { n: fmtHoursNum(other) }));
         if (mine) {
             return post('/work-entries/' + entry_id(mine.id),
                 { hours: b.hours, reason: b.reason, was: String(num(mine.hours)) }, 'PATCH');
@@ -2201,6 +2224,7 @@
         const backdrop = root.querySelector('.sheet__backdrop');
         backdrop.addEventListener('click', closeSheet);
         state._sheetClose = onClose || null;
+        navSync();
         return root.querySelector('.sheet');
     }
 
@@ -2209,6 +2233,7 @@
         root.innerHTML = '';
         const cb = state._sheetClose;
         state._sheetClose = null;
+        navSync();
         if (cb) cb();
     }
 
@@ -2399,6 +2424,12 @@
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
         },
+        weekStart() { return this.request('/payroll/week-start'); },
+        repSummary(start, end) { return this.request('/reports/summary?start=' + start + '&end=' + end); },
+        repUser(userId, start, end) {
+            return this.request('/reports/user/' + entry_id(userId) + '?start=' + start + '&end=' + end);
+        },
+        repChanges(before) { return this.request('/reports/changes' + (before ? '?before=' + before : '')); },
         payPreview(start, end) {
             return this.request('/payroll/preview?start=' + start + '&end=' + end);
         },
@@ -2469,7 +2500,8 @@
 
     function navSync() {
         if (!tg || !tg.BackButton) return;
-        if (state.navStack.length > 1) tg.BackButton.show();
+        const sheet = $('#sheetRoot').innerHTML; // со шторкой «назад» нужен и на вкладке
+        if (state.navStack.length > 1 || sheet) tg.BackButton.show();
         else tg.BackButton.hide();
     }
 
@@ -2592,14 +2624,6 @@
     /* ========================================================
      * 9. Общие куски экранов: периоды, карточка задания, плитка итога
      * ======================================================== */
-    function weekRange() {
-        const d = new Date(todayIso() + 'T00:00:00');
-        const day = (d.getDay() + 6) % 7; // Пн=0
-        const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
-        const sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day + 6);
-        return [isoOf(mon), isoOf(sun)];
-    }
-
     function isoOf(d) {
         return d.getFullYear() + '-' +
             String(d.getMonth() + 1).padStart(2, '0') + '-' +
@@ -2621,7 +2645,7 @@
         const canEnter = opts.canEnter && task.status === 'active';
         const enteredLine = canEnter
             ? (hoursToday > 0
-                ? '<div class="card-sub"><span>' + escapeHtml(t('enteredToday', { n: fmtHours(hoursToday) })) + '</span></div>'
+                ? '<div class="card-sub"><span>' + escapeHtml(t('enteredToday', { n: fmtHoursNum(hoursToday) })) + '</span></div>'
                 : '<div class="card-sub"><span class="muted">' + escapeHtml(t('notEnteredToday')) + '</span></div>')
             : '';
         const enterBtn = canEnter
@@ -2636,7 +2660,7 @@
             (opts.hideStatus ? '' : '<span class="badge badge--' + escapeHtml(task.status) + '">' +
                 escapeHtml(statusLabel(task.status)) + '</span>') +
             (hoursToday > 0
-                ? '<span class="card-hours">' + escapeHtml(fmtHours(hoursToday)) + ' ' + escapeHtml(t('hoursUnit')) + '</span>'
+                ? '<span class="card-hours">' + escapeHtml(fmtHoursNum(hoursToday)) + ' ' + escapeHtml(t('hoursUnit')) + '</span>'
                 : '') +
             '</div>' +
             enteredLine + enterBtn +
@@ -3002,15 +3026,15 @@
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
-                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) }) +
+                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHoursNum(existing[u.id]) }) +
                     (heWaiting(ctx, date, u.id) ? ' · ' + t('notSentMark') : '')) + '</span>'
                 : '';
             // «Всем одинаково» не трогает уже записанные часы: у таких людей
             // показываем их цифру, а не общую.
             const field = same
                 ? '<span class="he-val he-val--grey"' + (has ? ' data-kept="1"' : '') + '>' +
-                  escapeHtml(has ? fmtHours(existing[u.id])
-                      : hoursInRange(sameVal) ? fmtHours(sameVal) : '—') + '</span>'
+                  escapeHtml(has ? fmtHoursNum(existing[u.id])
+                      : hoursInRange(sameVal) ? fmtHoursNum(sameVal) : '—') + '</span>'
                 : '<div class="he-input-wrap"><input class="he-input' +
                   (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
@@ -3087,7 +3111,10 @@
     function heBadInput() {
         let message = null;
         document.querySelectorAll('#screenHoursEntry .he-input').forEach((inp) => {
-            const bad = inp.value.trim() !== '' && !hoursInRange(parseDecimalInput(inp.value));
+            const v = parseDecimalInput(inp.value);
+            // 0 — «не работал(а)»: только там, где часы уже записаны.
+            const zero = v === 0 && !!inp.getAttribute('data-was');
+            const bad = inp.value.trim() !== '' && !hoursInRange(v) && !zero;
             inp.classList.toggle('he-input--bad', bad);
             if (bad && !message) {
                 const uid = inp.getAttribute('data-user');
@@ -3201,7 +3228,7 @@
                     if (was === hours) return;
                     // Пока экран был открыт, часы этому человеку записали или поменяли:
                     // молча не переписываем, сначала показываем.
-                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHours(was) }));
+                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHoursNum(was) }));
                     else if (was !== undefined && !reason) fail(uid, t('hoursHintReason'));
                     else add(uid, hours, was);
                 });
@@ -3428,6 +3455,7 @@
         const body = $('#reportsBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         if (state.reportsTab === 'payouts') renderPayoutsTab(body);
+        else if (state.reportsTab === 'changes') renderChangesTab(body);
         else renderManagerSummary(body);
     }
 
@@ -3440,10 +3468,33 @@
             '</div>';
     }
 
+    // Даты и пустое место под данные. Неделя — та же, что в «Деньгах» (доска #50).
+    // false — пока грузили, открыли другую вкладку отчётов.
+    async function renderPeriod(body, tab, rest) {
+        try {
+            const w = await api.weekStart();
+            if (state.reportsTab !== tab) return false;
+            body.innerHTML = periodPickerHtml(w.week_start, w.week_end) + rest;
+            return true;
+        } catch (err) {
+            if (state.reportsTab === tab) {
+                body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+            }
+            return false;
+        }
+    }
+
     async function renderManagerSummary(body) {
-        const [ws, we] = weekRange();
-        body.innerHTML = periodPickerHtml(ws, we) + '<div id="repData"></div>';
-        await refreshManagerSummary();
+        if (await renderPeriod(body, 'summary', '<div id="repData"></div>')) {
+            await refreshManagerSummary();
+        }
+    }
+
+    // Строка «название — часы»; длинное название переносится, а не обрезается.
+    function repLineHtml(name, note, hours) {
+        return '<div class="row-line"><span class="rep-name">' + escapeHtml(name) +
+            (note ? '<span class="rep-note muted">' + escapeHtml(note) + '</span>' : '') + '</span>' +
+            '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(hours)) + '</span></div>';
     }
 
     async function refreshManagerSummary() {
@@ -3452,83 +3503,115 @@
         const box = $('#repData');
         box.innerHTML = '<div class="skeleton skeleton--card"></div>';
         try {
-            const [tasks, entries, payRows] = await Promise.all([
-                api.getAllTasks(), api.getEntries('date_from=' + start + '&date_to=' + end),
-                api.payPreview(start, end)
-            ]);
-            const total = tasks.length;
-            const active = tasks.filter((tk) => tk.status === 'active').length;
-            const done = tasks.filter((tk) => tk.status === 'done').length;
-            const hours = entries.reduce((s, e) => s + num(e.hours), 0);
-            // Деньги считает бэкенд (/payroll/preview: часы × ставка по каждому человеку);
-            // общего итога за период API не отдаёт — складываем готовые суммы по людям.
-            const payroll = (payRows || []).reduce((s, r) => s + num(r.gross), 0);
-
-            const byUser = {};
-            const byClient = {};
-            const taskClient = {};
-            (state.tasks || []).concat(tasks).forEach((tk) => {
-                taskClient[tk.id] = tk.client_name;
-            });
-            entries.forEach((e) => {
-                byUser[e.user_id] = (byUser[e.user_id] || 0) + num(e.hours);
-                const cn = taskClient[e.task_id];
-                if (cn) byClient[cn] = (byClient[cn] || 0) + num(e.hours);
-            });
-            const users = state.users || await api.getUsers();
-            state.users = users;
-            const nameOf = (id) => {
-                const u = users.find((x) => x.id === Number(id));
-                return u ? u.name : '#' + id;
-            };
-
-            const myHours = entries
-                .filter((e) => e.user_id === state.user.id)
-                .reduce((s, e) => s + num(e.hours), 0);
-
+            const r = await api.repSummary(start, end);
+            const mine = r.people.find((p) => p.user_id === state.user.id);
+            const none = '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>';
+            const stat = (value, label) => '<div class="stat"><span class="stat__value">' +
+                escapeHtml(value) + '</span><span class="stat__label">' + escapeHtml(label) + '</span></div>';
             box.innerHTML =
                 '<div class="stat-row stat-row--2">' +
-                statCell(t('repTasksTotal'), total) +
-                statCell(t('repTasksActive'), active) +
-                statCell(t('repTasksDone'), done) +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(hours)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('repHoursTotal')) + '</span></div>' +
+                statCell(t('repTasksTotal'), r.jobs.total) +
+                statCell(t('repTasksActive'), r.jobs.active) +
+                statCell(t('repTasksDone'), r.jobs.done) +
+                stat(fmtHoursUnit(r.hours), t('repHoursTotal')) +
                 '</div>' +
-                '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(payroll)) + '</span>' +
-                '<span class="stat__label">' + escapeHtml(t('repPayroll')) + '</span></div>' +
+                stat(fmtMoney(r.gross), t('repPayroll')) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByWorker')) + '</h3>' +
-                (Object.keys(byUser).length
-                    ? Object.keys(byUser).map((uid) =>
-                        '<div class="row-line"><span>' + escapeHtml(nameOf(uid)) + '</span>' +
-                        '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(byUser[uid])) +
-                        '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
+                (r.people.length
+                    ? '<div class="list">' + r.people.map((p) =>
+                        '<button type="button" class="row-line row-line--btn" data-action="rep-person"' +
+                        ' data-user="' + p.user_id + '"><span class="rep-name">' + escapeHtml(p.name) +
+                        '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(p.hours)) +
+                        ' ›</span></button>').join('') + '</div>'
+                    : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
-                (Object.keys(byClient).length
-                    ? Object.keys(byClient).map((cn) =>
-                        '<div class="row-line"><span>' + escapeHtml(cn) + '</span>' +
-                        '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(byClient[cn])) +
-                        '</span></div>').join('')
-                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
-                (myHours > 0
-                    ? '<p class="muted my-hours">' + escapeHtml(t('repMyHours', { n: fmtHours(myHours) })) + '</p>'
+                (r.clients.length
+                    ? r.clients.map((c) => repLineHtml(c.name, '', c.hours)).join('') : none) +
+                '<h3 class="sheet__h3">' + escapeHtml(t('repByField')) + '</h3>' +
+                (r.fields.length
+                    ? r.fields.map((f) => repLineHtml(f.name || t('repNoField'),
+                        [f.client_name, f.ids.length > 1 ? t('repSeveralFields') : '']
+                            .filter(Boolean).join(' · '), f.hours)).join('')
+                    : none) +
+                (mine
+                    ? '<p class="muted my-hours">' + escapeHtml(t('repMyHours', { n: fmtHoursNum(mine.hours) })) + '</p>'
                     : '');
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
 
+    // Часы одного человека по дням за выбранные даты.
+    async function openRepPerson(userId) {
+        const start = $('#repStart').value;
+        const end = $('#repEnd').value;
+        const close = '<div class="sheet__actions"><button type="button" class="btn btn--ghost btn--block"' +
+            ' data-action="close-sheet">' + escapeHtml(t('close')) + '</button></div>';
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        try {
+            const r = await api.repUser(userId, start, end);
+            const days = r.days.filter((d) => num(d.hours) > 0).reverse();
+            sheet.innerHTML = '<div data-testid="rep-person">' +
+                '<div class="card-title sheet__title">' + escapeHtml(r.user.name) + '</div>' +
+                '<p class="muted">' + escapeHtml(fmtDateRange(start, end) + ' · ' +
+                    fmtHoursUnit(r.total_hours)) + '</p>' +
+                (days.length
+                    ? days.map((d) => repLineHtml(fmtDateHuman(d.date) + ' · ' + d.task,
+                        d.location || '', d.hours)).join('')
+                    : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
+                close + '</div>';
+        } catch (err) {
+            sheet.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>' + close;
+        }
+    }
+
+    /* ---------- Кто что менял (доска #50) ---------- */
+    async function renderChangesTab(body) {
+        body.innerHTML = '<p class="muted">' + escapeHtml(t('changesTitle')) + '</p>' +
+            '<div class="list" id="chData" data-testid="changes"></div>' +
+            '<button type="button" class="btn btn--ghost btn--block" id="chMore" data-action="changes-more"' +
+            ' hidden>' + escapeHtml(t('changesMore')) + '</button>';
+        state.changesNext = null;
+        await loadChanges();
+    }
+
+    async function loadChanges() {
+        const list = $('#chData');
+        const more = $('#chMore');
+        if (!list || !more || more.disabled) return;
+        more.disabled = true;
+        try {
+            const page = await api.repChanges(state.changesNext);
+            if (!list.isConnected) return; // открыли другую вкладку
+            const items = page.items.map((c) =>
+                '<div class="card change"><div class="card-sub"><span>' +
+                escapeHtml(c.when + ' · ' + c.who) + '</span></div>' +
+                '<div class="change__what">' + escapeHtml(c.what) + '</div>' +
+                (c.detail ? '<div class="change__detail">' + escapeHtml(c.detail) + '</div>' : '') +
+                '</div>').join('');
+            if (state.changesNext === null) {
+                list.innerHTML = items || '<p class="screen-message">' + escapeHtml(t('changesEmpty')) + '</p>';
+            } else list.insertAdjacentHTML('beforeend', items);
+            state.changesNext = page.next;
+            more.hidden = page.next === null;
+        } catch (err) {
+            if (state.changesNext === null) {
+                list.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+            } else toast(err.message, 'error');
+        } finally {
+            more.disabled = false;
+        }
+    }
+
     /* ---------- Выплаты (вкладка, только руководитель) ---------- */
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
-        const [start, end] = weekRange();
-        body.innerHTML =
-            periodPickerHtml(start, end) +
+        const shown = await renderPeriod(body, 'payouts',
             '<div class="form-row">' +
             '<button class="btn btn--primary" data-action="pay-preview">' + escapeHtml(t('payPreview')) + '</button>' +
             '</div>' +
-            '<div id="payData"></div>';
-        await refreshPayPreview();
+            '<div id="payData"></div>');
+        if (shown) await refreshPayPreview();
     }
 
     async function refreshPayPreview() {
@@ -4786,9 +4869,37 @@
         else if (action === 'inv-delete') {
             const i = invItem(id);
             if (!i) return;
+            const reread = async () => { await invChanged(); openItemSheet(id); };
             invRun(async () => {
+                if (i.given) {
+                    // Сначала всё на склад: удалить вещь, которая у людей, сервер не даст.
+                    const holders = i.holders || [];
+                    // Окно Telegram принимает не больше 256 знаков: лишние имена — «…».
+                    const ask = (n) => t('invDeleteHeld', { item: i.name, who: holders.slice(0, n)
+                        .map((h) => h.name + ' — ' + t('invPcs', { n: h.qty })).join(', ') +
+                        (holders.length > n ? '…' : '') });
+                    let shown = Math.min(holders.length, 5);
+                    while (shown > 1 && ask(shown).length > 256) shown -= 1;
+                    if (!(await askConfirm(ask(shown)))) return;
+                    try {
+                        await api.returnItem(id, { all: true });
+                    } catch (err) {
+                        await reread(); // уже забрали с другого телефона
+                        throw err;
+                    }
+                    toast(t('invTookAll', { item: i.name, n: i.total }), 'success');
+                    await invChanged();
+                    openItemSheet(id); // теперь вещь можно удалить
+                    return;
+                }
                 if (!(await askConfirm(t('invDeleteConfirm', { item: i.name, n: i.total })))) return;
-                await api.deleteItem(id);
+                try {
+                    await api.deleteItem(id);
+                } catch (err) {
+                    // Выдали с другого телефона: в открытой шторке ещё нет «Забрать у всех».
+                    await reread();
+                    throw err;
+                }
                 closeSheet();
                 toast(t('invDeleted', { item: i.name }), 'success');
                 await invChanged();
@@ -6425,10 +6536,28 @@
     /* ========================================================
      * 19e. ЭКРАН ЗАДАНИЯ «Часы по дням» (руководитель)
      * ======================================================== */
+    const MATRIX_DAYS = 31; // сколько дней сразу; раньше — кнопкой (доска #50)
+
+    // Как далеко от последнего дня стояла таблица: вернуться туда после правки ячейки.
+    function saveMatrixPlace() {
+        const wrap = document.querySelector('#matrixBody .matrix-wrap');
+        if (wrap && state.matrixView) state.matrixView.fromEnd = wrap.scrollWidth - wrap.scrollLeft;
+    }
+
+    function showEarlierDays() {
+        if (!state.matrixView || !state.matrixData) return;
+        saveMatrixPlace();
+        state.matrixView.days += MATRIX_DAYS;
+        renderMatrix(state.matrixData.m, state.matrixData.task);
+    }
+
     // Экран открывается у любого задания: без людей и ещё не начатое тоже можно
     // изменить и завершить (доска #45).
     async function openMatrix(taskId) {
         state.matrixTaskId = taskId;
+        if (!state.matrixView || state.matrixView.id !== taskId) {
+            state.matrixView = { id: taskId, days: MATRIX_DAYS, fromEnd: 0 };
+        }
         const body = $('#matrixBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('matrix');
@@ -6438,54 +6567,67 @@
             ]);
             if (state.matrixTaskId !== taskId) return; // уже открыли другое задание
             state.detailTask = task;
-            const until = m.hours_until;
-            const where = [(m.location_names || []).join(', '), m.client_name]
-                .filter(Boolean).join(' · ');
-            let table;
-            if (m.rows.length && m.dates.length) {
-                const head = '<tr><th></th>' + m.dates.map((d) =>
-                    '<th>' + escapeHtml(fmtDateHuman(d)) + '</th>').join('') + '</tr>';
-                const rows = m.rows.map((r) =>
-                    '<tr><th>' + escapeHtml(r.name) + '</th>' +
-                    m.dates.map((d) => {
-                        const v = r.cells[d];
-                        const empty = v === null || v === undefined;
-                        // Записанное поправить можно всегда, новое — пока принимаются часы.
-                        const tap = !empty || (r.assigned && until && d <= until &&
-                            (r.active || (r.left_on && d <= r.left_on)))
-                            ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
-                            : '';
-                        return empty
-                            ? '<td class="matrix-cell matrix-cell--empty' + tap + '">·</td>'
-                            : '<td class="matrix-cell' + tap + '">' + escapeHtml(fmtHours(v)) + '</td>';
-                    }).join('') + '</tr>').join('');
-                table = '<div class="matrix-wrap"><table class="matrix">' +
-                    '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
-            } else {
-                table = '<div class="empty"><div class="empty__text">' +
-                    escapeHtml(m.rows.length ? t('matrixNoDays') : t('matrixNoPeople')) + '</div></div>';
-            }
-            const done = task.status === 'done';
-            const button = (cls, action, label, extra) => '<button class="btn btn--block ' + cls +
-                '" data-action="' + action + '" data-id="' + task.id + '"' + (extra || '') + '>' +
-                escapeHtml(t(label)) + '</button>';
-            const canEnter = until && (task.assignments || []).length;
-            body.innerHTML =
-                '<p class="muted my-hours">' + escapeHtml(m.title) + '</p>' +
-                (where ? '<p class="muted">' + escapeHtml(where) + '</p>' : '') +
-                (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
-                    ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
-                table +
-                '<div class="sheet__actions">' +
-                (canEnter ? button('btn--primary he-save', 'mx-enter-hours', 'enterHours',
-                    done ? ' data-date="' + until + '"' : '') : '') +
-                (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +
-                button('btn--ghost', 'edit-task', 'editTask') +
-                (task.status === 'active' ? button('btn--ghost', 'mx-finish', 'finishTask') : '') +
-                '</div>';
+            state.matrixData = { m: m, task: task };
+            renderMatrix(m, task);
         } catch (err) {
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
+    }
+
+    function renderMatrix(m, task) {
+        const body = $('#matrixBody');
+        const view = state.matrixView;
+        const dates = m.dates.slice(-view.days); // последние дни: их и смотрят
+        const until = m.hours_until;
+        const where = [(m.location_names || []).join(', '), m.client_name]
+            .filter(Boolean).join(' · ');
+        let table;
+        if (m.rows.length && dates.length) {
+            const head = '<tr><th></th>' + dates.map((d) =>
+                '<th>' + escapeHtml(fmtDateHuman(d)) + '</th>').join('') + '</tr>';
+            const rows = m.rows.map((r) =>
+                '<tr><th>' + escapeHtml(r.name) + '</th>' +
+                dates.map((d) => {
+                    const v = r.cells[d];
+                    const empty = v === null || v === undefined;
+                    // Записанное поправить можно всегда, новое — пока принимаются часы.
+                    const tap = !empty || (r.assigned && until && d <= until &&
+                        (r.active || (r.left_on && d <= r.left_on)))
+                        ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
+                        : '';
+                    return empty
+                        ? '<td class="matrix-cell matrix-cell--empty' + tap + '">·</td>'
+                        : '<td class="matrix-cell' + tap + '">' + escapeHtml(fmtHoursNum(v)) + '</td>';
+                }).join('') + '</tr>').join('');
+            table = (dates.length < m.dates.length
+                ? '<button type="button" class="btn btn--ghost btn-small" data-action="mx-earlier">' +
+                  escapeHtml(t('matrixEarlier')) + '</button>' : '') +
+                '<div class="matrix-wrap"><table class="matrix">' +
+                '<thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+        } else {
+            table = '<div class="empty"><div class="empty__text">' +
+                escapeHtml(m.rows.length ? t('matrixNoDays') : t('matrixNoPeople')) + '</div></div>';
+        }
+        const done = task.status === 'done';
+        const button = (cls, action, label, extra) => '<button class="btn btn--block ' + cls +
+            '" data-action="' + action + '" data-id="' + task.id + '"' + (extra || '') + '>' +
+            escapeHtml(t(label)) + '</button>';
+        const canEnter = until && (task.assignments || []).length;
+        body.innerHTML =
+            '<p class="muted my-hours">' + escapeHtml(m.title) + '</p>' +
+            (where ? '<p class="muted">' + escapeHtml(where) + '</p>' : '') +
+            (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
+                ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
+            table +
+            '<div class="sheet__actions">' +
+            (canEnter ? button('btn--primary he-save', 'mx-enter-hours', 'enterHours',
+                done ? ' data-date="' + until + '"' : '') : '') +
+            (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +
+            button('btn--ghost', 'edit-task', 'editTask') +
+            (task.status === 'active' ? button('btn--ghost', 'mx-finish', 'finishTask') : '') +
+            '</div>';
+        const wrap = body.querySelector('.matrix-wrap');
+        if (wrap) wrap.scrollLeft = wrap.scrollWidth - view.fromEnd;
     }
 
     // Завершение задания с экрана задания: подтверждение Telegram -> «Задания»
@@ -6608,7 +6750,7 @@
                     '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
-                    escapeHtml(fmtHours(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
+                    escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
                 : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
             // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
             (s.is_active
@@ -7047,7 +7189,13 @@
      * 20. Events
      * ======================================================== */
     function bindEvents() {
-        if (tg && tg.BackButton) tg.BackButton.onClick(navBack);
+        // «Назад» Telegram при открытой шторке закрывает её (доска #50).
+        if (tg && tg.BackButton) {
+            tg.BackButton.onClick(() => {
+                if ($('#sheetRoot').innerHTML) closeSheet();
+                else navBack();
+            });
+        }
         // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -7122,6 +7270,9 @@
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
+                else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'changes-more') loadChanges();
+                else if (action === 'mx-earlier') showEarlierDays();
                 else if (action === 'pay-week') stepPayWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'wk-week') stepMyWeek(parseInt(btn.getAttribute('data-dir'), 10));
                 else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10), btn.getAttribute('data-week'));
@@ -7153,6 +7304,7 @@
             // Тап по ячейке «человек × день» на экране задания
             const mxCell = ev.target.closest('[data-mx-user]');
             if (mxCell && state.matrixTaskId) {
+                saveMatrixPlace(); // «назад» вернёт к тому же дню
                 openHoursEntry(state.matrixTaskId, {
                     date: mxCell.getAttribute('data-mx-date'),
                     userId: parseInt(mxCell.getAttribute('data-mx-user'), 10)
@@ -7162,6 +7314,7 @@
             // Тап по карточке задания (кроме кнопки внутри; карточки — только у руководителя)
             const taskCard = ev.target.closest('[data-task-id]');
             if (taskCard && !ev.target.closest('[data-action]')) {
+                state.matrixView = null; // открыли из списка — снова с последних дней
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }

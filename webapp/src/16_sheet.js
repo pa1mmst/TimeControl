@@ -10,6 +10,7 @@
         const backdrop = root.querySelector('.sheet__backdrop');
         backdrop.addEventListener('click', closeSheet);
         state._sheetClose = onClose || null;
+        navSync();
         return root.querySelector('.sheet');
     }
 
@@ -18,6 +19,7 @@
         root.innerHTML = '';
         const cb = state._sheetClose;
         state._sheetClose = null;
+        navSync();
         if (cb) cb();
     }
 

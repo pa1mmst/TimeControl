@@ -866,6 +866,13 @@ def week_start_of(day: date, week_start: int = 0) -> date:
     return day - timedelta(days=(day.weekday() - week_start) % 7)
 
 
+def current_week(db: Session) -> dict:
+    """Начало недели и текущая неделя — без расчёта денег."""
+    day = get_week_start(db)
+    start = week_start_of(today_local(), day)
+    return {"start_day": day, "week_start": start, "week_end": start + timedelta(days=6)}
+
+
 def _new_week(start: date) -> dict:
     return {
         "start": start, "end": start + timedelta(days=6),
