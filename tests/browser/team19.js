@@ -61,6 +61,11 @@ module.exports = (SEED) => ({
     await page.fill('#twPhone', '611 480 777');
     await page.click('#twSubmit');
     await waitVisible(page, '#twRestore');
+    // ставку поправили после вопроса — спрашиваем заново и берём новую
+    await page.fill('#twRate', '13');
+    expect(await page.locator('#twLeft').isHidden(), 'предложение со старой ставкой осталось');
+    await page.click('#twSubmit');
+    await waitText(page, '#twLeft', '13,00');
     await page.click('#twRestore');
     await waitText(page, '#teamList', SEED.worker2.name);
   },

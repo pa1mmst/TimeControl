@@ -385,6 +385,7 @@
             "personRestore": "Вернуть в список",
             "personRestored": "Снова в списке: {name}",
             "personLeftOffer": "С этим телефоном раньше работал(а) {name}. Прежние часы и деньги — в старой карточке.",
+            "personLeftManager": "Это карточка руководителя: вернутся и права руководителя.",
             "personLeftRate": "Новая ставка {sum} — с сегодняшнего дня.",
             "personLeftRestore": "Вернуть старую карточку",
             "personLeftNew": "Это другой человек — добавить",
@@ -841,6 +842,7 @@
             "personRestore": "Повернути до списку",
             "personRestored": "Знову в списку: {name}",
             "personLeftOffer": "З цим телефоном раніше працював(ла) {name}. Колишні години та гроші — у старій картці.",
+            "personLeftManager": "Це картка керівника: повернуться і права керівника.",
             "personLeftRate": "Нова ставка {sum} — з сьогоднішнього дня.",
             "personLeftRestore": "Повернути стару картку",
             "personLeftNew": "Це інша людина — додати",
@@ -1297,6 +1299,7 @@
             "personRestore": "Volver a la lista",
             "personRestored": "De nuevo en la lista: {name}",
             "personLeftOffer": "Con este teléfono trabajó antes {name}. Sus horas y dinero anteriores están en la ficha antigua.",
+            "personLeftManager": "Es la ficha de un responsable: recupera también los permisos de responsable.",
             "personLeftRate": "Nueva tarifa {sum}: desde hoy.",
             "personLeftRestore": "Recuperar la ficha antigua",
             "personLeftNew": "Es otra persona: añadir",
@@ -3750,6 +3753,7 @@
         if (name) name.focus();
         // другой номер — другое предложение: прежнее убираем
         sheet.querySelector('#twPhone').addEventListener('input', hideOldCard);
+        sheet.querySelector('#twRate').addEventListener('input', hideOldCard);
     }
 
     function pickTwLang(lang) {
@@ -3774,6 +3778,7 @@
         const line = (text) => '<p>' + escapeHtml(text) + '</p>';
         box.innerHTML =
             line(t('personLeftOffer', { name: person.name })) +
+            (person.is_manager ? line(t('personLeftManager')) : '') +
             (newRate ? line(t('personLeftRate', { sum: fmtMoney(newRate) + '/' + t('hoursUnit') })) : '') +
             '<button type="button" class="btn btn--primary btn--block" id="twRestore">' +
             escapeHtml(t('personLeftRestore')) + '</button>' +

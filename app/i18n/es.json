@@ -191,5 +191,6 @@
   "cb_restored": "✅ Ficha recuperada",
   "cb_cannot_restore": "No se puede recuperar esta ficha. Revise «Personas» en la aplicación",
   "mgr_restored": "✅ {name} vuelve a la lista. Sus horas y dinero anteriores siguen ahí.",
-  "err_phone_of_left": "Con este teléfono trabajó antes {name}. Sus horas y dinero anteriores están en la ficha antigua."
+  "err_phone_of_left": "Con este teléfono trabajó antes {name}. Sus horas y dinero anteriores están en la ficha antigua.",
+  "mgr_left_was_manager": "Es la ficha de un responsable: «Recuperar» le devuelve también los permisos de responsable."
 }

@@ -712,7 +712,7 @@ def test_restore_left_person(app):
     who = app.seed["worker2"]["id"]
     [(active, rate, tg)] = app.query(
         "SELECT is_active, hourly_rate, tg_id FROM users WHERE id=?", who)
-    assert (active, float(rate), tg) == (1, 11.0, app.seed["worker2"]["tg_id"])
+    assert (active, float(rate), tg) == (1, 13.0, app.seed["worker2"]["tg_id"])
     assert app.query("SELECT COUNT(*) FROM users WHERE name=?", "Олег снова") == [(0,)]
     assert app.query("SELECT COUNT(*) FROM work_entries WHERE user_id=?", who) == [(1,)]
 

@@ -13,6 +13,7 @@ from itertools import count
 import pytest
 from fastapi import Depends
 
+from app.bot import router as bot_router
 from app.bot.telegram import WEBHOOK_SECRET
 from app.db import SessionLocal
 from app.deps import require_actor, require_manager_dep
@@ -513,3 +514,64 @@ def test_security_headers(client, path):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "same-origin"
     assert r.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_offers_say_when_the_old_card_is_a_managers(client, fake_telegram, boss):
+    """Вернуть карточку бывшего руководителя — вернуть и его права: об этом говорим."""
+    gone = _person("Antes Jefe 31", is_manager=True, tg=False, phone="+34 611 480 060")
+    worker, _job_id = _leave_with_history(client, boss, "Obrero 31", "+34 611 480 061", tg=False)
+    assert client.delete(f"/api/users/{gone['id']}", headers=_auth(boss)).status_code == 200
+
+    body = _add(client, boss, "Снова", "+34 611 480 060").json()
+    assert body["person"]["is_manager"] is True
+    for person, phone, warned in ((gone, "34611480060", True), (worker, "34611480061", False)):
+        fake_telegram.sent.clear()
+        _share(client, next(_tg), phone)
+        [(_, text, _)] = _to(fake_telegram, boss["tg"])
+        assert person["name"] in text and ("права руководителя" in text) is warned, text
+
+
+@pytest.mark.parametrize("first, second", [
+    ("restore", "reject"), ("restore", "approve"), ("reject", "restore"),
+    ("approve", "reject"),
+])
+def test_two_managers_answer_one_request_at_once(client, fake_telegram, boss,
+                                                 monkeypatch, first, second):
+    """Решает только первое нажатие, даже если оба прочитали заявку «ожидает»."""
+    other = _person("Segunda 41", is_manager=True)
+    n = next(_tg)
+    phone = f"34611{n}"
+    person, _job_id = _leave_with_history(client, boss, f"Dos {n}", "+" + phone, tg=False)
+    tg = next(_tg)
+    _share(client, tg, phone)
+    db = SessionLocal()
+    req = db.query(AccessRequest).filter_by(tg_id=tg).one().id
+    db.close()
+    # оба нажатия уже прочитали заявку, когда первое начинает писать
+    barrier = threading.Barrier(2)
+    look_up = bot_router._user_by_tg
+
+    def both_read(db_, tg_id):
+        found = look_up(db_, tg_id)
+        if tg_id == tg:
+            barrier.wait(timeout=10)
+        return found
+
+    monkeypatch.setattr(bot_router, "_user_by_tg", both_read)
+    data = {"restore": f"acc:restore:{req}:{person['id']}",
+            "approve": f"acc:approve:{req}", "reject": f"acc:reject:{req}"}
+    fake_telegram.sent.clear()
+    with ThreadPoolExecutor(2) as pool:
+        for job in [pool.submit(_press, client, boss["tg"], data[first]),
+                    pool.submit(_press, client, other["tg"], data[second])]:
+            job.result()
+
+    db = SessionLocal()
+    status = db.query(AccessRequest).filter_by(id=req).one().status.value
+    linked = db.query(User).filter(User.tg_id == tg).count()
+    restored = db.get(User, person["id"]).is_active
+    db.close()
+    assert (status, linked) in (("approved", 1), ("rejected", 0))
+    assert not (restored and status == "rejected")
+    told = [m for m in _to(fake_telegram, tg)]
+    assert len(told) == 1, told

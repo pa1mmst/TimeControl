@@ -186,6 +186,7 @@
         if (name) name.focus();
         // другой номер — другое предложение: прежнее убираем
         sheet.querySelector('#twPhone').addEventListener('input', hideOldCard);
+        sheet.querySelector('#twRate').addEventListener('input', hideOldCard);
     }
 
     function pickTwLang(lang) {
@@ -210,6 +211,7 @@
         const line = (text) => '<p>' + escapeHtml(text) + '</p>';
         box.innerHTML =
             line(t('personLeftOffer', { name: person.name })) +
+            (person.is_manager ? line(t('personLeftManager')) : '') +
             (newRate ? line(t('personLeftRate', { sum: fmtMoney(newRate) + '/' + t('hoursUnit') })) : '') +
             '<button type="button" class="btn btn--primary btn--block" id="twRestore">' +
             escapeHtml(t('personLeftRestore')) + '</button>' +

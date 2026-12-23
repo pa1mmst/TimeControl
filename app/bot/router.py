@@ -352,6 +352,8 @@ def _handle_contact(db: Session, tg_id: int, contact: dict, from_user: dict) -> 
                 rows.insert(0, [{"text": t_plain(m.lang, "restore_btn", name=old.name),
                                  "callback_data": f"acc:restore:{req.id}:{old.id}"}])
                 text += "\n\n" + t(m.lang, "mgr_request_left", name=old.name)
+                if old.is_manager:
+                    text += "\n" + t(m.lang, "mgr_left_was_manager")
             send_message(m.tg_id, text, reply_markup={"inline_keyboard": rows})
     return t(lang, "request_sent"), None
 
@@ -414,6 +416,22 @@ def _callback_lang(db: Session, cbq: dict) -> str:
     return code if code in ("ru", "uk", "es") else "ru"
 
 
+def _decide(db: Session, req: AccessRequest, manager: User,
+            status: AccessRequestStatus) -> bool:
+    """Решить заявку, пока она ждёт: из двух одновременных нажатий проходит одно.
+
+    Условный UPDATE открывает пишущую транзакцию; commit делает вызывающий код.
+    """
+    res = db.execute(
+        update(AccessRequest)
+        .where(AccessRequest.id == req.id,
+               AccessRequest.status == AccessRequestStatus.pending)
+        .values(status=status, decided_at=datetime.now(UTC).replace(tzinfo=None),
+                decided_by=manager.id)
+    )
+    return res.rowcount == 1
+
+
 def _handle_callback(db: Session, cbq: dict) -> None:
     """Inline-кнопки «Одобрить/Отклонить» у заявки (callback_data acc:approve:<id>)."""
     data = cbq.get("data") or ""
@@ -445,10 +463,15 @@ def _handle_callback(db: Session, cbq: dict) -> None:
 
     if _user_by_tg(db, req.tg_id) is not None:
         # этот Telegram уже вошёл другим путём — решать нечего
-        req.status = AccessRequestStatus.approved
-        req.decided_at = datetime.now(UTC).replace(tzinfo=None)
-        req.decided_by = manager.id
-        db.commit()
+        if _decide(db, req, manager, AccessRequestStatus.approved):
+            db.commit()
+        _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
+        return
+
+    verdict = (AccessRequestStatus.rejected if action == "reject"
+               else AccessRequestStatus.approved)
+    if not _decide(db, req, manager, verdict):
+        db.rollback()
         _answer_callback(cbq, t(manager.lang, "cb_already_processed"))
         return
 
@@ -460,9 +483,6 @@ def _handle_callback(db: Session, cbq: dict) -> None:
             lang=req.lang, is_active=True, is_manager=False,
         )
         db.add(user)
-        req.status = AccessRequestStatus.approved
-        req.decided_at = datetime.now(UTC).replace(tzinfo=None)
-        req.decided_by = manager.id
         db.commit()
         _answer_callback(cbq, t(manager.lang, "cb_approved"))
         send_message(req.tg_id, t(req.lang, "approved_ok"),
@@ -474,9 +494,6 @@ def _handle_callback(db: Session, cbq: dict) -> None:
         markup = {"inline_keyboard": [[button]]} if url else None
         send_message(from_tg, text + "\n" + t(manager.lang, "mgr_set_rate"), reply_markup=markup)
     else:
-        req.status = AccessRequestStatus.rejected
-        req.decided_at = datetime.now(UTC).replace(tzinfo=None)
-        req.decided_by = manager.id
         db.commit()
         _answer_callback(cbq, t(manager.lang, "cb_rejected"))
         send_message(req.tg_id, t(req.lang, "rejected_info"))
@@ -491,12 +508,10 @@ def _restore_old_card(db: Session, cbq: dict, manager: User, req: AccessRequest,
     """Кнопка «Вернуть»: заявка достаётся старой карточке, новая не создаётся."""
     person = db.get(User, user_id)
     if not returning.can_restore_for(person, req.phone):
+        db.rollback()  # заявка остаётся нерешённой
         _answer_callback(cbq, t_plain(manager.lang, "cb_cannot_restore"))
         return
     returning.restore(db, actor=manager, user=person, tg_id=req.tg_id)
-    req.status = AccessRequestStatus.approved
-    req.decided_at = datetime.now(UTC).replace(tzinfo=None)
-    req.decided_by = manager.id
     try:
         db.commit()
     except IntegrityError:  # этот Telegram только что вошёл другим путём
