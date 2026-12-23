@@ -2,25 +2,17 @@
 # Копируем на сервер: /etc/caddy/Caddyfile и правим домен.
 #
 # Что закрывает:
-#  - п.9: rate-limit для API и вебхука бота + базовые security headers
+#  - п.9: rate-limit для API и вебхука бота (защитные заголовки ставит само
+#    приложение, app/headers.py — здесь их не дублировать: X-Frame-Options DENY
+#    сломал бы Telegram Web)
 #  - п.30: сжатие zstd/gzip для статики (app.js ~3200 строк)
 
 timecontrol.duckdns.org {
 	# --- Сжатие статики (п.30) ---
 	encode zstd gzip
 
-	# --- Security headers (п.9) ---
-	header {
-		# Запрет встраивания в iframe (кликджекинг)
-		X-Frame-Options "DENY"
-		# Блокировка MIME-sniffing
-		X-Content-Type-Options "nosniff"
-		# Referrer только same-origin
-		Referrer-Policy "same-origin"
-		# CSP: Mini App живёт внутри Telegram, скрипты только свои + Telegram SDK
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
-		-Server
-	}
+	# Не называть сервер в ответах
+	header -Server
 
 	# --- Rate-limit API и вебхука (п.9) ---
 	# Требует плагин caddy-ratelimit (xcaddy build --with github.com/mholt/caddy-ratelimit).

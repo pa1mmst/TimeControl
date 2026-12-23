@@ -46,7 +46,8 @@ from app.tz import today_local
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 # Права доступа (аудит, п.1–3):
-# - GET "" и GET /{task_id} — любой аутентифицированный (require_actor);
+# - GET "" и GET /{task_id} — любой аутентифицированный (require_actor), но
+#   работник получает только свои работы, без чужих имён и часов (доска #48);
 # - всё остальное (создание/правка/назначения/группы) — руководитель
 #   (require_manager_dep) — ставится параметром actor в каждой функции.
 
@@ -58,6 +59,10 @@ def _get_task(task_id: int, db: Session) -> Task:
     if not task:
         raise AppError(404, "err_task_not_found")
     return task
+
+
+def _is_assigned(user: User):
+    return Task.assignments.any(TaskAssignment.user_id == user.id)
 
 
 def _set_locations(task: Task, location_ids: list[int], db: Session):
@@ -136,17 +141,20 @@ def list_tasks(
     )
     if status:
         q = q.filter(Task.status == status)
+    if not actor.is_manager:
+        q = q.filter(_is_assigned(actor))
     tasks = q.order_by(Task.id.desc()).all()
 
     # hours_today: один агрегатный запрос по всем заданиям сразу
     today = today_local()
-    hours_map: dict[int, Decimal] = dict(
+    todays = (
         db.query(WorkEntry.task_id, func.coalesce(func.sum(WorkEntry.hours), 0))
         .filter(WorkEntry.task_id.in_([t.id for t in tasks] or [0]))
         .filter(WorkEntry.work_date == today)
-        .group_by(WorkEntry.task_id)
-        .all()
     )
+    if not actor.is_manager:
+        todays = todays.filter(WorkEntry.user_id == actor.id)
+    hours_map: dict[int, Decimal] = dict(todays.group_by(WorkEntry.task_id).all())
 
     # Собираем dict'ы явно: from_attributes тянул бы ORM-объекты
     # (locations/assignments) в pydantic и вызвал ленивые загрузки.
@@ -167,6 +175,7 @@ def list_tasks(
                     ),
                 }
                 for a in t.assignments
+                if actor.is_manager or a.user_id == actor.id
             ],
             "hours_today": hours_map.get(t.id, Decimal(0)),
         }))
@@ -179,7 +188,16 @@ def get_task(
     db: Session = Depends(get_db),
     actor: User = Depends(require_actor),
 ):
-    return _get_task(task_id, db)
+    task = _get_task(task_id, db)
+    if actor.is_manager:
+        return task
+    out = TaskOut.model_validate(task)
+    out.assignments = [a for a in out.assignments if a.user.id == actor.id]
+    if not out.assignments:
+        # чужая работа для работника всё равно что несуществующая
+        raise AppError(404, "err_task_not_found")
+    out.groups = [g for g in out.groups if g.reporter.id == actor.id]
+    return out
 
 
 @router.patch("/{task_id}", response_model=TaskOut)

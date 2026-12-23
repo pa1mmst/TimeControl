@@ -372,24 +372,6 @@ def test_manager_edit_hours_sheet(app):
     app.run("manager_edit_hours_sheet")
 
 
-def _harvest_hours(app):
-    rows = app.query(
-        "SELECT hours FROM work_entries WHERE user_id=? AND task_id=? AND work_date=?",
-        app.seed["worker"]["id"], app.seed["task_harvest"], app.seed["today"],
-    )
-    return [float(r[0]) for r in rows]
-
-
-def test_worker_offline_queue(app):
-    app.run("worker_offline_queue")
-    assert _harvest_hours(app) == [8.0]
-
-
-def test_worker_offline_reload(app):
-    app.run("worker_offline_reload")
-    assert _harvest_hours(app) == [8.0]
-
-
 # ---------- Доска #10, шаг 1 «Починка» (сценарии в tests/browser/fixes.js) ----------
 
 @pytest.mark.parametrize("scenario", [
@@ -717,6 +699,32 @@ def test_t19_inventory_card_and_writeoff(app):
     app.run("t19_inventory_card_and_writeoff")
     assert _inv(app) == {"Ведро": (0, {app.seed["worker2"]["id"]: 1})}
 
+# ---------- Доска #48: уволенный, которого добавляют снова ----------
+
+def _left(app):
+    app.execute("UPDATE users SET is_active=0, phone=? WHERE id=?",
+                "+34 611 480 777", app.seed["worker2"]["id"])
+
+
+def test_restore_left_person(app):
+    _left(app)
+    app.run("t48_restore_left")
+    who = app.seed["worker2"]["id"]
+    [(active, rate, tg)] = app.query(
+        "SELECT is_active, hourly_rate, tg_id FROM users WHERE id=?", who)
+    assert (active, float(rate), tg) == (1, 13.0, app.seed["worker2"]["tg_id"])
+    assert app.query("SELECT COUNT(*) FROM users WHERE name=?", "Олег снова") == [(0,)]
+    assert app.query("SELECT COUNT(*) FROM work_entries WHERE user_id=?", who) == [(1,)]
+
+
+def test_add_new_despite_left_phone(app):
+    _left(app)
+    app.run("t48_add_new_anyway")
+    assert app.query("SELECT is_active, tg_id FROM users WHERE id=?",
+                     app.seed["worker2"]["id"]) == [(0, None)]
+    assert app.query("SELECT COUNT(*) FROM users WHERE name=?", "Олег снова") == [(1,)]
+
+
 
 # ---------- Доска #24: приглашение по ссылке (tests/browser/invite24.js) ----------
 
@@ -996,7 +1004,7 @@ def test_off_entry_elsewhere(app):
     assert _today_hours(app) == [(s["worker"]["id"], 5.0)]
 
 
-@pytest.mark.parametrize("scenario", ["off_close_typed", "off_worker_expired"])
+@pytest.mark.parametrize("scenario", ["off_close_typed"])
 def test_off_login(app, scenario):
     _day_setup(app)
     app.run(scenario)

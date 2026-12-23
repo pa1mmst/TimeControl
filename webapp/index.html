@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=42">
+    <link rel="stylesheet" href="/app/static/styles.css?v=43">
 </head>
 <body>
 
@@ -359,23 +359,12 @@
 
     </div>
 
-    <!-- ============================================= -->
-    <!-- БАЗОВАЯ ИНИЦИАЛИЗАЦИЯ TELEGRAM MINI APP       -->
-    <!-- ============================================= -->
-    <script>
-        (function () {
-            if (window.Telegram && Telegram.WebApp) {
-                Telegram.WebApp.ready();
-                Telegram.WebApp.expand();
-
-                // Передаём тему Telegram (светлая/тёмная) в CSS
-                document.documentElement.setAttribute('data-theme', Telegram.WebApp.colorScheme || 'light');
-            }
-        })();
-    </script>
+    <!-- Базовая инициализация Telegram Mini App. Отдельным файлом: CSP
+         (app/headers.py) встроенные скрипты не выполняет. -->
+    <script src="/app/static/boot.js?v=43"></script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=42"></script>
+    <script src="/app/static/app.js?v=43"></script>
 
 </body>
 </html>

@@ -3,6 +3,7 @@
 
 Инварианты, которые обязан соблюдать ЛЮБОЙ код, работающий с часами:
 - work_entries никогда не удаляются;
+- часы пишет и правит только руководитель (доска #48); работник их только читает;
 - любое изменение часов идёт только через update_hours() ниже,
   которая одновременно меняет запись и пишет AuditLog;
 - rate_snapshot — ставка того дня, за который запись (services/rates, доска #44);
@@ -40,6 +41,12 @@ class WorkEntryError(AppError):
 
 
 # ---------- внутренние проверки ----------
+
+def _manager_only(actor: User) -> None:
+    """Ни за себя, ни «старшим» за группу работник часы не пишет (доска #48)."""
+    if not actor.is_manager:
+        raise WorkEntryError(403, "err_hours_manager_only")
+
 
 def _get_task_for_work(db: Session, task_id: int) -> Task:
     task = db.get(Task, task_id)
@@ -128,41 +135,19 @@ def create_entry(
     db: Session, *, actor: User, task_id: int, work_date: date,
     hours: Decimal, location_id: int | None = None, user_id: int | None = None,
 ) -> WorkEntry:
-    """
-    Индивидуальная запись (SPEC п.6, источник 1: сам сотрудник).
-    Работник создаёт только на себя; руководитель — на любого (SPEC п.8).
-    """
+    """Индивидуальная запись: руководитель — за любого, в том числе за себя."""
+    _manager_only(actor)
     target_id = user_id if user_id is not None else actor.id
-    if target_id != actor.id and not actor.is_manager:
-        # Учётчик может вносить часы участникам СВОЕЙ группы на активном
-        # задании (SPEC п.6: учётчик вводит часы за группу одним действием).
-        allowed = db.execute(
-            select(TaskGroup.id)
-            .join(TaskAssignment, TaskAssignment.group_id == TaskGroup.id)
-            .where(
-                TaskGroup.task_id == task_id,
-                TaskGroup.reporter_id == actor.id,
-                TaskAssignment.user_id == target_id,
-            )
-        ).first()
-        if not allowed:
-            raise WorkEntryError(403, "err_create_for_other")
-
     target = db.get(User, target_id)
     if target is None:
         raise WorkEntryError(404, "err_worker_not_found_or_inactive")
-    if actor.is_manager:
-        # Руководителю — и отключённому, и по завершённой работе, за дни, когда
-        # человек ещё работал и работа шла (доска #45).
-        check_worked_on(db, target, work_date)
-        task = db.get(Task, task_id)
-        if task is None:
-            raise WorkEntryError(404, "err_task_not_found")
-        check_takes_hours(db, task, work_date)
-    else:
-        if not target.is_active:
-            raise WorkEntryError(404, "err_worker_not_found_or_inactive")
-        _get_task_for_work(db, task_id)
+    # И отключённому, и по завершённой работе, за дни, когда человек ещё работал
+    # и работа шла (доска #45).
+    check_worked_on(db, target, work_date)
+    task = db.get(Task, task_id)
+    if task is None:
+        raise WorkEntryError(404, "err_task_not_found")
+    check_takes_hours(db, task, work_date)
     _check_assignment(db, task_id, target_id)
     _check_location(db, task_id, location_id)
     check_hours_date(work_date)
@@ -192,21 +177,19 @@ def create_group_entries(
     exclude_user_ids: list[int] | None = None,
 ) -> tuple[list[WorkEntry], list[dict]]:
     """
-    Групповой ввод (SPEC п.6, источник 2: учётчик за группу).
+    Групповой ввод (SPEC п.6): руководитель за всю группу.
     Одно действие -> индивидуальная запись каждому участнику группы.
     Учёт остаётся индивидуальным: бригада — только способ массового ввода.
     Возвращает (созданные записи, пропущенные участники).
     Уже существующие записи пропускаются, а не дублируются — это же
     делает повторную отправку после offline-синхронизации безопасной (SPEC п.22).
     """
+    _manager_only(actor)
     exclude = set(exclude_user_ids or [])
 
     group = db.get(TaskGroup, group_id)
     if group is None:
         raise WorkEntryError(404, "err_group_not_found")
-    if actor.id != group.reporter_id and not actor.is_manager:
-        raise WorkEntryError(403, "err_group_hours_forbidden")
-
     _get_task_for_work(db, group.task_id)
     _check_location(db, group.task_id, location_id)
     check_hours_date(work_date)
@@ -226,8 +209,8 @@ def create_group_entries(
         if member.id in exclude:
             skipped.append({"user_id": member.id, "reason": "excluded"})
             continue
-        # Отключённому пишет только руководитель и только за дни, когда тот работал.
-        if not member.is_active and not (actor.is_manager and worked_on(db, member, work_date)):
+        # Отключённому — только за дни, когда тот работал.
+        if not member.is_active and not worked_on(db, member, work_date):
             skipped.append({"user_id": member.id, "reason": "inactive"})
             continue
         if _entry_exists(db, member.id, group.task_id, work_date):

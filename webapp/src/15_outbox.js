@@ -475,7 +475,7 @@
         document.addEventListener('visibilitychange', onAppShown);
         if (tg && typeof tg.onEvent === 'function') tg.onEvent('activated', onAppShown);
         window.addEventListener('online', () => {
-            if (!isManager()) { syncQueue(); return; }
+            if (!isManager()) return;
             outboxSync().then((sent) => { if (sent) refreshShown(); });
         });
         setInterval(() => {

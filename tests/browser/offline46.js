@@ -268,22 +268,6 @@ module.exports = (SEED) => {
       expect(data.asked === 1, 'вопроса нет: ' + data.asked);
     },
 
-    // Старая очередь работника: устаревший вход не стирает часы.
-    async off_worker_expired() {
-      const { page } = await openApp(SEED.worker.tg_id);
-      await page.evaluate(([task, day]) => localStorage.setItem('tc_offline_queue', JSON.stringify(
-        [{ id: 'q1', payload: { task_id: task, work_date: day, hours: '3' } }])),
-      [SEED.task_harvest, SEED.today]);
-      const left = () => page.evaluate(() => JSON.parse(localStorage.getItem('tc_offline_queue') || '[]').length);
-      await page.route('**/work-entries', expired);
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForSelector('#sessionBar', { state: 'visible', timeout: 8000 });
-      expect(await left() === 1, 'часы работника стёрты');
-      await page.unroute('**/work-entries');
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForFunction(() => localStorage.getItem('tc_offline_queue') === '[]', null, { timeout: 8000 });
-    },
-
     // Новая работа: ответ потерян → набранное на месте даже после переоткрытия,
     // повтор не создаёт вторую, после создания форма пустая.
     async off_new_task(data) {

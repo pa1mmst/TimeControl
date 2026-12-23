@@ -1,8 +1,8 @@
 """API учёта времени. Вся бизнес-логика — в services/work_entries.py.
 
 Все эндпоинты требуют подписанный initData (аудит, п.1–3):
-Depends(require_actor). Разграничение работник/руководитель/учётчик —
-в сервисном слое (app/services/work_entries.py), он не менялся.
+Depends(require_actor). Писать часы может только руководитель, читать свои —
+и работник: проверки в app/services/work_entries.py.
 """
 from datetime import date
 
@@ -36,7 +36,7 @@ def create_entry(
     db: Session = Depends(get_db),
     actor: User = Depends(require_actor),
 ):
-    """Индивидуальная запись: работник за себя, руководитель — за любого."""
+    """Индивидуальная запись. Только руководитель."""
     return _handle(
         svc.create_entry, db, actor=actor,
         task_id=payload.task_id, work_date=payload.work_date,
@@ -51,7 +51,7 @@ def create_group_entries(
     db: Session = Depends(get_db),
     actor: User = Depends(require_actor),
 ):
-    """Групповой ввод учётчика: одно действие -> запись каждому участнику."""
+    """Групповой ввод: одно действие -> запись каждому участнику. Только руководитель."""
     created, skipped = _handle(
         svc.create_group_entries, db, actor=actor,
         group_id=payload.group_id, work_date=payload.work_date,

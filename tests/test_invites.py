@@ -621,14 +621,16 @@ def test_request_again_after_disconnect(client, boss):
     assert len(rows) == 1 and rows[0].status.value == "pending"
 
 
-def test_rejected_person_is_told_so(client, boss, fake_telegram):
+def test_rejected_person_can_ask_again(client, boss, fake_telegram):
     tg, phone = new_tg(), new_phone()
     tg_contact(client, tg, phone)
     press(client, "reject", requests_of(tg)[0].id)
     fake_telegram.sent.clear()
     tg_contact(client, tg, phone)
-    assert "отклонена" in to(fake_telegram, tg)[-1][1]
-    assert to(fake_telegram, BOSS_TG) == []
+    assert "Заявка отправлена" in to(fake_telegram, tg)[-1][1]
+    assert len(to(fake_telegram, BOSS_TG)) == 1
+    [row] = requests_of(tg)
+    assert row.status.value == "pending" and row.decided_at is None
 
 
 @pytest.mark.parametrize("how", ["delete", "patch"])

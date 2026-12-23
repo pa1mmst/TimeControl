@@ -93,7 +93,7 @@ def scenario(fresh_db, client, fake_telegram):
     # ---------- 5. Групповой ввод часов ----------
     H = client.post("/work-entries/group", json={
         "group_id": group["id"], "work_date": D1.isoformat(), "hours": "8",
-        "location_id": loc1["id"]}, headers=init_for(w1))
+        "location_id": loc1["id"]}, headers=boss_h)
     assert H.status_code == 201, H.text
     st["group_entry"] = H.json()
     entries = client.get("/work-entries", params={"task_id": tid},
@@ -120,7 +120,7 @@ def scenario(fresh_db, client, fake_telegram):
     # ---------- 7. Расчёт периода ----------
     H2 = client.post("/work-entries/group", json={
         "group_id": group["id"], "work_date": D2.isoformat(), "hours": "8",
-        "location_id": loc1["id"]}, headers=init_for(w1))
+        "location_id": loc1["id"]}, headers=boss_h)
     assert H2.status_code == 201, H2.text
     adv = client.post("/api/payroll/advances", json={
         "user_id": w2["id"], "amount": "50", "date": D1.isoformat(),
@@ -149,7 +149,7 @@ def scenario(fresh_db, client, fake_telegram):
     # ---------- 8. Дополнительные сценарии ----------
     st["dup"] = client.post("/work-entries/group", json={
         "group_id": group["id"], "work_date": D1.isoformat(), "hours": "8"},
-        headers=init_for(w1))
+        headers=boss_h)
     st["r82"] = client.post("/work-entries/group", json={
         "group_id": group["id"], "work_date": D2.isoformat(), "hours": "4"},
         headers=init_for(w3))
@@ -183,8 +183,8 @@ def scenario(fresh_db, client, fake_telegram):
     st["sent_after_change"] = list(fake_telegram.sent)[len(sent_before_change):]
     # 8.12: запись за D2 уже есть -> 409; деактивируем и пробуем другую дату.
     st["r812a"] = client.post("/work-entries", json={
-        "task_id": tid, "work_date": D2.isoformat(), "hours": "2"},
-        headers=init_for(w1))
+        "task_id": tid, "user_id": w1["id"], "work_date": D2.isoformat(), "hours": "2"},
+        headers=boss_h)
     client.patch(f"/api/tasks/{tid}", json={"status": "done"}, headers=boss_h)
     st["r812"] = client.post("/work-entries", json={
         "task_id": tid, "work_date": D3.isoformat(), "hours": "2"},
@@ -208,7 +208,7 @@ def scenario(fresh_db, client, fake_telegram):
     client.patch(f"/api/tasks/{t2}", json={"status": "active"}, headers=boss_h)
     H3 = client.post("/work-entries", json={
         "task_id": t2, "work_date": TODAY, "hours": "5",
-        "location_id": loc1["id"]}, headers=init_for(w1))
+        "location_id": loc1["id"], "user_id": w1["id"]}, headers=boss_h)
     assert H3.status_code == 201, H3.text
 
     lst = client.get("/api/tasks", params={"status": "active"},
@@ -283,12 +283,12 @@ def test_04b_reporter_gets_location(scenario):
         msg_reporter[:120])
 
 
-def test_04c_reporter_told_is_reporter(scenario):
+def test_04c_reporter_not_told_to_write_hours(scenario):
     w1 = scenario["w1"]
     sent = scenario["sent_after_active"]
     msg_reporter = next(t for c, t, _ in sent if c == 100000 + w1["id"])
-    # Роли «учётчик» в интерфейсе нет (решение владельца 15.11.2026), смысл сообщения тот же.
-    assert "за всех участников" in msg_reporter.lower()
+    # Часы пишет только руководитель (доска #48).
+    assert "за всех участников" not in msg_reporter.lower()
 
 
 def test_04d_member_no_location(scenario):
@@ -316,10 +316,10 @@ def test_05b_per_user_entry_with_rate(scenario):
                     for u in (w1["id"], w2["id"], w3["id"])})
 
 
-def test_05c_entered_by_reporter(scenario):
-    w1 = scenario["w1"]
+def test_05c_entered_by_manager(scenario):
+    boss = scenario["boss"]
     per_user = scenario["per_user"]
-    assert all(e["entered_by"] == w1["id"]
+    assert all(e["entered_by"] == boss["id"]
                for lst in per_user.values() for e in lst)
 
 
@@ -446,9 +446,9 @@ def test_08_11_active_task_change_notifies_all(scenario):
     assert r.status_code == 200 and len(sent) == 3, f"отправлено: {len(sent)}"
 
 
-def test_08_12_hours_on_done_task_forbidden(scenario):
+def test_08_12_worker_cannot_write_hours(scenario):
     r = scenario["r812"]
-    assert r.status_code == 409, r.text[:80]
+    assert r.status_code == 403, r.text[:80]
 
 
 # ---------- 9. Дашборд руководителя ----------

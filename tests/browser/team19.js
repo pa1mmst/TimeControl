@@ -35,7 +35,49 @@ async function openCard(page, userId) {
   await waitVisible(page, '#userSummaryBody [data-testid="person-data"]');
 }
 
+// Форма «Добавить человека» с номером отключённого Олега (доска #48).
+async function addWithPhoneOfLeft(page) {
+  await openTeam(page);
+  await page.click('#btnAddWorker');
+  await page.fill('#twName', 'Олег снова');
+  await page.fill('#twRate', '11');
+  await page.fill('#twPhone', '611 480 777');
+  await page.click('#twSubmit');
+  await waitVisible(page, '#twLeft');
+}
+
 module.exports = (SEED) => ({
+  // Номер уволенного: предложить старую карточку; «вернуть» — он снова в списке.
+  async t48_restore_left(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await addWithPhoneOfLeft(page);
+    data.offer = norm(await text(page, '#twLeft'));
+    expect(data.offer.includes(SEED.worker2.name), 'не назван человек: ' + data.offer);
+    expect(data.offer.includes('11,00'), 'не сказано про новую ставку: ' + data.offer);
+    expect(await page.locator('#twSubmit').isHidden(), '«Сохранить» осталось рядом с предложением');
+    // поправили номер — предложение убирается, вернули — спрашиваем снова
+    await page.fill('#twPhone', '611 480 778');
+    expect(await page.locator('#twLeft').isHidden(), 'предложение не убралось');
+    await page.fill('#twPhone', '611 480 777');
+    await page.click('#twSubmit');
+    await waitVisible(page, '#twRestore');
+    // ставку поправили после вопроса — спрашиваем заново и берём новую
+    await page.fill('#twRate', '13');
+    expect(await page.locator('#twLeft').isHidden(), 'предложение со старой ставкой осталось');
+    await page.click('#twSubmit');
+    await waitText(page, '#twLeft', '13,00');
+    await page.click('#twRestore');
+    await waitText(page, '#teamList', SEED.worker2.name);
+  },
+
+  // «Это другой человек» — добавляется новый, старая карточка остаётся отключённой.
+  async t48_add_new_anyway() {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await addWithPhoneOfLeft(page);
+    await page.click('#twAnyway');
+    await waitText(page, '#teamList', 'Олег снова');
+  },
+
   // Одно касание по человеку — сразу карточка (без шторки «Изменить»); «назад» — в «Люди».
   async t19_person_one_tap(data) {
     const { page } = await openApp(SEED.manager.tg_id);

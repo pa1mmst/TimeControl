@@ -45,6 +45,7 @@
                 let detail = data && data.detail ? data.detail : 'HTTP ' + response.status;
                 if (typeof detail !== 'string') detail = JSON.stringify(detail);
                 const err = new Error(detail);
+                err.data = data;
                 // код ошибки от API (напр. 401 not_registered/deactivated)
                 if (data && data.detail && typeof data.detail === 'object' && data.detail.code) {
                     err.code = data.detail.code;

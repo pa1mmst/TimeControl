@@ -224,7 +224,8 @@ def test_group_entry_skips_disabled_members(client, world):
     group = _req(client, world, "POST", f"/tasks/{job}/groups",
                  json={"reporter_id": boss_group, "member_ids": [gone]})
     _req(client, world, "DELETE", f"/users/{gone}")
-    r = client.post("/work-entries/group", headers=init_for({"id": boss_group}), json={
+    _backdate("users", gone, "is_active", "False", 2)
+    r = client.post("/work-entries/group", headers=init_for(world["boss"]), json={
         "group_id": group["id"], "work_date": TODAY.isoformat(), "hours": "8"})
     assert r.status_code == 201, r.text
     assert _hours(job, gone, 0) is None and _hours(job, boss_group, 0) == Decimal(8)
@@ -252,13 +253,13 @@ def test_hours_for_a_finished_job_up_to_the_day_it_ended(client, world):
     assert _req(client, world, "GET", f"/tasks/{job}/matrix")["hours_until"] == ago(2).isoformat()
 
 
-def test_worker_cannot_write_to_a_finished_job(client, world):
+def test_worker_cannot_write_hours_at_all(client, world):
     a = _person("Ira 25")
     job = _task(world, "Col 25", people=[a], status=TaskStatus.done)
     _entry(world, job, a, 3)
     r = client.post("/work-entries", headers=init_for({"id": a}), json={
         "task_id": job, "work_date": ago(5).isoformat(), "hours": "8"})
-    assert r.status_code == 409, r.text
+    assert r.status_code == 403, r.text
 
 
 def test_job_finished_before_this_version(client, world):

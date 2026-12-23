@@ -75,6 +75,8 @@ class UserCreate(Sendable):
     lang: Lang = Lang.ru
     hourly_rate: Rate = Decimal(0)
     is_manager: bool = False
+    # Номер как у отключённого: без этого флага сервер предложит вернуть его (доска #48)
+    add_anyway: bool = False
 
 
 class UserUpdate(BaseModel):

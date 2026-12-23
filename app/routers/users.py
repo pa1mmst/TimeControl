@@ -7,6 +7,7 @@ initData, fallback на X-Actor-Id удалён.
 from datetime import UTC
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t_plain
@@ -23,8 +24,9 @@ from app.schemas import (
     UserUpdate,
     ZeroRateRecalc,
 )
-from app.services import invites, once, rates
+from app.services import invites, once, rates, returning
 from app.services import payroll as payroll_service
+from app.services.access import lock_access
 from app.services.audit import log_change
 from app.services.ended import left_days
 from app.tz import TZ
@@ -62,7 +64,11 @@ def create_user(
         _with_state(db, user)
         user.repeated = True
         return user
-    user = User(**data.model_dump(exclude={"request_id"}))
+    if data.add_anyway:
+        returning.free_old_telegram(db, actor=actor, phone=data.phone)
+    elif left := returning.left_with_phone(db, data.phone):
+        return _offer_old_card(left[0], actor)
+    user = User(**data.model_dump(exclude={"request_id", "add_anyway"}))
     db.add(user)
     db.flush()  # получаем user.id до коммита, чтобы записать аудит
     rates.record_first(db, user)
@@ -77,6 +83,16 @@ def create_user(
     db.refresh(user)
     _with_state(db, user)
     return user
+
+
+def _offer_old_card(old: User, actor: User) -> JSONResponse:
+    """Ничего не записано: приложение предлагает вернуть старую карточку (находка 31)."""
+    return JSONResponse(status_code=409, content={
+        "detail": t_plain(actor.lang, "err_phone_of_left", name=old.name),
+        "code": "phone_of_left",
+        "person": {"id": old.id, "name": old.name,
+                   "hourly_rate": str(old.hourly_rate), "is_manager": old.is_manager},
+    })
 
 
 @router.get("", response_model=list[UserOut])
@@ -118,10 +134,17 @@ def _update_user(db: Session, user_id: int, data: UserUpdate, actor: User) -> Us
     user = db.get(User, user_id)
     if not user:
         raise AppError(404, "err_worker_not_found")
-    # Свою карточку уже прочитала проверка входа, до LOCK: берём то, что в базе сейчас.
-    db.refresh(user)
     # exclude_unset: трогаем только присланные поля
     changes = data.model_dump(exclude_unset=True)
+    takes_access = changes.get("is_active") is False or changes.get("is_manager") is False
+    if takes_access:
+        lock_access(db, actor)
+    # Свою карточку уже прочитала проверка входа, до LOCK: берём то, что в базе сейчас.
+    db.refresh(user)
+    if takes_access and user.id == actor.id:
+        if changes.get("is_active") is False:
+            raise AppError(400, "err_deactivate_self")
+        raise AppError(400, "err_demote_self")
     since = changes.pop("rate_from", None)
     if "hourly_rate" in changes:
         rates.set_rate(db, actor=actor, user=user, rate=changes.pop("hourly_rate"), since=since)
@@ -153,22 +176,16 @@ def deactivate_user(
     """
     НЕ удаляем: у сотрудника есть история часов и денег.
     Деактивация скрывает его из списков (SPEC п.14).
-    Защита (аудит, п.6): нельзя деактивировать самого себя и
-    последнего активного руководителя.
+    Себя отключить нельзя, поэтому хотя бы один руководитель остаётся
+    (services/access).
     """
+    lock_access(db, actor)
     user = db.get(User, user_id)
     if not user:
         raise AppError(404, "err_worker_not_found")
+    db.refresh(user)
     if actor.id == user_id:
         raise AppError(400, "err_deactivate_self")
-    if user.is_manager and user.is_active:
-        active_managers = (
-            db.query(User)
-            .filter(User.is_manager == True, User.is_active == True)
-            .count()
-        )
-        if active_managers <= 1:
-            raise AppError(400, "err_last_manager")
     # Повторное отключение в журнал не пишем: день отключения остаётся первым.
     if user.is_active:
         user.is_active = False
@@ -252,7 +269,9 @@ def disconnect_telegram(
     actor: User = Depends(require_manager_dep),
 ):
     """Отвязать Telegram: вошёл не тот или человек сменил аккаунт."""
+    lock_access(db, actor)
     user = _get(db, user_id)
+    db.refresh(user)
     invites.disconnect_telegram(db, actor=actor, user=user)
     _with_state(db, user)
     return user

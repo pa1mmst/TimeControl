@@ -76,10 +76,6 @@
                 await openRateLink();
                 // доска #46: часы, не отправленные в прошлый раз
                 if (await outboxSync()) await refreshShown();
-            } else {
-                // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
-                renderOfflineBanner();
-                syncQueue();
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

@@ -63,10 +63,7 @@ def notify_task_assigned(db: Session, task: Task) -> None:
                  title=task.title,
                  client=task.client.name if task.client else "—",
                  dates=_fmt_dates(task, user.lang))
-        is_reporter = user.id in reporter_ids
-        if is_reporter:
-            text += "\n" + t(user.lang, "notif_you_are_reporter")
-        if is_reporter or a.group_id is None:
+        if user.id in reporter_ids or a.group_id is None:
             block = _location_block(db, task, user.lang)
             if block:
                 text += "\n" + block
