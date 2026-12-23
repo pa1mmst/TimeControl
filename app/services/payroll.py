@@ -601,7 +601,8 @@ def _given(db: Session, user_id: int | None = None) -> list[tuple[list[Payout], 
         if p.id in payments:
             key = (p.id,)
         elif p.status == PayoutStatus.paid:
-            key = (p.user_id, p.period_end, p.cancelled_at)
+            day = p.paid_at.date() if p.paid_at else None
+            key = (p.user_id, p.period_end, day, p.cancelled_at)
         else:
             continue
         groups.setdefault(key, []).append(p)
@@ -663,22 +664,16 @@ def _mark_cancelled(
 def cancel_payout(db: Session, payout_id: int, actor_id: int) -> Payout:
     """Деньги на самом деле не отдавали: долг возвращается, запись остаётся в списке.
 
-    Расчёты одного дня отдавали одной суммой — отменяются тоже вместе (см. _given).
+    Расчёты, отданные одной суммой, отменяются вместе (см. _given).
     """
     with _CLOSE_LOCK:
         p = db.get(Payout, payout_id)
         if not p:
             raise AppError(404, "err_payout_not_found")
         if p.cancelled_at is None:
-            payments = _payment_ids(db)
-            rows = [p]
-            if p.id not in payments:
-                if p.status != PayoutStatus.paid:
-                    raise AppError(409, "err_payout_not_given")
-                rows = [r for r in db.query(Payout).filter(
-                    LIVE_PAYOUT, Payout.user_id == p.user_id, Payout.period_end == p.period_end,
-                    Payout.status == PayoutStatus.paid,
-                ) if r.id not in payments]
+            rows = next((rows for rows, _ in _given(db, p.user_id) if p in rows), None)
+            if rows is None:
+                raise AppError(409, "err_payout_not_given")
             when = datetime.now(TZ).replace(tzinfo=None)  # одна отметка — одна выдача в списке
             for r in rows:
                 _mark_cancelled(db, Payout, r, r.net, actor_id, when)
@@ -705,32 +700,32 @@ def _return_written_off(db: Session, advance: Advance, actor_id: int) -> None:
     """Общий расчёт с минусом (аванс больше заработка) «списывал» этот минус. Если аванса
     не было, списывать было нечего: иначе после отмены минус стал бы долгом человеку.
 
-    Расчёты и выплаты зачитывают авансы в порядке записи, поэтому видно, какой расчёт
-    зачёл именно этот: тот, на чей отрезок нарастающей суммы зачтённого он приходится.
-    Выданные позже его не заслоняют. Поправляется gross, а не advances_total: по
-    advances_total строится этот самый отрезок для следующей отмены.
+    Какой расчёт зачёл именно этот аванс, видно повтором зачётов: расчёты и выплаты по
+    порядку забирают свою advances_total из авансов в порядке записи, не позже своего
+    конца периода. Отменённые участвуют: тогда они были. Минус расчёта, вошедшего в
+    отданную сумму (второй расчёт того же дня), никто не списывал — его не трогаем.
+    Поправляется gross, а не advances_total: по ней повторяется следующая отмена.
     """
     floor = ledger_floor(db)
-    if floor is not None and advance.date < floor:
-        return
-    amount = _q(advance.amount)
-    counted_to = ZERO
-    live = (db.query(Payout)
-            .filter(LIVE_PAYOUT, Payout.user_id == advance.user_id).order_by(Payout.id))
-    for p in live:
-        counted_from, counted_to = counted_to, counted_to + _q(p.advances_total)
-        if p.net >= 0 or p.period_end < advance.date:
+    q = db.query(Advance.id, Advance.amount, Advance.date).filter(
+        Advance.user_id == advance.user_id, Advance.amount > 0)
+    if floor is not None:
+        q = q.filter(Advance.date >= floor)
+    pool = [[aid, _q(amount), day] for aid, amount, day in q.order_by(Advance.id)]
+    given = {r.id for rows, _ in _given(db, advance.user_id) for r in rows}
+    for p in db.query(Payout).filter(Payout.user_id == advance.user_id).order_by(Payout.id):
+        need, mine = _q(p.advances_total), ZERO
+        for entry in pool:
+            aid, left, day = entry
+            take = min(left, need) if day <= p.period_end else ZERO
+            if take > 0:
+                entry[1] -= take
+                need -= take
+                if aid == advance.id:
+                    mine += take
+        if p.cancelled_at is not None or p.id in given:
             continue
-        # Сколько авансов этот расчёт мог зачесть раньше нашего (и отменённые тоже:
-        # на момент расчёта они были).
-        q = db.query(func.sum(Advance.amount)).filter(
-            Advance.user_id == advance.user_id, Advance.id < advance.id,
-            Advance.date <= p.period_end)
-        if floor is not None:
-            q = q.filter(Advance.date >= floor)
-        before = _q(q.scalar())
-        counted = min(before + amount, counted_to) - max(before, counted_from)
-        back = min(counted, -_q(p.net))
+        back = min(mine, -_q(p.net))
         if back <= 0:
             continue
         db.add(AuditLog(

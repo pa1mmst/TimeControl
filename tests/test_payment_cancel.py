@@ -376,6 +376,84 @@ def test_two_closes_of_one_day_are_one_handout(client, world):
     check_sums(client, world, 100)
 
 
+def mark_paid(client, w, *ids):
+    for pid in ids:
+        r = client.patch(f"/api/payroll/payouts/{pid}", headers=init_for(w["boss"]),
+                         json={"status": "paid", "actor_id": w["boss"]["id"]})
+        assert r.status_code == 200, r.text
+
+
+def given(client, w):
+    return [(D(i["amount"]), bool(i["cancelled_at"]))
+            for i in history(client, w)["items"] if i["kind"] == "payout"]
+
+
+def test_cancel_advance_netted_into_a_handout_keeps_the_handout(client, world):
+    """Ревью #43: минус второго расчёта дня вычли из отданной суммы, а не списали."""
+    hours(world, OLD, 10)
+    first = close(client, world, OLD)
+    aid = advance(client, world, 30, day=OLD)
+    mark_paid(client, world, first, close(client, world, OLD))
+
+    cancel(client, world, "advances", aid)
+
+    assert given(client, world) == [(70, False)]  # отдали 70, не 100
+    check_sums(client, world, 30)
+
+
+def test_cancelled_close_does_not_shift_later_write_off(client, world):
+    """Ревью #43: отменённый расчёт свои авансы всё-таки зачёл."""
+    hours(world, OLD, 10)
+    advance(client, world, 50, day=OLD)
+    first = close(client, world, OLD)
+    mark_paid(client, world, first)
+    second_advance = advance(client, world, 100, day=OLD)
+    close(client, world, OLD)
+
+    cancel(client, world, "payouts", first)
+    cancel(client, world, "advances", second_advance)
+
+    check_sums(client, world, 50)  # заработано 100, настоящий аванс 50
+
+
+def test_write_off_skips_advance_the_close_could_not_see(client, world):
+    """Ревью #43: аванс с датой позже конца расчёта записан раньше, но не зачтён им."""
+    hours(world, OLD, 5)
+    db = SessionLocal()
+    for amount, day in ((30, TODAY), (100, OLD)):
+        db.add(Advance(user_id=world["ana"], amount=D(amount), date=day,
+                       created_by=world["boss"]["id"]))
+    db.commit()
+    first_id = db.query(Advance.id).filter(Advance.amount == D(30)).scalar()
+    db.close()
+    close(client, world, OLD)
+    close(client, world, TODAY)
+
+    cancel(client, world, "advances", first_id)
+
+    check_sums(client, world, 0)  # отдано 100 против 50 заработанных: минус списан раньше
+
+
+def test_closes_marked_on_different_days_stay_apart(client, world):
+    hours(world, OLD, 10)
+    first = close(client, world, OLD)
+    db = SessionLocal()
+    db.query(WorkEntry).one().hours = D(12)  # поправка задним числом: ещё 20 €
+    db.commit()
+    db.close()
+    second = close(client, world, OLD)
+    mark_paid(client, world, first, second)
+    db = SessionLocal()
+    db.get(Payout, first).paid_at = datetime.combine(OLD, datetime.min.time())
+    db.commit()
+    db.close()
+
+    assert given(client, world) == [(20, False), (100, False)]
+    assert cancel(client, world, "payouts", second).status_code == 200
+    assert given(client, world) == [(20, True), (100, False)]
+    check_sums(client, world, 20)
+
+
 def test_cancelled_advance_is_not_editable_or_resent(client, world):
     hours(world, TODAY, 8)
     aid = advance(client, world, 20, request_id="key-1")
