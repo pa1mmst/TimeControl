@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=41">
+    <link rel="stylesheet" href="/app/static/styles.css?v=42">
 </head>
 <body>
 
@@ -25,6 +25,13 @@
         <!-- атрибута hidden (переключение делает JS).    -->
         <!-- ============================================= -->
         <main class="app-content" id="appContent">
+
+            <!-- Доска #46: вход устарел; часы, которые ещё не отправлены -->
+            <div class="app-bar app-bar--warn" id="sessionBar" data-testid="session-bar" hidden>
+                <span data-i18n="sessionExpired">Вход устарел. Закройте приложение и откройте его снова.</span>
+                <button type="button" class="btn btn--primary btn--block" data-action="app-close" data-i18n="closeApp">Закрыть приложение</button>
+            </div>
+            <button type="button" class="app-bar" id="outboxBar" data-testid="outbox-bar" data-action="outbox-open" hidden></button>
 
             <!-- Экран: загрузка -->
             <section class="screen is-active" id="screenLoading" data-screen-name="loading">
@@ -368,7 +375,7 @@
     </script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=41"></script>
+    <script src="/app/static/app.js?v=42"></script>
 
 </body>
 </html>

@@ -24,7 +24,12 @@
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)
         const btnRetry = $('#btnRetry');
-        if (btnRetry) btnRetry.addEventListener('click', () => { location.reload(); });
+        if (btnRetry) {
+            btnRetry.addEventListener('click', () => {
+                if (state.user) goBackHome();
+                else location.reload();
+            });
+        }
         const btnOpenBot = $('#btnOpenBot');
         if (btnOpenBot) {
             btnOpenBot.addEventListener('click', () => {
@@ -51,6 +56,8 @@
                 }
                 else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
+                else if (action === 'outbox-open') openOutbox();
+                else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
                 else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
@@ -201,9 +208,8 @@
         });
         $('#heReason').addEventListener('input', updateSaveState);
         $('#heDate').addEventListener('change', () => {
-            $('#heDateBtn').textContent =
-                ($('#heDate').value === todayIso() ? t('today') + ', ' : '') +
-                fmtDateHuman($('#heDate').value);
+            heDateLabel();
+            heLoadDay($('#heDate').value);
             renderHoursEntry();
         });
         $('#heDateBtn').addEventListener('click', () => $('#heDate').showPicker && $('#heDate').showPicker());
@@ -286,5 +292,8 @@
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);
         else if (action === 'day-all-hours') dayAllHours(task);
-        else if (action === 'day-hours-done') renderManagerDash();
+        else if (action === 'day-hours-done') {
+            if (isOld(state.dayAt)) loadManagerDash();
+            else renderManagerDash();
+        }
     }

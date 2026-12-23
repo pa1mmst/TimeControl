@@ -174,6 +174,13 @@
             escapeHtml(t('save')) + '</button>' +
             '</form>');
         sheet.querySelector('#teamAddForm').addEventListener('submit', submitTeamAdd);
+        const draft = draftOf('form:person');
+        if (draft) {
+            sheet.querySelector('#twName').value = draft.name;
+            sheet.querySelector('#twRate').value = draft.rate;
+            sheet.querySelector('#twPhone').value = draft.phone;
+            pickTwLang(draft.lang);
+        }
         const name = sheet.querySelector('#twName');
         if (name) name.focus();
     }
@@ -213,6 +220,8 @@
             if (field) field.focus();
             return;
         }
+        const draft = { name: name, rate: $('#twRate').value, phone: phone,
+            lang: $('#twLang').getAttribute('data-value') };
         try {
             const person = await api.createUser({
                 name: name,
@@ -228,6 +237,7 @@
             if (phone) openInviteSheet(person.id, name);
             await reload;
         } catch (e) {
+            draftKeep('form:person', draft);
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;

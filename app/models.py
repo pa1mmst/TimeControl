@@ -487,3 +487,19 @@ class AuditLog(Base):
     new_value: Mapped[str | None] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+# ---------- Ключи отправки (доска #46) ----------
+
+class SentRequest(Base):
+    """
+    Отправка из приложения, уже записанная в базу: повтор после потерянного ответа
+    не создаёт вторую работу, человека, заказчика, поле или вещь (services/once).
+    """
+    __tablename__ = "sent_requests"
+
+    request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    entity: Mapped[str] = mapped_column(String(32))  # имя таблицы
+    entity_id: Mapped[int]
+    digest: Mapped[str] = mapped_column(String(64))  # что именно отправляли
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

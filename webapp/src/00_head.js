@@ -62,6 +62,10 @@
         join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
         payMarking: false,  // идёт отметка «Выплачено»
+        dayAt: null,        // доска #46: какого числа загружен день руководителя
+        meTodayAt: null,    //   и «Сегодня» работника
+        sessionExpired: false,
+        watching: false,    // подписки на возврат в приложение уже стоят
         navStack: []        // стек экранов для Telegram BackButton
     };
 

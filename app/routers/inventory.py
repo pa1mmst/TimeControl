@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import require_manager_dep
-from app.models import User
+from app.models import InventoryItem, User
 from app.schemas import (
     InventoryCreate,
     InventoryGive,
@@ -20,6 +20,7 @@ from app.schemas import (
     InventoryWriteOff,
 )
 from app.services import inventory as svc
+from app.services import once
 
 router = APIRouter(
     prefix="/api/inventory",
@@ -30,6 +31,12 @@ router = APIRouter(
 
 class InventoryCreated(InventoryOut):
     merged: bool  # такое имя уже было — штуки добавлены к нему («докупили»)
+
+
+def _sent(db: Session, data, action: str, item_id: int) -> dict | None:
+    """Это движение уже записано (ответ не дошёл) — отдать предмет, не двигая штуки."""
+    item = once.sent_before(db, data, InventoryItem, action=action, item_id=item_id)
+    return {**svc.item_out(item), "repeated": True} if item else None
 
 
 @router.get("", response_model=list[InventoryOut])
@@ -44,8 +51,10 @@ def create_item(
     actor: User = Depends(require_manager_dep),
 ):
     """Новый предмет: qty штук на склад (или все — holder_id). То же имя — докупили."""
+    if item := once.sent_before(db, data, InventoryItem):
+        return {**svc.item_out(item), "merged": False, "repeated": True}
     return svc.add_item(db, actor=actor, name=data.name, qty=data.qty,
-                        holder_id=data.holder_id, notes=data.notes)
+                        holder_id=data.holder_id, notes=data.notes, sent=data)
 
 
 @router.patch("/{item_id}", response_model=InventoryOut)
@@ -69,8 +78,10 @@ def give(
     actor: User = Depends(require_manager_dep),
 ):
     """Выдать со склада (или передать от человека) каждому по qty — одним действием."""
+    if done := _sent(db, data, "give", item_id):
+        return done
     return svc.give(db, actor=actor, item_id=item_id, user_ids=data.user_ids,
-                    qty=data.qty, from_user_id=data.from_user_id)
+                    qty=data.qty, from_user_id=data.from_user_id, sent=data)
 
 
 @router.post("/{item_id}/return", response_model=InventoryOut)
@@ -81,8 +92,10 @@ def take_back(
     actor: User = Depends(require_manager_dep),
 ):
     """Вернуть на склад: часть или всё, от человека или от всех."""
+    if done := _sent(db, data, "return", item_id):
+        return done
     return svc.take_back(db, actor=actor, item_id=item_id,
-                         user_id=data.user_id, qty=data.qty, everyone=data.all)
+                         user_id=data.user_id, qty=data.qty, everyone=data.all, sent=data)
 
 
 @router.post("/{item_id}/restock", response_model=InventoryOut)
@@ -93,7 +106,9 @@ def restock(
     actor: User = Depends(require_manager_dep),
 ):
     """Докупили: qty штук на склад."""
-    return svc.restock(db, actor=actor, item_id=item_id, qty=data.qty)
+    if done := _sent(db, data, "restock", item_id):
+        return done
+    return svc.restock(db, actor=actor, item_id=item_id, qty=data.qty, sent=data)
 
 
 @router.post("/{item_id}/write-off", response_model=InventoryOut)
@@ -104,8 +119,10 @@ def write_off(
     actor: User = Depends(require_manager_dep),
 ):
     """Списать qty штук (сломаны или потеряны) со склада или у человека."""
+    if done := _sent(db, data, "write_off", item_id):
+        return done
     return svc.write_off(db, actor=actor, item_id=item_id, qty=data.qty,
-                         from_user_id=data.from_user_id)
+                         from_user_id=data.from_user_id, sent=data)
 
 
 @router.delete("/{item_id}")

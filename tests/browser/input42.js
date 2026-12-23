@@ -76,8 +76,8 @@ module.exports = (SEED) => {
       expect(await page.inputValue(field('worker2')) === '6', 'после потери курсора: ' + await page.inputValue(field('worker2')));
     },
 
-    // Связь пропала на втором человеке (его часы сервер записал): повторное
-    // «Сохранить» дописывает остальных, набранное остаётся.
+    // Связь пропала на втором человеке (его часы сервер записал): все три лежат в
+    // телефоне, досылаются сами, второму — без второй записи (доска #46).
     async input42_partial() {
       const page = await openHarvest();
       await loseAnswer(page, '**/work-entries', 2);
@@ -85,10 +85,10 @@ module.exports = (SEED) => {
       await page.fill(field('worker2'), '6,5');
       await page.fill(field('worker3'), '7');
       await page.click('#heSave');
-      await page.waitForSelector('#heError:not([hidden])', { timeout: 5000 });
-      expect(await page.inputValue(field('worker3')) === '7', 'набранное стёрто');
-      await page.click('#heSave');
-      await toast(page, 'Часы сохранены');
+      await toast(page, 'Сохранено в телефоне');
+      await page.waitForSelector('#outboxBar', { state: 'visible', timeout: 5000 });
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.waitForSelector('#outboxBar', { state: 'hidden', timeout: 8000 });
     },
 
     // Ответ на аванс потерялся — повтор не создаёт второй; следующий такой же — новый.

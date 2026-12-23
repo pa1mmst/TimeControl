@@ -45,6 +45,7 @@ from app.tz import today_local
 ENTITY_DAY = "day_assignments"
 ENTITY_HOURS = "work_entries"
 ZERO = Decimal("0.00")
+NOT_SENT = object()  # «что было на экране» не прислали — не сверяем
 # Сколько дней на работе никого не было, чтобы она ушла из утреннего списка (доска #45).
 QUIET_DAYS = 14
 
@@ -161,6 +162,17 @@ def _commit(db: Session, grown: list[User] | None = None, d: date | None = None)
         raise AppError(409, "err_day_conflict") from None
 
 
+def _separate(managers: set[int], rec: DayAssignment | None, e: WorkEntry) -> bool:
+    """Часы записаны отдельно (не прошлой «Всем по») — «Всем по N» их не меняет."""
+    if e.entered_by not in managers:
+        return True  # записал сам работник или учётчик
+    return rec is None or rec.all_hours is None or _hours(rec.all_hours) != _hours(e.hours)
+
+
+def _managers(db: Session) -> set[int]:
+    return set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
+
+
 def _quiet_jobs(db: Session, tasks: list[Task], d: date) -> set[int]:
     """Работы, на которых QUIET_DAYS дней никого не было: ни расстановки, ни часов,
     сами они не начались и не возвращались в активные за это время. Только список:
@@ -213,6 +225,8 @@ def _day(db: Session, d: date) -> dict:
     ).scalars().all()
 
     jobs: dict[int, dict] = {}
+    managers = _managers(db)
+    placed = {p.user_id: p for p in placements}
 
     def job_of(task: Task) -> dict:
         if task.id not in jobs:
@@ -228,7 +242,7 @@ def _day(db: Session, d: date) -> dict:
     for p in placements:
         job_of(p.task)["people"][p.user_id] = {
             "user_id": p.user_id, "name": p.user.name,
-            "hours": None, "entry_id": None, "placed": True,
+            "hours": None, "entry_id": None, "placed": True, "own": False,
             # и у отключённого: в crew его нет, а часы ему ещё записывают (доска #45)
             "no_rate": not p.user.hourly_rate,
         }
@@ -240,11 +254,15 @@ def _day(db: Session, d: date) -> dict:
             if not e.hours or Decimal(e.hours) <= 0:
                 continue
             row = {"user_id": e.user_id, "name": e.user.name,
-                   "hours": None, "entry_id": None, "placed": False,
+                   "hours": None, "entry_id": None, "placed": False, "own": False,
                    "no_rate": not e.user.hourly_rate}
             job_of(e.task)["people"][e.user_id] = row
         row["hours"] = _hours(e.hours)
         row["entry_id"] = e.id
+        # «Всем по N» эти часы не тронет — приложению, пока оно без связи (доска #46).
+        rec = placed.get(e.user_id)
+        row["own"] = bool(e.hours and Decimal(e.hours) > 0) and _separate(
+            managers, rec if rec is not None and rec.task_id == e.task_id else None, e)
 
     out_jobs = []
     at_work: set[int] = set()
@@ -443,7 +461,9 @@ def _notify(db: Session, notify: list) -> None:
         notify_hours_corrected(db, entry, old, new, None)
 
 
-def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal) -> dict:
+def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal,
+              seen: dict[int, Decimal | None] | None = None,
+              seen_other: dict[int, Decimal] | None = None) -> dict:
     """
     «Записать всем по N ч»: всем, кто в этот день на этой работе.
 
@@ -454,6 +474,9 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     - у кого в этот день уже есть часы на другой работе.
     Остальные (часы от «Всем по», 0 = «не работал(а)», пустые) получают N.
     Кому вышло бы больше 24 ч в сутки, не меняются и возвращаются в «over».
+
+    seen — что руководитель видел, когда нажал (отправка из телефона доходит позже,
+    доска #46): пишем только этим людям; у кого часы с тех пор поменяли — в «kept».
     """
     check_hours_date(d)
     task = db.get(Task, task_id)
@@ -465,6 +488,14 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     day_entries = db.execute(select(WorkEntry).where(WorkEntry.work_date == d)).scalars().all()
     here = {e.user_id: e for e in day_entries if e.task_id == task_id}
     ids |= {uid for uid, e in here.items() if e.hours and Decimal(e.hours) > 0}
+    gone: list[dict] = []
+    if seen is not None:
+        # Кого на экране не было — не пишем; кого с тех пор сняли с работы — называем.
+        missing = set(seen) - ids
+        if missing:
+            gone = [{"user_id": u.id, "name": u.name, "hours": None} for u in db.execute(
+                select(User).where(User.id.in_(missing)).order_by(User.name)).scalars()]
+        ids &= set(seen)
     elsewhere: dict[int, Decimal] = {}
     for e in day_entries:
         if e.task_id != task_id and e.hours and Decimal(e.hours) > 0:
@@ -473,13 +504,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     users = sorted((u for u in users if worked_on(db, u, d)), key=lambda u: u.name.lower())
     if not users:
         raise AppError(409, "err_job_nobody")
-    managers = set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
-
-    def separate(uid: int, e: WorkEntry) -> bool:
-        if e.entered_by not in managers:
-            return True  # записал сам работник или учётчик
-        rec = placed.get(uid)
-        return rec is None or rec.all_hours is None or _hours(rec.all_hours) != _hours(e.hours)
+    managers = _managers(db)
 
     notify: list = []
     done = {"created": 0, "changed": 0, "same": 0}
@@ -489,8 +514,13 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     for u in users:
         e = here.get(u.id)
         has = e is not None and e.hours and Decimal(e.hours) > 0
-        if has and separate(u.id, e):
-            kept.append({"user_id": u.id, "name": u.name, "hours": _hours(e.hours)})
+        now = _hours(e.hours) if has else ZERO
+        changed = seen is not None and now != hours and now != _hours(seen.get(u.id) or 0)
+        # Пока отправка ждала, на другой работе появились часы: день не удваиваем.
+        changed = changed or (seen_other is not None and now < hours
+                              and elsewhere.get(u.id, ZERO) > seen_other.get(u.id, ZERO))
+        if changed or (has and _separate(managers, placed.get(u.id), e)):
+            kept.append({"user_id": u.id, "name": u.name, "hours": now if has else None})
             continue
         if not has and u.id in elsewhere:
             kept.append({"user_id": u.id, "name": u.name, "hours": None})
@@ -506,11 +536,13 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
             placed[u.id].all_hours = hours
     _commit(db, grown, d)
     _notify(db, notify)
-    return {"people": len(users) - len(kept) - len(over), **done, "kept": kept, "over": over}
+    return {"people": len(users) - len(kept) - len(over), **done,
+            "kept": kept + gone, "over": over}
 
 
 def person_hours(db: Session, *, actor: User, d: date, task_id: int,
-                 user_id: int, hours: Decimal) -> dict:
+                 user_id: int, hours: Decimal, seen=NOT_SENT,
+                 seen_other: Decimal | None = None) -> dict:
     """
     Часы одного человека за день на этой работе. 0 = «не работал(а)»:
     запись (если есть) получает 0 ч, человек снимается с работы на этот день.
@@ -527,6 +559,21 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
             WorkEntry.work_date == d)
     ).scalar_one_or_none()
     has_entry = entry_hours is not None
+    if seen is not NOT_SENT:
+        # Пока отправка ждала связи, часы поменяли с другого телефона: не переписываем.
+        now = _hours(entry_hours or 0)
+        if now != _hours(hours) and now != _hours(seen or 0):
+            raise AppError(409, "err_hours_changed", name=user.name, h=f"{now.normalize():f}")
+        # То же про другие работы: человека тем временем записали там — день не удваиваем.
+        if seen_other is not None and hours > 0 and now != _hours(hours):
+            other = _hours(db.execute(
+                select(func.coalesce(func.sum(WorkEntry.hours), 0)).where(
+                    WorkEntry.user_id == user_id, WorkEntry.task_id != task_id,
+                    WorkEntry.work_date == d)
+            ).scalar_one())
+            if other > seen_other:
+                raise AppError(409, "err_hours_elsewhere", name=user.name,
+                               h=f"{other.normalize():f}")
     has_entry_hours = has_entry and Decimal(entry_hours) > 0
     if not has_entry and hours > 0:
         check_not_too_old(d)  # новые часы; записанные раньше можно исправить

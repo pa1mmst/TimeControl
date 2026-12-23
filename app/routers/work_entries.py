@@ -71,7 +71,7 @@ def update_hours(
     """Правка часов: только руководитель, изменение фиксируется в AuditLog."""
     return _handle(
         svc.update_hours, db, actor=actor,
-        entry_id=entry_id, new_hours=payload.hours, reason=payload.reason,
+        entry_id=entry_id, new_hours=payload.hours, reason=payload.reason, was=payload.was,
     )
 
 

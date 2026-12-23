@@ -955,3 +955,86 @@ def test_e45_copy_skipped(app):
     app.run("e45_copy_skipped")
     assert _placed_today(app) == [
         (app.seed[k]["id"], app.seed["task_harvest"]) for k in ("worker", "worker2")]
+
+
+# ---------- Доска #46: часы не теряются (сценарии в tests/browser/offline46.js) ----------
+
+def _today_hours(app):
+    return [(u, float(h)) for u, h in app.query(
+        "SELECT user_id, hours FROM work_entries WHERE work_date=? AND task_id=? ORDER BY user_id",
+        app.seed["today"], app.seed["task_harvest"])]
+
+
+def _trio_hours(app, *hours):
+    s = app.seed
+    return [(w["id"], h) for w, h in zip((s["worker"], s["worker2"], s["worker3"]), hours)]
+
+
+def test_off_day_hours(app):
+    _day_setup(app, placed=True)
+    app.run("off_day_hours")
+    assert _today_hours(app) == _trio_hours(app, 8.0, 8.0, 6.0)
+
+
+@pytest.mark.parametrize("scenario", ["off_lost_response", "off_reload", "off_expired"])
+def test_off_hours_once(app, scenario):
+    _day_setup(app, placed=True)
+    app.run(scenario)
+    assert _today_hours(app) == _trio_hours(app, 8.0, 8.0, 8.0)
+
+
+def test_off_note(app):
+    _day_setup(app, placed=True)
+    app.run("off_note")
+    assert _today_hours(app) == _trio_hours(app, 8.0, 6.0, 8.0)
+
+
+def test_off_entry_elsewhere(app):
+    _day_setup(app)
+    app.run("off_entry_elsewhere")
+    s = app.seed
+    assert _today_hours(app) == [(s["worker"]["id"], 5.0)]
+
+
+@pytest.mark.parametrize("scenario", ["off_close_typed", "off_worker_expired"])
+def test_off_login(app, scenario):
+    _day_setup(app)
+    app.run(scenario)
+
+
+def test_off_move_again(app):
+    app.run("off_move_again")
+    # 1 (повтор из той же шторки) + 1 (ответ потерян) + 1 (подтверждённая вторая поставка)
+    assert app.query("SELECT stock FROM inventory_items WHERE name=?", "Секатор №3") == [(3,)]
+
+
+def test_off_not_worked_then_all(app):
+    _day_setup(app, placed=True)
+    app.run("off_not_worked_then_all")
+    assert [r for r in _today_hours(app) if r[1]] == _trio_hours(app, 8.0, 8.0)
+
+
+def test_off_return_again(app):
+    app.run("off_return_again")
+    assert app.query("SELECT COUNT(*) FROM inventory_holdings") == [(0,)]
+
+
+def test_off_new_task(app):
+    app.run("off_new_task")
+    task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")
+    assert len(task) == 1, task
+    users = app.query("SELECT user_id FROM task_assignments WHERE task_id=?", task[0][0])
+    assert users == [(app.seed["worker"]["id"],)], users
+
+
+def test_off_stale_manager(app):
+    _day_setup(app, placed=True)
+    app.run("off_stale_manager")
+
+
+def test_off_stale_worker(app):
+    app.run("off_stale_worker")
+
+
+def test_off_keep_place(app):
+    app.run("off_keep_place")

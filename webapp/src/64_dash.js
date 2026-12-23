@@ -77,6 +77,7 @@
             '<span class="day-row__who"><b>' + escapeHtml(p.name) + '</b>' +
             (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') +
             (dayNoRate(p.user_id) ? '<span class="warn-text">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+            (p.pending ? '<span class="warn-text" data-testid="day-pending">' + escapeHtml(t('notSentMark')) + '</span>' : '') +
             '</span>' + dayPill(p.hours, usual) + '</button>';
     }
 
@@ -92,21 +93,40 @@
         return m;
     }
 
-    async function dayRefresh() { state.day = await api.day(); return state.day; }
+    async function dayRefresh() {
+        const day = await api.day();
+        state.day = day;
+        state.dayAt = todayIso();
+        return day;
+    }
 
     async function loadManagerDash() {
         showScreen('loading');
         try {
             await dayRefresh();
             renderManagerDash();
-        } catch (err) { renderError(err.message); }
+        } catch (err) {
+            // Без связи показываем то, что уже загружено сегодня: часы записать можно.
+            if (state.day && !isOld(state.dayAt)) renderManagerDash();
+            else renderError(err.message);
+        }
+    }
+
+    // Загружено вчера и не обновилось — не под «Сегодня» (доска #46).
+    function dayOldHtml() {
+        return '<p class="screen-message" data-testid="day-old-data">' + escapeHtml(t('offlineOld')) + '</p>';
     }
 
     function renderManagerDash() {
         const d = state.day;
         const body = $('#managerDashBody');
         if (!d) { showScreen('manager-dash'); return; }
-        const td = d.today;
+        if (isOld(state.dayAt)) {
+            body.innerHTML = dayOldHtml();
+            if (state.view !== 'manager-dash') showScreen('manager-dash');
+            return;
+        }
+        const td = dayOf('today');
         let h = hintsHtml();
         if (!td.jobs.length) {
             // Утро: одна главная кнопка. «Как вчера» — маленькая ссылка (просьба владельца).
@@ -160,7 +180,7 @@
     }
 
     function dayYesterdayHtml(d) {
-        const y = d.yesterday;
+        const y = dayOf('yesterday');
         let h = '<div class="day-yhead"><h3>' + escapeHtml(t('dayYesterday')) + '</h3><span data-testid="day-y-sum">' +
             escapeHtml(y.jobs.length
                 ? [fmtDay(y.date, 'short'), peopleCount(y.people_count), fmtHoursUnit(y.hours_total)].join(' · ')
@@ -421,10 +441,11 @@
     }
 
     function dayHoursDay() {
-        return state.dayWhich === 'yesterday' ? state.day.yesterday : state.day.today;
+        return dayOf(state.dayWhich);
     }
 
     function renderDayHours() {
+        if (isOld(state.dayAt)) { $('#dayHoursBody').innerHTML = dayOldHtml(); return; }
         const day = dayHoursDay();
         const jobs = day.jobs || [];
         const yesterday = state.dayWhich === 'yesterday';
@@ -469,28 +490,48 @@
         if (!job) return null;
         const c = dayCommonOf(job);
         return dayRun(async () => {
-            const res = await api.dayHours({ work_date: day.date, task_id: taskId, hours: c.toFixed(2) });
+            // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
+            const seen = {};
+            const seenOther = {};
+            const entries = dayEntriesOf(day);
+            job.people.filter((p) => !p.off).forEach((p) => {
+                seen[p.user_id] = dayWas(p);
+                seenOther[p.user_id] = String(otherHours(day.date, taskId, p.user_id, entries));
+            });
+            const out = await outboxSubmit([{
+                kind: 'job',
+                body: { work_date: day.date, task_id: taskId, hours: c.toFixed(2), seen: seen,
+                    seen_other: seenOther },
+                label: { job: job.title, h: c }
+            }]);
+            if (out.refused.length) throw new Error(out.refused[0].error);
             state.dayCommon[taskId] = c;
-            await dayRefresh();
+            if (out.queued) {
+                renderDayHours();
+                toast(outboxSavedText(), 'error');
+                return;
+            }
+            await dayReload(out);
             renderDayHours();
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
-            const kept = (res.kept || []).map((k) =>
-                k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+            const res = out.sent[0].res;
             const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
-                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
-                (res.over || []).length
-                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : '',
+                jobNotes(res),
                 noRate.length ? t('dayNoRate', { names: noRate.join(', ') }) : ''
             ].filter(Boolean).join('. ');
             toast(msg, (res.over || []).length ? 'error' : 'success');
         });
     }
 
+    // Что стояло у человека на экране: часы строкой или null.
+    function dayWas(p) {
+        return p.hours === null || p.hours === undefined ? null : String(p.hours);
+    }
+
     // Часы одного человека за день: одно нажатие на число — записано.
     function openDayPerson(which, taskId, userId) {
-        const d = state.day;
-        const day = which === 'yesterday' ? d.yesterday : d.today;
+        const day = dayOf(which);
         const job = (day.jobs || []).find((j) => j.task_id === taskId);
         const p = job && job.people.find((x) => x.user_id === userId);
         if (!p) return;
@@ -515,11 +556,21 @@
             '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
         const errEl = sheet.querySelector('#dhError');
         const save = (hours) => dayRun(async () => {
-            await api.dayPersonHours({
-                work_date: day.date, task_id: taskId, user_id: userId, hours: hours.toFixed(2)
-            });
+            const out = await outboxSubmit([{
+                kind: 'person',
+                body: { work_date: day.date, task_id: taskId, user_id: userId,
+                    hours: hours.toFixed(2), seen: dayWas(p),
+                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(dayOf(which)))) },
+                label: { job: job.title, who: p.name, h: hours }
+            }]);
+            if (out.refused.length) throw new Error(out.refused[0].error);
             closeSheet();
-            await dayRefresh();
+            if (out.queued) {
+                dayRerender();
+                toast(outboxSavedText(), 'error');
+                return;
+            }
+            await dayReload(out);
             dayRerender();
             toast(hours > 0 ? t('dayHoursSaved', { name: p.name, h: fmtHoursUnit(hours) })
                 : t('dayNotWorkedDone', { name: p.name }), 'success');

@@ -208,6 +208,29 @@ body.tg-back .btn-back { display: none; }
 .wk-status { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 17px; }
 .wk-offline { margin: 12px 0 0; font-size: 16px; color: var(--warn); }
 
+/* Доска #46: вход устарел и «не отправлено» — сверху экрана, видны при прокрутке */
+.app-bar {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--warn);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+}
+.app-bar[hidden] { display: none; }
+.app-bar--warn { color: var(--warn); }
+.outbox-row { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }
+
 /* ============================================================
    СТАТИСТИКА
    ============================================================ */

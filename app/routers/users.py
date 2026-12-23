@@ -23,7 +23,7 @@ from app.schemas import (
     UserUpdate,
     ZeroRateRecalc,
 )
-from app.services import invites, rates
+from app.services import invites, once, rates
 from app.services import payroll as payroll_service
 from app.services.audit import log_change
 from app.services.ended import left_days
@@ -58,7 +58,11 @@ def create_user(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    user = User(**data.model_dump())
+    if user := once.sent_before(db, data, User):
+        _with_state(db, user)
+        user.repeated = True
+        return user
+    user = User(**data.model_dump(exclude={"request_id"}))
     db.add(user)
     db.flush()  # получаем user.id до коммита, чтобы записать аудит
     rates.record_first(db, user)
@@ -66,7 +70,10 @@ def create_user(
         db, actor_id=actor.id, entity="users", entity_id=user.id,
         field="created", old_value=None, new_value=user.name,
     )
-    db.commit()
+    once.remember(db, data, User, user.id)
+    if done := once.commit(db, data, User):
+        done.repeated = True
+        user = done
     db.refresh(user)
     _with_state(db, user)
     return user

@@ -4,8 +4,11 @@
             const errScreen = $('#screenError');
             errScreen.hidden = false;
             $('#errorMessage').textContent = message || t('network.error');
+            $('#btnRetry').hidden = !!state.sessionExpired;
+            // Приложение уже открыто — нижнее меню остаётся: вкладки можно открыть
+            // снова, когда вернётся связь (доска #46).
             const nav = $('#bottomNav');
-            if (nav) nav.hidden = true;
+            if (nav) nav.hidden = !state.user;
             navReset();
             return;
         }
@@ -67,14 +70,16 @@
                 applyI18n();
             }
             renderNav();
+            watchApp();
             await (isManager() ? loadManagerDash() : loadToday());
-            if (isManager()) await openRateLink();
-            // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
-            if (!isManager()) {
+            if (isManager()) {
+                await openRateLink();
+                // доска #46: часы, не отправленные в прошлый раз
+                if (await outboxSync()) await refreshShown();
+            } else {
+                // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
                 renderOfflineBanner();
                 syncQueue();
-                window.addEventListener('online', () => { syncQueue(); });
-                document.addEventListener('visibilitychange', refreshWorkerOnShow);
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

@@ -57,9 +57,18 @@ NewName = Annotated[str | None, AfterValidator(_filled)]  # в правке: н�
 Rate = Annotated[Decimal, AfterValidator(_rate)]
 Amount = Annotated[Decimal, AfterValidator(_amount)]
 
+# Ключ отправки формы: повтор после потерянного ответа не создаёт вторую запись
+# (доска #46, services/once).
+RequestId = Annotated[str | None, Field(min_length=1, max_length=64)]
+
+
+class Sendable(BaseModel):
+    request_id: RequestId = None
+
+
 # ---------- Сотрудники ----------
 
-class UserCreate(BaseModel):
+class UserCreate(Sendable):
     """Что руководитель заполняет при создании сотрудника."""
     name: Name
     phone: str | None = None
@@ -102,6 +111,7 @@ class UserOut(BaseModel):
     invite_state: str = "none"
     # День отключения (доска #45): за дни до него часы ещё записываются.
     left_on: date | None = None
+    repeated: bool = False  # эта отправка уже была записана раньше (доска #46)
 
 
 class InviteRequest(BaseModel):
@@ -119,7 +129,7 @@ class InviteOut(BaseModel):
 
 # ---------- Заказчики ----------
 
-class ClientCreate(BaseModel):
+class ClientCreate(Sendable):
     name: Name
     notes: str | None = None
 
@@ -140,6 +150,7 @@ class LocationOut(BaseModel):
     map_url: str | None
     lat: float | None
     lon: float | None
+    repeated: bool = False
 
 
 class ClientOut(BaseModel):
@@ -150,6 +161,7 @@ class ClientOut(BaseModel):
     notes: str | None
     is_active: bool
     locations: list[LocationOut] = []
+    repeated: bool = False
 
 
 # ---------- Локации ----------
@@ -170,7 +182,7 @@ Address = Annotated[str | None, AfterValidator(_blank_to_none)]
 MapUrl = Annotated[str | None, AfterValidator(_web_url)]
 
 
-class LocationCreate(BaseModel):
+class LocationCreate(Sendable):
     name: Name
     address: Address = None
     map_url: MapUrl = None
@@ -196,7 +208,7 @@ class UserShort(BaseModel):
     name: str
 
 
-class TaskCreate(BaseModel):
+class TaskCreate(Sendable):
     title: Name
     description: str | None = None
     client_id: int
@@ -209,6 +221,9 @@ class TaskCreate(BaseModel):
     # Не прислали — создаётся черновиком (старое поведение).
     status: TaskStatus | None = None
     created_by: int  # временно вручную; после авторизации возьмётся из Telegram
+    # Кто едет: назначаются вместе с заданием, чтобы обрыв связи посередине не
+    # оставил задание без людей (доска #46).
+    user_ids: list[int] = Field(default=[], max_length=500)
 
 
 class TaskUpdate(BaseModel):
@@ -291,6 +306,7 @@ class TaskOut(BaseModel):
     locations: list[LocationOut] = []
     groups: list[GroupOut] = []
     assignments: list[AssignmentOut] = []
+    repeated: bool = False
 
 
 # ---------- Модуль 8: авансы, выплаты, инвентарь ----------
@@ -433,7 +449,7 @@ class PayoutStatusUpdate(BaseModel):
     actor_id: int
 
 
-class InventoryCreate(BaseModel):
+class InventoryCreate(Sendable):
     name: str = Field(min_length=1, max_length=160)
     qty: int = Field(default=1, ge=1, le=100_000)   # сколько штук купили
     holder_id: int | None = None   # null = на склад; иначе все штуки — этому человеку
@@ -445,14 +461,14 @@ class InventoryUpdate(BaseModel):
     notes: str | None = None
 
 
-class InventoryGive(BaseModel):
+class InventoryGive(Sendable):
     """Выдать / передать: каждому из user_ids по qty штук."""
     user_ids: list[int] = Field(min_length=1, max_length=500)
     qty: int = Field(default=1, ge=1, le=100_000)
     from_user_id: int | None = None   # null = со склада, иначе — от этого человека
 
 
-class InventoryReturn(BaseModel):
+class InventoryReturn(Sendable):
     """На склад: от user_id (qty=null — всё, что у него) или от всех — только с all=true
     (пустой user_id сам по себе не значит «у всех»)."""
     user_id: int | None = None
@@ -460,11 +476,11 @@ class InventoryReturn(BaseModel):
     all: bool = False
 
 
-class InventoryQty(BaseModel):
+class InventoryQty(Sendable):
     qty: int = Field(ge=1, le=100_000)
 
 
-class InventoryWriteOff(BaseModel):
+class InventoryWriteOff(Sendable):
     qty: int = Field(ge=1, le=100_000)
     from_user_id: int | None = None   # null = со склада
 
@@ -484,3 +500,4 @@ class InventoryOut(BaseModel):
     given: int          # у людей
     total: int          # всего
     holders: list[InventoryHolderOut]
+    repeated: bool = False
