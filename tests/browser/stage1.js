@@ -208,8 +208,11 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const { page } = await openApp(SEED.worker.tg_id);
     await workerTab(page, 'my-hours');
     await page.waitForSelector('#myHours [data-testid="history-row"]', { timeout: 6000 });
-    const rows = await page.$$eval('#myHours [data-testid="history-row"]',
-      (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    // Найти и прочитать одним шагом: вкладка перерисовывается, когда придут свежие данные,
+    // а $$eval делает это двумя, и у снятой со страницы строки innerText без переносов.
+    const rows = await page.evaluate(() => Array.from(
+      document.querySelectorAll('#myHours [data-testid="history-row"]'),
+      (e) => e.innerText.replace(/\s+/g, ' ').trim()));
     data.rows = rows;
     expect(rows.length === 1, 'ждали одну строку часов: ' + JSON.stringify(rows));
     expect(/^\S+, \d{1,2} \S+ Поле 2 4 ч$/i.test(rows[0]), 'строка часов не в формате: ' + rows[0]);
