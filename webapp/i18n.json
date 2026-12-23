@@ -1,5 +1,11 @@
 {
   "ru": {
+    "otherJobHours": "Уже есть {n} ч за этот день на другой работе. Проверьте и запишите заново.",
+    "outboxBarNote": "Проверьте: не всем записано. Нажмите, чтобы посмотреть.",
+    "outboxSeen": "Понятно",
+    "outboxNotKept": "Вход устарел, а телефон не дал сохранить часы. Запишите их на бумаге, закройте приложение и откройте снова.",
+    "closeUnsaved": "На экране есть несохранённое. Сначала нажмите «Сохранить» или «Создать». Всё равно закрыть?",
+    "moveAgainConfirm": "Это уже записано: в прошлый раз ответ не дошёл. Записать ещё раз?",
     "navTasks": "Задания",
     "loading": "Загрузка...",
     "loginTitle": "Вход",
@@ -447,6 +453,12 @@
     "daySkipDates": "работа «{job}» сегодня не идёт"
   },
   "uk": {
+    "otherJobHours": "За цей день уже є {n} год на іншій роботі. Перевірте й запишіть знову.",
+    "outboxBarNote": "Перевірте: записано не всім. Натисніть, щоб подивитися.",
+    "outboxSeen": "Зрозуміло",
+    "outboxNotKept": "Вхід застарів, а телефон не дав зберегти години. Запишіть їх на папері, закрийте застосунок і відкрийте знову.",
+    "closeUnsaved": "На екрані є незбережене. Спочатку натисніть «Зберегти» або «Створити». Все одно закрити?",
+    "moveAgainConfirm": "Це вже записано: минулого разу відповідь не дійшла. Записати ще раз?",
     "navTasks": "Завдання",
     "loading": "Завантаження...",
     "loginTitle": "Вхід",
@@ -894,6 +906,12 @@
     "daySkipDates": "робота «{job}» сьогодні не йде"
   },
   "es": {
+    "otherJobHours": "Ese día ya hay {n} h en otro trabajo. Revise y vuelva a anotar.",
+    "outboxBarNote": "Revise: no se anotó a todos. Toque para ver.",
+    "outboxSeen": "Entendido",
+    "outboxNotKept": "La sesión ha caducado y el teléfono no ha podido guardar las horas. Apúntelas en papel, cierre la aplicación y ábrala de nuevo.",
+    "closeUnsaved": "Hay datos sin guardar en la pantalla. Primero pulse «Guardar» o «Crear». ¿Cerrar de todos modos?",
+    "moveAgainConfirm": "Esto ya está anotado: la vez anterior no llegó la respuesta. ¿Anotarlo otra vez?",
     "navTasks": "Tareas",
     "loading": "Cargando...",
     "loginTitle": "Entrar",

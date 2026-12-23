@@ -149,6 +149,7 @@
   "err_job_nobody": "Hoy no hay nadie en este trabajo",
   "err_day_conflict": "Este día acaba de cambiar. Actualice la pantalla y repita.",
   "err_already_created": "Esto ya está guardado, no se ha creado otra vez. Mire en la lista.",
+  "err_hours_elsewhere": "{name}: ese día ya tiene {h} h en otro trabajo. Revise y vuelva a anotar.",
   "err_hours_changed": "{name}: las horas ya cambiaron, ahora son {h} h. Revise y anote de nuevo.",
   "invite_ask_contact": "👋 Le han invitado a la aplicación de horas y dinero. Pulse abajo el botón «📱 Compartir» y listo.",
   "invite_dead": "Este enlace de invitación ya no funciona: es de un solo uso y dura 7 días. Pida al responsable uno nuevo. Si el responsable apuntó su número de teléfono, también puede entrar sin enlace: pulse abajo «📱 Compartir».",

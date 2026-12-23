@@ -983,6 +983,31 @@ def test_off_hours_once(app, scenario):
     assert _today_hours(app) == _trio_hours(app, 8.0, 8.0, 8.0)
 
 
+def test_off_note(app):
+    _day_setup(app, placed=True)
+    app.run("off_note")
+    assert _today_hours(app) == _trio_hours(app, 8.0, 6.0, 8.0)
+
+
+def test_off_entry_elsewhere(app):
+    _day_setup(app)
+    app.run("off_entry_elsewhere")
+    s = app.seed
+    assert _today_hours(app) == [(s["worker"]["id"], 5.0)]
+
+
+@pytest.mark.parametrize("scenario", ["off_close_typed", "off_worker_expired"])
+def test_off_login(app, scenario):
+    _day_setup(app)
+    app.run(scenario)
+
+
+def test_off_move_again(app):
+    app.run("off_move_again")
+    # 1 (повтор из той же шторки) + 1 (ответ потерян) + 1 (подтверждённая вторая поставка)
+    assert app.query("SELECT stock FROM inventory_items WHERE name=?", "Секатор №3") == [(3,)]
+
+
 def test_off_new_task(app):
     app.run("off_new_task")
     task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")

@@ -27,8 +27,8 @@
         return !navigator.onLine || (err && err.message === t('network.error'));
     }
 
-    /* прогон очереди: успех или отказ сервера (409 «уже есть») → убрать,
-       сеть недоступна → оставить и прекратить прогон */
+    /* прогон очереди: успех или отказ по самим данным (409 «уже есть») → убрать;
+       нет связи, устарел вход или сбой сервера → оставить и прекратить прогон (доска #46) */
     async function syncQueue() {
         if (!queueCount()) { renderOfflineBanner(); return; }
         const before = queueCount();
@@ -37,7 +37,7 @@
                 await api.createEntry(it.payload);
                 queueRemove(it.id);
             } catch (err) {
-                if (isNetError(err)) break;
+                if (isNetError(err) || outboxStops(err)) break;
                 queueRemove(it.id);
             }
         }

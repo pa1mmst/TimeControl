@@ -33,6 +33,8 @@ class WorkEntryUpdate(BaseModel):
     hours: Decimal = Field(gt=0, le=24, decimal_places=2)
     # Причина по SPEC "желательна" — поле опциональное, но UI должен её просить.
     reason: str | None = None
+    # Что было на экране: часы поменяли с тех пор — не переписываем (доска #46).
+    was: Decimal | None = None
 
 
 class WorkEntryOut(BaseModel):

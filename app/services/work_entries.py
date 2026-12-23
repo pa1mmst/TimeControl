@@ -259,7 +259,7 @@ def create_group_entries(
 
 def update_hours(
     db: Session, *, actor: User, entry_id: int,
-    new_hours: Decimal, reason: str | None = None,
+    new_hours: Decimal, reason: str | None = None, was: Decimal | None = None,
 ) -> WorkEntry:
     """
     Правка часов. ТОЛЬКО руководитель (SPEC п.9, п.12).
@@ -276,6 +276,9 @@ def update_hours(
     old = entry.hours
     if Decimal(old) == new_hours:
         raise WorkEntryError(409, "err_same_value")
+    if was is not None and Decimal(old) != was:
+        raise WorkEntryError(409, "err_hours_changed", name=db.get(User, entry.user_id).name,
+                             h=f"{Decimal(old).normalize():f}")
 
     entry.hours = new_hours
     log_change(

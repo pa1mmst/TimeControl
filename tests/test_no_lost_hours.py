@@ -119,6 +119,41 @@ def test_person_hours_do_not_overwrite_a_later_change(client, world):
     assert _hours(world["petr"], task) == ["8.00"]
 
 
+def test_delayed_person_hours_do_not_double_the_day_on_another_job(client, world):
+    """8 ч на работе X набраны без связи, а человека тем временем записали на Y."""
+    petr, day = world["petr"], _ago(10)
+    first = _job(client, world, "Было на экране", petr, day=day)
+    second = _job(client, world, "Переставили", petr, day=day)
+    client.post("/api/day/person-hours", json={"work_date": day, "task_id": second,
+                                               "user_id": petr["id"], "hours": "8"},
+                headers=world["h"])
+    late = {"work_date": day, "task_id": first, "user_id": petr["id"], "hours": "8",
+            "seen": None, "seen_other": "0"}
+    r = client.post("/api/day/person-hours", json=late, headers=world["h"])
+    assert r.status_code == 409
+    assert "Пётр" in r.json()["detail"]
+    assert _hours(petr, first, day) == []
+    # видел 8 ч на другой работе и всё равно записал 2 — это вторая работа за день
+    r = client.post("/api/day/person-hours", json={**late, "hours": "2", "seen_other": "8"},
+                    headers=world["h"])
+    assert r.status_code == 200, r.text
+    assert _hours(petr, first, day) == ["2.00"]
+
+
+def test_edit_of_an_entry_does_not_overwrite_a_later_change(client, world):
+    petr, day = world["petr"], _ago(11)
+    task = _job(client, world, "Правка", petr, day=day)
+    entry = client.post("/work-entries", json={
+        "task_id": task, "work_date": day, "hours": "5", "user_id": petr["id"],
+    }, headers=world["h"]).json()
+    path = f"/work-entries/{entry['id']}"
+    assert client.patch(path, json={"hours": "6"}, headers=world["h"]).status_code == 200
+    r = client.patch(path, json={"hours": "8", "was": "5"}, headers=world["h"])
+    assert r.status_code == 409
+    assert _hours(petr, task, day) == ["6.00"]
+    assert client.patch(path, json={"hours": "8", "was": "6"}, headers=world["h"]).status_code == 200
+
+
 def test_all_by_resent_writes_once_and_only_for_the_people_on_screen(client, world):
     petr, oleg, ivan = world["petr"], world["oleg"], world["ivan"]
     day = _ago(2)

@@ -16,18 +16,18 @@
         opts = opts || {};
         const heDay = opts.date || todayIso();
         $('#heDate').value = heDay;
-        $('#heDateBtn').textContent = (heDay === todayIso() ? t('today') + ', ' : '') +
-            fmtDateHuman(heDay);
+        heDateLabel();
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries, users] = await Promise.all([
+            const [task, entries, users, dayEntries] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
                 api.taskEntries(taskId),
-                api.getUsersAll()
+                api.getUsersAll(),
+                heDayEntries(heDay).catch(() => null)
             ]);
             state.heCtx = {
-                task: task, entries: entries, onlyUser: opts.userId || null,
+                task: task, entries: entries, onlyUser: opts.userId || null, dayEntries: dayEntries,
                 // доска #45: отключённым часы пишутся только за дни до отключения
                 users: new Map(users.map((u) => [u.id, u])),
                 // доска #44: кому часы запишутся по 0 €
@@ -39,6 +39,24 @@
             $('#heError').textContent = err.message;
             $('#heError').hidden = false;
         }
+    }
+
+    function heDateLabel() {
+        const date = $('#heDate').value;
+        $('#heDateBtn').textContent = (date === todayIso() ? t('today') + ', ' : '') + fmtDateHuman(date);
+    }
+
+    // Все записи за день по всем работам: видно, где человек уже записан.
+    function heDayEntries(date) {
+        return api.request('/work-entries?date_from=' + date + '&date_to=' + date,
+            { quiet: true, timeout: SEND_TIMEOUT_MS }).then((list) => ({ date: date, list: list }));
+    }
+
+    // Что телефон знает о часах этого дня: прочитанное с сервера, иначе «Сегодня» / «Вчера».
+    function heKnownEntries(ctx, date) {
+        if (ctx.dayEntries && ctx.dayEntries.date === date) return ctx.dayEntries.list;
+        const day = state.day && [state.day.today, state.day.yesterday].find((d) => d.date === date);
+        return day ? dayEntriesOf(day) : [];
     }
 
     function renderHoursEntry() {
@@ -239,6 +257,7 @@
             try {
                 ctx.entries = await api.request('/work-entries?task_id=' + entry_id(ctx.task.id),
                     { quiet: true, timeout: SEND_TIMEOUT_MS });
+                ctx.dayEntries = await heDayEntries(date);
             } catch (err) {
                 if (!outboxStops(err)) throw err;
             }
@@ -251,7 +270,8 @@
             const add = (uid, hours, was) => ops.push({
                 kind: 'entry',
                 body: { task_id: ctx.task.id, work_date: date, user_id: uid,
-                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason },
+                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason,
+                    other: otherHours(date, ctx.task.id, uid, heKnownEntries(ctx, date)) },
                 label: { job: ctx.task.title, who: heName(uid), h: hours }
             });
             if (v.same) {

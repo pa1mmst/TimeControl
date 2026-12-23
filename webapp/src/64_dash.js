@@ -553,7 +553,8 @@
             const out = await outboxSubmit([{
                 kind: 'person',
                 body: { work_date: day.date, task_id: taskId, user_id: userId,
-                    hours: hours.toFixed(2), seen: dayWas(p) },
+                    hours: hours.toFixed(2), seen: dayWas(p),
+                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(dayOf(which)))) },
                 label: { job: job.title, who: p.name, h: hours }
             }]);
             if (out.refused.length) throw new Error(out.refused[0].error);

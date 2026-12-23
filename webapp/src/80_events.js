@@ -208,9 +208,7 @@
         });
         $('#heReason').addEventListener('input', updateSaveState);
         $('#heDate').addEventListener('change', () => {
-            $('#heDateBtn').textContent =
-                ($('#heDate').value === todayIso() ? t('today') + ', ' : '') +
-                fmtDateHuman($('#heDate').value);
+            heDateLabel();
             renderHoursEntry();
         });
         $('#heDateBtn').addEventListener('click', () => $('#heDate').showPicker && $('#heDate').showPicker());
@@ -293,5 +291,8 @@
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);
         else if (action === 'day-all-hours') dayAllHours(task);
-        else if (action === 'day-hours-done') renderManagerDash();
+        else if (action === 'day-hours-done') {
+            if (isOld(state.dayAt)) loadManagerDash();
+            else renderManagerDash();
+        }
     }

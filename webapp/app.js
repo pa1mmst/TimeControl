@@ -80,6 +80,12 @@
      * ======================================================== */
     const I18N = {
         "ru": {
+            "otherJobHours": "Уже есть {n} ч за этот день на другой работе. Проверьте и запишите заново.",
+            "outboxBarNote": "Проверьте: не всем записано. Нажмите, чтобы посмотреть.",
+            "outboxSeen": "Понятно",
+            "outboxNotKept": "Вход устарел, а телефон не дал сохранить часы. Запишите их на бумаге, закройте приложение и откройте снова.",
+            "closeUnsaved": "На экране есть несохранённое. Сначала нажмите «Сохранить» или «Создать». Всё равно закрыть?",
+            "moveAgainConfirm": "Это уже записано: в прошлый раз ответ не дошёл. Записать ещё раз?",
             "navTasks": "Задания",
             "loading": "Загрузка...",
             "loginTitle": "Вход",
@@ -527,6 +533,12 @@
             "daySkipDates": "работа «{job}» сегодня не идёт"
         },
         "uk": {
+            "otherJobHours": "За цей день уже є {n} год на іншій роботі. Перевірте й запишіть знову.",
+            "outboxBarNote": "Перевірте: записано не всім. Натисніть, щоб подивитися.",
+            "outboxSeen": "Зрозуміло",
+            "outboxNotKept": "Вхід застарів, а телефон не дав зберегти години. Запишіть їх на папері, закрийте застосунок і відкрийте знову.",
+            "closeUnsaved": "На екрані є незбережене. Спочатку натисніть «Зберегти» або «Створити». Все одно закрити?",
+            "moveAgainConfirm": "Це вже записано: минулого разу відповідь не дійшла. Записати ще раз?",
             "navTasks": "Завдання",
             "loading": "Завантаження...",
             "loginTitle": "Вхід",
@@ -974,6 +986,12 @@
             "daySkipDates": "робота «{job}» сьогодні не йде"
         },
         "es": {
+            "otherJobHours": "Ese día ya hay {n} h en otro trabajo. Revise y vuelva a anotar.",
+            "outboxBarNote": "Revise: no se anotó a todos. Toque para ver.",
+            "outboxSeen": "Entendido",
+            "outboxNotKept": "La sesión ha caducado y el teléfono no ha podido guardar las horas. Apúntelas en papel, cierre la aplicación y ábrala de nuevo.",
+            "closeUnsaved": "Hay datos sin guardar en la pantalla. Primero pulse «Guardar» o «Crear». ¿Cerrar de todos modos?",
+            "moveAgainConfirm": "Esto ya está anotado: la vez anterior no llegó la respuesta. ¿Anotarlo otra vez?",
             "navTasks": "Tareas",
             "loading": "Cargando...",
             "loginTitle": "Entrar",
@@ -1699,8 +1717,8 @@
         return !navigator.onLine || (err && err.message === t('network.error'));
     }
 
-    /* прогон очереди: успех или отказ сервера (409 «уже есть») → убрать,
-       сеть недоступна → оставить и прекратить прогон */
+    /* прогон очереди: успех или отказ по самим данным (409 «уже есть») → убрать;
+       нет связи, устарел вход или сбой сервера → оставить и прекратить прогон (доска #46) */
     async function syncQueue() {
         if (!queueCount()) { renderOfflineBanner(); return; }
         const before = queueCount();
@@ -1709,7 +1727,7 @@
                 await api.createEntry(it.payload);
                 queueRemove(it.id);
             } catch (err) {
-                if (isNetError(err)) break;
+                if (isNetError(err) || outboxStops(err)) break;
                 queueRemove(it.id);
             }
         }
@@ -1731,7 +1749,8 @@
      * 5c. Доска #46: часы руководителя сначала кладутся в телефон, потом
      *     отправляются. Нет связи или устарел вход — ждут и уходят сами; повтор
      *     не создаёт вторую запись (сервер сверяет то, что было на экране).
-     *     Отказ по самим данным остаётся в списке, пока руководитель не уберёт.
+     *     Отказ по самим данным остаётся в списке, пока руководитель не уберёт;
+     *     так же — кого «Всем по», дошедшее позже, оставило как было (note).
      * ======================================================== */
     const OUTBOX_KEY = 'tc_outbox';
     const SEND_TIMEOUT_MS = 15000;
@@ -1763,9 +1782,11 @@
         const uid = state.user && state.user.id;
         return outboxAll().filter((it) => it.uid === uid);
     }
+    // Ещё не отправленные: без отказа (error) и без замечания об отправленном (note).
+    function outboxWaiting() { return outboxMine().filter((x) => !x.error && !x.note); }
     function outboxRemove(id) { outboxWrite(outboxAll().filter((it) => it.id !== id)); }
-    function outboxMark(id, error) {
-        outboxWrite(outboxAll().map((it) => (it.id === id ? Object.assign({}, it, { error: error }) : it)));
+    function outboxMark(id, patch) {
+        outboxWrite(outboxAll().map((it) => (it.id === id ? Object.assign({}, it, patch) : it)));
     }
 
     // Нет ответа, устарел вход или сбой сервера — ждём. Остальное — отказ по самим данным.
@@ -1779,20 +1800,50 @@
             { method: method || 'POST', body: body, quiet: true, timeout: SEND_TIMEOUT_MS });
         if (it.kind === 'job') return post('/day/hours', b);
         if (it.kind === 'person') return post('/day/person-hours', b);
-        // 'entry' — экран «Часы за работу»
-        const entries = await api.request('/work-entries?task_id=' + entry_id(b.task_id),
+        // 'entry' — экран «Часы за работу»: все записи человека за этот день
+        const entries = await api.request('/work-entries?user_id=' + entry_id(b.user_id) +
+            '&date_from=' + b.work_date + '&date_to=' + b.work_date,
             { quiet: true, timeout: SEND_TIMEOUT_MS });
-        const mine = entries.find((e) => e.user_id === b.user_id && e.work_date === b.work_date);
+        const mine = entries.find((e) => e.task_id === b.task_id);
         if (mine && num(mine.hours) === num(b.hours)) return {}; // записано: ответ тогда не дошёл
+        const refuse = (message) => { const err = new Error(message); err.status = 409; throw err; };
         if (num(mine && mine.hours) !== num(b.was)) {
-            const err = new Error(t('alreadyEntered', { n: fmtHours(mine && mine.hours) }));
-            err.status = 409;
-            throw err;
+            refuse(t('alreadyEntered', { n: fmtHours(mine && mine.hours) }));
         }
-        if (mine) return post('/work-entries/' + entry_id(mine.id), { hours: b.hours, reason: b.reason }, 'PATCH');
+        // Пока отправка ждала, человеку записали часы на другой работе: день не удваиваем.
+        const other = entries.reduce((sum, e) => (e.task_id === b.task_id ? sum : sum + num(e.hours)), 0);
+        if (other > num(b.other)) refuse(t('otherJobHours', { n: fmtHours(other) }));
+        if (mine) {
+            return post('/work-entries/' + entry_id(mine.id),
+                { hours: b.hours, reason: b.reason, was: String(num(mine.hours)) }, 'PATCH');
+        }
         return post('/work-entries', {
             task_id: b.task_id, work_date: b.work_date, hours: b.hours, user_id: b.user_id
         });
+    }
+
+    // Часы человека за день на других работах — как их знает телефон (вместе с неотправленным).
+    function otherHours(date, taskId, userId, entries) {
+        const byTask = {};
+        entries.forEach((e) => {
+            if (e.user_id === userId && e.work_date === date) byTask[e.task_id] = num(e.hours);
+        });
+        outboxWaiting().forEach((op) => {
+            const b = op.body;
+            if (b.work_date === date && (op.kind === 'job' ? userId in b.seen : b.user_id === userId)) {
+                byTask[b.task_id] = num(b.hours);
+            }
+        });
+        delete byTask[taskId];
+        return Object.keys(byTask).reduce((sum, k) => sum + byTask[k], 0);
+    }
+
+    // День «Сегодня» / «Вчера» в виде записей — для otherHours.
+    function dayEntriesOf(day) {
+        const out = [];
+        (day.jobs || []).forEach((j) => j.people.forEach((p) => out.push({
+            user_id: p.user_id, task_id: j.task_id, work_date: day.date, hours: p.hours })));
+        return out;
     }
 
     // Одна отправка за раз, по порядку записи. Ответ — id -> {item, res} отправленных.
@@ -1804,14 +1855,18 @@
     async function outboxLoop() {
         const sent = {};
         for (;;) {
-            const it = outboxMine().find((x) => !x.error);
+            const it = outboxWaiting()[0];
             if (!it) break;
             try {
-                sent[it.id] = { item: it, res: await outboxSend(it) };
-                outboxRemove(it.id);
+                const res = await outboxSend(it);
+                sent[it.id] = { item: it, res: res };
+                // «Всем по», дошедшее позже: кого оставили как было — не теряется вместе с тостом.
+                const note = it.kind === 'job' && !outboxFresh.has(it.id) ? jobNotes(res) : '';
+                if (note) outboxMark(it.id, { note: note });
+                else outboxRemove(it.id);
             } catch (err) {
                 if (outboxStops(err)) break;
-                outboxMark(it.id, err.message);
+                outboxMark(it.id, { error: err.message });
             }
         }
         return sent;
@@ -1842,7 +1897,7 @@
     }
 
     function outboxSavedText() {
-        if (state.sessionExpired) return t('outboxSavedExpired');
+        if (state.sessionExpired) return outboxMem ? t('outboxNotKept') : t('outboxSavedExpired');
         return outboxMem ? t('outboxKeepOpen') : t('outboxSaved');
     }
 
@@ -1859,42 +1914,48 @@
     // Фоновая отправка: появилась сеть, приложение снова на экране, таймер.
     async function outboxSync() {
         renderOutboxBar();
-        if (!state.user || !isManager() || !outboxMine().some((x) => !x.error)) return false;
+        if (!state.user || !isManager() || !outboxWaiting().length) return false;
         const sent = Object.values(await outboxFlush());
         if (!sent.length) return false;
-        const notes = sent.map((s) => jobNotes(s.res)).filter(Boolean);
-        toast([t('outboxSent', { n: sent.length })].concat(notes).join('. '), 'success');
+        toast(t('outboxSent', { n: sent.length }), 'success');
         state.tasks = null;
         return true;
     }
 
     // Что ещё ждёт по этой работе за этот день.
     function pendingFor(date, taskId) {
-        return outboxMine().filter((x) => !x.error && x.body.work_date === date && x.body.task_id === taskId);
+        return outboxWaiting().filter((x) => x.body.work_date === date && x.body.task_id === taskId);
     }
 
     // Строка человека на «Сегодня» после одной ждущей отправки — так же, как решит сервер.
-    function applyOp(p, op) {
+    // other — часы этого человека за день на других работах.
+    function applyOp(p, op, other) {
         const b = op.body;
         if (op.kind === 'job') {
             if (!(p.user_id in b.seen) || p.own) return p;
             if (num(p.hours) !== num(b.seen[p.user_id]) && num(p.hours) !== num(b.hours)) return p;
+            // часы на другой работе и больше 24 ч за день «Всем по» не пишет
+            if (!num(p.hours) && other > 0) return p;
+            if (num(b.hours) > num(p.hours) && other + num(b.hours) > 24) return p;
             return Object.assign({}, p, { hours: b.hours, pending: true });
         }
         if (b.user_id !== p.user_id) return p;
         return Object.assign({}, p, { hours: b.hours, own: num(b.hours) > 0, pending: true });
     }
 
+    // Отправка op поверх списка работ дня.
+    function applyToJobs(jobs, op) {
+        const other = (uid) => jobs.reduce((sum, j) => (j.task_id === op.body.task_id ? sum
+            : j.people.reduce((s, p) => (p.user_id === uid ? s + num(p.hours) : s), sum)), 0);
+        return jobs.map((j) => (j.task_id !== op.body.task_id ? j
+            : Object.assign({}, j, { people: j.people.map((p) => applyOp(p, op, other(p.user_id))) })));
+    }
+
     // День (сегодня или вчера) вместе с тем, что ещё не отправлено.
     function dayShown(day) {
-        let changed = false;
-        const jobs = (day.jobs || []).map((j) => {
-            const ops = pendingFor(day.date, j.task_id);
-            if (!ops.length) return j;
-            changed = true;
-            return Object.assign({}, j, { people: j.people.map((p) => ops.reduce(applyOp, p)) });
-        });
-        if (!changed) return day;
+        const ops = outboxWaiting().filter((x) => x.body.work_date === day.date);
+        if (!ops.length) return day;
+        const jobs = ops.reduce(applyToJobs, day.jobs || []);
         const withHours = new Set();
         let total = 0;
         jobs.forEach((j) => j.people.forEach((p) => {
@@ -1913,12 +1974,15 @@
             await dayRefresh();
         } catch (err) {
             out.sent.forEach((s) => {
+                const res = s.res || {};
+                const left = new Set((res.kept || []).concat(res.over || []).map((k) => k.user_id));
                 [state.day.today, state.day.yesterday].forEach((day) => {
                     if (day.date !== s.item.body.work_date) return;
-                    day.jobs.forEach((j) => {
-                        if (j.task_id !== s.item.body.task_id) return;
-                        j.people = j.people.map((p) => Object.assign(applyOp(p, s.item), { pending: false }));
-                    });
+                    day.jobs = applyToJobs(day.jobs, s.item).map((j) => Object.assign({}, j, {
+                        people: j.people.map((p) => (left.has(p.user_id) && p.pending
+                            ? Object.assign({}, p, { hours: null, pending: false })
+                            : Object.assign(p, { pending: false })))
+                    }));
                 });
             });
         }
@@ -1931,11 +1995,12 @@
         const items = state.user && isManager()
             ? outboxMine().filter((x) => !outboxFresh.has(x.id)) : [];
         const failed = items.filter((x) => x.error).length;
+        const noted = items.filter((x) => x.note).length;
         bar.hidden = !items.length;
-        bar.classList.toggle('app-bar--warn', !!failed);
+        bar.classList.toggle('app-bar--warn', !!(failed || noted));
         if (items.length) {
             bar.textContent = failed ? t('outboxBarFailed', { n: failed })
-                : t('outboxBar', { n: items.length });
+                : noted ? t('outboxBarNote') : t('outboxBar', { n: items.length });
         }
     }
 
@@ -1949,23 +2014,27 @@
                     .filter(Boolean).join(' · ')) + '</span>' +
                 (it.error
                     ? '<span class="warn-text">' + escapeHtml(t('outboxRefused', { why: it.error })) + '</span>'
-                    : '<span class="muted">' + escapeHtml(t('notSentMark')) + '</span>') +
-                '<button type="button" class="btn btn-small" data-outbox-remove="' + escapeHtml(it.id) + '">' +
-                escapeHtml(t('outboxRemove')) + '</button></div>';
+                    : it.note
+                        ? '<span class="warn-text">' + escapeHtml(it.note) + '</span>'
+                        : '<span class="muted">' + escapeHtml(t('notSentMark')) + '</span>') +
+                '<button type="button" class="btn btn-small" data-outbox-remove="' + escapeHtml(it.id) + '"' +
+                (it.note ? ' data-outbox-seen' : '') + '>' +
+                escapeHtml(it.note ? t('outboxSeen') : t('outboxRemove')) + '</button></div>';
         };
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(t('outboxTitle')) + '</h3>' +
             (items.length ? items.map(row).join('')
                 : '<p class="muted">' + escapeHtml(t('outboxEmpty')) + '</p>') +
             '<div class="sheet__actions">' +
-            (items.length ? '<button type="button" class="btn btn--primary btn--block" data-outbox-send>' +
+            (items.some((x) => !x.note) ? '<button type="button" class="btn btn--primary btn--block" data-outbox-send>' +
                 escapeHtml(t('outboxSendNow')) + '</button>' : '') +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button></div>');
         sheet.addEventListener('click', async (ev) => {
             const remove = ev.target.closest('[data-outbox-remove]');
             if (remove) {
-                if (!(await askConfirm(t('outboxRemoveConfirm')))) return;
+                if (!remove.hasAttribute('data-outbox-seen') &&
+                    !(await askConfirm(t('outboxRemoveConfirm')))) return;
                 outboxRemove(remove.getAttribute('data-outbox-remove'));
                 closeSheet();
                 await refreshShown();
@@ -1978,7 +2047,7 @@
             outboxWrite(outboxAll().map((it) => Object.assign({}, it, { error: undefined })));
             await outboxSync();
             closeSheet();
-            if (outboxMine().length) toast(outboxSavedText(), 'error');
+            if (outboxWaiting().length) toast(outboxSavedText(), 'error');
             await refreshShown();
         });
     }
@@ -2006,10 +2075,23 @@
         keysSave(all);
     }
 
+    // Открытая шторка — одна «форма»: повтор из неё точно повтор, из другой — может и нет.
+    function formNow() {
+        const sheet = document.querySelector('#sheetRoot .sheet');
+        if (!sheet) return '';
+        if (!sheet.dataset.sendForm) sheet.dataset.sendForm = newId();
+        return sheet.dataset.sendForm;
+    }
+
+    function keyFromOtherForm(scope) {
+        const rec = keysLoad()[keyScope(scope)];
+        return !!rec && rec.form !== formNow();
+    }
+
     async function sendOnce(scope, send) {
         const all = keysLoad();
         const k = keyScope(scope);
-        if (!all[k]) { all[k] = { id: newId(), at: Date.now() }; keysSave(all); }
+        if (!all[k]) { all[k] = { id: newId(), at: Date.now(), form: formNow() }; keysSave(all); }
         try {
             const res = await send(all[k].id);
             keyDrop(scope);
@@ -2048,32 +2130,47 @@
         if (retry) retry.hidden = true; // перезагрузка страницы нового входа не даёт
     }
 
-    function closeApp() {
+    // Набрано на экране и ещё никуда не сохранено.
+    function hasTyped() {
+        return Array.from(document.querySelectorAll(
+            '.screen:not([hidden]) input, .screen:not([hidden]) textarea, #sheetRoot input, #sheetRoot textarea'))
+            .some((el) => ['text', 'tel', 'number', 'textarea'].indexOf(el.type) !== -1 &&
+                el.offsetParent !== null && el.value.trim() !== '' && el.value !== el.defaultValue);
+    }
+
+    async function closeApp() {
+        if (hasTyped() && !(await askConfirm(t('closeUnsaved')))) return;
         if (tg && typeof tg.close === 'function') tg.close();
     }
 
     // Показанное загружено не сегодня — под «Сегодня» его не оставляем.
     function isOld(loadedOn) { return !!loadedOn && loadedOn !== todayIso(); }
 
+    const DAY_VIEWS = ['manager-dash', 'day-hours', 'day-job', 'day-people'];
+
+    // Не обновилось — то, что осталось со вчера, убираем из «Сегодня».
+    function dropOldDay() {
+        if (isOld(state.dayAt) && DAY_VIEWS.indexOf(state.view) !== -1) renderManagerDash();
+    }
+
     // Перечитать открытый экран руководителя. Без связи на нём остаётся то, что было.
     async function refreshShown() {
         if (!isManager()) return;
         const view = state.view;
+        // «Сегодня, 22 декабря» на следующий день — уже неправда; дату сами не меняем.
+        if (view === 'hours-entry') heDateLabel();
         const sheetOpen = () => !!$('#sheetRoot').innerHTML;
         try {
             // Проба связи и входа; заодно свежие «сегодня» и зона.
             state.user = await api.request('/users/me', { quiet: true, timeout: SEND_TIMEOUT_MS });
         } catch (err) {
-            // Не обновилось — то, что осталось со вчера, убираем из «Сегодня».
-            if (isOld(state.dayAt) && ['manager-dash', 'day-hours', 'day-job', 'day-people'].indexOf(state.view) !== -1) {
-                renderManagerDash();
-            }
+            dropOldDay();
             return;
         }
         if (state.view !== view) return;
         renderScreenDates();
         try {
-            if (['manager-dash', 'day-hours', 'day-job', 'day-people'].indexOf(view) !== -1) {
+            if (DAY_VIEWS.indexOf(view) !== -1) {
                 await dayRefresh();
                 if (state.view !== view || sheetOpen()) return;
                 if (view === 'manager-dash') renderManagerDash();
@@ -2098,7 +2195,7 @@
                 else await fetchPeople();
             } else if (view === 'matrix') await openMatrix(state.matrixTaskId);
             else if (view === 'user-summary') await refreshUserSummary();
-        } catch (err) { /* тихо: на экране остаётся то, что было */ }
+        } catch (err) { dropOldDay(); /* иначе тихо: на экране остаётся то, что было */ }
     }
 
     async function onAppShown() {
@@ -2120,8 +2217,9 @@
         });
         setInterval(() => {
             if (document.visibilityState !== 'visible' || !isManager()) return;
-            if (!outboxMine().some((x) => !x.error)) return;
-            outboxSync().then((sent) => { if (sent) refreshShown(); });
+            if (outboxWaiting().length) outboxSync().then((sent) => { if (sent) refreshShown(); });
+            // приложение на экране пережило полночь
+            else if (isOld(state.dayAt) && DAY_VIEWS.indexOf(state.view) !== -1) refreshShown();
         }, OUTBOX_RETRY_MS);
     }
 
@@ -2256,6 +2354,14 @@
         },
         // одно нажатие: тот же повтор — это те же самые путь и данные
         onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
+        // Склад: «уже записано» на ключ из прошлой шторки может значить и повтор,
+        // и такое же движение ещё раз — спрашиваем человека.
+        async moveSame(path, body) {
+            const older = keyFromOtherForm(path + JSON.stringify(body));
+            const res = await this.onceSame(path, body);
+            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.onceSame(path, body);
+            return res;
+        },
         createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
@@ -2311,16 +2417,16 @@
         },
         createItem(body) { return this.once('form:item', '/inventory', body); },
         giveItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/give', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/give', body);
         },
         returnItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/return', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/return', body);
         },
         restockItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/restock', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/restock', body);
         },
         writeOffItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/write-off', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/write-off', body);
         },
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
@@ -2852,18 +2958,18 @@
         opts = opts || {};
         const heDay = opts.date || todayIso();
         $('#heDate').value = heDay;
-        $('#heDateBtn').textContent = (heDay === todayIso() ? t('today') + ', ' : '') +
-            fmtDateHuman(heDay);
+        heDateLabel();
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries, users] = await Promise.all([
+            const [task, entries, users, dayEntries] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
                 api.taskEntries(taskId),
-                api.getUsersAll()
+                api.getUsersAll(),
+                heDayEntries(heDay).catch(() => null)
             ]);
             state.heCtx = {
-                task: task, entries: entries, onlyUser: opts.userId || null,
+                task: task, entries: entries, onlyUser: opts.userId || null, dayEntries: dayEntries,
                 // доска #45: отключённым часы пишутся только за дни до отключения
                 users: new Map(users.map((u) => [u.id, u])),
                 // доска #44: кому часы запишутся по 0 €
@@ -2875,6 +2981,24 @@
             $('#heError').textContent = err.message;
             $('#heError').hidden = false;
         }
+    }
+
+    function heDateLabel() {
+        const date = $('#heDate').value;
+        $('#heDateBtn').textContent = (date === todayIso() ? t('today') + ', ' : '') + fmtDateHuman(date);
+    }
+
+    // Все записи за день по всем работам: видно, где человек уже записан.
+    function heDayEntries(date) {
+        return api.request('/work-entries?date_from=' + date + '&date_to=' + date,
+            { quiet: true, timeout: SEND_TIMEOUT_MS }).then((list) => ({ date: date, list: list }));
+    }
+
+    // Что телефон знает о часах этого дня: прочитанное с сервера, иначе «Сегодня» / «Вчера».
+    function heKnownEntries(ctx, date) {
+        if (ctx.dayEntries && ctx.dayEntries.date === date) return ctx.dayEntries.list;
+        const day = state.day && [state.day.today, state.day.yesterday].find((d) => d.date === date);
+        return day ? dayEntriesOf(day) : [];
     }
 
     function renderHoursEntry() {
@@ -3075,6 +3199,7 @@
             try {
                 ctx.entries = await api.request('/work-entries?task_id=' + entry_id(ctx.task.id),
                     { quiet: true, timeout: SEND_TIMEOUT_MS });
+                ctx.dayEntries = await heDayEntries(date);
             } catch (err) {
                 if (!outboxStops(err)) throw err;
             }
@@ -3087,7 +3212,8 @@
             const add = (uid, hours, was) => ops.push({
                 kind: 'entry',
                 body: { task_id: ctx.task.id, work_date: date, user_id: uid,
-                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason },
+                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason,
+                    other: otherHours(date, ctx.task.id, uid, heKnownEntries(ctx, date)) },
                 label: { job: ctx.task.title, who: heName(uid), h: hours }
             });
             if (v.same) {
@@ -6223,7 +6349,8 @@
             const out = await outboxSubmit([{
                 kind: 'person',
                 body: { work_date: day.date, task_id: taskId, user_id: userId,
-                    hours: hours.toFixed(2), seen: dayWas(p) },
+                    hours: hours.toFixed(2), seen: dayWas(p),
+                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(dayOf(which)))) },
                 label: { job: job.title, who: p.name, h: hours }
             }]);
             if (out.refused.length) throw new Error(out.refused[0].error);
@@ -7084,9 +7211,7 @@
         });
         $('#heReason').addEventListener('input', updateSaveState);
         $('#heDate').addEventListener('change', () => {
-            $('#heDateBtn').textContent =
-                ($('#heDate').value === todayIso() ? t('today') + ', ' : '') +
-                fmtDateHuman($('#heDate').value);
+            heDateLabel();
             renderHoursEntry();
         });
         $('#heDateBtn').addEventListener('click', () => $('#heDate').showPicker && $('#heDate').showPicker());
@@ -7169,7 +7294,10 @@
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);
         else if (action === 'day-all-hours') dayAllHours(task);
-        else if (action === 'day-hours-done') renderManagerDash();
+        else if (action === 'day-hours-done') {
+            if (isOld(state.dayAt)) loadManagerDash();
+            else renderManagerDash();
+        }
     }
     function renderError(message, code, forceLogin) {
         if (!forceLogin && code !== 'not_registered' && code !== 'deactivated') {

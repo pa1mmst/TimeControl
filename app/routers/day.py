@@ -54,6 +54,7 @@ class PersonHoursIn(BaseModel):
     hours: Decimal = Field(ge=0, le=24, decimal_places=2)
     # Что было на экране (None — пусто); не прислали — не сверяем (доска #46).
     seen: Decimal | None = None
+    seen_other: Decimal | None = None  # его часы на других работах, как на экране
 
 
 @router.get("")
@@ -99,4 +100,4 @@ def person_hours(body: PersonHoursIn, db: Session = Depends(get_db),
     check = {"seen": body.seen} if "seen" in body.model_fields_set else {}
     return svc.person_hours(db, actor=manager, d=body.work_date or today_local(),
                             task_id=body.task_id, user_id=body.user_id, hours=body.hours,
-                            **check)
+                            seen_other=body.seen_other, **check)

@@ -537,7 +537,8 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
 
 
 def person_hours(db: Session, *, actor: User, d: date, task_id: int,
-                 user_id: int, hours: Decimal, seen=NOT_SENT) -> dict:
+                 user_id: int, hours: Decimal, seen=NOT_SENT,
+                 seen_other: Decimal | None = None) -> dict:
     """
     Часы одного человека за день на этой работе. 0 = «не работал(а)»:
     запись (если есть) получает 0 ч, человек снимается с работы на этот день.
@@ -559,6 +560,16 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
         now = _hours(entry_hours or 0)
         if now != _hours(hours) and now != _hours(seen or 0):
             raise AppError(409, "err_hours_changed", name=user.name, h=f"{now.normalize():f}")
+        # То же про другие работы: человека тем временем записали там — день не удваиваем.
+        if seen_other is not None and hours > 0 and now != _hours(hours):
+            other = _hours(db.execute(
+                select(func.coalesce(func.sum(WorkEntry.hours), 0)).where(
+                    WorkEntry.user_id == user_id, WorkEntry.task_id != task_id,
+                    WorkEntry.work_date == d)
+            ).scalar_one())
+            if other > seen_other:
+                raise AppError(409, "err_hours_elsewhere", name=user.name,
+                               h=f"{other.normalize():f}")
     has_entry_hours = has_entry and Decimal(entry_hours) > 0
     if not has_entry and hours > 0:
         check_not_too_old(d)  # новые часы; записанные раньше можно исправить

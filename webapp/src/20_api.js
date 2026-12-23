@@ -83,6 +83,14 @@
         },
         // одно нажатие: тот же повтор — это те же самые путь и данные
         onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
+        // Склад: «уже записано» на ключ из прошлой шторки может значить и повтор,
+        // и такое же движение ещё раз — спрашиваем человека.
+        async moveSame(path, body) {
+            const older = keyFromOtherForm(path + JSON.stringify(body));
+            const res = await this.onceSame(path, body);
+            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.onceSame(path, body);
+            return res;
+        },
         createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
@@ -138,16 +146,16 @@
         },
         createItem(body) { return this.once('form:item', '/inventory', body); },
         giveItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/give', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/give', body);
         },
         returnItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/return', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/return', body);
         },
         restockItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/restock', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/restock', body);
         },
         writeOffItem(itemId, body) {
-            return this.onceSame('/inventory/' + entry_id(itemId) + '/write-off', body);
+            return this.moveSame('/inventory/' + entry_id(itemId) + '/write-off', body);
         },
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
