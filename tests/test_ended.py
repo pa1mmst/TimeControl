@@ -1,4 +1,4 @@
-"""Отключённые люди, завершённые и старые работы (доска #45, аудит 12, 13, 24–26, 35, 40)."""
+"""Отключённые люди и завершённые работы (доска #45, аудит 12, 24–26, 35, 40)."""
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
@@ -358,31 +358,6 @@ def test_client_and_fields_of_a_job_can_be_changed(client, world):
     assert [x["id"] for x in out["locations"]] == [theirs_id]
     _req(client, world, "PATCH", f"/tasks/{job}", 404, json={"client_id": 999999})
     _req(client, world, "PATCH", f"/tasks/{job}", 422, json={"client_id": None})
-
-
-# ---------- 13: старые работы уходят из утреннего списка ----------
-
-def test_quiet_jobs_leave_the_morning_list_and_come_back(client, world):
-    a = _person("Ana 13")
-    quiet = _task(world, "quiet 13", start=60, created=60, people=[a])
-    _place(world, quiet, a, 20)
-    _entry(world, quiet, a, 20)
-    recent = _task(world, "recent 13", start=60, created=60, people=[a])
-    _entry(world, recent, a, 14)
-    fresh = _task(world, "fresh 13", start=60, created=2)
-    soon = _task(world, "starts 13", start=1, created=60)
-
-    def lists():
-        day = _req(client, world, "GET", "/day")
-        return ({j["task_id"] for j in day["open_jobs"]},
-                {j["task_id"] for j in day["old_jobs"]})
-
-    opened, old = lists()
-    assert {recent, fresh, soon} <= opened and quiet in old and quiet not in opened
-    assert _hours(quiet, a, 20) == Decimal(8)
-    _req(client, world, "POST", "/day/assign", json={"task_id": quiet, "user_ids": [a]})
-    opened, old = lists()
-    assert quiet in opened and quiet not in old
 
 
 # ---------- 40: «Как вчера» называет, кого не поставило ----------

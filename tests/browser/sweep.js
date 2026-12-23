@@ -457,6 +457,8 @@ module.exports = (SEED) => {
         const el = document.querySelector(c);
         return el && el.innerText.trim() === '5';
       }, cell, { timeout: 5000 });
+      // доска #52: сегодняшние часы — спрашивает, закончили ли
+      await page.click('.sheet [data-testid="ask-no"]');
       await page.waitForTimeout(800);
       expect(await page.locator('.sheet').count() === 0, 'после правки открылся лист');
       expect((await visibleScreens(page)).includes('screenMatrix'), 'не вернулись на экран задания');
@@ -498,6 +500,8 @@ module.exports = (SEED) => {
       await page.click('#heSave');
       await page.waitForFunction(() => /Часы сохранены/.test(document.getElementById('toastRoot').innerText),
         null, { timeout: 5000 });
+      // доска #52: сегодняшние часы — спрашивает, закончили ли
+      await page.click('.sheet [data-testid="ask-no"]');
       // после сохранения теперь стабильно открыт лист задания — закрываем его
       await waitVisible(page, '.sheet [data-action="close-sheet"]');
       await page.click('.sheet [data-action="close-sheet"]');
@@ -527,6 +531,8 @@ module.exports = (SEED) => {
       await page.click('#heSave');
       await page.waitForFunction(() => /Часы сохранены/.test(document.getElementById('toastRoot').innerText),
         null, { timeout: 5000 });
+      // доска #52: сегодняшние часы — спрашивает, закончили ли
+      await page.click('.sheet [data-testid="ask-no"]');
       await page.waitForTimeout(1200);
       const sheet = await text(page, '.sheet');
       data.sheet = sheet;

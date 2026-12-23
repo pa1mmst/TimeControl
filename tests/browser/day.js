@@ -113,6 +113,8 @@ module.exports = (SEED) => ({
     expect(data.toast1 === 'Записано: 3 человека по 8 ч', 'тост: ' + data.toast1);
     let r = await rows(page, job);
     expect(r.every((x) => x.endsWith('8 ч')), 'после «всем»: ' + JSON.stringify(r));
+    // доска #52: сегодняшние часы — спрашивает, закончили ли
+    await page.click('.sheet [data-testid="ask-no"]');
     // Иван: меньше — одно нажатие на него и на «6».
     await page.click(job + ' [data-testid="day-row"][data-user="' + SEED.worker3.id + '"]');
     await page.waitForSelector('.sheet [data-testid="day-chips"]');

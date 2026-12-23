@@ -417,6 +417,8 @@ const scenarios = {
     await page.click('#heSave');
     await page.waitForFunction(() => /Часы сохранены/.test(document.getElementById('toastRoot').innerText),
       null, { timeout: 5000 });
+    // доска #52: сегодняшние часы — спрашивает, закончили ли
+    await page.click('.sheet [data-testid="ask-no"]');
     await page.click('.sheet [data-action="close-sheet"]');
 
     await tab('tasks');
@@ -466,6 +468,8 @@ Object.assign(scenarios, require('./ended')(SEED));
 Object.assign(scenarios, require('./offline46')(SEED));
 // Доска #50: отчёты, «кто что менял», мелочи экранов.
 Object.assign(scenarios, require('./reports50')(SEED));
+// Доска #52: «Работу закончили?».
+Object.assign(scenarios, require('./ask52')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

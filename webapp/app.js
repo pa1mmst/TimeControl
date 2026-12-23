@@ -317,6 +317,18 @@
             "dayKeptOwn": "Свои часы остались: {names}",
             "dayHoursNote": "У кого было меньше или больше — нажмите на человека и поставьте его часы.",
             "dayDone": "Готово",
+            "askTitle": "Работу закончили?",
+            "askTitleMany": "Какие работы закончили?",
+            "askSaved": "Часы уже записаны.",
+            "askSavedMany": "Часы уже записаны. Отметьте законченные.",
+            "askYes": "Да, закончили",
+            "askYesN": "Да, закончили: {n}",
+            "askNo": "Нет, ещё продолжим",
+            "askNoAll": "Нет, всё продолжим",
+            "askQuiet": "{job}: никого не было {days}. Закрыть?",
+            "daysOne": "{n} день",
+            "daysFew": "{n} дня",
+            "daysMany": "{n} дней",
             "dayOtherHours": "Другое число часов",
             "dayOtherPh": "например 6,5",
             "dayWrite": "Записать",
@@ -529,7 +541,6 @@
             "taskClientMoves": "Часы этого задания в отчётах перейдут к новому заказчику",
             "dayWriteYesterday": "Записать часы за вчера",
             "dayHoursTitleY": "Часы за вчера",
-            "dayOldJobs": "Давно никого не было: {n}",
             "daySkippedTitle": "Не поставлены",
             "daySkippedPlaced": "Остальные на местах: {n}",
             "daySkipOff": "отключён(а)",
@@ -783,6 +794,18 @@
             "dayKeptOwn": "Свої години залишились: {names}",
             "dayHoursNote": "У кого було менше чи більше — натисніть на людину й поставте її години.",
             "dayDone": "Готово",
+            "askTitle": "Роботу закінчили?",
+            "askTitleMany": "Які роботи закінчили?",
+            "askSaved": "Години вже записані.",
+            "askSavedMany": "Години вже записані. Позначте закінчені.",
+            "askYes": "Так, закінчили",
+            "askYesN": "Так, закінчили: {n}",
+            "askNo": "Ні, ще продовжимо",
+            "askNoAll": "Ні, все продовжимо",
+            "askQuiet": "{job}: нікого не було {days}. Закрити?",
+            "daysOne": "{n} день",
+            "daysFew": "{n} дні",
+            "daysMany": "{n} днів",
             "dayOtherHours": "Інша кількість годин",
             "dayOtherPh": "наприклад 6,5",
             "dayWrite": "Записати",
@@ -995,7 +1018,6 @@
             "taskClientMoves": "Години цього завдання у звітах перейдуть до нового замовника",
             "dayWriteYesterday": "Записати години за вчора",
             "dayHoursTitleY": "Години за вчора",
-            "dayOldJobs": "Давно нікого не було: {n}",
             "daySkippedTitle": "Не поставлені",
             "daySkippedPlaced": "Решта на місцях: {n}",
             "daySkipOff": "відключений(а)",
@@ -1249,6 +1271,18 @@
             "dayKeptOwn": "Se quedan sus propias horas: {names}",
             "dayHoursNote": "Si alguien trabajó menos o más, tóquelo y ponga sus horas.",
             "dayDone": "Listo",
+            "askTitle": "¿Trabajo terminado?",
+            "askTitleMany": "¿Qué trabajos están terminados?",
+            "askSaved": "Las horas ya están registradas.",
+            "askSavedMany": "Las horas ya están registradas. Marque los trabajos terminados.",
+            "askYes": "Sí, terminado",
+            "askYesN": "Sí, terminados: {n}",
+            "askNo": "No, seguimos",
+            "askNoAll": "No, seguimos con todo",
+            "askQuiet": "{job}: nadie desde hace {days}. ¿Cerrar?",
+            "daysOne": "{n} día",
+            "daysFew": "{n} días",
+            "daysMany": "{n} días",
             "dayOtherHours": "Otro número de horas",
             "dayOtherPh": "por ejemplo 6,5",
             "dayWrite": "Registrar",
@@ -1461,7 +1495,6 @@
             "taskClientMoves": "En los informes, las horas de esta tarea pasarán al nuevo cliente",
             "dayWriteYesterday": "Registrar las horas de ayer",
             "dayHoursTitleY": "Horas de ayer",
-            "dayOldJobs": "Sin nadie hace tiempo: {n}",
             "daySkippedTitle": "Sin colocar",
             "daySkippedPlaced": "Los demás ya están en su sitio: {n}",
             "daySkipOff": "dado de baja",
@@ -2458,6 +2491,14 @@
         day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
+        // Доска #52: о каких из записанных работ спросить «Закончили?»; тихо — без связи не спрашиваем.
+        dayAskFinished(jobs) {
+            return this.request('/day/ask-finished',
+                { method: 'POST', body: { jobs: jobs }, quiet: true, timeout: SEND_TIMEOUT_MS });
+        },
+        dayKeepOpen(taskIds) {
+            return this.request('/day/keep-open', { method: 'POST', body: { task_ids: taskIds } });
+        },
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },
@@ -2540,8 +2581,9 @@
         }
     }
 
-    // Один «назад» для BackButton и экранных кнопок «← Назад»
-    function navBack() {
+    // Один «назад» для BackButton и экранных кнопок «← Назад».
+    // opts.openTask — вместо шторки задания (нажатие передаёт сюда событие, у него такого нет).
+    function navBack(opts) {
         const stack = state.navStack;
         if (stack.length < 2) return goBackHome();
         const leaving = stack.pop();
@@ -2553,7 +2595,9 @@
             ? state.heCtx.task.id : null;
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
-        return tid ? done.then(() => openTaskSheet(tid)) : done;
+        const openTask = (opts && opts.openTask) || openTaskSheet;
+        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
+        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
     }
 
     function showScreen(name) {
@@ -2573,6 +2617,7 @@
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
+        askOnScreen(name); // доска #52
     }
 
     function applyI18n() {
@@ -3236,17 +3281,29 @@
             const out = await outboxSubmit(ops);
             out.refused.forEach((it) => fail(it.body.user_id, it.error));
             state.tasks = null;
+            // Доска #52: записанное запоминаем и тогда, когда часть людей не записалась.
+            out.sent.forEach((s) => {
+                if (num(s.item.body.hours) > 0) askNote(ctx.task.id, date, s.item.body.was === null);
+            });
             if (failed.size) throw new Error(heFailText(failed));
             ctx.saving = false;
             if (out.queued) toast(outboxSavedText(), 'error');
             else toast(t('hoursSaved'), 'success');
+            // Доска #52: о работе спрашиваем одновременно с возвратом, шторка задания ждёт ответа.
+            const asking = askTake();
+            let taskId = null;
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
             const stack = state.navStack;
-            if (stack[stack.length - 1] === 'hours-entry') await navBack();
-            else { state.heCtx = null; await Promise.resolve(goBackHome()); }
+            if (stack[stack.length - 1] === 'hours-entry') {
+                await navBack({ openTask: (id) => { taskId = id; } });
+            } else { state.heCtx = null; await Promise.resolve(goBackHome()); }
             state.heCtx = null;
+            const view = state.view;
+            const ask = await asking;
+            const under = taskId && state.view === view ? () => openTaskSheet(taskId) : null;
+            if (!askShow(ask, view, under) && under && !$('#sheetRoot').innerHTML) under();
         } catch (err) {
             // Часть людей могла записаться: перечитываем записи и показываем, у кого
             // часы уже есть; набранное остаётся, «Сохранить» допишет остальных.
@@ -3257,6 +3314,184 @@
             errEl.hidden = false;
             updateSaveState();
         }
+    }
+
+    /* ========================================================
+     * 12b. Доска #52: «Работу закончили?» — после записи часов (шторка) и на
+     *      «Сегодня» о работах, где два дня никого не было (карточки). Само ничего
+     *      не закрывается. О записанной работе спрашивать ли, решает сервер
+     *      (/day/ask-finished); здесь — когда спросить.
+     * ======================================================== */
+    const askPending = new Map(); // «работа|день» -> записано, ещё не спрошено
+    let askFrom = null;           // экран, на котором записывают: пока на нём, не перебиваем
+
+    // Часы записаны и дошли до сервера. За вчера спрашиваем только о записанных впервые:
+    // правка прошлого дня — не повод. Дни раньше вчера отсеивает сервер.
+    function askNote(taskId, date, isNew) {
+        if (date !== todayIso() && !isNew) return;
+        askPending.set(taskId + '|' + date, { task_id: taskId, work_date: date, on: todayIso() });
+        askFrom = state.view;
+    }
+
+    // Часы на этих работах есть у всех — спрашиваем, не дожидаясь ухода с экрана.
+    function askIfFilled(jobs) {
+        if (jobs.every((j) => j.people.every((p) => num(p.hours) > 0 || p.off))) askFlush();
+    }
+
+    // Зовёт showScreen: ушли с экрана записи и открыли вкладку — пора.
+    function askOnScreen(name) {
+        if (name === 'loading') return;
+        if (name !== askFrom) askFrom = null;
+        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
+    }
+
+    // Ответ на отправку пришёл: остались на экране, с которого нажали (from), — спрашиваем,
+    // когда заполнены jobs(); уже открыли вкладку — сейчас.
+    function askAfterSave(from, jobs) {
+        if (state.view === from) askIfFilled(jobs());
+        // На другом экране ввода не перебиваем: спросим на следующей вкладке.
+        else if (MANAGER_TABS.indexOf(state.view) !== -1) askFlush();
+    }
+
+    // Забрать записанное и узнать, о каких работах спросить.
+    async function askTake() {
+        const taken = Array.from(askPending.values()).filter((x) => x.on === todayIso());
+        askPending.clear();
+        let jobs = [];
+        if (taken.length) {
+            try {
+                jobs = (await api.dayAskFinished(
+                    taken.map((x) => ({ task_id: x.task_id, work_date: x.work_date })))).jobs;
+            } catch (err) { /* без связи не спрашиваем: спросит «Сегодня» через два дня */ }
+        }
+        return { taken: taken, jobs: jobs };
+    }
+
+    // Показать вопрос там, где спросили (view), или на вкладке. Открыта другая шторка или
+    // экран — не перебиваем: записанное ждёт следующей вкладки.
+    function askShow(ask, view, under) {
+        if (!ask.jobs.length) return false;
+        // Под «загрузкой» шторку закроет открывающийся экран — тоже ждём.
+        if (state.view !== 'loading' && !$('#sheetRoot').innerHTML &&
+                (state.view === view || MANAGER_TABS.indexOf(state.view) !== -1)) {
+            openAskSheet(ask.jobs, under);
+            return true;
+        }
+        ask.taken.forEach((x) => askPending.set(x.task_id + '|' + x.work_date, x));
+        askFrom = null;
+        return false;
+    }
+
+    // Один вопрос обо всём записанном.
+    async function askFlush() {
+        const view = state.view;
+        askShow(await askTake(), view);
+    }
+
+    // Одна работа — две кнопки; несколько — галочками, какие закончили.
+    // under — шторка, вместо которой спросили: вернётся, если ничего не завершили.
+    function openAskSheet(jobs, under) {
+        let finished = false;
+        let stale = false; // ответ записался не весь: экран под шторкой перечитать
+        const closed = () => {
+            const view = state.view;
+            setTimeout(() => {
+                if (state.view !== view) return;
+                if (stale) refreshShown();
+                else if (under && !finished && !$('#sheetRoot').innerHTML) under();
+            }, 0);
+        };
+        const many = jobs.length > 1;
+        const picked = new Set();
+        const ids = jobs.map((j) => j.task_id);
+        const yesText = () => (many && picked.size ? t('askYesN', { n: picked.size }) : t('askYes'));
+        const row = (j) => '<button type="button" class="day-check" role="checkbox" aria-checked="false" ' +
+            'data-testid="ask-tick" data-ask-tick="' + j.task_id + '">' +
+            '<span class="day-box" aria-hidden="true"></span>' +
+            '<span class="day-row__who"><b>' + escapeHtml(j.title) + '</b>' +
+            (dayWhere(j) ? '<span>' + escapeHtml(dayWhere(j)) + '</span>' : '') + '</span></button>';
+        const sheet = openSheet(
+            '<div data-testid="ask-sheet">' +
+            '<h3 class="sheet__title">' + escapeHtml(many ? t('askTitleMany') : t('askTitle')) + '</h3>' +
+            (many ? '' : '<p><b>' + escapeHtml(jobs[0].title) + '</b>' +
+                (dayWhere(jobs[0]) ? ' · ' + escapeHtml(dayWhere(jobs[0])) : '') + '</p>') +
+            '<p class="muted">' + escapeHtml(many ? t('askSavedMany') : t('askSaved')) + '</p>' +
+            (many ? '<div class="day-checks">' + jobs.map(row).join('') + '</div>' : '') +
+            '<div class="sheet__actions">' +
+            '<button type="button" class="btn btn--primary btn--block btn--big" data-ask="yes" ' +
+            'data-testid="ask-yes"' + (many ? ' disabled' : '') + '>' + escapeHtml(yesText()) + '</button>' +
+            '<button type="button" class="btn btn--outline btn--block btn--big" data-ask="no" ' +
+            'data-testid="ask-no">' + escapeHtml(many ? t('askNoAll') : t('askNo')) + '</button>' +
+            '</div></div>', closed);
+        sheet.addEventListener('click', (ev) => {
+            const tick = ev.target.closest('[data-ask-tick]');
+            if (tick) {
+                const id = parseInt(tick.getAttribute('data-ask-tick'), 10);
+                if (picked.has(id)) picked.delete(id); else picked.add(id);
+                const on = picked.has(id);
+                tick.classList.toggle('is-on', on);
+                tick.setAttribute('aria-checked', String(on));
+                tick.querySelector('.day-box').textContent = on ? '✓' : '';
+                const yes = sheet.querySelector('[data-ask="yes"]');
+                yes.disabled = !picked.size;
+                yes.textContent = yesText();
+                return;
+            }
+            const b = ev.target.closest('[data-ask]');
+            if (!b) return;
+            const done = b.getAttribute('data-ask') === 'no' ? [] : many ? Array.from(picked) : ids;
+            const buttons = Array.from(sheet.querySelectorAll('button')).filter((x) => !x.disabled);
+            dayRun(async () => {
+                buttons.forEach((x) => { x.disabled = true; });
+                finished = done.length > 0;
+                try {
+                    await askAnswer(done, ids.filter((id) => done.indexOf(id) === -1));
+                } catch (err) {
+                    finished = false;
+                    stale = done.length > 0; // часть работ могла завершиться
+                    buttons.forEach((x) => { x.disabled = false; });
+                    if (stale && !sheet.isConnected) refreshShown();
+                    throw err;
+                }
+                stale = false;
+                // Пока ждали, шторку могли закрыть и открыть другую — чужую не закрываем.
+                if (sheet.isConnected) closeSheet();
+                await refreshShown();
+            });
+        });
+    }
+
+    // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».
+    async function askAnswer(done, keep) {
+        try {
+            for (const id of done) await api.updateTask(id, { status: 'done' });
+            if (keep.length) await api.dayKeepOpen(keep);
+        } finally { state.tasks = null; }
+        if (done.length) toast(t('taskFinished'), 'success');
+    }
+
+    // «Сегодня»: работы, где никого не было. Ждёт отправки что-то по работе — не спрашиваем.
+    function askCardsHtml(d) {
+        const waiting = new Set(outboxWaiting().map((op) => op.body.task_id));
+        return (d.quiet_jobs || []).filter((j) => !waiting.has(j.task_id)).map((j) => {
+            const job = [j.title, dayWhere(j)].filter(Boolean).join(', ');
+            const button = (cls, action, key) => '<button type="button" class="btn btn--block btn--big ' +
+                cls + '" data-action="' + action + '" data-task="' + j.task_id + '" data-testid="' +
+                action + '">' + escapeHtml(key) + '</button>';
+            return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
+                '<p>' + escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</p>' +
+                button('btn--primary', 'day-close-yes', t('askYes')) +
+                button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
+        }).join('');
+    }
+
+    // Ответ на карточке.
+    function askClose(taskId, finished) {
+        return dayRun(async () => {
+            await askAnswer(finished ? [taskId] : [], finished ? [] : [taskId]);
+            await dayRefresh();
+            dayRerender();
+        });
     }
 
     /* ========================================================
@@ -5953,10 +6188,22 @@
             String(x.title).localeCompare(String(y.title), 'ru'));
     }
 
+    // Форма слова при числе по правилам языка: one, few или many.
+    function pluralForm(n) {
+        try { return new Intl.PluralRules(localeTag()).select(n); } catch (e) { return 'many'; }
+    }
+
+    // «2 дня», «5 дней».
+    function daysCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('daysOne', { n: n });
+        if (form === 'few') return t('daysFew', { n: n });
+        return t('daysMany', { n: n });
+    }
+
     // «1 человек», «3 человека», «5 человек» — по правилам языка.
     function peopleCount(n) {
-        let form = 'many';
-        try { form = new Intl.PluralRules(localeTag()).select(n); } catch (e) { /* старый браузер */ }
+        const form = pluralForm(n);
         if (form === 'one') return t('peopleOne', { n: n });
         if (form === 'few') return t('peopleFew', { n: n });
         return t('peopleMany', { n: n });
@@ -6117,6 +6364,7 @@
                 '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-assign" ' +
                 'data-testid="day-assign">' + escapeHtml(t('dayAssignMore')) + '</button>';
         }
+        h += askCardsHtml(d);
         h += dayYesterdayHtml(d);
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
@@ -6193,10 +6441,9 @@
             escapeHtml(t('close')) + '</button></div>');
     }
 
-    // Работа из утреннего списка — и из свёрнутых старых тоже.
+    // Работа из утреннего списка.
     function dayFindJob(taskId) {
-        const d = state.day;
-        return (d.open_jobs || []).concat(d.old_jobs || []).find((j) => j.task_id === taskId);
+        return (state.day.open_jobs || []).find((j) => j.task_id === taskId);
     }
 
     function dayPickCard(j, attrs, line) {
@@ -6207,21 +6454,9 @@
             '</button>';
     }
 
-    // Работы, на которых давно никого не было (доска #45): свёрнуты под кнопкой.
-    function dayOldButton(n, action) {
-        return '<button type="button" class="day-link" ' + action + ' data-testid="day-old">' +
-            escapeHtml(t('dayOldJobs', { n: n })) + '</button>';
-    }
-
-    function dayShowOld() {
-        state.dayOld = true;
-        renderDayJob();
-    }
-
     /* --- Утро, шаг 1: какая работа --- */
     function openDayJob() {
         if (!state.day) return;
-        state.dayOld = false;
         renderDayJob();
         showScreen('day-job');
     }
@@ -6231,7 +6466,6 @@
         const todayCount = {};
         (d.today.jobs || []).forEach((j) => { todayCount[j.task_id] = j.people.length; });
         const jobs = d.open_jobs || [];
-        const old = d.old_jobs || [];
         const card = (j) => dayPickCard(j,
             'data-testid="day-pick-job" data-action="day-job" data-task="' + j.task_id + '"',
             todayCount[j.task_id]
@@ -6240,9 +6474,7 @@
         $('#dayJobBody').innerHTML =
             '<p class="muted day-step">' + escapeHtml(t('dayStep1', { d: fmtDay(d.date, 'long') })) + '</p>' +
             (jobs.length ? jobs.map(card).join('')
-                : (old.length ? '' : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>')) +
-            (!old.length ? '' : (state.dayOld ? old.map(card).join('')
-                : dayOldButton(old.length, 'data-action="day-old"'))) +
+                : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>') +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-new-job" ' +
             'data-testid="day-new-job">' + escapeHtml(t('dayNewJob')) + '</button>';
     }
@@ -6335,22 +6567,12 @@
         const who = (d.crew || []).find((c) => c.user_id === userId);
         if (!who) return;
         const card = (j) => dayPickCard(j, 'data-dj="' + j.task_id + '"');
-        const old = d.old_jobs || [];
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(who.name) + '</h3>' +
             '<p class="muted">' + escapeHtml(t('dayPickJobFor')) + '</p>' +
-            (d.open_jobs || []).map(card).join('') +
-            (old.length ? dayOldButton(old.length, 'data-dj-old') +
-                '<div id="djOld" hidden>' + old.map(card).join('') + '</div>' : '') +
-            ((d.open_jobs || []).length || old.length ? ''
+            ((d.open_jobs || []).length ? d.open_jobs.map(card).join('')
                 : '<p class="muted">' + escapeHtml(t('dayNoJobs')) + '</p>'));
         sheet.addEventListener('click', (ev) => {
-            const more = ev.target.closest('[data-dj-old]');
-            if (more) {
-                more.hidden = true;
-                sheet.querySelector('#djOld').hidden = false;
-                return;
-            }
             const b = ev.target.closest('[data-dj]');
             if (!b) return;
             const taskId = parseInt(b.getAttribute('data-dj'), 10);
@@ -6432,6 +6654,7 @@
         const job = day.jobs.find((j) => j.task_id === taskId);
         if (!job) return null;
         const c = dayCommonOf(job);
+        const from = state.view;
         return dayRun(async () => {
             // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
             const seen = {};
@@ -6458,6 +6681,8 @@
             renderDayHours();
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
             const res = out.sent[0].res;
+            if (res.created || res.changed) askNote(taskId, day.date, res.created > 0);
+            askAfterSave(from, () => dayHoursDay().jobs);
             const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
                 jobNotes(res),
@@ -6498,6 +6723,7 @@
             escapeHtml(which === 'yesterday' ? t('dayNotWorked') : t('dayNotWorkedToday')) + '</button>' +
             '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
         const errEl = sheet.querySelector('#dhError');
+        const from = state.view;
         const save = (hours) => dayRun(async () => {
             const out = await outboxSubmit([{
                 kind: 'person',
@@ -6517,6 +6743,11 @@
             dayRerender();
             toast(hours > 0 ? t('dayHoursSaved', { name: p.name, h: fmtHoursUnit(hours) })
                 : t('dayNotWorkedDone', { name: p.name }), 'success');
+            const result = out.sent[0].res.result;
+            if (hours > 0 && result !== 'same') askNote(taskId, day.date, result === 'created');
+            // На «Часах» ждём все работы дня, на «Сегодня» — эту работу.
+            askAfterSave(from, () => (from === 'day-hours' ? dayHoursDay().jobs
+                : dayOf(which).jobs.filter((j) => j.task_id === taskId)));
         });
         sheet.querySelector('.day-chips').addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-dh]');
@@ -7477,7 +7708,8 @@
         const user = parseInt(btn.getAttribute('data-user'), 10);
         if (action === 'day-assign') openDayJob();
         else if (action === 'day-copy') dayCopy();
-        else if (action === 'day-old') dayShowOld();
+        else if (action === 'day-close-yes') askClose(task, true);
+        else if (action === 'day-close-no') askClose(task, false);
         else if (action === 'day-job') openDayPeople(task);
         else if (action === 'day-new-job') openNewTask(true);
         else if (action === 'day-all') dayToggleAll();

@@ -233,6 +233,7 @@
   "log_since": "с {date}",
   "log_job_new": "Новая работа: {job}",
   "log_job_done": "Работа завершена: {job}",
+  "log_job_kept": "Работа ещё идёт: {job}",
   "log_job_cancelled": "Работа отменена: {job}",
   "log_job_reopened": "Работа снова активна: {job}",
   "log_job_started": "Работа открыта: {job}",

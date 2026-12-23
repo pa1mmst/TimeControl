@@ -58,6 +58,19 @@ class PersonHoursIn(BaseModel):
     seen_other: Decimal | None = None  # его часы на других работах, как на экране
 
 
+class Written(BaseModel):
+    task_id: int
+    work_date: date
+
+
+class AskFinishedIn(BaseModel):
+    jobs: list[Written] = Field(min_length=1, max_length=500)
+
+
+class KeepOpenIn(BaseModel):
+    task_ids: list[int] = Field(min_length=1, max_length=500)
+
+
 @router.get("")
 def get_day(
     work_date: date | None = None,
@@ -102,3 +115,15 @@ def person_hours(body: PersonHoursIn, db: Session = Depends(get_db),
     return svc.person_hours(db, actor=manager, d=body.work_date or today_local(),
                             task_id=body.task_id, user_id=body.user_id, hours=body.hours,
                             seen_other=body.seen_other, **check)
+
+
+@router.post("/ask-finished")
+def ask_finished(body: AskFinishedIn, db: Session = Depends(get_db),
+                 manager: User = Depends(require_manager_dep)):
+    return svc.ask_finished(db, [(j.task_id, j.work_date) for j in body.jobs])
+
+
+@router.post("/keep-open")
+def keep_open(body: KeepOpenIn, db: Session = Depends(get_db),
+              manager: User = Depends(require_manager_dep)):
+    return svc.keep_open(db, actor=manager, task_ids=body.task_ids)

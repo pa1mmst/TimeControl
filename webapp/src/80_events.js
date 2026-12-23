@@ -290,7 +290,8 @@
         const user = parseInt(btn.getAttribute('data-user'), 10);
         if (action === 'day-assign') openDayJob();
         else if (action === 'day-copy') dayCopy();
-        else if (action === 'day-old') dayShowOld();
+        else if (action === 'day-close-yes') askClose(task, true);
+        else if (action === 'day-close-no') askClose(task, false);
         else if (action === 'day-job') openDayPeople(task);
         else if (action === 'day-new-job') openNewTask(true);
         else if (action === 'day-all') dayToggleAll();

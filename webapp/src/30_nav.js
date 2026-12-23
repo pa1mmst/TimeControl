@@ -72,8 +72,9 @@
         }
     }
 
-    // Один «назад» для BackButton и экранных кнопок «← Назад»
-    function navBack() {
+    // Один «назад» для BackButton и экранных кнопок «← Назад».
+    // opts.openTask — вместо шторки задания (нажатие передаёт сюда событие, у него такого нет).
+    function navBack(opts) {
         const stack = state.navStack;
         if (stack.length < 2) return goBackHome();
         const leaving = stack.pop();
@@ -85,7 +86,9 @@
             ? state.heCtx.task.id : null;
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
-        return tid ? done.then(() => openTaskSheet(tid)) : done;
+        const openTask = (opts && opts.openTask) || openTaskSheet;
+        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
+        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
     }
 
     function showScreen(name) {
@@ -105,6 +108,7 @@
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
+        askOnScreen(name); // доска #52
     }
 
     function applyI18n() {
