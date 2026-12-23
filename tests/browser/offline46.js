@@ -342,6 +342,29 @@ module.exports = (SEED) => {
       data.screens = await visibleScreens(page);
     },
 
+    // Вернулись в приложение: список и экран задания обновились, а место на экране то же.
+    async off_keep_place(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.setViewportSize({ width: 390, height: 260 });
+      const back = async (name, url) => {
+        await page.evaluate(() => window.scrollTo(0, 60));
+        const before = await page.evaluate(() => window.scrollY);
+        expect(before > 0, name + ': экран не прокручивается');
+        const answer = page.waitForResponse((r) => r.url().includes(url), { timeout: 8000 });
+        await shown(page);
+        await answer;
+        await page.waitForTimeout(400);
+        data[name] = [before, await page.evaluate(() => window.scrollY)];
+        expect(data[name][1] === before, name + ': место потеряно ' + data[name]);
+      };
+      await tab(page, 'tasks');
+      await page.waitForSelector('#tasksList [data-task-id]');
+      await back('tasks', '/api/tasks');
+      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"]', { position: { x: 20, y: 15 } });
+      await page.waitForSelector('#matrixBody .matrix');
+      await back('matrix', '/matrix');
+    },
+
     async off_stale_worker(data) {
       const { page } = await openApp(SEED.worker.tg_id, {
         beforeGoto: (p) => p.clock.setFixedTime(Date.now() - 26 * 3600e3),

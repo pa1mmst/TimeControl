@@ -440,16 +440,23 @@
             state.users = null;
             state.clients = null;
             state.tasks = null;
-            if (view === 'tasks') await loadTasks();
-            else if (view === 'money') {
-                const y = window.scrollY;
-                await refreshMoneyTable();
-                window.scrollTo(0, y);
-            } else if (view === 'team') {
+            // Место на экране сохраняем: эти загрузки прокручивают к началу.
+            const y = window.scrollY;
+            const wrap = $('#matrixBody .matrix-wrap');
+            const x = wrap ? wrap.scrollLeft : 0;
+            const backTo = () => { if (state.view === view) window.scrollTo(0, y); };
+            if (view === 'tasks') { await loadTasks(); backTo(); }
+            else if (view === 'money') { await refreshMoneyTable(); backTo(); }
+            else if (view === 'team') {
                 if (state.teamTab === 'clients') { state.clients = await api.getClients(); renderClients(); }
                 else if (state.teamTab === 'inventory') await refreshInventory();
                 else await fetchPeople();
-            } else if (view === 'matrix') await openMatrix(state.matrixTaskId);
+            } else if (view === 'matrix') {
+                await openMatrix(state.matrixTaskId);
+                backTo();
+                const now = $('#matrixBody .matrix-wrap');
+                if (now) now.scrollLeft = x;
+            }
             else if (view === 'user-summary') await refreshUserSummary();
         } catch (err) { dropOldDay(); /* иначе тихо: на экране остаётся то, что было */ }
     }

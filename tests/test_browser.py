@@ -1034,3 +1034,7 @@ def test_off_stale_manager(app):
 
 def test_off_stale_worker(app):
     app.run("off_stale_worker")
+
+
+def test_off_keep_place(app):
+    app.run("off_keep_place")
