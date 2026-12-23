@@ -162,12 +162,13 @@ def deactivate_user(
         )
         if active_managers <= 1:
             raise AppError(400, "err_last_manager")
-    old_active = user.is_active
-    user.is_active = False
-    log_change(
-        db, actor_id=actor.id, entity="users", entity_id=user.id,
-        field="is_active", old_value=old_active, new_value=False,
-    )
+    # Повторное отключение в журнал не пишем: день отключения остаётся первым.
+    if user.is_active:
+        user.is_active = False
+        log_change(
+            db, actor_id=actor.id, entity="users", entity_id=user.id,
+            field="is_active", old_value=True, new_value=False,
+        )
     invites.revoke_pending(db, actor=actor, user=user)
     db.commit()
     db.refresh(user)

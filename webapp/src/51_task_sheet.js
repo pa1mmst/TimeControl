@@ -172,8 +172,10 @@
                 date_start: sheet.querySelector('#teStart').value || null,
                 date_end: sheet.querySelector('#teEnd').value || null
             };
-            if (shownFor !== null) {
-                body.client_id = shownFor;
+            // Заказчика отправляем и пока его поля не загрузились (или не загрузятся).
+            const clientId = select.disabled ? null : parseInt(select.value, 10);
+            if (clientId) body.client_id = clientId;
+            if (clientId && shownFor === clientId) {
                 body.location_ids = Array.from(box.querySelectorAll('.chip--on'))
                     .map((c) => parseInt(c.getAttribute('data-id'), 10));
             }

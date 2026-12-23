@@ -2332,8 +2332,10 @@
                 date_start: sheet.querySelector('#teStart').value || null,
                 date_end: sheet.querySelector('#teEnd').value || null
             };
-            if (shownFor !== null) {
-                body.client_id = shownFor;
+            // Заказчика отправляем и пока его поля не загрузились (или не загрузятся).
+            const clientId = select.disabled ? null : parseInt(select.value, 10);
+            if (clientId) body.client_id = clientId;
+            if (clientId && shownFor === clientId) {
                 body.location_ids = Array.from(box.querySelectorAll('.chip--on'))
                     .map((c) => parseInt(c.getAttribute('data-id'), 10));
             }
@@ -2461,7 +2463,12 @@
     // этого дня без часов за него (сервер им новые часы не запишет).
     function hePeopleOn(ctx, date) {
         const has = heExisting(ctx, date);
-        return (ctx.task.assignments || []).map((a) => a.user)
+        const assigned = (ctx.task.assignments || []).map((a) => a.user);
+        // Часы без назначения (старые данные) тоже можно поправить.
+        const extra = Object.keys(has).map(Number)
+            .filter((id) => !assigned.some((u) => u.id === id) && ctx.users.has(id))
+            .map((id) => ctx.users.get(id));
+        return assigned.concat(extra)
             .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
             .filter((u) => {
                 const full = ctx.users.get(u.id);
@@ -2494,8 +2501,8 @@
     }
 
     function heName(userId) {
-        const a = (state.heCtx.task.assignments || []).find((x) => x.user.id === Number(userId));
-        return a ? a.user.name : '#' + userId;
+        const u = state.heCtx.users.get(Number(userId));
+        return u ? u.name : '#' + userId;
     }
 
     // Что исправить: текст про первое непонятное поле или null. Само поле помечается.
@@ -5192,8 +5199,13 @@
     }
 
     // Доска #44: у этого человека ещё нет ставки — его часы запишутся по 0 €.
+    // Отключённого в crew нет — смотрим и в людях на работах (доска #45).
     function dayNoRate(userId) {
-        return ((state.day && state.day.crew) || []).some((c) => c.user_id === userId && c.no_rate);
+        const d = state.day;
+        if (!d) return false;
+        const jobs = [d.today, d.yesterday].flatMap((day) => (day && day.jobs) || []);
+        return (d.crew || []).concat(...jobs.map((j) => j.people))
+            .some((p) => p.user_id === userId && p.no_rate);
     }
 
     // Строка человека: нажатие — шторка его часов за этот день на этой работе.
@@ -5694,7 +5706,8 @@
                         const v = r.cells[d];
                         const empty = v === null || v === undefined;
                         // Записанное поправить можно всегда, новое — пока принимаются часы.
-                        const tap = !empty || (until && d <= until)
+                        const tap = !empty || (until && d <= until &&
+                            (r.active || (r.left_on && d <= r.left_on)))
                             ? ' matrix-cell--tap" data-mx-user="' + r.user_id + '" data-mx-date="' + d
                             : '';
                         return empty

@@ -35,7 +35,7 @@ from app.services import inventory as inventory_svc
 from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
-from app.services.ended import done_day
+from app.services.ended import done_day, left_days
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -443,6 +443,12 @@ def task_matrix(
     }
     for user_id, _, _, name in entries:
         rows_map.setdefault(user_id, {"user_id": user_id, "name": name, "cells": {}})
+    # Пустая ячейка отключённого нажимается только за дни до отключения.
+    people = db.query(User).filter(User.id.in_(list(rows_map))).all()
+    left = left_days(db, people)
+    for u in people:
+        day = left.get(u.id)
+        rows_map[u.id].update(active=u.is_active, left_on=day.isoformat() if day else None)
     for r in rows_map.values():
         r["cells"] = dict.fromkeys(d.isoformat() for d in dates)
     for user_id, work_date, hours, _ in entries:

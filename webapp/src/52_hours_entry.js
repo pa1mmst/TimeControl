@@ -94,7 +94,12 @@
     // этого дня без часов за него (сервер им новые часы не запишет).
     function hePeopleOn(ctx, date) {
         const has = heExisting(ctx, date);
-        return (ctx.task.assignments || []).map((a) => a.user)
+        const assigned = (ctx.task.assignments || []).map((a) => a.user);
+        // Часы без назначения (старые данные) тоже можно поправить.
+        const extra = Object.keys(has).map(Number)
+            .filter((id) => !assigned.some((u) => u.id === id) && ctx.users.has(id))
+            .map((id) => ctx.users.get(id));
+        return assigned.concat(extra)
             .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
             .filter((u) => {
                 const full = ctx.users.get(u.id);
@@ -127,8 +132,8 @@
     }
 
     function heName(userId) {
-        const a = (state.heCtx.task.assignments || []).find((x) => x.user.id === Number(userId));
-        return a ? a.user.name : '#' + userId;
+        const u = state.heCtx.users.get(Number(userId));
+        return u ? u.name : '#' + userId;
     }
 
     // Что исправить: текст про первое непонятное поле или null. Само поле помечается.

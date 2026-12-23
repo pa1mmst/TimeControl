@@ -229,6 +229,8 @@ def _day(db: Session, d: date) -> dict:
         job_of(p.task)["people"][p.user_id] = {
             "user_id": p.user_id, "name": p.user.name,
             "hours": None, "entry_id": None, "placed": True,
+            # и у отключённого: в crew его нет, а часы ему ещё записывают (доска #45)
+            "no_rate": not p.user.hourly_rate,
         }
     # Часы, записанные без расстановки (сам работник, учётчик, старые данные),
     # тоже видны на своей работе; «не работал(а)» (0 ч) без расстановки — нет.
@@ -238,7 +240,8 @@ def _day(db: Session, d: date) -> dict:
             if not e.hours or Decimal(e.hours) <= 0:
                 continue
             row = {"user_id": e.user_id, "name": e.user.name,
-                   "hours": None, "entry_id": None, "placed": False}
+                   "hours": None, "entry_id": None, "placed": False,
+                   "no_rate": not e.user.hourly_rate}
             job_of(e.task)["people"][e.user_id] = row
         row["hours"] = _hours(e.hours)
         row["entry_id"] = e.id

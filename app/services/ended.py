@@ -18,7 +18,7 @@ from app.models import (
     User,
     WorkEntry,
 )
-from app.tz import TZ
+from app.tz import TZ, today_local
 
 ENTITY_TASK = "tasks"
 
@@ -30,13 +30,15 @@ def local_date(stamp: datetime) -> date:
 
 def last_changes(db: Session, entity: str, ids: list[int], field: str,
                  new_value: str) -> dict[int, date]:
-    """entity_id -> день, когда поле в последний раз стало таким."""
+    """entity_id -> день, когда поле в последний раз стало таким (повтор того же
+    значения, False → False, не в счёт)."""
     if not ids:
         return {}
     rows = db.execute(
         select(AuditLog.entity_id, func.max(AuditLog.created_at))
         .where(AuditLog.entity == entity, AuditLog.entity_id.in_(ids),
-               AuditLog.field == field, AuditLog.new_value == new_value)
+               AuditLog.field == field, AuditLog.new_value == new_value,
+               AuditLog.old_value != new_value)
         .group_by(AuditLog.entity_id)
     ).all()
     return {entity_id: local_date(stamp) for entity_id, stamp in rows}
@@ -69,20 +71,23 @@ def check_worked_on(db: Session, user: User, d: date) -> None:
 def done_day(db: Session, task: Task) -> date | None:
     """Последний день, за который по завершённой работе можно записать часы.
 
-    Работы, завершённые до того, как день стали записывать в журнал: конец работы
-    или последние часы и расстановка на ней. Ничего нет — None (вернуть в активные).
+    Работы, завершённые до того, как день стали записывать в журнал: последние часы
+    или расстановка на ней; следов нет — прошедший конец работы. Конец впереди или
+    позже следов ничего не говорит о дне завершения. Ничего нет — None.
     """
     logged = last_changes(db, ENTITY_TASK, [task.id], "status", TaskStatus.done.value)
     if task.id in logged:
         return logged[task.id]
     traces = [
-        task.date_end,
         db.execute(select(func.max(WorkEntry.work_date)).where(
             WorkEntry.task_id == task.id, WorkEntry.hours > 0)).scalar_one(),
         db.execute(select(func.max(DayAssignment.work_date)).where(
             DayAssignment.task_id == task.id)).scalar_one(),
     ]
-    return max((d for d in traces if d is not None), default=None)
+    last = max((d for d in traces if d is not None), default=None)
+    if last is None and task.date_end is not None and task.date_end < today_local():
+        return task.date_end
+    return last
 
 
 def takes_hours(db: Session, task: Task, d: date) -> bool:

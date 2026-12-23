@@ -29,7 +29,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import history_for, log_change
-from app.services.ended import check_takes_hours, check_worked_on
+from app.services.ended import check_takes_hours, check_worked_on, worked_on
 from app.services.rates import rate_on
 
 ENTITY = "work_entries"
@@ -225,6 +225,10 @@ def create_group_entries(
     for member in members:
         if member.id in exclude:
             skipped.append({"user_id": member.id, "reason": "excluded"})
+            continue
+        # Отключённому пишет только руководитель и только за дни, когда тот работал.
+        if not member.is_active and not (actor.is_manager and worked_on(db, member, work_date)):
+            skipped.append({"user_id": member.id, "reason": "inactive"})
             continue
         if _entry_exists(db, member.id, group.task_id, work_date):
             skipped.append({"user_id": member.id, "reason": "already_has_entry"})

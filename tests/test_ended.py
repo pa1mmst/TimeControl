@@ -184,6 +184,52 @@ def test_crew_of_a_disabled_persons_job_can_be_changed(client, world):
          json={"task_id": other, "user_ids": [a]})
 
 
+def test_disabling_twice_keeps_the_leaving_day(client, world):
+    a = _person("Ines 24")
+    job = _task(world, "Nabo 24", people=[a])
+    _req(client, world, "DELETE", f"/users/{a}")
+    _backdate("users", a, "is_active", "False", 40)
+    _req(client, world, "DELETE", f"/users/{a}")  # старая карточка, второй телефон
+    _create_entry(client, world, job, a, 5, status=404)
+    _create_entry(client, world, job, a, 40)
+
+
+def test_second_disable_record_from_before_does_not_move_the_day(client, world):
+    """Такие записи в журнале уже могли накопиться: False → False не считается."""
+    a = _person("Jana 24", is_active=False)
+    job = _task(world, "Rabano 24", people=[a])
+    db = SessionLocal()
+    for days, old in ((40, "True"), (0, "False")):
+        db.add(AuditLog(actor_id=world["boss"]["id"], entity="users", entity_id=a,
+                        field="is_active", old_value=old, new_value="False",
+                        created_at=datetime.combine(ago(days), time(12))))
+    db.commit()
+    db.close()
+    _create_entry(client, world, job, a, 5, status=404)
+
+
+def test_disabled_person_without_rate_is_marked_on_the_day_screen(client, world):
+    a = _person("Kai 24", rate="0")
+    job = _task(world, "Sandia 24", people=[a])
+    _place(world, job, a, 1)
+    _req(client, world, "DELETE", f"/users/{a}")
+    day = _req(client, world, "GET", "/day")
+    (row,) = [p for j in day["yesterday"]["jobs"] if j["task_id"] == job for p in j["people"]]
+    assert row["no_rate"] is True
+
+
+def test_group_entry_skips_disabled_members(client, world):
+    boss_group, gone = _person("Lara 24"), _person("Mora 24")
+    job = _task(world, "Fresa 24", people=[boss_group, gone])
+    group = _req(client, world, "POST", f"/tasks/{job}/groups",
+                 json={"reporter_id": boss_group, "member_ids": [gone]})
+    _req(client, world, "DELETE", f"/users/{gone}")
+    r = client.post("/work-entries/group", headers=init_for({"id": boss_group}), json={
+        "group_id": group["id"], "work_date": TODAY.isoformat(), "hours": "8"})
+    assert r.status_code == 201, r.text
+    assert _hours(job, gone, 0) is None and _hours(job, boss_group, 0) == Decimal(8)
+
+
 # ---------- 25, 13: завершённая работа ----------
 
 def test_hours_for_a_finished_job_up_to_the_day_it_ended(client, world):
@@ -224,6 +270,22 @@ def test_job_finished_before_this_version(client, world):
     _create_entry(client, world, job, b, 2, status=409)
 
 
+@pytest.mark.parametrize("worked,end,allowed", [
+    (20, -60, 20),    # конец впереди: берём последние часы
+    (20, 2, 20),      # и прошедший конец не шире того, что видно по часам
+    (None, 5, 5),     # следов нет: прошедший конец
+    (None, -60, None),
+])
+def test_old_finished_job_does_not_take_hours_past_its_traces(client, world, worked, end, allowed):
+    a, b = _person("Nico 25"), _person("Olga 25")
+    job = _task(world, "Apio 25", people=[a, b], status=TaskStatus.done, end=end)
+    if worked is not None:
+        _entry(world, job, b, worked)
+    got = _req(client, world, "GET", f"/tasks/{job}/matrix")["hours_until"]
+    assert got == (None if allowed is None else ago(allowed).isoformat())
+    _person_hours(client, world, job, a, 0, status=409)
+
+
 def test_finished_job_returns_to_active(client, world):
     a = _person("Leo 25")
     job = _task(world, "Melon 25", people=[a], end=4)
@@ -238,6 +300,14 @@ def test_finished_job_returns_to_active(client, world):
 
 
 # ---------- 26: часы вне дат работы ----------
+
+def test_table_says_who_left_and_when(client, world):
+    a = _person("Pia 26")
+    job = _task(world, "Lima 26", people=[a], start=3)
+    _req(client, world, "DELETE", f"/users/{a}")
+    (row,) = _req(client, world, "GET", f"/tasks/{job}/matrix")["rows"]
+    assert row["active"] is False and row["left_on"] == TODAY.isoformat()
+
 
 def test_table_shows_every_day_with_hours(client, world):
     a, b = _person("Ana 26"), _person("Bea 26")
