@@ -356,6 +356,16 @@ def test_task_end_before_start(client, world):
     assert _rows(Task, id=tid)[0].date_end is None
 
 
+@pytest.mark.parametrize("number", ["1e400", "NaN", "-Infinity"])
+def test_not_finite_numbers(client, world, number):
+    """Такое шлёт только самодельный запрос, но и на него ответ понятный, не 500."""
+    head = {**_boss(world), "Content-Type": "application/json"}
+    body = f'{{"user_id": {world["people"][0]}, "amount": {number}, "date": "{TODAY}", "created_by": 1}}'
+    _detail(client.post("/api/payroll/advances", content=body, headers=head), 422)
+    body = f'{{"amount": {number}}}'  # нет обязательных полей: в ошибке всё тело целиком
+    _detail(client.post("/api/payroll/advances", content=body, headers=head), 422)
+
+
 def test_messages_in_manager_language(client, world):
     db = SessionLocal()
     boss = db.get(User, world["boss"]["id"])

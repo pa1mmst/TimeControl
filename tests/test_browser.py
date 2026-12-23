@@ -773,6 +773,21 @@ def test_input42_resent_advance_is_written_once(app):
     assert rows == [(15.5,), (15.5,)]  # один из-за повтора не задвоен, второй — намеренный
 
 
+def test_input42_same_advance_after_closing_the_form(app):
+    app.run("input42_advance_again")
+    rows = app.query("SELECT CAST(amount AS REAL) FROM advances WHERE user_id=? ORDER BY id",
+                     app.seed["worker2"]["id"])
+    assert rows == [(15.5,), (16.0,), (16.0,)]
+
+
+def test_input42_hours_messages(app):
+    app.run("input42_hours_messages")
+
+
+def test_input42_reopened_hours_screen(app):
+    app.run("input42_reopen")
+
+
 def test_input42_rate_with_comma(app):
     app.run("input42_rate")
     assert app.query("SELECT CAST(hourly_rate AS REAL) FROM users WHERE name='Новенький'") == [(12.5,)]

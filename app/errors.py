@@ -41,4 +41,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             lang = getattr(request.state, "lang", None)
             text = t_plain(lang, error["type"], **(error.get("ctx") or {}))
             return JSONResponse({"detail": text}, status_code=422)
-    return await request_validation_exception_handler(request, exc)
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except ValueError:
+        # NaN или бесконечность в теле: стандартный ответ не может их повторить (был 500).
+        text = t_plain(getattr(request.state, "lang", None), "err_bad_number")
+        return JSONResponse({"detail": text}, status_code=422)

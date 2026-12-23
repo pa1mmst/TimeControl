@@ -8,6 +8,10 @@
         $('#heError').hidden = true;
         $('#heReasonField').hidden = true;
         $('#heSame').checked = false;
+        // Поле «всем одинаково» от прошлого раза убираем вместе с галочкой.
+        const top = document.querySelector('.he-input-wrap--top');
+        if (top) top.remove();
+        $('#heSameHint').hidden = true;
         delete $('#hePeople').dataset.typedFor; // набранное в прошлый раз не переносим
         opts = opts || {};
         const heDay = opts.date || todayIso();
@@ -175,16 +179,20 @@
     }
 
     async function heSaveEach(people, save) {
-        const failed = [];
+        const failed = new Map(); // текст отказа -> имена: общую причину не повторяем
         for (const uid of people) {
             try {
                 await save(uid);
             } catch (err) {
                 if (heStops(err)) throw err;
-                failed.push(heName(uid) + ': ' + err.message);
+                failed.set(err.message, (failed.get(err.message) || []).concat(heName(uid)));
             }
         }
-        if (failed.length) throw new Error(failed.join('; '));
+        if (!failed.size) return;
+        // Часть отказов сервер уже подписал именем («Пётр: …») — второй раз не подписываем.
+        throw new Error(Array.from(failed, ([message, names]) =>
+            names.length === 1 && message.indexOf(names[0] + ': ') === 0
+                ? message : names.join(', ') + ': ' + message).join('; '));
     }
 
     async function submitHoursEntry() {

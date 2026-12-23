@@ -470,14 +470,29 @@
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
         const sig = [userId, amount.toFixed(2), date].join('|');
+        const send = () => api.createAdvance({
+            user_id: userId, amount: amount.toFixed(2),
+            date: date, created_by: state.user.id, request_id: advRequestId(sig)
+        });
+        // Ключ, заведённый этой же формой, — повторное нажатие после ошибки. Ключ из
+        // прошлой формы может значить и повтор, и ещё один такой же аванс.
+        const fresh = !advPendingLoad()[sig];
+        const key = advRequestId(sig);
+        if (fresh) sheet.dataset.advOwn = key;
         try {
-            const saved = await api.createAdvance({
-                user_id: userId, amount: amount.toFixed(2),
-                date: date, created_by: state.user.id, request_id: advRequestId(sig)
-            });
+            let saved = await send();
             advForget(sig);
+            if (saved.repeated && sheet.dataset.advOwn !== key) {
+                const who = sheet.querySelector('#advUser');
+                const name = who.options ? who.options[who.selectedIndex].text
+                    : sheet.querySelector('.sheet__title').textContent;
+                if (await askConfirm(t('advAgainConfirm', { name: name, sum: fmtMoney(amount) }))) {
+                    saved = await send();
+                    advForget(sig);
+                }
+            }
             closeSheet();
-            toast(t(saved.repeated ? 'advRepeated' : 'advSaved'), 'success');
+            toast(saved.repeated ? t('advRepeated') : t('advSaved'), 'success');
             await refreshMoneyTable();
         } catch (err) {
             // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,

@@ -171,5 +171,6 @@
   "err_advance_future": "No se puede registrar un adelanto con fecha futura. Revise la fecha.",
   "err_advance_resend": "Este adelanto ya está registrado con otros datos. Abra el formulario de nuevo y revíselo.",
   "err_day_hours_limit": "{name}: ese día sumaría {hours} h. Un día no tiene más de 24 h.",
-  "saved_group_over": "Sin registrar, pasaría de 24 h en el día: {skipped}."
+  "saved_group_over": "Sin registrar, pasaría de 24 h en el día: {skipped}.",
+  "err_bad_number": "Número no válido"
 }

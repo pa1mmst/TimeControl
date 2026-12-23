@@ -145,6 +145,7 @@
             "hoursPickPerson": "Сначала нажмите на поле нужного человека",
             "dayOverLimit": "Не записано, вышло бы больше 24 ч за день: {names}",
             "advRepeated": "Этот аванс уже был записан, второй раз не добавлен",
+            "advAgainConfirm": "{name}, {sum}: такой аванс уже записан (тогда не дошёл ответ). Выдать ещё один такой же?",
             "reportsTitle": "Отчёты",
             "tabPayouts": "Выплаты",
             "tabReports": "Отчёты",
@@ -527,6 +528,7 @@
             "hoursPickPerson": "Спочатку натисніть на поле потрібної людини",
             "dayOverLimit": "Не записано, вийшло б понад 24 год за день: {names}",
             "advRepeated": "Цей аванс уже був записаний, вдруге не додано",
+            "advAgainConfirm": "{name}, {sum}: такий аванс уже записано (тоді не дійшла відповідь). Видати ще один такий самий?",
             "reportsTitle": "Звіти",
             "tabPayouts": "Виплати",
             "tabReports": "Звіти",
@@ -909,6 +911,7 @@
             "hoursPickPerson": "Primero toque la casilla de la persona",
             "dayOverLimit": "Sin registrar, pasaría de 24 h en el día: {names}",
             "advRepeated": "Este adelanto ya estaba registrado, no se ha añadido otra vez",
+            "advAgainConfirm": "{name}, {sum}: este adelanto ya está registrado (entonces no llegó la respuesta). ¿Entregar otro igual?",
             "reportsTitle": "Informes",
             "tabPayouts": "Pagos",
             "tabReports": "Informes",
@@ -2149,6 +2152,10 @@
         $('#heError').hidden = true;
         $('#heReasonField').hidden = true;
         $('#heSame').checked = false;
+        // Поле «всем одинаково» от прошлого раза убираем вместе с галочкой.
+        const top = document.querySelector('.he-input-wrap--top');
+        if (top) top.remove();
+        $('#heSameHint').hidden = true;
         delete $('#hePeople').dataset.typedFor; // набранное в прошлый раз не переносим
         opts = opts || {};
         const heDay = opts.date || todayIso();
@@ -2316,16 +2323,20 @@
     }
 
     async function heSaveEach(people, save) {
-        const failed = [];
+        const failed = new Map(); // текст отказа -> имена: общую причину не повторяем
         for (const uid of people) {
             try {
                 await save(uid);
             } catch (err) {
                 if (heStops(err)) throw err;
-                failed.push(heName(uid) + ': ' + err.message);
+                failed.set(err.message, (failed.get(err.message) || []).concat(heName(uid)));
             }
         }
-        if (failed.length) throw new Error(failed.join('; '));
+        if (!failed.size) return;
+        // Часть отказов сервер уже подписал именем («Пётр: …») — второй раз не подписываем.
+        throw new Error(Array.from(failed, ([message, names]) =>
+            names.length === 1 && message.indexOf(names[0] + ': ') === 0
+                ? message : names.join(', ') + ': ' + message).join('; '));
     }
 
     async function submitHoursEntry() {
@@ -4606,14 +4617,29 @@
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         btn.disabled = true;
         const sig = [userId, amount.toFixed(2), date].join('|');
+        const send = () => api.createAdvance({
+            user_id: userId, amount: amount.toFixed(2),
+            date: date, created_by: state.user.id, request_id: advRequestId(sig)
+        });
+        // Ключ, заведённый этой же формой, — повторное нажатие после ошибки. Ключ из
+        // прошлой формы может значить и повтор, и ещё один такой же аванс.
+        const fresh = !advPendingLoad()[sig];
+        const key = advRequestId(sig);
+        if (fresh) sheet.dataset.advOwn = key;
         try {
-            const saved = await api.createAdvance({
-                user_id: userId, amount: amount.toFixed(2),
-                date: date, created_by: state.user.id, request_id: advRequestId(sig)
-            });
+            let saved = await send();
             advForget(sig);
+            if (saved.repeated && sheet.dataset.advOwn !== key) {
+                const who = sheet.querySelector('#advUser');
+                const name = who.options ? who.options[who.selectedIndex].text
+                    : sheet.querySelector('.sheet__title').textContent;
+                if (await askConfirm(t('advAgainConfirm', { name: name, sum: fmtMoney(amount) }))) {
+                    saved = await send();
+                    advForget(sig);
+                }
+            }
             closeSheet();
-            toast(t(saved.repeated ? 'advRepeated' : 'advSaved'), 'success');
+            toast(saved.repeated ? t('advRepeated') : t('advSaved'), 'success');
             await refreshMoneyTable();
         } catch (err) {
             // Сервер отказал по самим данным — аванс не записан, ключ не нужен. Без ответа,

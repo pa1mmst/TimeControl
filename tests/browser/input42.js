@@ -17,13 +17,24 @@ module.exports = (SEED) => {
   const toast = (page, re) => page.waitForFunction(
     (src) => new RegExp(src).test(document.getElementById('toastRoot').innerText), re, { timeout: 5000 });
 
-  // Первый раз ответ «теряется»: сервер запрос выполнил, приложение видит обрыв связи.
+  async function giveAdvance(page, amount) {
+    await page.click('[data-action="pay-advance-open"]');
+    await page.waitForSelector('#advUser', { timeout: 5000 });
+    await page.selectOption('#advUser', String(SEED.worker2.id));
+    await page.fill('#advAmount', amount);
+    await page.click('.sheet [data-action="pay-advance"]');
+  }
+
+  const confirms = (page) => page.evaluate(() => window.__tgCalls
+    .filter((c) => c.name === 'showConfirm').map((c) => c.args[0]));
+
+  // Ответ с номером nth «теряется»: сервер запрос выполнил, приложение видит обрыв связи.
   async function loseAnswer(page, url, nth) {
     let n = 0;
     await page.route(url, async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
       n += 1;
-      if (n !== nth) return route.continue();
+      if (![].concat(nth).includes(n)) return route.continue();
       await route.fetch();
       return route.abort();
     });
@@ -85,21 +96,70 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="money"]');
       await loseAnswer(page, '**/api/payroll/advances', 1);
-      const give = async (amount) => {
-        await page.click('[data-action="pay-advance-open"]');
-        await page.waitForSelector('#advUser', { timeout: 5000 });
-        await page.selectOption('#advUser', String(SEED.worker2.id));
-        await page.fill('#advAmount', amount);
-        await page.click('.sheet [data-action="pay-advance"]');
-      };
-      await give('15,50');
+      await giveAdvance(page, '15,50');
       await page.waitForSelector('#advError:not([hidden])', { timeout: 5000 });
       await page.click('.sheet [data-action="pay-advance"]');
       await toast(page, 'уже был записан');
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
-      await give('15,50');
+      expect((await confirms(page)).length === 0, 'повтор из той же формы — без вопроса');
+      await giveAdvance(page, '15,50');
       await toast(page, 'Аванс выдан');
       data.done = true;
+    },
+
+    // Форму закрыли после обрыва и ввели то же самое: приложение спрашивает, ещё один
+    // это аванс или тот же. «Нет» ничего не добавляет, «да» — добавляет.
+    async input42_advance_again() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.click('.bottom-nav__item[data-nav-target="money"]');
+      await loseAnswer(page, '**/api/payroll/advances', [1, 3]);
+      for (const [amount, answer] of [['15,50', false], ['16', true]]) {
+        await giveAdvance(page, amount);
+        await page.waitForSelector('#advError:not([hidden])', { timeout: 5000 });
+        await page.locator('.sheet__backdrop').click({ position: { x: 5, y: 5 } });
+        await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
+        await page.evaluate((a) => { window.__tgConfirmAnswer = a; }, answer);
+        await giveAdvance(page, amount);
+        await toast(page, answer ? 'Аванс выдан' : 'уже был записан');
+        await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 3000 });
+      }
+      const asked = await confirms(page);
+      expect(asked.length === 2 && asked[0].includes('Олег Иванов'), 'вопрос: ' + asked.join(' | '));
+    },
+
+    // Отказ сервера на экране часов: имя один раз, общая причина тоже один раз.
+    async input42_hours_messages() {
+      const page = await openHarvest();
+      await page.fill(field('worker'), '21');
+      await page.click('#heSave');
+      await page.waitForSelector('#heError:not([hidden])', { timeout: 5000 });
+      let error = await text(page, '#heError');
+      expect(error.split('Пётр Сидоров').length === 2 && error.includes('24 ч'), 'предел: ' + error);
+      const tomorrow = new Date(Date.parse(SEED.today + 'T12:00:00Z') + 24 * 3600e3).toISOString().slice(0, 10);
+      await page.evaluate((d) => {
+        const el = document.getElementById('heDate');
+        el.value = d;
+        el.dispatchEvent(new Event('change'));
+      }, tomorrow);
+      for (const who of ['worker', 'worker2', 'worker3']) await page.fill(field(who), '8');
+      await page.click('#heSave');
+      await page.waitForFunction(() => /будущий/.test(document.getElementById('heError').textContent),
+        null, { timeout: 5000 });
+      error = await text(page, '#heError');
+      expect(error.split('будущий').length === 2 && error.includes('Олег Иванов'), 'дата: ' + error);
+    },
+
+    // «8:30» в поле «всем одинаково», ушли и вернулись: старое поле не мешает.
+    async input42_reopen() {
+      const page = await openHarvest();
+      await page.check('#heSame');
+      await page.fill('#heSameVal', '8:30');
+      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await page.waitForSelector(field('worker'), { timeout: 6000 });
+      expect(await page.locator('#heSameVal').count() === 0, 'осталось поле «всем одинаково»');
+      await page.fill(field('worker'), '7');
+      expect(!(await page.isDisabled('#heSave')), 'сохранить нельзя: ' + await text(page, '#heHint'));
     },
 
     async input42_rate() {
