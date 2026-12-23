@@ -898,3 +898,60 @@ def test_rate44_second_change_the_same_day_keeps_the_shown_date(app):
     assert sorted(rows) == sorted([
         (petr, "1970-01-01", 12.5), (petr, app.seed["yesterday"], 14.0),
         (petr, app.seed["today"], 15.0), (ivan, "1970-01-01", 13.0)]), rows
+
+
+# ---------- Доска #45: вчера, старые и завершённые работы (tests/browser/ended.js) ----------
+
+def _placed_yesterday(app):
+    s = app.seed
+    _day_setup(app)
+    app.execute("DELETE FROM work_entries WHERE work_date=date(?, '-1 day')", s["today"])
+    for w in (s["worker"], s["worker2"], s["worker3"]):
+        app.execute(
+            "INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+            " VALUES (date(?, '-1 day'), ?, ?, ?)",
+            s["today"], w["id"], s["task_harvest"], s["manager"]["id"])
+
+
+def test_e45_yesterday_all(app):
+    _placed_yesterday(app)
+    app.run("e45_yesterday_all")
+    rows = app.query("SELECT user_id, hours FROM work_entries WHERE work_date=date(?, '-1 day')"
+                     " ORDER BY user_id", app.seed["today"])
+    assert [(r[0], float(r[1])) for r in rows] == [
+        (app.seed[k]["id"], 8.0) for k in ("worker", "worker2", "worker3")], rows
+
+
+def test_e45_old_job(app):
+    s = app.seed
+    _day_setup(app)
+    app.execute("DELETE FROM work_entries WHERE task_id=?", s["task_water"])
+    app.execute("UPDATE tasks SET date_start=date(?, '-60 day'), created_at=datetime('now', '-60 day')"
+                " WHERE id=?", s["today"], s["task_water"])
+    app.run("e45_old_job")
+    assert _placed_today(app) == [(s["worker"]["id"], s["task_water"])]
+
+
+def test_e45_task_screen(app):
+    s = app.seed
+    app.execute("UPDATE tasks SET status='done' WHERE id=?", s["task_water"])
+    app.execute("INSERT INTO clients (id, name, is_active) VALUES (50, 'Другой заказчик', 1)")
+    app.execute("INSERT INTO locations (id, client_id, name) VALUES (50, 50, 'Другое поле')")
+    app.execute(
+        "INSERT INTO tasks (id, title, client_id, status, date_start, created_by, created_at)"
+        " VALUES (50, 'Пустая', (SELECT client_id FROM tasks WHERE id=?), 'active',"
+        " date(?, '+2 day'), ?, datetime('now'))",
+        s["task_harvest"], s["today"], s["manager"]["id"])
+    s["task_empty"] = 50
+    app.run("e45_task_screen")
+    assert app.query("SELECT title, client_id FROM tasks WHERE id=50") == [("Пустая 2", 50)]
+    assert app.query("SELECT location_id FROM task_locations WHERE task_id=50") == [(50,)]
+    assert app.query("SELECT status FROM tasks WHERE id=?", s["task_water"]) == [("active",)]
+
+
+def test_e45_copy_skipped(app):
+    _placed_yesterday(app)
+    app.execute("UPDATE users SET is_active=0 WHERE id=?", app.seed["worker3"]["id"])
+    app.run("e45_copy_skipped")
+    assert _placed_today(app) == [
+        (app.seed[k]["id"], app.seed["task_harvest"]) for k in ("worker", "worker2")]

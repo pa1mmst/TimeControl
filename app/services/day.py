@@ -14,7 +14,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -30,6 +30,14 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import log_change
+from app.services.ended import (
+    ENTITY_TASK,
+    check_takes_hours,
+    check_worked_on,
+    last_changes,
+    local_date,
+    worked_on,
+)
 from app.services.rates import rate_on
 from app.services.work_entries import check_day_limit
 from app.tz import today_local
@@ -37,6 +45,8 @@ from app.tz import today_local
 ENTITY_DAY = "day_assignments"
 ENTITY_HOURS = "work_entries"
 ZERO = Decimal("0.00")
+# Сколько дней на работе никого не было, чтобы она ушла из утреннего списка (доска #45).
+QUIET_DAYS = 14
 
 
 # ---------- проверки ----------
@@ -151,6 +161,36 @@ def _commit(db: Session, grown: list[User] | None = None, d: date | None = None)
         raise AppError(409, "err_day_conflict") from None
 
 
+def _quiet_jobs(db: Session, tasks: list[Task], d: date) -> set[int]:
+    """Работы, на которых QUIET_DAYS дней никого не было: ни расстановки, ни часов,
+    сами они не начались и не возвращались в активные за это время. Только список:
+    ни статус, ни часы не меняются; поставили человека — работа снова в списке."""
+    ids = [t.id for t in tasks]
+    seen: dict[int, date] = {}
+
+    def note(task_id: int, day: date | None) -> None:
+        if day is not None and (task_id not in seen or day > seen[task_id]):
+            seen[task_id] = day
+
+    for task in tasks:
+        note(task.id, task.date_start)
+        note(task.id, local_date(task.created_at))
+    for task_id, day in db.execute(
+            select(DayAssignment.task_id, func.max(DayAssignment.work_date))
+            .where(DayAssignment.task_id.in_(ids)).group_by(DayAssignment.task_id)):
+        note(task_id, day)
+    for task_id, day in db.execute(
+            select(WorkEntry.task_id, func.max(WorkEntry.work_date))
+            .where(WorkEntry.task_id.in_(ids), WorkEntry.hours > 0)
+            .group_by(WorkEntry.task_id)):
+        note(task_id, day)
+    for task_id, day in last_changes(
+            db, ENTITY_TASK, ids, "status", TaskStatus.active.value).items():
+        note(task_id, day)
+    since = d - timedelta(days=QUIET_DAYS)
+    return {task_id for task_id in ids if seen[task_id] < since}
+
+
 # ---------- чтение: экран «Сегодня» ----------
 
 def _hours(v) -> Decimal:
@@ -189,6 +229,8 @@ def _day(db: Session, d: date) -> dict:
         job_of(p.task)["people"][p.user_id] = {
             "user_id": p.user_id, "name": p.user.name,
             "hours": None, "entry_id": None, "placed": True,
+            # и у отключённого: в crew его нет, а часы ему ещё записывают (доска #45)
+            "no_rate": not p.user.hourly_rate,
         }
     # Часы, записанные без расстановки (сам работник, учётчик, старые данные),
     # тоже видны на своей работе; «не работал(а)» (0 ч) без расстановки — нет.
@@ -198,7 +240,8 @@ def _day(db: Session, d: date) -> dict:
             if not e.hours or Decimal(e.hours) <= 0:
                 continue
             row = {"user_id": e.user_id, "name": e.user.name,
-                   "hours": None, "entry_id": None, "placed": False}
+                   "hours": None, "entry_id": None, "placed": False,
+                   "no_rate": not e.user.hourly_rate}
             job_of(e.task)["people"][e.user_id] = row
         row["hours"] = _hours(e.hours)
         row["entry_id"] = e.id
@@ -243,6 +286,17 @@ def day_view(db: Session, d: date | None = None) -> dict:
     crew = db.execute(
         select(User).where(User.is_active.is_(True))
     ).scalars().all()
+    quiet = _quiet_jobs(db, open_jobs, d)
+
+    def job_card(t: Task) -> dict:
+        return {
+            "task_id": t.id,
+            "title": t.title,
+            "client_name": t.client.name if t.client else None,
+            "location_names": [loc.name for loc in t.locations],
+            "yesterday_count": y_count.get(t.id, 0),
+        }
+
     return {
         "date": d,
         "prev_date": prev,
@@ -251,16 +305,8 @@ def day_view(db: Session, d: date | None = None) -> dict:
              "no_rate": not u.hourly_rate}
             for u in sorted(crew, key=lambda u: u.name.lower())
         ],
-        "open_jobs": [
-            {
-                "task_id": t.id,
-                "title": t.title,
-                "client_name": t.client.name if t.client else None,
-                "location_names": [loc.name for loc in t.locations],
-                "yesterday_count": y_count.get(t.id, 0),
-            }
-            for t in open_jobs
-        ],
+        "open_jobs": [job_card(t) for t in open_jobs if t.id not in quiet],
+        "old_jobs": [job_card(t) for t in open_jobs if t.id in quiet],
         "today": today,
         "yesterday": yesterday,
     }
@@ -277,16 +323,22 @@ def assign(db: Session, *, actor: User, d: date, task_id: int,
     Кто сегодня на другой работе — переходит сюда.
     """
     _job(db, task_id, d)
-    people = _people(db, user_ids)
     current = _placements(db, d)
+    # Отключённого, уже стоящего на этой работе, не трогаем: экран его не показывает
+    # в галочках, и из-за него нельзя было поменять остальную бригаду (доска #45).
+    people = _people(db, user_ids, active=False)
+    for u in people:
+        if not u.is_active and not (u.id in current and current[u.id].task_id == task_id):
+            raise AppError(404, "err_worker_not_found_or_inactive")
     picked = {u.id for u in people}
     changed = 0
     for u in people:
         changed += _place(db, actor, d, task_id, u.id, current)
     removed = 0
     if mode == "set":
+        gone = set(db.execute(select(User.id).where(User.is_active.is_(False))).scalars())
         for rec in [r for r in current.values() if r.task_id == task_id]:
-            if rec.user_id not in picked:
+            if rec.user_id not in picked and rec.user_id not in gone:
                 _unplace(db, actor, rec, current)
                 removed += 1
     _commit(db)
@@ -318,7 +370,11 @@ def _copy_source(db: Session, src: date) -> dict[int, int]:
 
 
 def copy_day(db: Session, *, actor: User, d: date, src: date | None = None) -> dict:
-    """«Как вчера»: всех, кого сегодня ещё никуда не поставили, — туда же, где были в src."""
+    """«Как вчера»: всех, кого сегодня ещё никуда не поставили, — туда же, где были в src.
+
+    Кого не поставили, называем с причиной: why = off (человек отключён),
+    done (работа завершена), dates (в этот день не идёт).
+    """
     src = src or d - timedelta(days=1)
     source = _copy_source(db, src)
     if not source:
@@ -328,18 +384,26 @@ def copy_day(db: Session, *, actor: User, d: date, src: date | None = None) -> d
         select(Task).where(Task.id.in_(set(source.values())))).scalars()}
     users = {u.id: u for u in db.execute(
         select(User).where(User.id.in_(list(source)))).scalars()}
-    placed, skipped_jobs = 0, set()
+    placed, skipped = 0, []
     for uid, task_id in source.items():
-        if uid in current or not users.get(uid) or not users[uid].is_active:
+        if uid in current or not users.get(uid):
             continue
         task = tasks.get(task_id)
-        if task is None or not _runs_on(task, d):
-            skipped_jobs.add(task.title if task else f"#{task_id}")
+        why = None
+        if not users[uid].is_active:
+            why = "off"
+        elif task is None or task.status != TaskStatus.active:
+            why = "done"
+        elif not _runs_on(task, d):
+            why = "dates"
+        if why:
+            skipped.append({"name": users[uid].name, "why": why,
+                            "job": task.title if task else f"#{task_id}"})
             continue
         _place(db, actor, d, task_id, uid, current)
         placed += 1
     _commit(db)
-    return {"placed": placed, "skipped_jobs": sorted(skipped_jobs)}
+    return {"placed": placed, "skipped": sorted(skipped, key=lambda r: r["name"].lower())}
 
 
 # ---------- вечер: часы ----------
@@ -395,8 +459,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     task = db.get(Task, task_id)
     if task is None:
         raise AppError(404, "err_task_not_found")
-    if task.status != TaskStatus.active:
-        raise AppError(409, "err_hours_active_task_only")
+    check_takes_hours(db, task, d)
     placed = {uid: rec for uid, rec in _placements(db, d).items() if rec.task_id == task_id}
     ids = set(placed)
     day_entries = db.execute(select(WorkEntry).where(WorkEntry.work_date == d)).scalars().all()
@@ -407,7 +470,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
         if e.task_id != task_id and e.hours and Decimal(e.hours) > 0:
             elsewhere[e.user_id] = elsewhere.get(e.user_id, ZERO) + Decimal(e.hours)
     users = db.execute(select(User).where(User.id.in_(ids))).scalars().all() if ids else []
-    users = sorted((u for u in users if u.is_active), key=lambda u: u.name.lower())
+    users = sorted((u for u in users if worked_on(db, u, d)), key=lambda u: u.name.lower())
     if not users:
         raise AppError(409, "err_job_nobody")
     managers = set(db.execute(select(User.id).where(User.is_manager.is_(True))).scalars())
@@ -467,18 +530,17 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     has_entry_hours = has_entry and Decimal(entry_hours) > 0
     if not has_entry and hours > 0:
         check_not_too_old(d)  # новые часы; записанные раньше можно исправить
-    if not user.is_active and not has_entry_hours:
-        # Ушедшему уже записанные часы поправить можно (как update_hours), новые — нет.
-        raise AppError(404, "err_worker_not_found_or_inactive")
+    # Уже записанные часы поправить можно всегда (как update_hours); новые — только за
+    # дни, когда человек ещё работал и работа шла (доска #45).
+    if not has_entry_hours:
+        check_worked_on(db, user, d)
+    if not has_entry:
+        check_takes_hours(db, task, d)
     active = task.status == TaskStatus.active
-    if not active and not has_entry:
-        # Завершённое задание: уже записанные часы поправить можно (как
-        # update_hours), новые не создаём и на работу не ставим.
-        raise AppError(409, "err_hours_active_task_only")
     current = _placements(db, d)
     rec = current.get(user_id)
     notify: list = []
-    if hours > 0 and rec is None and active and user.is_active:
+    if hours > 0 and rec is None and active and worked_on(db, user, d):
         _place(db, actor, d, task_id, user_id, current)
     if hours <= 0 and rec is not None and rec.task_id == task_id:
         _unplace(db, actor, rec, current)

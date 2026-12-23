@@ -57,6 +57,10 @@
                       '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
                       escapeHtml(t('finishTask')) + '</button>'
                     : '') +
+                (task.status === 'done'
+                    ? '<button class="btn btn--ghost btn--block" data-action="reopen-task" data-id="' + task.id + '">' +
+                      escapeHtml(t('reopenTask')) + '</button>'
+                    : '') +
                 '<button class="btn btn--ghost btn--block" data-action="edit-task" data-id="' + task.id + '">' +
                 escapeHtml(t('editTask')) + '</button>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
@@ -94,7 +98,22 @@
         }
     }
 
-    function editTaskSheet(taskId) {
+    async function reopenTask(taskId, btn) {
+        btn.disabled = true;
+        try {
+            await api.updateTask(taskId, { status: 'active' });
+            toast(t('taskReopened'), 'success');
+            closeSheet();
+            state.tasks = null;
+            if (state.view === 'matrix') await openMatrix(taskId);
+            else if (state.view === 'tasks') await loadTasks();
+        } catch (err) {
+            btn.disabled = false;
+            toast(err.message, 'error');
+        }
+    }
+
+    async function editTaskSheet(taskId) {
         const task = state.detailTask;
         if (!task || task.id !== taskId) return;
         const sheet = openSheet(
@@ -103,6 +122,11 @@
             '<input type="text" id="teTitle" value="' + escapeHtml(task.title) + '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDescr')) + '</span>' +
             '<textarea id="teDescr" rows="2">' + escapeHtml(task.description || '') + '</textarea></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskClient')) + '</span>' +
+            '<select id="teClient" disabled></select></label>' +
+            '<p class="muted" id="teClientNote" hidden>' + escapeHtml(t('taskClientMoves')) + '</p>' +
+            '<div class="form-field"><span class="form-label">' + escapeHtml(t('taskLocations')) + '</span>' +
+            '<div class="chip-row" id="teLocations"></div></div>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDateStart')) + '</span>' +
             '<input type="date" id="teStart" value="' + escapeHtml(task.date_start || '') + '"></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('taskDateEnd')) + '</span>' +
@@ -110,25 +134,76 @@
             '<p class="form-error" id="teError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '</form>');
-        sheet.querySelector('#taskEditForm').addEventListener('submit', async (ev) => {
-            ev.preventDefault();
-            const errEl = sheet.querySelector('#teError');
-            errEl.hidden = true;
+        const errEl = sheet.querySelector('#teError');
+        const select = sheet.querySelector('#teClient');
+        const box = sheet.querySelector('#teLocations');
+        const chosen = new Set((task.locations || []).map((l) => l.id));
+        // Поля отправляем только когда список показан: иначе сохранение их бы стёрло.
+        let shownFor = null;
+        const showLocations = async () => {
+            const clientId = parseInt(select.value, 10);
+            shownFor = null;
+            box.innerHTML = '';
             try {
-                await api.updateTask(task.id, {
-                    title: sheet.querySelector('#teTitle').value.trim(),
-                    description: sheet.querySelector('#teDescr').value.trim() || null,
-                    date_start: sheet.querySelector('#teStart').value || null,
-                    date_end: sheet.querySelector('#teEnd').value || null
-                });
-                toast(t('saved'), 'success');
-                closeSheet();
-                state.tasks = null;
-                await openTaskSheet(task.id);
+                const locations = await api.request('/clients/' + entry_id(clientId) + '/locations');
+                if (parseInt(select.value, 10) !== clientId) return;
+                box.innerHTML = locations.length
+                    ? locations.map((l) => chipHtml('te-location', l.id, l.name, chosen.has(l.id))).join('')
+                    : '<p class="muted">' + escapeHtml(t('noLocations')) + '</p>';
+                shownFor = clientId;
             } catch (err) {
                 errEl.textContent = err.message;
                 errEl.hidden = false;
             }
+        };
+        select.addEventListener('change', () => {
+            sheet.querySelector('#teClientNote').hidden =
+                parseInt(select.value, 10) === task.client_id;
+            showLocations();
         });
+        sheet.querySelector('#taskEditForm').addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            errEl.hidden = true;
+            const submit = ev.target.querySelector('[type="submit"]');
+            submit.disabled = true;
+            const body = {
+                title: sheet.querySelector('#teTitle').value.trim(),
+                description: sheet.querySelector('#teDescr').value.trim() || null,
+                date_start: sheet.querySelector('#teStart').value || null,
+                date_end: sheet.querySelector('#teEnd').value || null
+            };
+            // Заказчика отправляем и пока его поля не загрузились (или не загрузятся).
+            const clientId = select.disabled ? null : parseInt(select.value, 10);
+            if (clientId) body.client_id = clientId;
+            if (clientId && shownFor === clientId) {
+                body.location_ids = Array.from(box.querySelectorAll('.chip--on'))
+                    .map((c) => parseInt(c.getAttribute('data-id'), 10));
+            }
+            try {
+                await api.updateTask(task.id, body);
+                toast(t('saved'), 'success');
+                closeSheet();
+                state.tasks = null;
+                if (state.view === 'matrix') await openMatrix(task.id);
+                else await openTaskSheet(task.id);
+            } catch (err) {
+                submit.disabled = false;
+                errEl.textContent = err.message;
+                errEl.hidden = false;
+            }
+        });
+        try {
+            // Вместе с неактивными: заказчик этого задания мог быть отключён.
+            const clients = await api.request('/clients?include_inactive=true');
+            select.innerHTML = clients
+                .filter((c) => c.is_active || c.id === task.client_id)
+                .map((c) => '<option value="' + c.id + '"' + (c.id === task.client_id ? ' selected' : '') +
+                    '>' + escapeHtml(c.name) + '</option>').join('');
+            select.disabled = false;
+            await showLocations();
+        } catch (err) {
+            errEl.textContent = err.message;
+            errEl.hidden = false;
+        }
     }
 

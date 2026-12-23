@@ -257,7 +257,8 @@ def test_13_copy_skips_finished_job_and_empty_day(client, world):
     later = TODAY + timedelta(days=2)
     res = _post(client, world, "copy", {"work_date": later.isoformat(),
                                         "from_date": two_days.isoformat()})
-    assert res == {"placed": 0, "skipped_jobs": ["Riego (terminado)"]}
+    assert res == {"placed": 0, "skipped": [
+        {"name": "Ana", "why": "dates", "job": "Riego (terminado)"}]}
     _post(client, world, "copy", {"work_date": later.isoformat(),
                                   "from_date": (TODAY - timedelta(days=30)).isoformat()},
           status=409)
@@ -312,7 +313,7 @@ def test_15_hours_for_everyone_keep_own_and_exceptions(client, world):
 
 
 def test_16_fix_hours_on_finished_job(client, world):
-    """Вчерашние часы на уже завершённой работе поправить можно; новые — нет."""
+    """Часы на завершённой работе: поправить можно, новые — только до дня завершения."""
     a, b = world["ids"][0], world["ids"][1]
     db = SessionLocal()
     cl_id = db.get(Task, world["mand"]).client_id
@@ -328,8 +329,11 @@ def test_16_fix_hours_on_finished_job(client, world):
     y = YESTERDAY.isoformat()
     _post(client, world, "person-hours", {"work_date": y, "task_id": done_id, "user_id": a,
                                           "hours": "7.5"})
+    # Новые — за дни до завершения можно (доска #45), позже — нет.
+    _post(client, world, "person-hours", {"work_date": TODAY.isoformat(), "task_id": done_id,
+                                          "user_id": b, "hours": "8"}, status=409)
     _post(client, world, "person-hours", {"work_date": y, "task_id": done_id, "user_id": b,
-                                          "hours": "8"}, status=409)
+                                          "hours": "8"})
     db = SessionLocal()
     assert Decimal(db.query(WorkEntry).filter_by(user_id=a, task_id=done_id).one().hours) == Decimal("7.5")
     assert not db.query(DayAssignment).filter_by(task_id=done_id).count()

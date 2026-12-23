@@ -60,7 +60,10 @@
                 }
                 else if (action === 'open-reports') { closeSheet(); loadReports(); }
                 else if (action === 'pay-advance-open') openAdvanceSheet();
-                else if (action === 'mx-enter-hours') openHoursEntry(parseInt(id, 10));
+                else if (action === 'mx-enter-hours') {
+                    openHoursEntry(parseInt(id, 10), { date: btn.getAttribute('data-date') });
+                }
+                else if (action === 'reopen-task') reopenTask(parseInt(id, 10), btn);
                 else if (action === 'mx-finish') finishTaskFromScreen(parseInt(id, 10));
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
@@ -270,6 +273,7 @@
         const user = parseInt(btn.getAttribute('data-user'), 10);
         if (action === 'day-assign') openDayJob();
         else if (action === 'day-copy') dayCopy();
+        else if (action === 'day-old') dayShowOld();
         else if (action === 'day-job') openDayPeople(task);
         else if (action === 'day-new-job') openNewTask(true);
         else if (action === 'day-all') dayToggleAll();
@@ -277,7 +281,8 @@
         else if (action === 'day-assign-ok') dayAssignOk();
         else if (action === 'day-add-one') openDayAddOne(user);
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
-        else if (action === 'day-hours') openDayHours();
+        else if (action === 'day-hours') openDayHours('today');
+        else if (action === 'day-hours-y') openDayHours('yesterday');
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);
         else if (action === 'day-all-hours') dayAllHours(task);

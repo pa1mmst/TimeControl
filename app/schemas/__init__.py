@@ -100,6 +100,8 @@ class UserOut(BaseModel):
     created_at: datetime
     # joined (вошёл) | invited | expired | none — считает роутер (доска #24)
     invite_state: str = "none"
+    # День отключения (доска #45): за дни до него часы ещё записываются.
+    left_on: date | None = None
 
 
 class InviteRequest(BaseModel):
@@ -215,6 +217,7 @@ class TaskUpdate(BaseModel):
     status: Annotated[TaskStatus | None, AfterValidator(_required)] = None
     date_start: date | None = None
     date_end: date | None = None
+    client_id: Annotated[int | None, AfterValidator(_required)] = None
     # Если прислать список — состав локаций полностью заменится на него
     location_ids: list[int] | None = None
 

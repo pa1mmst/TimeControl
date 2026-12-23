@@ -24,10 +24,12 @@
             const [task, entries, users] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
                 api.taskEntries(taskId),
-                api.getUsers()
+                api.getUsersAll()
             ]);
             state.heCtx = {
                 task: task, entries: entries, onlyUser: opts.userId || null,
+                // доска #45: отключённым часы пишутся только за дни до отключения
+                users: new Map(users.map((u) => [u.id, u])),
                 // доска #44: кому часы запишутся по 0 €
                 noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
             };
@@ -47,8 +49,7 @@
         const existing = heExisting(ctx, date);
         ctx.existing = existing;
 
-        const people = (ctx.task.assignments || []).map((a) => a.user)
-            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser);
+        const people = hePeopleOn(ctx, date);
         const box = $('#hePeople');
         if (!people.length) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>';
@@ -89,6 +90,24 @@
         updateSaveState();
     }
 
+    // Кто на экране за этот день: назначенные на задание, кроме отключённых раньше
+    // этого дня без часов за него (сервер им новые часы не запишет).
+    function hePeopleOn(ctx, date) {
+        const has = heExisting(ctx, date);
+        const assigned = (ctx.task.assignments || []).map((a) => a.user);
+        // Часы без назначения (старые данные) тоже можно поправить.
+        const extra = Object.keys(has).map(Number)
+            .filter((id) => !assigned.some((u) => u.id === id) && ctx.users.has(id))
+            .map((id) => ctx.users.get(id));
+        return assigned.concat(extra)
+            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+            .filter((u) => {
+                const full = ctx.users.get(u.id);
+                return !full || full.is_active || has[u.id] !== undefined ||
+                    (!!full.left_on && date <= full.left_on);
+            });
+    }
+
     function heExisting(ctx, date) {
         const existing = {};
         (ctx.entries || []).forEach((e) => {
@@ -113,8 +132,8 @@
     }
 
     function heName(userId) {
-        const a = (state.heCtx.task.assignments || []).find((x) => x.user.id === Number(userId));
-        return a ? a.user.name : '#' + userId;
+        const u = state.heCtx.users.get(Number(userId));
+        return u ? u.name : '#' + userId;
     }
 
     // Что исправить: текст про первое непонятное поле или null. Само поле помечается.
@@ -147,8 +166,7 @@
     function heSameTargets() {
         const ctx = state.heCtx;
         if (!ctx) return [];
-        return (ctx.task.assignments || []).map((a) => a.user)
-            .filter((u) => !ctx.onlyUser || u.id === ctx.onlyUser)
+        return hePeopleOn(ctx, $('#heDate').value)
             .filter((u) => (ctx.existing || {})[u.id] === undefined);
     }
 

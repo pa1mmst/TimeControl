@@ -26,6 +26,7 @@ from app.schemas import (
 from app.services import invites, rates
 from app.services import payroll as payroll_service
 from app.services.audit import log_change
+from app.services.ended import left_days
 from app.tz import TZ
 
 router = APIRouter(
@@ -38,8 +39,10 @@ router = APIRouter(
 def _with_state(db: Session, *users: User) -> None:
     """Проставить invite_state для ответа (UserOut), одним запросом."""
     states = invites.states(db, list(users))
+    left = left_days(db, list(users))
     for u in users:
         u.invite_state = states[u.id]
+        u.left_on = left.get(u.id)
 
 
 def _get(db: Session, user_id: int) -> User:
@@ -159,12 +162,13 @@ def deactivate_user(
         )
         if active_managers <= 1:
             raise AppError(400, "err_last_manager")
-    old_active = user.is_active
-    user.is_active = False
-    log_change(
-        db, actor_id=actor.id, entity="users", entity_id=user.id,
-        field="is_active", old_value=old_active, new_value=False,
-    )
+    # Повторное отключение в журнал не пишем: день отключения остаётся первым.
+    if user.is_active:
+        user.is_active = False
+        log_change(
+            db, actor_id=actor.id, entity="users", entity_id=user.id,
+            field="is_active", old_value=True, new_value=False,
+        )
     invites.revoke_pending(db, actor=actor, user=user)
     db.commit()
     db.refresh(user)

@@ -29,6 +29,7 @@ from app.models import (
     WorkEntry,
 )
 from app.services.audit import history_for, log_change
+from app.services.ended import check_takes_hours, check_worked_on, worked_on
 from app.services.rates import rate_on
 
 ENTITY = "work_entries"
@@ -148,10 +149,20 @@ def create_entry(
             raise WorkEntryError(403, "err_create_for_other")
 
     target = db.get(User, target_id)
-    if target is None or not target.is_active:
+    if target is None:
         raise WorkEntryError(404, "err_worker_not_found_or_inactive")
-
-    _get_task_for_work(db, task_id)
+    if actor.is_manager:
+        # Руководителю — и отключённому, и по завершённой работе, за дни, когда
+        # человек ещё работал и работа шла (доска #45).
+        check_worked_on(db, target, work_date)
+        task = db.get(Task, task_id)
+        if task is None:
+            raise WorkEntryError(404, "err_task_not_found")
+        check_takes_hours(db, task, work_date)
+    else:
+        if not target.is_active:
+            raise WorkEntryError(404, "err_worker_not_found_or_inactive")
+        _get_task_for_work(db, task_id)
     _check_assignment(db, task_id, target_id)
     _check_location(db, task_id, location_id)
     check_hours_date(work_date)
@@ -214,6 +225,10 @@ def create_group_entries(
     for member in members:
         if member.id in exclude:
             skipped.append({"user_id": member.id, "reason": "excluded"})
+            continue
+        # Отключённому пишет только руководитель и только за дни, когда тот работал.
+        if not member.is_active and not (actor.is_manager and worked_on(db, member, work_date)):
+            skipped.append({"user_id": member.id, "reason": "inactive"})
             continue
         if _entry_exists(db, member.id, group.task_id, work_date):
             skipped.append({"user_id": member.id, "reason": "already_has_entry"})
