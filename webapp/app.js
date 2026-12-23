@@ -64,6 +64,10 @@
         join: null,         // экран входа по приглашению (68_join.js)
         inviteBusy: false,
         payMarking: false,  // идёт отметка «Выплачено»
+        dayAt: null,        // доска #46: какого числа загружен день руководителя
+        meTodayAt: null,    //   и «Сегодня» работника
+        sessionExpired: false,
+        watching: false,    // подписки на возврат в приложение уже стоят
         navStack: []        // стек экранов для Telegram BackButton
     };
 
@@ -84,6 +88,23 @@
             "loginStep3": "Дождитесь одобрения руководителя",
             "loginSubtitle": "Проверка данных пользователя...",
             "network.error": "Ошибка сети. Проверьте подключение.",
+            "sessionExpired": "Вход устарел. Закройте приложение и откройте его снова.",
+            "closeApp": "Закрыть приложение",
+            "outboxSaved": "Сохранено в телефоне. Отправится само, когда будет связь.",
+            "outboxSavedExpired": "Сохранено в телефоне. Закройте приложение и откройте снова — отправится само.",
+            "outboxKeepOpen": "Не отправлено. Не закрывайте приложение: отправится, когда будет связь.",
+            "outboxBar": "Не отправлено: {n}. Отправится само, когда будет связь.",
+            "outboxBarFailed": "Не записано: {n}. Нажмите, чтобы посмотреть.",
+            "outboxTitle": "Ещё не отправлено",
+            "outboxEmpty": "Всё отправлено.",
+            "outboxAll": "Всем",
+            "outboxSendNow": "Отправить сейчас",
+            "outboxRemove": "Убрать",
+            "outboxRemoveConfirm": "Убрать? Эти часы не запишутся.",
+            "outboxRefused": "Не записано: {why}",
+            "outboxSent": "Отправлено: {n}",
+            "notSentMark": "не отправлено",
+            "offlineOld": "Нет связи, а на экране были вчерашние данные. Когда появится связь, откройте «Сегодня» снова.",
             "role.manager": "Руководитель",
             "role.worker": "Работник",
             "role.unknown": "Пользователь",
@@ -514,6 +535,23 @@
             "loginStep3": "Дочекайтеся схвалення керівника",
             "loginSubtitle": "Перевірка даних користувача...",
             "network.error": "Помилка мережі. Перевірте з'єднання.",
+            "sessionExpired": "Вхід застарів. Закрийте застосунок і відкрийте його знову.",
+            "closeApp": "Закрити застосунок",
+            "outboxSaved": "Збережено в телефоні. Надішлеться саме, коли буде зв'язок.",
+            "outboxSavedExpired": "Збережено в телефоні. Закрийте застосунок і відкрийте знову — надішлеться саме.",
+            "outboxKeepOpen": "Не надіслано. Не закривайте застосунок: надішлеться, коли буде зв'язок.",
+            "outboxBar": "Не надіслано: {n}. Надішлеться саме, коли буде зв'язок.",
+            "outboxBarFailed": "Не записано: {n}. Натисніть, щоб подивитися.",
+            "outboxTitle": "Ще не надіслано",
+            "outboxEmpty": "Усе надіслано.",
+            "outboxAll": "Всім",
+            "outboxSendNow": "Надіслати зараз",
+            "outboxRemove": "Прибрати",
+            "outboxRemoveConfirm": "Прибрати? Ці години не запишуться.",
+            "outboxRefused": "Не записано: {why}",
+            "outboxSent": "Надіслано: {n}",
+            "notSentMark": "не надіслано",
+            "offlineOld": "Немає зв'язку, а на екрані були вчорашні дані. Коли з'явиться зв'язок, відкрийте «Сьогодні» знову.",
             "role.manager": "Керівник",
             "role.worker": "Працівник",
             "role.unknown": "Користувач",
@@ -944,6 +982,23 @@
             "loginStep3": "Espere la aprobación del responsable",
             "loginSubtitle": "Comprobando datos del usuario...",
             "network.error": "Error de red. Compruebe la conexión.",
+            "sessionExpired": "La sesión caducó. Cierre la aplicación y ábrala de nuevo.",
+            "closeApp": "Cerrar la aplicación",
+            "outboxSaved": "Guardado en el teléfono. Se enviará solo cuando haya conexión.",
+            "outboxSavedExpired": "Guardado en el teléfono. Cierre la aplicación y ábrala de nuevo: se enviará solo.",
+            "outboxKeepOpen": "Sin enviar. No cierre la aplicación: se enviará cuando haya conexión.",
+            "outboxBar": "Sin enviar: {n}. Se enviará solo cuando haya conexión.",
+            "outboxBarFailed": "No anotado: {n}. Toque para verlo.",
+            "outboxTitle": "Aún sin enviar",
+            "outboxEmpty": "Todo enviado.",
+            "outboxAll": "A todos",
+            "outboxSendNow": "Enviar ahora",
+            "outboxRemove": "Quitar",
+            "outboxRemoveConfirm": "¿Quitar? Estas horas no se anotarán.",
+            "outboxRefused": "No anotado: {why}",
+            "outboxSent": "Enviado: {n}",
+            "notSentMark": "sin enviar",
+            "offlineOld": "Sin conexión, y en la pantalla había datos de ayer. Cuando haya conexión, abra «Hoy» de nuevo.",
             "role.manager": "Gerente",
             "role.worker": "Trabajador",
             "role.unknown": "Usuario",
@@ -1673,6 +1728,404 @@
     }
 
     /* ========================================================
+     * 5c. Доска #46: часы руководителя сначала кладутся в телефон, потом
+     *     отправляются. Нет связи или устарел вход — ждут и уходят сами; повтор
+     *     не создаёт вторую запись (сервер сверяет то, что было на экране).
+     *     Отказ по самим данным остаётся в списке, пока руководитель не уберёт.
+     * ======================================================== */
+    const OUTBOX_KEY = 'tc_outbox';
+    const SEND_TIMEOUT_MS = 15000;
+    const OUTBOX_RETRY_MS = 20000;
+    let outboxMem = null;   // localStorage недоступен — очередь живёт, пока открыто приложение
+    let outboxRun = null;
+    const outboxFresh = new Set(); // только что нажатое и ещё не получившее ответ — в полоску не попадает
+
+    function storeLoad(key, fallback) {
+        try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+    }
+    function storeSave(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+    }
+    function newId() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+
+    function outboxAll() {
+        const items = outboxMem || storeLoad(OUTBOX_KEY, []);
+        return Array.isArray(items) ? items : [];
+    }
+    function outboxWrite(items) {
+        outboxMem = storeSave(OUTBOX_KEY, items) ? null : items;
+        renderOutboxBar();
+    }
+    // Только свои: в телефоне мог до этого работать другой руководитель.
+    function outboxMine() {
+        const uid = state.user && state.user.id;
+        return outboxAll().filter((it) => it.uid === uid);
+    }
+    function outboxRemove(id) { outboxWrite(outboxAll().filter((it) => it.id !== id)); }
+    function outboxMark(id, error) {
+        outboxWrite(outboxAll().map((it) => (it.id === id ? Object.assign({}, it, { error: error }) : it)));
+    }
+
+    // Нет ответа, устарел вход или сбой сервера — ждём. Остальное — отказ по самим данным.
+    function outboxStops(err) {
+        return !err.status || err.status === 401 || err.status >= 500;
+    }
+
+    async function outboxSend(it) {
+        const b = it.body;
+        const post = (path, body, method) => api.request(path,
+            { method: method || 'POST', body: body, quiet: true, timeout: SEND_TIMEOUT_MS });
+        if (it.kind === 'job') return post('/day/hours', b);
+        if (it.kind === 'person') return post('/day/person-hours', b);
+        // 'entry' — экран «Часы за работу»
+        const entries = await api.request('/work-entries?task_id=' + entry_id(b.task_id),
+            { quiet: true, timeout: SEND_TIMEOUT_MS });
+        const mine = entries.find((e) => e.user_id === b.user_id && e.work_date === b.work_date);
+        if (mine && num(mine.hours) === num(b.hours)) return {}; // записано: ответ тогда не дошёл
+        if (num(mine && mine.hours) !== num(b.was)) {
+            const err = new Error(t('alreadyEntered', { n: fmtHours(mine && mine.hours) }));
+            err.status = 409;
+            throw err;
+        }
+        if (mine) return post('/work-entries/' + entry_id(mine.id), { hours: b.hours, reason: b.reason }, 'PATCH');
+        return post('/work-entries', {
+            task_id: b.task_id, work_date: b.work_date, hours: b.hours, user_id: b.user_id
+        });
+    }
+
+    // Одна отправка за раз, по порядку записи. Ответ — id -> {item, res} отправленных.
+    function outboxFlush() {
+        if (!outboxRun) outboxRun = outboxLoop().finally(() => { outboxRun = null; });
+        return outboxRun;
+    }
+
+    async function outboxLoop() {
+        const sent = {};
+        for (;;) {
+            const it = outboxMine().find((x) => !x.error);
+            if (!it) break;
+            try {
+                sent[it.id] = { item: it, res: await outboxSend(it) };
+                outboxRemove(it.id);
+            } catch (err) {
+                if (outboxStops(err)) break;
+                outboxMark(it.id, err.message);
+            }
+        }
+        return sent;
+    }
+
+    // Отправка по нажатию. ops: [{kind, body, label}]. Отказ по только что нажатому
+    // в списке не копится: руководитель видит его сразу.
+    async function outboxSubmit(ops) {
+        const items = ops.map((op) => Object.assign({ id: newId(), uid: state.user.id }, op));
+        items.forEach((it) => outboxFresh.add(it.id));
+        outboxWrite(outboxAll().concat(items));
+        let done;
+        try {
+            done = await outboxFlush();
+        } finally {
+            items.forEach((it) => outboxFresh.delete(it.id));
+            renderOutboxBar();
+        }
+        const out = { sent: [], refused: [], queued: 0 };
+        const left = outboxAll();
+        items.forEach((item) => {
+            const it = left.find((x) => x.id === item.id);
+            if (!it) out.sent.push(done[item.id] || { item: item, res: {} });
+            else if (it.error) { out.refused.push(it); outboxRemove(it.id); }
+            else out.queued++;
+        });
+        return out;
+    }
+
+    function outboxSavedText() {
+        if (state.sessionExpired) return t('outboxSavedExpired');
+        return outboxMem ? t('outboxKeepOpen') : t('outboxSaved');
+    }
+
+    // Что «Всем по N» оставило как было — по ответу сервера.
+    function jobNotes(res) {
+        const kept = ((res && res.kept) || []).map((k) =>
+            k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+        return [kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
+            ((res && res.over) || []).length
+                ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : ''
+        ].filter(Boolean).join('. ');
+    }
+
+    // Фоновая отправка: появилась сеть, приложение снова на экране, таймер.
+    async function outboxSync() {
+        renderOutboxBar();
+        if (!state.user || !isManager() || !outboxMine().some((x) => !x.error)) return false;
+        const sent = Object.values(await outboxFlush());
+        if (!sent.length) return false;
+        const notes = sent.map((s) => jobNotes(s.res)).filter(Boolean);
+        toast([t('outboxSent', { n: sent.length })].concat(notes).join('. '), 'success');
+        state.tasks = null;
+        return true;
+    }
+
+    // Что ещё ждёт по этой работе за этот день.
+    function pendingFor(date, taskId) {
+        return outboxMine().filter((x) => !x.error && x.body.work_date === date && x.body.task_id === taskId);
+    }
+
+    // Строка человека на «Сегодня» после одной ждущей отправки — так же, как решит сервер.
+    function applyOp(p, op) {
+        const b = op.body;
+        if (op.kind === 'job') {
+            if (!(p.user_id in b.seen) || p.own) return p;
+            if (num(p.hours) !== num(b.seen[p.user_id]) && num(p.hours) !== num(b.hours)) return p;
+            return Object.assign({}, p, { hours: b.hours, pending: true });
+        }
+        if (b.user_id !== p.user_id) return p;
+        return Object.assign({}, p, { hours: b.hours, own: num(b.hours) > 0, pending: true });
+    }
+
+    // День (сегодня или вчера) вместе с тем, что ещё не отправлено.
+    function dayShown(day) {
+        let changed = false;
+        const jobs = (day.jobs || []).map((j) => {
+            const ops = pendingFor(day.date, j.task_id);
+            if (!ops.length) return j;
+            changed = true;
+            return Object.assign({}, j, { people: j.people.map((p) => ops.reduce(applyOp, p)) });
+        });
+        if (!changed) return day;
+        const withHours = new Set();
+        let total = 0;
+        jobs.forEach((j) => j.people.forEach((p) => {
+            if (num(p.hours) > 0) { withHours.add(p.user_id); total += num(p.hours); }
+        }));
+        return Object.assign({}, day, { jobs: jobs, with_hours: withHours.size, hours_total: total });
+    }
+
+    function dayOf(which) {
+        return dayShown(which === 'yesterday' ? state.day.yesterday : state.day.today);
+    }
+
+    // Перечитать день после отправки. Связь пропала снова — отправленное оставляем на экране.
+    async function dayReload(out) {
+        try {
+            await dayRefresh();
+        } catch (err) {
+            out.sent.forEach((s) => {
+                [state.day.today, state.day.yesterday].forEach((day) => {
+                    if (day.date !== s.item.body.work_date) return;
+                    day.jobs.forEach((j) => {
+                        if (j.task_id !== s.item.body.task_id) return;
+                        j.people = j.people.map((p) => Object.assign(applyOp(p, s.item), { pending: false }));
+                    });
+                });
+            });
+        }
+    }
+
+    // Полоска «не отправлено» сверху любого экрана руководителя.
+    function renderOutboxBar() {
+        const bar = $('#outboxBar');
+        if (!bar) return;
+        const items = state.user && isManager()
+            ? outboxMine().filter((x) => !outboxFresh.has(x.id)) : [];
+        const failed = items.filter((x) => x.error).length;
+        bar.hidden = !items.length;
+        bar.classList.toggle('app-bar--warn', !!failed);
+        if (items.length) {
+            bar.textContent = failed ? t('outboxBarFailed', { n: failed })
+                : t('outboxBar', { n: items.length });
+        }
+    }
+
+    function openOutbox() {
+        const items = outboxMine();
+        const row = (it) => {
+            const l = it.label || {};
+            return '<div class="outbox-row" data-testid="outbox-row">' +
+                '<b>' + escapeHtml([l.who || t('outboxAll'), fmtHoursUnit(l.h)].join(' — ')) + '</b>' +
+                '<span class="muted">' + escapeHtml([l.job, fmtDateHuman(it.body.work_date)]
+                    .filter(Boolean).join(' · ')) + '</span>' +
+                (it.error
+                    ? '<span class="warn-text">' + escapeHtml(t('outboxRefused', { why: it.error })) + '</span>'
+                    : '<span class="muted">' + escapeHtml(t('notSentMark')) + '</span>') +
+                '<button type="button" class="btn btn-small" data-outbox-remove="' + escapeHtml(it.id) + '">' +
+                escapeHtml(t('outboxRemove')) + '</button></div>';
+        };
+        const sheet = openSheet(
+            '<h3 class="sheet__title">' + escapeHtml(t('outboxTitle')) + '</h3>' +
+            (items.length ? items.map(row).join('')
+                : '<p class="muted">' + escapeHtml(t('outboxEmpty')) + '</p>') +
+            '<div class="sheet__actions">' +
+            (items.length ? '<button type="button" class="btn btn--primary btn--block" data-outbox-send>' +
+                escapeHtml(t('outboxSendNow')) + '</button>' : '') +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
+            escapeHtml(t('close')) + '</button></div>');
+        sheet.addEventListener('click', async (ev) => {
+            const remove = ev.target.closest('[data-outbox-remove]');
+            if (remove) {
+                if (!(await askConfirm(t('outboxRemoveConfirm')))) return;
+                outboxRemove(remove.getAttribute('data-outbox-remove'));
+                closeSheet();
+                await refreshShown();
+                return;
+            }
+            const send = ev.target.closest('[data-outbox-send]');
+            if (!send) return;
+            send.disabled = true;
+            // «Отправить сейчас» пробует и отклонённые ещё раз
+            outboxWrite(outboxAll().map((it) => Object.assign({}, it, { error: undefined })));
+            await outboxSync();
+            closeSheet();
+            if (outboxMine().length) toast(outboxSavedText(), 'error');
+            await refreshShown();
+        });
+    }
+
+    /* ========================================================
+     * 5d. Ключ отправки (доска #46): повтор после потерянного ответа сервер не
+     *     записывает второй раз. Ключ формы живёт до ответа вместе с набранным —
+     *     и после того, как приложение закрыли и открыли снова.
+     * ======================================================== */
+    const KEYS_KEY = 'tc_send_keys';
+    const KEY_LIFE_MS = 24 * 3600e3;
+    let keysMem = null;
+
+    function keysLoad() {
+        const all = keysMem || storeLoad(KEYS_KEY, {});
+        Object.keys(all).forEach((k) => { if (Date.now() - all[k].at > KEY_LIFE_MS) delete all[k]; });
+        return all;
+    }
+    function keysSave(all) { keysMem = storeSave(KEYS_KEY, all) ? null : all; }
+    function keyScope(scope) { return (state.user ? state.user.id : 0) + '|' + scope; }
+
+    function keyDrop(scope) {
+        const all = keysLoad();
+        delete all[keyScope(scope)];
+        keysSave(all);
+    }
+
+    async function sendOnce(scope, send) {
+        const all = keysLoad();
+        const k = keyScope(scope);
+        if (!all[k]) { all[k] = { id: newId(), at: Date.now() }; keysSave(all); }
+        try {
+            const res = await send(all[k].id);
+            keyDrop(scope);
+            return res;
+        } catch (err) {
+            // Отказ по самим данным — ничего не записано. Без ответа, при сбое или
+            // устаревшем входе прошлая отправка могла дойти: ключ остаётся.
+            if ([400, 403, 404, 409, 422].indexOf(err.status) !== -1) keyDrop(scope);
+            throw err;
+        }
+    }
+
+    // Набранное в форме, которая не дошла до сервера; отказ по данным его не хранит.
+    function draftKeep(scope, values) {
+        const all = keysLoad();
+        const k = keyScope(scope);
+        if (!all[k]) return;
+        all[k].draft = values;
+        keysSave(all);
+    }
+    function draftOf(scope) {
+        const rec = keysLoad()[keyScope(scope)];
+        return (rec && rec.draft) || null;
+    }
+
+    /* ========================================================
+     * 5e. Доска #46: долго открытое приложение и возвращение в него.
+     * ======================================================== */
+    // Вход Telegram устарел: сказать простыми словами, что делать. Набранное на экране
+    // не трогаем; часы уже лежат в телефоне.
+    function sessionExpired() {
+        state.sessionExpired = true;
+        const bar = $('#sessionBar');
+        if (bar) bar.hidden = false;
+        const retry = $('#btnRetry');
+        if (retry) retry.hidden = true; // перезагрузка страницы нового входа не даёт
+    }
+
+    function closeApp() {
+        if (tg && typeof tg.close === 'function') tg.close();
+    }
+
+    // Показанное загружено не сегодня — под «Сегодня» его не оставляем.
+    function isOld(loadedOn) { return !!loadedOn && loadedOn !== todayIso(); }
+
+    // Перечитать открытый экран руководителя. Без связи на нём остаётся то, что было.
+    async function refreshShown() {
+        if (!isManager()) return;
+        const view = state.view;
+        const sheetOpen = () => !!$('#sheetRoot').innerHTML;
+        try {
+            // Проба связи и входа; заодно свежие «сегодня» и зона.
+            state.user = await api.request('/users/me', { quiet: true, timeout: SEND_TIMEOUT_MS });
+        } catch (err) {
+            // Не обновилось — то, что осталось со вчера, убираем из «Сегодня».
+            if (isOld(state.dayAt) && ['manager-dash', 'day-hours', 'day-job', 'day-people'].indexOf(state.view) !== -1) {
+                renderManagerDash();
+            }
+            return;
+        }
+        if (state.view !== view) return;
+        renderScreenDates();
+        try {
+            if (['manager-dash', 'day-hours', 'day-job', 'day-people'].indexOf(view) !== -1) {
+                await dayRefresh();
+                if (state.view !== view || sheetOpen()) return;
+                if (view === 'manager-dash') renderManagerDash();
+                else if (view === 'day-hours') renderDayHours();
+                else if (view === 'day-job') renderDayJob();
+                else renderDayPeople();
+                return;
+            }
+            // Открытую шторку и формы с набранным не перерисовываем.
+            if (sheetOpen()) return;
+            state.users = null;
+            state.clients = null;
+            state.tasks = null;
+            if (view === 'tasks') await loadTasks();
+            else if (view === 'money') {
+                const y = window.scrollY;
+                await refreshMoneyTable();
+                window.scrollTo(0, y);
+            } else if (view === 'team') {
+                if (state.teamTab === 'clients') { state.clients = await api.getClients(); renderClients(); }
+                else if (state.teamTab === 'inventory') await refreshInventory();
+                else await fetchPeople();
+            } else if (view === 'matrix') await openMatrix(state.matrixTaskId);
+            else if (view === 'user-summary') await refreshUserSummary();
+        } catch (err) { /* тихо: на экране остаётся то, что было */ }
+    }
+
+    async function onAppShown() {
+        if (document.visibilityState !== 'visible' || !state.user) return;
+        if (!isManager()) { await refreshWorkerOnShow(); return; }
+        await outboxSync();
+        await refreshShown();
+    }
+
+    // Один раз за запуск: сеть появилась, приложение снова на экране, таймер очереди.
+    function watchApp() {
+        if (state.watching) return;
+        state.watching = true;
+        document.addEventListener('visibilitychange', onAppShown);
+        if (tg && typeof tg.onEvent === 'function') tg.onEvent('activated', onAppShown);
+        window.addEventListener('online', () => {
+            if (!isManager()) { syncQueue(); return; }
+            outboxSync().then((sent) => { if (sent) refreshShown(); });
+        });
+        setInterval(() => {
+            if (document.visibilityState !== 'visible' || !isManager()) return;
+            if (!outboxMine().some((x) => !x.error)) return;
+            outboxSync().then((sent) => { if (sent) refreshShown(); });
+        }, OUTBOX_RETRY_MS);
+    }
+
+    /* ========================================================
      * 6. Bottom sheets
      * ======================================================== */
     function openSheet(html, onClose) {
@@ -1727,6 +2180,8 @@
         return n;
     }
 
+    const REQUEST_TIMEOUT_MS = 30000;
+
     const api = {
         async request(path, options) {
             options = options || {};
@@ -1739,17 +2194,24 @@
             if (options.headers) Object.assign(headers, options.headers);
 
             let response;
+            let text;
+            // Слабая связь «висит» без конца: через время это тоже «нет связи».
+            const abort = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = abort && setTimeout(() => abort.abort(), options.timeout || REQUEST_TIMEOUT_MS);
             try {
                 response = await fetch(url, {
                     method: options.method || 'GET',
                     headers: headers,
+                    signal: abort ? abort.signal : undefined,
                     body: options.body !== undefined ? JSON.stringify(options.body) : undefined
                 });
+                text = await response.text();
             } catch (err) {
-                toast(t('network.error'), 'error');
+                if (!options.quiet) toast(t('network.error'), 'error');
                 throw new Error(t('network.error'));
+            } finally {
+                if (timer) clearTimeout(timer);
             }
-            const text = await response.text();
             let data = null;
             if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
             if (!response.ok) {
@@ -1761,6 +2223,10 @@
                     err.code = data.detail.code;
                 }
                 err.status = response.status;
+                if (response.status === 401 && response.headers.get('X-Auth') === 'expired') {
+                    err.message = t('sessionExpired');
+                    sessionExpired();
+                }
                 throw err;
             }
             return data;
@@ -1783,11 +2249,14 @@
         getClients() { return this.request('/clients'); },
         getInventory() { return this.request('/inventory'); },
         getPayouts() { return this.request('/payroll/payouts'); },
-        createTask(body) { return this.request('/tasks', { method: 'POST', body: body }); },
-        assignUser(taskId, userId) {
-            return this.request('/tasks/' + entry_id(taskId) + '/assignments',
-                { method: 'POST', body: { user_id: entry_id(userId) } });
+        // Создание и движение вещей: повтор после потерянного ответа — тот же ключ.
+        once(scope, path, body) {
+            return sendOnce(scope, (id) => this.request(path,
+                { method: 'POST', body: Object.assign({}, body, { request_id: id }) }));
         },
+        // одно нажатие: тот же повтор — это те же самые путь и данные
+        onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
+        createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
             return this.request('/work-entries/' + entry_id(entryId), { method: 'PATCH', body: body });
@@ -1801,7 +2270,7 @@
         updateTask(taskId, body) {
             return this.request('/tasks/' + entry_id(taskId), { method: 'PATCH', body: body });
         },
-        createUser(body) { return this.request('/users', { method: 'POST', body: body }); },
+        createUser(body) { return this.once('form:person', '/users', body); },
         // вход по приглашению: человек ещё не пользователь
         inviteOpen() { return this.request('/invite/open', { method: 'POST' }); },
         inviteState() { return this.request('/invite/state'); },
@@ -1822,13 +2291,12 @@
             return this.request('/users/' + entry_id(userId) + '/recalc-zero-rate',
                 { method: 'POST', body: body });
         },
-        createClient(body) { return this.request('/clients', { method: 'POST', body: body }); },
+        createClient(body) { return this.once('form:client', '/clients', body); },
         updateClient(clientId, body) {
             return this.request('/clients/' + entry_id(clientId), { method: 'PATCH', body: body });
         },
         createLocation(clientId, body) {
-            return this.request('/clients/' + entry_id(clientId) + '/locations',
-                { method: 'POST', body: body });
+            return this.onceSame('/clients/' + entry_id(clientId) + '/locations', body);
         },
         updateLocation(clientId, locationId, body) {
             return this.request('/clients/' + entry_id(clientId) +
@@ -1841,18 +2309,18 @@
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },
-        createItem(body) { return this.request('/inventory', { method: 'POST', body: body }); },
+        createItem(body) { return this.once('form:item', '/inventory', body); },
         giveItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/give', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/give', body);
         },
         returnItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/return', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/return', body);
         },
         restockItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/restock', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/restock', body);
         },
         writeOffItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/write-off', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/write-off', body);
         },
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
@@ -1882,11 +2350,9 @@
         },
         meMoney(week) { return this.request('/me/money' + (week ? '?week=' + week : '')); },
         // День руководителя (доска #16)
-        day() { return this.request('/day'); },
+        day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
-        dayHours(body) { return this.request('/day/hours', { method: 'POST', body: body }); },
-        dayPersonHours(body) { return this.request('/day/person-hours', { method: 'POST', body: body }); },
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },
@@ -2022,6 +2488,7 @@
         document.documentElement.lang = state.lang;
         renderScreenDates();
         renderLoginSteps();
+        renderOutboxBar();
     }
 
     // Шапки нет: дата («четверг, 10 декабря») — под заголовком «Сегодня»
@@ -2437,7 +2904,8 @@
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
-                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) })) + '</span>'
+                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) }) +
+                    (heWaiting(ctx, date, u.id) ? ' · ' + t('notSentMark') : '')) + '</span>'
                 : '';
             // «Всем одинаково» не трогает уже записанные часы: у таких людей
             // показываем их цифру, а не общую.
@@ -2482,7 +2950,19 @@
         (ctx.entries || []).forEach((e) => {
             if (e.work_date === date) existing[e.user_id] = num(e.hours);
         });
+        // Часы, которые ещё не отправлены, на экране уже стоят (доска #46).
+        pendingFor(date, ctx.task.id).forEach((op) => {
+            if (op.kind !== 'job') { existing[op.body.user_id] = num(op.body.hours); return; }
+            Object.keys(op.body.seen).forEach((uid) => {
+                if (num(existing[uid]) === num(op.body.seen[uid])) existing[uid] = num(op.body.hours);
+            });
+        });
         return existing;
+    }
+
+    function heWaiting(ctx, date, userId) {
+        return pendingFor(date, ctx.task.id).some((op) =>
+            op.kind === 'job' ? userId in op.body.seen : op.body.user_id === userId);
     }
 
     function heValues() {
@@ -2567,27 +3047,12 @@
             : '');
     }
 
-    // Отказ по одному человеку (4xx) не останавливает остальных; сеть, вход и сбой
-    // сервера — прерывают: дальше будет то же самое.
-    function heStops(err) {
-        return err.message === t('network.error') || err.status === 401 || err.status >= 500;
-    }
-
-    async function heSaveEach(people, save) {
-        const failed = new Map(); // текст отказа -> имена: общую причину не повторяем
-        for (const uid of people) {
-            try {
-                await save(uid);
-            } catch (err) {
-                if (heStops(err)) throw err;
-                failed.set(err.message, (failed.get(err.message) || []).concat(heName(uid)));
-            }
-        }
-        if (!failed.size) return;
+    // Отказ по одному человеку не останавливает остальных; общую причину не повторяем.
+    function heFailText(failed) {
         // Часть отказов сервер уже подписал именем («Пётр: …») — второй раз не подписываем.
-        throw new Error(Array.from(failed, ([message, names]) =>
+        return Array.from(failed, ([message, names]) =>
             names.length === 1 && message.indexOf(names[0] + ': ') === 0
-                ? message : names.join(', ') + ': ' + message).join('; '));
+                ? message : names.join(', ') + ': ' + message).join('; ');
     }
 
     async function submitHoursEntry() {
@@ -2606,41 +3071,48 @@
 
         try {
             // Перечитываем записи перед сохранением: прошлая попытка могла записать часть
-            // людей, а ответ — не дойти. Записанное второй раз не отправляем.
-            ctx.entries = await api.taskEntries(ctx.task.id);
+            // людей, а ответ — не дойти. Без связи — по тому, что на экране.
+            try {
+                ctx.entries = await api.request('/work-entries?task_id=' + entry_id(ctx.task.id),
+                    { quiet: true, timeout: SEND_TIMEOUT_MS });
+            } catch (err) {
+                if (!outboxStops(err)) throw err;
+            }
             const now = heExisting(ctx, date);
             ctx.existing = now;
+            const failed = new Map(); // текст отказа -> имена
+            const fail = (uid, message) =>
+                failed.set(message, (failed.get(message) || []).concat(heName(uid)));
+            const ops = [];
+            const add = (uid, hours, was) => ops.push({
+                kind: 'entry',
+                body: { task_id: ctx.task.id, work_date: date, user_id: uid,
+                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason },
+                label: { job: ctx.task.title, who: heName(uid), h: hours }
+            });
             if (v.same) {
                 // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
                 // не меняются (их правят по одному, с причиной).
-                await heSaveEach(heSameTargets().map((u) => u.id), (uid) => api.createEntry({
-                    task_id: ctx.task.id, work_date: date,
-                    hours: v.value.toFixed(2), user_id: uid
-                }));
+                heSameTargets().forEach((u) => add(u.id, v.value));
             } else {
-                await heSaveEach(Object.keys(v.values).map(Number), async (uid) => {
+                Object.keys(v.values).map(Number).forEach((uid) => {
                     const hours = v.values[uid];
                     const was = now[uid];
                     if (was === hours) return;
                     // Пока экран был открыт, часы этому человеку записали или поменяли:
                     // молча не переписываем, сначала показываем.
-                    if (was !== shown[uid]) throw new Error(t('alreadyEntered', { n: fmtHours(was) }));
-                    if (was !== undefined) {
-                        if (!reason) throw new Error(t('hoursHintReason'));
-                        const mine = ctx.entries.find(
-                            (e) => e.user_id === uid && e.work_date === date);
-                        await api.updateEntry(mine.id, { hours: hours.toFixed(2), reason: reason });
-                    } else {
-                        await api.createEntry({
-                            task_id: ctx.task.id, work_date: date,
-                            hours: hours.toFixed(2), user_id: uid
-                        });
-                    }
+                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHours(was) }));
+                    else if (was !== undefined && !reason) fail(uid, t('hoursHintReason'));
+                    else add(uid, hours, was);
                 });
             }
-            ctx.saving = false;
-            toast(t('hoursSaved'), 'success');
+            const out = await outboxSubmit(ops);
+            out.refused.forEach((it) => fail(it.body.user_id, it.error));
             state.tasks = null;
+            if (failed.size) throw new Error(heFailText(failed));
+            ctx.saving = false;
+            if (out.queued) toast(outboxSavedText(), 'error');
+            else toast(t('hoursSaved'), 'success');
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
@@ -2659,6 +3131,7 @@
             updateSaveState();
         }
     }
+
     /* ========================================================
      * 13c. Язык. Переключатель RU · ES · UK — на виду, в заголовке «Сегодня»
      *      руководителя и работника (доска #11), и ещё на вкладке «Люди».
@@ -2715,6 +3188,10 @@
         $('#ntWorkersField').hidden = state.ntForDay;
         ntError('');
         showScreen('new-task');
+        // Форма каждый раз пустая; набранное возвращается только после сбоя отправки.
+        const draft = draftOf('form:task');
+        $('#ntTitle').value = draft ? draft.title : '';
+        $('#ntDescr').value = draft ? draft.descr : '';
         $('#ntDateStart').value = todayIso();
         $('#ntMultiDay').checked = false;
         $('#ntDateEndField').hidden = true;
@@ -2735,8 +3212,26 @@
                 ? active.map((u) => chipHtml('worker', u.id, u.name, false)).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noWorkers')) + '</p>';
             showLocationsPick();
+            if (draft) await ntRestore(draft);
         } catch (err) {
             ntError(err.message);
+        }
+    }
+
+    async function ntRestore(draft) {
+        $('#ntDateStart').value = draft.date;
+        $('#ntMultiDay').checked = draft.multi;
+        $('#ntDateEndField').hidden = !draft.multi;
+        $('#ntDateEnd').value = draft.end;
+        const tick = (kind, ids) => ids.forEach((id) => {
+            const chip = document.querySelector('#screenNewTask [data-chip="' + kind + '"][data-id="' + id + '"]');
+            if (chip) chip.classList.add('chip--on');
+        });
+        tick('worker', draft.workers);
+        if (draft.client) {
+            $('#ntClient').value = draft.client;
+            await onClientChange();
+            tick('location', draft.locations);
         }
     }
 
@@ -2774,6 +3269,11 @@
         const btn = $('#ntSubmit');
         btn.disabled = true;
         btn.textContent = t('saving');
+        const draft = {
+            title: $('#ntTitle').value, descr: $('#ntDescr').value, client: $('#ntClient').value,
+            locations: locationIds, workers: workerIds, date: $('#ntDateStart').value,
+            multi: $('#ntMultiDay').checked, end: $('#ntDateEnd').value
+        };
         try {
             const multi = $('#ntMultiDay').checked;
             const dateStart = $('#ntDateStart').value || null;
@@ -2786,27 +3286,26 @@
                 date_start: dateStart,
                 date_end: dateEnd,
                 status: 'active',
-                created_by: state.user.id
+                created_by: state.user.id,
+                user_ids: state.ntForDay ? [] : workerIds
             });
-            if (!state.ntForDay) {
-                for (const uid of workerIds) {
-                    await api.assignUser(task.id, uid);
-                }
-            }
             state.tasks = null;
+            $('#ntTitle').value = '';
+            $('#ntDescr').value = '';
             btn.disabled = false;
             btn.textContent = t('create');
             if (state.ntForDay) {
                 state.ntForDay = false;
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
-                await dayRefresh();
                 toast(t('taskCreated'), 'success');
+                try { await dayRefresh(); } catch (err) { goBackHome(); return; }
                 openDayPeople(task.id);
                 return;
             }
             toast(t('taskCreated'), 'success');
             goBackHome();
         } catch (err) {
+            draftKeep('form:task', draft);
             btn.disabled = false;
             btn.textContent = t('create');
             ntError(err.message);
@@ -3142,6 +3641,13 @@
             escapeHtml(t('save')) + '</button>' +
             '</form>');
         sheet.querySelector('#teamAddForm').addEventListener('submit', submitTeamAdd);
+        const draft = draftOf('form:person');
+        if (draft) {
+            sheet.querySelector('#twName').value = draft.name;
+            sheet.querySelector('#twRate').value = draft.rate;
+            sheet.querySelector('#twPhone').value = draft.phone;
+            pickTwLang(draft.lang);
+        }
         const name = sheet.querySelector('#twName');
         if (name) name.focus();
     }
@@ -3181,6 +3687,8 @@
             if (field) field.focus();
             return;
         }
+        const draft = { name: name, rate: $('#twRate').value, phone: phone,
+            lang: $('#twLang').getAttribute('data-value') };
         try {
             const person = await api.createUser({
                 name: name,
@@ -3196,6 +3704,7 @@
             if (phone) openInviteSheet(person.id, name);
             await reload;
         } catch (e) {
+            draftKeep('form:person', draft);
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;
@@ -3543,6 +4052,11 @@
             escapeHtml(t('clientAddNext')) + '</button>' +
             '</form>');
         sheet.querySelector('#clientAddForm').addEventListener('submit', submitClientAdd);
+        const draft = draftOf('form:client');
+        if (draft) {
+            sheet.querySelector('#clName').value = draft.name;
+            sheet.querySelector('#clNotes').value = draft.notes;
+        }
         const name = sheet.querySelector('#clName');
         if (name) name.focus();
     }
@@ -3555,6 +4069,7 @@
         if (!name) return;
         const btn = $('#clSubmit');
         btn.disabled = true;
+        const draft = { name: name, notes: $('#clNotes').value };
         try {
             const created = await api.createClient({
                 name: name,
@@ -3568,6 +4083,7 @@
             const loc = $('#ceNewLoc');
             if (loc) loc.focus();
         } catch (e) {
+            draftKeep('form:client', draft);
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;
@@ -4131,6 +4647,11 @@
             '</form>');
         bindQtySteps(sheet);
         sheet.querySelector('#invAddForm').addEventListener('submit', submitItemAdd);
+        const draft = draftOf('form:item');
+        if (draft) {
+            sheet.querySelector('#invName').value = draft.name;
+            sheet.querySelector('#invAddQty').value = draft.qty;
+        }
         const name = sheet.querySelector('#invName');
         if (name) name.focus();
     }
@@ -4158,6 +4679,7 @@
             if ((state.users || []).some((u) => u.is_active)) await openGiveSheet(item.id, null);
             state.invJustAdded = null;
         } catch (e) {
+            draftKeep('form:item', { name: name, qty: qty });
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;
@@ -4176,8 +4698,12 @@
         showScreen('loading');
         try {
             state.meToday = await api.meToday();
+            state.meTodayAt = todayIso();
         } catch (err) {
-            if (state.view === 'loading') renderError(err.message);
+            if (state.view !== 'loading') return;
+            // Без связи — то, что уже загружено сегодня; вчерашнее под «Сегодня» не остаётся.
+            if (state.meToday && !isOld(state.meTodayAt)) renderToday();
+            else renderError(err.message);
             return;
         }
         // Пока грузилось, человек открыл другую вкладку — не перебрасываем его обратно.
@@ -4256,16 +4782,22 @@
     async function refreshWorkerOnShow() {
         if (document.visibilityState !== 'visible' || isManager()) return;
         if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+        const show = (html) => {
+            renderScreenDates();
+            $('#todayBody').innerHTML =
+                '<p class="wk-offline" id="offlineBanner" hidden></p>' + html;
+            renderOfflineBanner();
+        };
         try {
             const fresh = await api.meToday();
             if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
             state.meToday = fresh;
-            renderScreenDates();
-            $('#todayBody').innerHTML =
-                '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
-            renderOfflineBanner();
+            state.meTodayAt = todayIso();
+            show(todayJobsHtml());
         } catch (err) {
-            return; // тихо: на экране остаётся то, что было
+            // Тихо остаётся то, что было, — кроме вчерашнего под «Сегодня» (доска #46).
+            if (isOld(state.meTodayAt)) show(wkNote(t('offlineOld')));
+            return;
         }
         loadWorkerData();
     }
@@ -5215,6 +5747,7 @@
             '<span class="day-row__who"><b>' + escapeHtml(p.name) + '</b>' +
             (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') +
             (dayNoRate(p.user_id) ? '<span class="warn-text">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
+            (p.pending ? '<span class="warn-text" data-testid="day-pending">' + escapeHtml(t('notSentMark')) + '</span>' : '') +
             '</span>' + dayPill(p.hours, usual) + '</button>';
     }
 
@@ -5230,21 +5763,40 @@
         return m;
     }
 
-    async function dayRefresh() { state.day = await api.day(); return state.day; }
+    async function dayRefresh() {
+        const day = await api.day();
+        state.day = day;
+        state.dayAt = todayIso();
+        return day;
+    }
 
     async function loadManagerDash() {
         showScreen('loading');
         try {
             await dayRefresh();
             renderManagerDash();
-        } catch (err) { renderError(err.message); }
+        } catch (err) {
+            // Без связи показываем то, что уже загружено сегодня: часы записать можно.
+            if (state.day && !isOld(state.dayAt)) renderManagerDash();
+            else renderError(err.message);
+        }
+    }
+
+    // Загружено вчера и не обновилось — не под «Сегодня» (доска #46).
+    function dayOldHtml() {
+        return '<p class="screen-message" data-testid="day-old-data">' + escapeHtml(t('offlineOld')) + '</p>';
     }
 
     function renderManagerDash() {
         const d = state.day;
         const body = $('#managerDashBody');
         if (!d) { showScreen('manager-dash'); return; }
-        const td = d.today;
+        if (isOld(state.dayAt)) {
+            body.innerHTML = dayOldHtml();
+            if (state.view !== 'manager-dash') showScreen('manager-dash');
+            return;
+        }
+        const td = dayOf('today');
         let h = hintsHtml();
         if (!td.jobs.length) {
             // Утро: одна главная кнопка. «Как вчера» — маленькая ссылка (просьба владельца).
@@ -5298,7 +5850,7 @@
     }
 
     function dayYesterdayHtml(d) {
-        const y = d.yesterday;
+        const y = dayOf('yesterday');
         let h = '<div class="day-yhead"><h3>' + escapeHtml(t('dayYesterday')) + '</h3><span data-testid="day-y-sum">' +
             escapeHtml(y.jobs.length
                 ? [fmtDay(y.date, 'short'), peopleCount(y.people_count), fmtHoursUnit(y.hours_total)].join(' · ')
@@ -5559,10 +6111,11 @@
     }
 
     function dayHoursDay() {
-        return state.dayWhich === 'yesterday' ? state.day.yesterday : state.day.today;
+        return dayOf(state.dayWhich);
     }
 
     function renderDayHours() {
+        if (isOld(state.dayAt)) { $('#dayHoursBody').innerHTML = dayOldHtml(); return; }
         const day = dayHoursDay();
         const jobs = day.jobs || [];
         const yesterday = state.dayWhich === 'yesterday';
@@ -5607,28 +6160,42 @@
         if (!job) return null;
         const c = dayCommonOf(job);
         return dayRun(async () => {
-            const res = await api.dayHours({ work_date: day.date, task_id: taskId, hours: c.toFixed(2) });
+            // Что на экране: кому пишем и что у них стояло (сервер сверит, когда дойдёт).
+            const seen = {};
+            job.people.forEach((p) => { seen[p.user_id] = dayWas(p); });
+            const out = await outboxSubmit([{
+                kind: 'job',
+                body: { work_date: day.date, task_id: taskId, hours: c.toFixed(2), seen: seen },
+                label: { job: job.title, h: c }
+            }]);
+            if (out.refused.length) throw new Error(out.refused[0].error);
             state.dayCommon[taskId] = c;
-            await dayRefresh();
+            if (out.queued) {
+                renderDayHours();
+                toast(outboxSavedText(), 'error');
+                return;
+            }
+            await dayReload(out);
             renderDayHours();
             // Отдельно записанные часы (сам работник, исключения) кнопка не меняет — говорим у кого.
-            const kept = (res.kept || []).map((k) =>
-                k.hours !== null && k.hours !== undefined ? k.name + ' ' + fmtHoursUnit(num(k.hours)) : k.name);
+            const res = out.sent[0].res;
             const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
             const msg = [res.people ? t('dayWrittenAll', { n: peopleCount(res.people), h: fmtHoursUnit(c) }) : '',
-                kept.length ? t('dayKeptOwn', { names: kept.join(', ') }) : '',
-                (res.over || []).length
-                    ? t('dayOverLimit', { names: res.over.map((o) => o.name).join(', ') }) : '',
+                jobNotes(res),
                 noRate.length ? t('dayNoRate', { names: noRate.join(', ') }) : ''
             ].filter(Boolean).join('. ');
             toast(msg, (res.over || []).length ? 'error' : 'success');
         });
     }
 
+    // Что стояло у человека на экране: часы строкой или null.
+    function dayWas(p) {
+        return p.hours === null || p.hours === undefined ? null : String(p.hours);
+    }
+
     // Часы одного человека за день: одно нажатие на число — записано.
     function openDayPerson(which, taskId, userId) {
-        const d = state.day;
-        const day = which === 'yesterday' ? d.yesterday : d.today;
+        const day = dayOf(which);
         const job = (day.jobs || []).find((j) => j.task_id === taskId);
         const p = job && job.people.find((x) => x.user_id === userId);
         if (!p) return;
@@ -5653,11 +6220,20 @@
             '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
         const errEl = sheet.querySelector('#dhError');
         const save = (hours) => dayRun(async () => {
-            await api.dayPersonHours({
-                work_date: day.date, task_id: taskId, user_id: userId, hours: hours.toFixed(2)
-            });
+            const out = await outboxSubmit([{
+                kind: 'person',
+                body: { work_date: day.date, task_id: taskId, user_id: userId,
+                    hours: hours.toFixed(2), seen: dayWas(p) },
+                label: { job: job.title, who: p.name, h: hours }
+            }]);
+            if (out.refused.length) throw new Error(out.refused[0].error);
             closeSheet();
-            await dayRefresh();
+            if (out.queued) {
+                dayRerender();
+                toast(outboxSavedText(), 'error');
+                return;
+            }
+            await dayReload(out);
             dayRerender();
             toast(hours > 0 ? t('dayHoursSaved', { name: p.name, h: fmtHoursUnit(hours) })
                 : t('dayNotWorkedDone', { name: p.name }), 'success');
@@ -6324,7 +6900,12 @@
 
         // Кнопка «Открыть бота» на экране логина (незарегистрированный пользователь)
         const btnRetry = $('#btnRetry');
-        if (btnRetry) btnRetry.addEventListener('click', () => { location.reload(); });
+        if (btnRetry) {
+            btnRetry.addEventListener('click', () => {
+                if (state.user) goBackHome();
+                else location.reload();
+            });
+        }
         const btnOpenBot = $('#btnOpenBot');
         if (btnOpenBot) {
             btnOpenBot.addEventListener('click', () => {
@@ -6351,6 +6932,8 @@
                 }
                 else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
+                else if (action === 'outbox-open') openOutbox();
+                else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
                 else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
@@ -6594,8 +7177,11 @@
             const errScreen = $('#screenError');
             errScreen.hidden = false;
             $('#errorMessage').textContent = message || t('network.error');
+            $('#btnRetry').hidden = !!state.sessionExpired;
+            // Приложение уже открыто — нижнее меню остаётся: вкладки можно открыть
+            // снова, когда вернётся связь (доска #46).
             const nav = $('#bottomNav');
-            if (nav) nav.hidden = true;
+            if (nav) nav.hidden = !state.user;
             navReset();
             return;
         }
@@ -6657,14 +7243,16 @@
                 applyI18n();
             }
             renderNav();
+            watchApp();
             await (isManager() ? loadManagerDash() : loadToday());
-            if (isManager()) await openRateLink();
-            // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
-            if (!isManager()) {
+            if (isManager()) {
+                await openRateLink();
+                // доска #46: часы, не отправленные в прошлый раз
+                if (await outboxSync()) await refreshShown();
+            } else {
+                // SPEC §22: офлайн-очередь — прогон при старте и при появлении сети
                 renderOfflineBanner();
                 syncQueue();
-                window.addEventListener('online', () => { syncQueue(); });
-                document.addEventListener('visibilitychange', refreshWorkerOnShow);
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

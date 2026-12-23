@@ -125,6 +125,7 @@
         document.documentElement.lang = state.lang;
         renderScreenDates();
         renderLoginSteps();
+        renderOutboxBar();
     }
 
     // Шапки нет: дата («четверг, 10 декабря») — под заголовком «Сегодня»

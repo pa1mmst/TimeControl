@@ -955,3 +955,46 @@ def test_e45_copy_skipped(app):
     app.run("e45_copy_skipped")
     assert _placed_today(app) == [
         (app.seed[k]["id"], app.seed["task_harvest"]) for k in ("worker", "worker2")]
+
+
+# ---------- Доска #46: часы не теряются (сценарии в tests/browser/offline46.js) ----------
+
+def _today_hours(app):
+    return [(u, float(h)) for u, h in app.query(
+        "SELECT user_id, hours FROM work_entries WHERE work_date=? AND task_id=? ORDER BY user_id",
+        app.seed["today"], app.seed["task_harvest"])]
+
+
+def _trio_hours(app, *hours):
+    s = app.seed
+    return [(w["id"], h) for w, h in zip((s["worker"], s["worker2"], s["worker3"]), hours)]
+
+
+def test_off_day_hours(app):
+    _day_setup(app, placed=True)
+    app.run("off_day_hours")
+    assert _today_hours(app) == _trio_hours(app, 8.0, 8.0, 6.0)
+
+
+@pytest.mark.parametrize("scenario", ["off_lost_response", "off_reload", "off_expired"])
+def test_off_hours_once(app, scenario):
+    _day_setup(app, placed=True)
+    app.run(scenario)
+    assert _today_hours(app) == _trio_hours(app, 8.0, 8.0, 8.0)
+
+
+def test_off_new_task(app):
+    app.run("off_new_task")
+    task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")
+    assert len(task) == 1, task
+    users = app.query("SELECT user_id FROM task_assignments WHERE task_id=?", task[0][0])
+    assert users == [(app.seed["worker"]["id"],)], users
+
+
+def test_off_stale_manager(app):
+    _day_setup(app, placed=True)
+    app.run("off_stale_manager")
+
+
+def test_off_stale_worker(app):
+    app.run("off_stale_worker")

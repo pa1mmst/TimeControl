@@ -68,7 +68,8 @@
         box.innerHTML = people.map((u) => {
             const has = existing[u.id] !== undefined;
             const badge = has
-                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) })) + '</span>'
+                ? '<span class="badge badge--wait">' + escapeHtml(t('alreadyEntered', { n: fmtHours(existing[u.id]) }) +
+                    (heWaiting(ctx, date, u.id) ? ' · ' + t('notSentMark') : '')) + '</span>'
                 : '';
             // «Всем одинаково» не трогает уже записанные часы: у таких людей
             // показываем их цифру, а не общую.
@@ -113,7 +114,19 @@
         (ctx.entries || []).forEach((e) => {
             if (e.work_date === date) existing[e.user_id] = num(e.hours);
         });
+        // Часы, которые ещё не отправлены, на экране уже стоят (доска #46).
+        pendingFor(date, ctx.task.id).forEach((op) => {
+            if (op.kind !== 'job') { existing[op.body.user_id] = num(op.body.hours); return; }
+            Object.keys(op.body.seen).forEach((uid) => {
+                if (num(existing[uid]) === num(op.body.seen[uid])) existing[uid] = num(op.body.hours);
+            });
+        });
         return existing;
+    }
+
+    function heWaiting(ctx, date, userId) {
+        return pendingFor(date, ctx.task.id).some((op) =>
+            op.kind === 'job' ? userId in op.body.seen : op.body.user_id === userId);
     }
 
     function heValues() {
@@ -198,27 +211,12 @@
             : '');
     }
 
-    // Отказ по одному человеку (4xx) не останавливает остальных; сеть, вход и сбой
-    // сервера — прерывают: дальше будет то же самое.
-    function heStops(err) {
-        return err.message === t('network.error') || err.status === 401 || err.status >= 500;
-    }
-
-    async function heSaveEach(people, save) {
-        const failed = new Map(); // текст отказа -> имена: общую причину не повторяем
-        for (const uid of people) {
-            try {
-                await save(uid);
-            } catch (err) {
-                if (heStops(err)) throw err;
-                failed.set(err.message, (failed.get(err.message) || []).concat(heName(uid)));
-            }
-        }
-        if (!failed.size) return;
+    // Отказ по одному человеку не останавливает остальных; общую причину не повторяем.
+    function heFailText(failed) {
         // Часть отказов сервер уже подписал именем («Пётр: …») — второй раз не подписываем.
-        throw new Error(Array.from(failed, ([message, names]) =>
+        return Array.from(failed, ([message, names]) =>
             names.length === 1 && message.indexOf(names[0] + ': ') === 0
-                ? message : names.join(', ') + ': ' + message).join('; '));
+                ? message : names.join(', ') + ': ' + message).join('; ');
     }
 
     async function submitHoursEntry() {
@@ -237,41 +235,48 @@
 
         try {
             // Перечитываем записи перед сохранением: прошлая попытка могла записать часть
-            // людей, а ответ — не дойти. Записанное второй раз не отправляем.
-            ctx.entries = await api.taskEntries(ctx.task.id);
+            // людей, а ответ — не дойти. Без связи — по тому, что на экране.
+            try {
+                ctx.entries = await api.request('/work-entries?task_id=' + entry_id(ctx.task.id),
+                    { quiet: true, timeout: SEND_TIMEOUT_MS });
+            } catch (err) {
+                if (!outboxStops(err)) throw err;
+            }
             const now = heExisting(ctx, date);
             ctx.existing = now;
+            const failed = new Map(); // текст отказа -> имена
+            const fail = (uid, message) =>
+                failed.set(message, (failed.get(message) || []).concat(heName(uid)));
+            const ops = [];
+            const add = (uid, hours, was) => ops.push({
+                kind: 'entry',
+                body: { task_id: ctx.task.id, work_date: date, user_id: uid,
+                    hours: hours.toFixed(2), was: was === undefined ? null : was, reason: reason },
+                label: { job: ctx.task.title, who: heName(uid), h: hours }
+            });
             if (v.same) {
                 // Одна цифра тем, у кого за этот день ещё нет часов; уже записанные
                 // не меняются (их правят по одному, с причиной).
-                await heSaveEach(heSameTargets().map((u) => u.id), (uid) => api.createEntry({
-                    task_id: ctx.task.id, work_date: date,
-                    hours: v.value.toFixed(2), user_id: uid
-                }));
+                heSameTargets().forEach((u) => add(u.id, v.value));
             } else {
-                await heSaveEach(Object.keys(v.values).map(Number), async (uid) => {
+                Object.keys(v.values).map(Number).forEach((uid) => {
                     const hours = v.values[uid];
                     const was = now[uid];
                     if (was === hours) return;
                     // Пока экран был открыт, часы этому человеку записали или поменяли:
                     // молча не переписываем, сначала показываем.
-                    if (was !== shown[uid]) throw new Error(t('alreadyEntered', { n: fmtHours(was) }));
-                    if (was !== undefined) {
-                        if (!reason) throw new Error(t('hoursHintReason'));
-                        const mine = ctx.entries.find(
-                            (e) => e.user_id === uid && e.work_date === date);
-                        await api.updateEntry(mine.id, { hours: hours.toFixed(2), reason: reason });
-                    } else {
-                        await api.createEntry({
-                            task_id: ctx.task.id, work_date: date,
-                            hours: hours.toFixed(2), user_id: uid
-                        });
-                    }
+                    if (was !== shown[uid]) fail(uid, t('alreadyEntered', { n: fmtHours(was) }));
+                    else if (was !== undefined && !reason) fail(uid, t('hoursHintReason'));
+                    else add(uid, hours, was);
                 });
             }
-            ctx.saving = false;
-            toast(t('hoursSaved'), 'success');
+            const out = await outboxSubmit(ops);
+            out.refused.forEach((it) => fail(it.body.user_id, it.error));
             state.tasks = null;
+            if (failed.size) throw new Error(heFailText(failed));
+            ctx.saving = false;
+            if (out.queued) toast(outboxSavedText(), 'error');
+            else toast(t('hoursSaved'), 'success');
             // Возврат туда, откуда пришли (экран задания или список); экран
             // перерисовывается и только потом, если нужно, открывается лист
             // задания — без гонки с showScreen -> closeSheet.
@@ -290,3 +295,4 @@
             updateSaveState();
         }
     }
+

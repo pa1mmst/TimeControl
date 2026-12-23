@@ -26,6 +26,10 @@
         $('#ntWorkersField').hidden = state.ntForDay;
         ntError('');
         showScreen('new-task');
+        // Форма каждый раз пустая; набранное возвращается только после сбоя отправки.
+        const draft = draftOf('form:task');
+        $('#ntTitle').value = draft ? draft.title : '';
+        $('#ntDescr').value = draft ? draft.descr : '';
         $('#ntDateStart').value = todayIso();
         $('#ntMultiDay').checked = false;
         $('#ntDateEndField').hidden = true;
@@ -46,8 +50,26 @@
                 ? active.map((u) => chipHtml('worker', u.id, u.name, false)).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noWorkers')) + '</p>';
             showLocationsPick();
+            if (draft) await ntRestore(draft);
         } catch (err) {
             ntError(err.message);
+        }
+    }
+
+    async function ntRestore(draft) {
+        $('#ntDateStart').value = draft.date;
+        $('#ntMultiDay').checked = draft.multi;
+        $('#ntDateEndField').hidden = !draft.multi;
+        $('#ntDateEnd').value = draft.end;
+        const tick = (kind, ids) => ids.forEach((id) => {
+            const chip = document.querySelector('#screenNewTask [data-chip="' + kind + '"][data-id="' + id + '"]');
+            if (chip) chip.classList.add('chip--on');
+        });
+        tick('worker', draft.workers);
+        if (draft.client) {
+            $('#ntClient').value = draft.client;
+            await onClientChange();
+            tick('location', draft.locations);
         }
     }
 
@@ -85,6 +107,11 @@
         const btn = $('#ntSubmit');
         btn.disabled = true;
         btn.textContent = t('saving');
+        const draft = {
+            title: $('#ntTitle').value, descr: $('#ntDescr').value, client: $('#ntClient').value,
+            locations: locationIds, workers: workerIds, date: $('#ntDateStart').value,
+            multi: $('#ntMultiDay').checked, end: $('#ntDateEnd').value
+        };
         try {
             const multi = $('#ntMultiDay').checked;
             const dateStart = $('#ntDateStart').value || null;
@@ -97,27 +124,26 @@
                 date_start: dateStart,
                 date_end: dateEnd,
                 status: 'active',
-                created_by: state.user.id
+                created_by: state.user.id,
+                user_ids: state.ntForDay ? [] : workerIds
             });
-            if (!state.ntForDay) {
-                for (const uid of workerIds) {
-                    await api.assignUser(task.id, uid);
-                }
-            }
             state.tasks = null;
+            $('#ntTitle').value = '';
+            $('#ntDescr').value = '';
             btn.disabled = false;
             btn.textContent = t('create');
             if (state.ntForDay) {
                 state.ntForDay = false;
                 state.navStack = state.navStack.filter((n) => n !== 'new-task');
-                await dayRefresh();
                 toast(t('taskCreated'), 'success');
+                try { await dayRefresh(); } catch (err) { goBackHome(); return; }
                 openDayPeople(task.id);
                 return;
             }
             toast(t('taskCreated'), 'success');
             goBackHome();
         } catch (err) {
+            draftKeep('form:task', draft);
             btn.disabled = false;
             btn.textContent = t('create');
             ntError(err.message);

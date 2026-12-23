@@ -556,6 +556,11 @@
             '</form>');
         bindQtySteps(sheet);
         sheet.querySelector('#invAddForm').addEventListener('submit', submitItemAdd);
+        const draft = draftOf('form:item');
+        if (draft) {
+            sheet.querySelector('#invName').value = draft.name;
+            sheet.querySelector('#invAddQty').value = draft.qty;
+        }
         const name = sheet.querySelector('#invName');
         if (name) name.focus();
     }
@@ -583,6 +588,7 @@
             if ((state.users || []).some((u) => u.is_active)) await openGiveSheet(item.id, null);
             state.invJustAdded = null;
         } catch (e) {
+            draftKeep('form:item', { name: name, qty: qty });
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;

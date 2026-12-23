@@ -463,6 +463,7 @@ Object.assign(scenarios, require('./input42')(SEED));
 Object.assign(scenarios, require('./cancel43')(SEED));
 Object.assign(scenarios, require('./rate44')(SEED));
 Object.assign(scenarios, require('./ended')(SEED));
+Object.assign(scenarios, require('./offline46')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

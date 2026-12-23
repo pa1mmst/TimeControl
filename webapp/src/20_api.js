@@ -7,6 +7,8 @@
         return n;
     }
 
+    const REQUEST_TIMEOUT_MS = 30000;
+
     const api = {
         async request(path, options) {
             options = options || {};
@@ -19,17 +21,24 @@
             if (options.headers) Object.assign(headers, options.headers);
 
             let response;
+            let text;
+            // Слабая связь «висит» без конца: через время это тоже «нет связи».
+            const abort = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = abort && setTimeout(() => abort.abort(), options.timeout || REQUEST_TIMEOUT_MS);
             try {
                 response = await fetch(url, {
                     method: options.method || 'GET',
                     headers: headers,
+                    signal: abort ? abort.signal : undefined,
                     body: options.body !== undefined ? JSON.stringify(options.body) : undefined
                 });
+                text = await response.text();
             } catch (err) {
-                toast(t('network.error'), 'error');
+                if (!options.quiet) toast(t('network.error'), 'error');
                 throw new Error(t('network.error'));
+            } finally {
+                if (timer) clearTimeout(timer);
             }
-            const text = await response.text();
             let data = null;
             if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
             if (!response.ok) {
@@ -41,6 +50,10 @@
                     err.code = data.detail.code;
                 }
                 err.status = response.status;
+                if (response.status === 401 && response.headers.get('X-Auth') === 'expired') {
+                    err.message = t('sessionExpired');
+                    sessionExpired();
+                }
                 throw err;
             }
             return data;
@@ -63,11 +76,14 @@
         getClients() { return this.request('/clients'); },
         getInventory() { return this.request('/inventory'); },
         getPayouts() { return this.request('/payroll/payouts'); },
-        createTask(body) { return this.request('/tasks', { method: 'POST', body: body }); },
-        assignUser(taskId, userId) {
-            return this.request('/tasks/' + entry_id(taskId) + '/assignments',
-                { method: 'POST', body: { user_id: entry_id(userId) } });
+        // Создание и движение вещей: повтор после потерянного ответа — тот же ключ.
+        once(scope, path, body) {
+            return sendOnce(scope, (id) => this.request(path,
+                { method: 'POST', body: Object.assign({}, body, { request_id: id }) }));
         },
+        // одно нажатие: тот же повтор — это те же самые путь и данные
+        onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
+        createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
             return this.request('/work-entries/' + entry_id(entryId), { method: 'PATCH', body: body });
@@ -81,7 +97,7 @@
         updateTask(taskId, body) {
             return this.request('/tasks/' + entry_id(taskId), { method: 'PATCH', body: body });
         },
-        createUser(body) { return this.request('/users', { method: 'POST', body: body }); },
+        createUser(body) { return this.once('form:person', '/users', body); },
         // вход по приглашению: человек ещё не пользователь
         inviteOpen() { return this.request('/invite/open', { method: 'POST' }); },
         inviteState() { return this.request('/invite/state'); },
@@ -102,13 +118,12 @@
             return this.request('/users/' + entry_id(userId) + '/recalc-zero-rate',
                 { method: 'POST', body: body });
         },
-        createClient(body) { return this.request('/clients', { method: 'POST', body: body }); },
+        createClient(body) { return this.once('form:client', '/clients', body); },
         updateClient(clientId, body) {
             return this.request('/clients/' + entry_id(clientId), { method: 'PATCH', body: body });
         },
         createLocation(clientId, body) {
-            return this.request('/clients/' + entry_id(clientId) + '/locations',
-                { method: 'POST', body: body });
+            return this.onceSame('/clients/' + entry_id(clientId) + '/locations', body);
         },
         updateLocation(clientId, locationId, body) {
             return this.request('/clients/' + entry_id(clientId) +
@@ -121,18 +136,18 @@
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },
-        createItem(body) { return this.request('/inventory', { method: 'POST', body: body }); },
+        createItem(body) { return this.once('form:item', '/inventory', body); },
         giveItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/give', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/give', body);
         },
         returnItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/return', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/return', body);
         },
         restockItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/restock', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/restock', body);
         },
         writeOffItem(itemId, body) {
-            return this.request('/inventory/' + entry_id(itemId) + '/write-off', { method: 'POST', body: body });
+            return this.onceSame('/inventory/' + entry_id(itemId) + '/write-off', body);
         },
         updateItem(itemId, body) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'PATCH', body: body });
@@ -162,11 +177,9 @@
         },
         meMoney(week) { return this.request('/me/money' + (week ? '?week=' + week : '')); },
         // День руководителя (доска #16)
-        day() { return this.request('/day'); },
+        day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
-        dayHours(body) { return this.request('/day/hours', { method: 'POST', body: body }); },
-        dayPersonHours(body) { return this.request('/day/person-hours', { method: 'POST', body: body }); },
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },

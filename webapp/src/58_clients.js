@@ -259,6 +259,11 @@
             escapeHtml(t('clientAddNext')) + '</button>' +
             '</form>');
         sheet.querySelector('#clientAddForm').addEventListener('submit', submitClientAdd);
+        const draft = draftOf('form:client');
+        if (draft) {
+            sheet.querySelector('#clName').value = draft.name;
+            sheet.querySelector('#clNotes').value = draft.notes;
+        }
         const name = sheet.querySelector('#clName');
         if (name) name.focus();
     }
@@ -271,6 +276,7 @@
         if (!name) return;
         const btn = $('#clSubmit');
         btn.disabled = true;
+        const draft = { name: name, notes: $('#clNotes').value };
         try {
             const created = await api.createClient({
                 name: name,
@@ -284,6 +290,7 @@
             const loc = $('#ceNewLoc');
             if (loc) loc.focus();
         } catch (e) {
+            draftKeep('form:client', draft);
             btn.disabled = false;
             errEl.textContent = e.message;
             errEl.hidden = false;

@@ -11,8 +11,12 @@
         showScreen('loading');
         try {
             state.meToday = await api.meToday();
+            state.meTodayAt = todayIso();
         } catch (err) {
-            if (state.view === 'loading') renderError(err.message);
+            if (state.view !== 'loading') return;
+            // Без связи — то, что уже загружено сегодня; вчерашнее под «Сегодня» не остаётся.
+            if (state.meToday && !isOld(state.meTodayAt)) renderToday();
+            else renderError(err.message);
             return;
         }
         // Пока грузилось, человек открыл другую вкладку — не перебрасываем его обратно.
@@ -91,16 +95,22 @@
     async function refreshWorkerOnShow() {
         if (document.visibilityState !== 'visible' || isManager()) return;
         if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
+        const show = (html) => {
+            renderScreenDates();
+            $('#todayBody').innerHTML =
+                '<p class="wk-offline" id="offlineBanner" hidden></p>' + html;
+            renderOfflineBanner();
+        };
         try {
             const fresh = await api.meToday();
             if (['today', 'my-hours', 'my-money', 'my-items'].indexOf(state.view) === -1) return;
             state.meToday = fresh;
-            renderScreenDates();
-            $('#todayBody').innerHTML =
-                '<p class="wk-offline" id="offlineBanner" hidden></p>' + todayJobsHtml();
-            renderOfflineBanner();
+            state.meTodayAt = todayIso();
+            show(todayJobsHtml());
         } catch (err) {
-            return; // тихо: на экране остаётся то, что было
+            // Тихо остаётся то, что было, — кроме вчерашнего под «Сегодня» (доска #46).
+            if (isOld(state.meTodayAt)) show(wkNote(t('offlineOld')));
+            return;
         }
         loadWorkerData();
     }
