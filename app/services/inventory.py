@@ -12,12 +12,13 @@
 - take_back: вернуть на склад часть или всё — от одного человека или от всех;
 - restock: докупили N штук на склад;
 - write_off: списать N штук (сломаны или потеряны) со склада или у человека;
-- delete_item: убрать предмет из списка совсем (со всеми штуками).
+- delete_item: убрать предмет из списка совсем (со всеми штуками); если что-то на руках —
+  только с явным confirm_held.
 
 Каждое движение — одна запись в журнале (audit_log, entity="inventory").
 Коммит — здесь: роутер только вызывает.
 """
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, selectinload
 
@@ -34,6 +35,23 @@ def _norm(name: str) -> str:
 
 def _key(name: str) -> str:
     return _norm(name).casefold()
+
+
+def _lock(db: Session) -> None:
+    """Занять запись в базе до чтения остатков (доска #47, находка 33).
+
+    Движение читает числа, считает и пишет: два телефона читали одно и то же, и запись
+    одного затирала запись другого (из 10 штук получалось 14). UPDATE, который не меняет
+    ни одной строки, всё равно открывает пишущую транзакцию SQLite: второй запрос ждёт
+    commit первого (busy_timeout, app/db.py) и читает уже новые числа. В отличие от
+    threading.Lock это держится и при нескольких процессах сервера.
+    """
+    try:
+        db.execute(update(InventoryItem).where(InventoryItem.id == 0)
+                   .values(stock=InventoryItem.stock))
+    except OperationalError:
+        db.rollback()
+        raise AppError(409, "err_inventory_conflict") from None
 
 
 def _load(db: Session, item_id: int) -> InventoryItem:
@@ -130,14 +148,17 @@ def held_by(db: Session, user_id: int) -> list[dict]:
 
 def _finish(db: Session, item: InventoryItem) -> dict:
     try:
+        # Ответ — до commit, пока запись наша: потом другой телефон мог уже удалить предмет,
+        # и удавшееся действие ответило бы 500.
+        db.flush()
+        out = item_out(item)
         db.commit()
     except (IntegrityError, OperationalError):
-        # Два руководителя одновременно (или двойное нажатие): повторить — и экран покажет,
-        # что есть, вместо 500.
+        # База занята или не приняла запись: повторить — и экран покажет, что есть,
+        # вместо 500.
         db.rollback()
         raise AppError(409, "err_inventory_conflict") from None
-    db.refresh(item)
-    return item_out(item)
+    return out
 
 
 def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
@@ -146,6 +167,7 @@ def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
     name = _norm(name or "")
     if not name:
         raise AppError(400, "err_item_name_empty")
+    _lock(db)
     holder = _active_user(db, holder_id) if holder_id is not None else None
     notes = (notes or "").strip() or None
     same = next((i for i in db.execute(select(InventoryItem)).scalars()
@@ -172,6 +194,7 @@ def add_item(db: Session, *, actor: User, name: str, qty: int = 1,
 def update_item(db: Session, *, actor: User, item_id: int, name: str | None = None,
                 notes: str | None = None, fields: set[str]) -> dict:
     """Переименовать / поменять заметку (fields — какие поля прислали)."""
+    _lock(db)
     item = _load(db, item_id)
     if "name" in fields:
         new = _norm(name or "")
@@ -194,6 +217,7 @@ def update_item(db: Session, *, actor: User, item_id: int, name: str | None = No
 def give(db: Session, *, actor: User, item_id: int, user_ids: list[int], qty: int,
          from_user_id: int | None = None) -> dict:
     """Каждому из user_ids — по qty штук со склада (или от from_user_id). Всё или ничего."""
+    _lock(db)
     item = _load(db, item_id)
     ids = list(dict.fromkeys(user_ids))  # без повторов, порядок как прислали
     if from_user_id is not None and from_user_id in ids:
@@ -212,6 +236,7 @@ def give(db: Session, *, actor: User, item_id: int, user_ids: list[int], qty: in
 def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = None,
               qty: int | None = None, everyone: bool = False) -> dict:
     """На склад: от одного человека (qty=None — всё) или от всех (everyone=True)."""
+    _lock(db)
     item = _load(db, item_id)
     if user_id is None and not everyone:
         raise AppError(400, "err_inventory_nobody")
@@ -236,6 +261,7 @@ def take_back(db: Session, *, actor: User, item_id: int, user_id: int | None = N
 
 
 def restock(db: Session, *, actor: User, item_id: int, qty: int) -> dict:
+    _lock(db)
     item = _load(db, item_id)
     _log(db, actor, item, "restock", item.stock, f"+{qty}")
     item.stock += qty
@@ -244,15 +270,20 @@ def restock(db: Session, *, actor: User, item_id: int, qty: int) -> dict:
 
 def write_off(db: Session, *, actor: User, item_id: int, qty: int,
               from_user_id: int | None = None) -> dict:
+    _lock(db)
     item = _load(db, item_id)
     _take_from(item, from_user_id, qty, db)
     _log(db, actor, item, "write_off", f"{_who(db, from_user_id)} ×{qty}", None)
     return _finish(db, item)
 
 
-def delete_item(db: Session, *, actor: User, item_id: int) -> None:
+def delete_item(db: Session, *, actor: User, item_id: int, confirm_held: bool = False) -> None:
+    _lock(db)
     item = _load(db, item_id)
-    total = item.stock + sum(h.qty for h in item.holdings)
+    held = sum(h.qty for h in item.holdings)
+    if held and not confirm_held:
+        raise AppError(409, "err_inventory_held", n=held)
+    total = item.stock + held
     _log(db, actor, item, "deleted", f"{item.name} ×{total}", None)
     db.delete(item)
     db.commit()

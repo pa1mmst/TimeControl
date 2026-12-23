@@ -93,6 +93,7 @@
   "err_location_not_found": "Campo no encontrado",
   "err_item_not_found": "Artículo no encontrado",
   "err_inventory_conflict": "Alguien acaba de cambiar este objeto. Inténtelo de nuevo",
+  "err_inventory_held": "No se ha quitado: la gente tiene {n} uds. Primero «Recoger todo al almacén».",
   "err_item_name_taken": "El objeto «{name}» ya está en la lista",
   "err_item_name_empty": "Escriba qué objeto es",
   "err_inventory_not_enough_stock": "«{item}»: en almacén solo hay {have}, y hacen falta {need}",
