@@ -70,7 +70,7 @@
         const showErr = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
         // Место поля (доска #55): точка на карте и пометка, которую видит работник.
         // Открыт редактор только одной пометки; набранное переживает перерисовку списка.
-        let editing = null; // {id, note}
+        let editing = null; // {id, note, was}
         const editorHtml = () =>
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('locNoteLabel')) + '</span>' +
             '<textarea id="ceNote" rows="3" maxlength="1000" placeholder="' + escapeHtml(t('locNotePh')) + '">' +
@@ -148,6 +148,8 @@
             if (!editing) return Promise.resolve(true);
             errEl.hidden = true;
             const id = editing.id;
+            // не меняли — не отправляем: чужую новую пометку прежней не затираем
+            if (editing.note === editing.was) { editing = null; renderLocs(c.locations); return Promise.resolve(true); }
             const body = { note: editing.note.trim() || null };
             const btn = locBox.querySelector('[data-loc-save]');
             // пока идёт запрос, не печатают: после ответа редактор закроется
@@ -202,7 +204,7 @@
                 if (!(await saveLoc())) return;
                 const l = (c.locations || []).find((x) => x.id === parseInt(edit.getAttribute('data-loc-edit'), 10));
                 if (!l) return;
-                editing = { id: l.id, note: l.note || '' };
+                editing = { id: l.id, note: l.note || '', was: l.note || '' };
                 renderLocs(c.locations);
                 const box = locBox.querySelector('#ceNote');
                 if (box) box.focus();

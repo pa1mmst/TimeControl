@@ -168,6 +168,12 @@ def test_field_map_down(app):
     assert _field(app, "lat, lon, crop, address") == (39.162178, -0.387316, None, "Сад за мостом")
 
 
+def test_field_map_location(app):
+    """Telegram отдаёт место или отказывает; поздний ответ точку не переставляет."""
+    app.run("field_map_location")
+    assert _field(app, "lat, lon, address") == (39.18, -0.4, None)
+
+
 def test_field_note(app):
     app.execute("UPDATE locations SET address=?, map_url=?, lat=?, lon=?, crop='citrus'"
                 " WHERE name=?", "Camino del Río, 12", "https://maps.app.goo.gl/x1",

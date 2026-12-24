@@ -234,6 +234,7 @@
             "mapHere": "Я сейчас здесь",
             "mapByNumber": "№ по кадастру",
             "mapHint": "Нажмите на поле на снимке",
+            "mapCheckPin": "Телефон не сообщил точность: проверьте точку на снимке.",
             "mapZoomHint": "Теперь нажмите на поле ещё раз",
             "mapSearching": "Ищу место…",
             "mapServicesDown": "Испанские базы не отвечают. Точку можно сохранить, описание напишите сами.",
@@ -778,6 +779,7 @@
             "mapHere": "Я зараз тут",
             "mapByNumber": "№ за кадастром",
             "mapHint": "Натисніть на поле на знімку",
+            "mapCheckPin": "Телефон не повідомив точність: перевірте точку на знімку.",
             "mapZoomHint": "Тепер натисніть на поле ще раз",
             "mapSearching": "Шукаю місце…",
             "mapServicesDown": "Іспанські бази не відповідають. Точку можна зберегти, опис напишіть самі.",
@@ -1322,6 +1324,7 @@
             "mapHere": "Estoy aquí",
             "mapByNumber": "Nº catastral",
             "mapHint": "Toque el campo en la foto",
+            "mapCheckPin": "El teléfono no indica la precisión: compruebe el punto en la foto.",
             "mapZoomHint": "Ahora toque el campo otra vez",
             "mapSearching": "Buscando el lugar…",
             "mapServicesDown": "Las bases oficiales no responden. Puede guardar el punto y escribir la descripción.",
@@ -4161,6 +4164,8 @@
             place: loc.place || null, crop: loc.crop || null,
             manual: loc.address || '', savedText: loc.address || '',
             keepManual: false, seq: 0, timer: null, pending: false, saving: false,
+            unresolved: false, // точку поставили, а ответа баз о ней ещё нет
+            checkPin: false,   // телефон не сообщил точность
             map: null, marker: null
         };
         fieldMap = m;
@@ -4274,11 +4279,19 @@
         m.point = { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
         m.moved = true;
         drawPin(m);
+        m.checkPin = false;
+        mapText();
         if (opts && opts.keep) { mapMessage(''); return; }
-        const seq = ++m.seq;
-        clearTimeout(m.timer);
         m.place = null;
         m.crop = null;
+        m.unresolved = true;
+        lookUp();
+    }
+
+    function lookUp() {
+        const m = fieldMap;
+        const seq = ++m.seq;
+        clearTimeout(m.timer);
         mapPending(true);
         mapText();
         // Несколько быстрых нажатий — один запрос: Catastro не любит частых
@@ -4299,10 +4312,12 @@
         const m = fieldMap;
         m.place = (found && found.place) || null;
         m.crop = (found && found.crop) || null;
+        m.unresolved = false;
         mapPending(false);
         mapText();
         const empty = !m.place && !m.crop;
-        mapMessage(failure || (empty ? (found.failed ? t('mapServicesDown') : t('mapNoData')) : ''));
+        mapMessage(failure || (empty ? (found.failed ? t('mapServicesDown') : t('mapNoData'))
+            : (m.checkPin ? t('mapCheckPin') : '')));
         // Свой текст руководителя без вопроса не заменяем
         const auto = autoPlace(m);
         const own = m.manual.trim();
@@ -4317,7 +4332,11 @@
 
     function mapText() {
         const box = $('#fmapText');
-        if (box) box.value = fieldMap.manual || autoPlace(fieldMap);
+        if (!box) return;
+        box.value = fieldMap.manual || autoPlace(fieldMap);
+        // Без точки «Открыть карту» ищет по этому тексту, и он ушёл бы работнику: пишут
+        // после того, как точка стоит.
+        box.readOnly = !fieldMap.point;
     }
 
     function mapMessage(text) {
@@ -4343,13 +4362,15 @@
         else if (what === 'save') saveFieldPlace();
         else if (what === 'here') pointHere(btn);
         else if (what === 'number') openNumberForm();
-        else if (what === 'number-back') showNumberForm(false);
+        else if (what === 'number-back') { showNumberForm(false); dropSearch(); }
     }
 
     async function saveFieldPlace() {
         const m = fieldMap;
         if (!m || m.pending || m.saving) return;
-        const body = { address: m.manual.trim() || null };
+        const body = {};
+        // Текст, который не трогали, не отправляем: другой мог его поправить за это время
+        if (m.manual.trim() !== m.savedText.trim()) body.address = m.manual.trim() || null;
         if (m.moved) {
             Object.assign(body, { lat: m.point.lat, lon: m.point.lon, place: m.place, crop: m.crop });
         }
@@ -4421,6 +4442,8 @@
         btn.disabled = true;
         showNumberForm(false);
         mapMessage(t('mapSearching'));
+        const seq = m.seq;
+        const point = m.point;
         let at = null;
         let failure = '';
         try {
@@ -4430,6 +4453,8 @@
         }
         if (fieldMap !== m) return;
         btn.disabled = false;
+        // Пока телефон думал, точку выбрали сами: поздний ответ её не переставляет
+        if (seq !== m.seq || point !== m.point) return;
         if (!at) { mapMessage(failure); return; }
         if (m.map) m.map.setView([at.lat, at.lon], 18);
         if (at.accuracy > MAX_ACCURACY_M) {
@@ -4437,6 +4462,7 @@
             return;
         }
         setPoint(at.lat, at.lon);
+        m.checkPin = at.accuracy === null || at.accuracy === undefined;
     }
 
     /* --- «№ по кадастру»: провинция, муниципалитет, polígono, parcela --- */
@@ -4457,7 +4483,11 @@
         const form = $('#fmapNumber');
         mapMessage('');
         showNumberForm(true);
-        if (form.innerHTML) return;
+        if (form.innerHTML) {
+            // список муниципалитетов не загрузился — пробуем ещё раз
+            if ($('#fmapTown').disabled) loadTowns($('#fmapProvince').value);
+            return;
+        }
         const field = (label, control) => '<label class="form-field"><span class="form-label">' +
             escapeHtml(label) + '</span>' + control + '</label>';
         // Polígono и Parcela — названия полей кадастра, на всех языках одни
@@ -4502,6 +4532,16 @@
         }
     }
 
+    // Поиск по номеру отменили или не нашли: его ответ больше не ждём. Если он перебил
+    // вопрос о нажатой точке, спрашиваем о ней заново.
+    function dropSearch() {
+        const m = fieldMap;
+        m.seq++;
+        if (m.unresolved) { lookUp(); return; }
+        mapPending(false);
+        mapMessage('');
+    }
+
     async function findByNumber(ev) {
         ev.preventDefault();
         const m = fieldMap;
@@ -4531,7 +4571,7 @@
         btn.disabled = false;
         if (seq !== m.seq) return; // пока искали, нажали на снимок
         if (!found) {
-            mapPending(false);
+            dropSearch();
             mapMessage(failure);
             return;
         }
@@ -5007,7 +5047,7 @@
         const showErr = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
         // Место поля (доска #55): точка на карте и пометка, которую видит работник.
         // Открыт редактор только одной пометки; набранное переживает перерисовку списка.
-        let editing = null; // {id, note}
+        let editing = null; // {id, note, was}
         const editorHtml = () =>
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('locNoteLabel')) + '</span>' +
             '<textarea id="ceNote" rows="3" maxlength="1000" placeholder="' + escapeHtml(t('locNotePh')) + '">' +
@@ -5085,6 +5125,8 @@
             if (!editing) return Promise.resolve(true);
             errEl.hidden = true;
             const id = editing.id;
+            // не меняли — не отправляем: чужую новую пометку прежней не затираем
+            if (editing.note === editing.was) { editing = null; renderLocs(c.locations); return Promise.resolve(true); }
             const body = { note: editing.note.trim() || null };
             const btn = locBox.querySelector('[data-loc-save]');
             // пока идёт запрос, не печатают: после ответа редактор закроется
@@ -5139,7 +5181,7 @@
                 if (!(await saveLoc())) return;
                 const l = (c.locations || []).find((x) => x.id === parseInt(edit.getAttribute('data-loc-edit'), 10));
                 if (!l) return;
-                editing = { id: l.id, note: l.note || '' };
+                editing = { id: l.id, note: l.note || '', was: l.note || '' };
                 renderLocs(c.locations);
                 const box = locBox.querySelector('#ceNote');
                 if (box) box.focus();

@@ -147,6 +147,81 @@ module.exports = (SEED) => {
       await page.waitForFunction(() => /Сад за мостом/.test(document.querySelector('.sheet .loc').innerText));
     },
 
+    // Telegram LocationManager: отказ, настройки, неизвестная точность; поздний ответ не
+    // переставляет точку, выбранную на снимке; отменённый поиск не бросает нажатую точку;
+    // нетронутый текст не отправляется.
+    async field_map_location(data) {
+      const geo = { parcel: { status: 404, body: { detail: 'такого номера нет' } } };
+      const asked = [];
+      const { page } = await manager(geo, asked);
+      const sent = [];
+      page.on('request', (r) => { if (r.method() === 'PATCH') sent.push(r.postDataJSON()); });
+      await page.evaluate(() => {
+        const lm = { isInited: false, isLocationAvailable: true, isAccessRequested: false, isAccessGranted: false,
+          opened: 0, init(cb) { lm.isInited = true; cb(); }, getLocation(cb) { lm.answer = cb; },
+          openSettings() { lm.opened += 1; } };
+        window.Telegram.WebApp.LocationManager = lm;
+      });
+      const answer = (value) => page.evaluate((v) => window.Telegram.WebApp.LocationManager.answer(v), value);
+      const msg = (re) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#fmapMsg').textContent),
+        re, { timeout: 6000 });
+      await openClient(page);
+      await openMap(page, 'Поле 1');
+      // без точки текст не пишут: он ушёл бы работнику в поиске карты
+      expect(await page.locator('#fmapText').getAttribute('readonly') !== null, 'текст пишется без точки');
+
+      await page.click('.fmap [data-map="here"]');
+      await answer(null);
+      await msg('не разрешили');
+      expect(await page.locator('.fmap-pin').count() === 0, 'точка после отказа');
+      await page.evaluate(() => { window.Telegram.WebApp.LocationManager.isAccessRequested = true; });
+      await page.click('.fmap [data-map="here"]');
+      await msg('не разрешили');
+      expect(await page.evaluate(() => window.Telegram.WebApp.LocationManager.opened) === 1, 'настройки не открыты');
+      await page.evaluate(() => { window.Telegram.WebApp.LocationManager.isAccessGranted = true; });
+
+      // телефон думает, а поле уже нажали на снимке
+      await page.click('.fmap [data-map="here"]');
+      await tapMap(page);
+      await page.waitForTimeout(600);
+      await tapMap(page);
+      await filled(page, AUTO);
+      const before = asked.length;
+      await answer({ latitude: 39.47, longitude: -0.37, horizontal_accuracy: 5 });
+      await page.waitForTimeout(900);
+      expect(asked.length === before, 'поздний ответ телефона переставил точку: ' + asked.join(' '));
+
+      // нажали на снимок и сразу ищут по номеру: не нашлось — о нажатой точке спрашиваем заново
+      await page.click('.fmap [data-map="number"]');
+      await page.waitForFunction(() => document.querySelectorAll('#fmapTown option').length === 3);
+      await page.selectOption('#fmapTown', 'ALZIRA');
+      await page.fill('#fmapPolygon', '10');
+      await page.fill('#fmapParcel', '99');
+      const points = () => asked.filter((a) => a.startsWith('point')).length;
+      const was = points();
+      await page.evaluate(() => {
+        const map = document.querySelector('#fmapMap').getBoundingClientRect();
+        const at = { bubbles: true, clientX: map.left + 120, clientY: map.top + 40 };
+        for (const type of ['mousedown', 'mouseup', 'click']) {
+          document.querySelector('#fmapMap').dispatchEvent(new MouseEvent(type, at));
+        }
+        document.querySelector('#fmapNumber').requestSubmit();
+      });
+      await msg('такого номера нет');
+      await page.click('.fmap [data-map="number-back"]');
+      await filled(page, AUTO);
+      expect(points() === was + 1, 'о точке не спросили заново: ' + asked.join(' '));
+
+      // неизвестная точность: точка ставится, но просим проверить
+      await page.click('.fmap [data-map="here"]');
+      await answer({ latitude: 39.18, longitude: -0.4, horizontal_accuracy: null });
+      await msg('не сообщил точность');
+      await page.click('#fmapSave');
+      await page.waitForFunction(() => !document.querySelector('.fmap'), null, { timeout: 6000 });
+      data.sent = sent;
+      expect(sent.length === 1 && !('address' in sent[0]) && sent[0].lat === 39.18, 'отправлено: ' + JSON.stringify(sent));
+    },
+
     // Пометка «как проехать»: руководитель пишет, «Сохранить» внизу не теряет набранное,
     // работник читает её у поля и открывает карту на точке — без заказчика и адреса.
     async field_note(data) {
