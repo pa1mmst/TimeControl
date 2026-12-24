@@ -198,6 +198,8 @@ module.exports = (SEED) => {
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker2.id + '"]', '8');
       await page.click('#heSave');
       await page.waitForSelector('#heError:not([hidden])');
+      // ответ медленнее экрана: шторка задания не должна открыться раньше вопроса
+      await page.route('**/api/day/ask-finished', (r) => setTimeout(() => r.continue().catch(() => {}), 1200));
       await page.evaluate(() => window.__tgPress('BackButton'));
       await asked(page);
       await page.waitForTimeout(1000);

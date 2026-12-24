@@ -33,7 +33,7 @@
     function navSync() {
         if (!tg || !tg.BackButton) return;
         const sheet = $('#sheetRoot').innerHTML; // со шторкой «назад» нужен и на вкладке
-        if (state.navStack.length > 1 || sheet) tg.BackButton.show();
+        if (state.navStack.length > 1 || sheet || fieldMap) tg.BackButton.show();
         else tg.BackButton.hide();
     }
 
@@ -87,8 +87,14 @@
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
         const openTask = (opts && opts.openTask) || openTaskSheet;
-        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
-        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
+        if (!tid) return done;
+        return done.then(async () => {
+            // «Закончили?» (доска #52) главнее шторки задания: ждём, спросят ли. За это время
+            // могли уйти на другой экран или открыть другую шторку — их не перебиваем.
+            const view = state.view;
+            await askComing;
+            return state.view === view && !$('#sheetRoot').innerHTML ? openTask(tid) : null;
+        });
     }
 
     function showScreen(name) {
@@ -104,6 +110,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
+        closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;

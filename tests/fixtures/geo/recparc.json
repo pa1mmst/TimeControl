@@ -1,0 +1,38 @@
+[
+ {
+  "provincia": 46,
+  "municipio": 17,
+  "agregado": 0,
+  "zona": 0,
+  "poligono": 10,
+  "parcela": 20,
+  "recinto": 1,
+  "superficie": 0.3737,
+  "pendiente_media": 14,
+  "coef_regadio": 100,
+  "admisibilidad": null,
+  "incidencias": "74,75",
+  "uso_sigpac": "CI",
+  "region": 12,
+  "altitud": 35,
+  "srid": 4258
+ },
+ {
+  "provincia": 46,
+  "municipio": 17,
+  "agregado": 0,
+  "zona": 0,
+  "poligono": 10,
+  "parcela": 20,
+  "recinto": 2,
+  "superficie": 0.0915,
+  "pendiente_media": 11.6,
+  "coef_regadio": null,
+  "admisibilidad": null,
+  "incidencias": null,
+  "uso_sigpac": "CA",
+  "region": null,
+  "altitud": 36,
+  "srid": 4258
+ }
+]

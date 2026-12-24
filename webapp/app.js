@@ -221,6 +221,100 @@
             "clientNotes": "Заметка (можно пусто)",
             "locationName": "Новое поле",
             "locationDelete": "Удалить",
+            "locSetPlace": "Указать место",
+            "voiceRecord": "Записать голосовое",
+            "voiceAllow": "Разрешите микрофон, если телефон спросит…",
+            "voiceRecording": "Идёт запись",
+            "voiceStop": "Стоп и сохранить",
+            "voiceCancel": "Отменить",
+            "voiceSaving": "Сохраняем…",
+            "voiceRetry": "Сохранить запись",
+            "voiceNotSaved": "Запись не сохранена.",
+            "voiceUnsaved": "Голосовое для поля «{name}» не сохранено. Откройте карточку заказчика.",
+            "voiceLabel": "Голосовое: как проехать",
+            "voiceListen": "Слушать",
+            "voiceAgain": "Записать заново",
+            "voiceDelete": "Удалить голосовое",
+            "voiceDeleteConfirm": "Удалить голосовое?",
+            "voiceSaved": "Голосовое сохранено",
+            "voiceDeleted": "Голосовое удалено",
+            "voiceShort": "Запись слишком короткая.",
+            "voiceNoMic": "Телефон не дал микрофон. Разрешите его для Telegram в настройках телефона или напишите, как проехать, текстом.",
+            "voiceUnsupported": "Записать здесь не получилось. Напишите, как проехать, текстом.",
+            "locNoteAdd": "Написать, как проехать",
+            "locNoteEdit": "Изменить «как проехать»",
+            "locNoteLabel": "Как проехать — это увидит работник",
+            "locNotePh": "Где въезд, когда ехать",
+            "locNoteSave": "Сохранить пометку",
+            "locNoteForWorker": "Работник прочтёт:",
+            "locNoPoint": "Точки на карте нет",
+            "locHasLink": "Есть ссылка на карту",
+            "locHasPoint": "Точка на карте есть",
+            "mapHere": "Я сейчас здесь",
+            "mapByNumber": "№ по кадастру",
+            "mapHint": "Нажмите на поле на снимке",
+            "mapCheckPin": "Телефон не сообщил точность: проверьте точку на снимке.",
+            "mapZoomHint": "Теперь нажмите на поле ещё раз",
+            "mapSearching": "Ищу место…",
+            "mapServicesDown": "Испанские базы не отвечают. Точку можно сохранить, описание напишите сами.",
+            "mapNoData": "Для этой точки данных нет. Точку можно сохранить, описание напишите сами.",
+            "mapTextPh": "Место и культура",
+            "mapReplaceConfirm": "Заменить ваш текст на «{text}»?",
+            "mapInaccurate": "Телефон определяет место неточно (±{m} м), точка не поставлена. Нажмите ещё раз или нажмите на снимок.",
+            "mapDenied": "Приложению не разрешили узнать, где вы. Разрешите это в настройках или нажмите на снимок.",
+            "mapNoLocation": "Телефон не смог определить место. Нажмите на снимок.",
+            "mapLoadFailed": "Карта не загрузилась. Проверьте связь и откройте ещё раз.",
+            "mapProvince": "Провинция",
+            "mapTown": "Муниципалитет",
+            "mapFind": "Найти",
+            "mapNumberBad": "Выберите муниципалитет и впишите оба числа.",
+            "mapSaved": "Место сохранено",
+            "todayHowTo": "Как проехать",
+            "crop.citrus": "цитрусовые",
+            "crop.orange": "апельсины",
+            "crop.mandarin": "мандарины",
+            "crop.lemon": "лимоны",
+            "crop.grapefruit": "грейпфруты",
+            "crop.fruit": "фруктовые",
+            "crop.nuts": "орехи",
+            "crop.olive": "оливки",
+            "crop.vine": "виноградник",
+            "crop.arable": "пашня",
+            "crop.vegetables": "огород",
+            "crop.greenhouse": "теплицы",
+            "crop.almond": "миндаль",
+            "crop.carob": "рожковое дерево",
+            "crop.rice": "рис",
+            "crop.wheat": "пшеница",
+            "crop.corn": "кукуруза",
+            "crop.barley": "ячмень",
+            "crop.fallow": "под паром",
+            "crop.sunflower": "подсолнечник",
+            "crop.alfalfa": "люцерна",
+            "crop.potato": "картофель",
+            "crop.grape": "виноград",
+            "crop.peach": "персики",
+            "crop.nectarine": "нектарины",
+            "crop.apricot": "абрикосы",
+            "crop.pear": "груши",
+            "crop.apple": "яблоки",
+            "crop.cherry": "черешня",
+            "crop.plum": "сливы",
+            "crop.walnut": "грецкий орех",
+            "crop.pistachio": "фисташки",
+            "crop.pepper": "перец",
+            "crop.melon": "дыни",
+            "crop.lettuce": "салат",
+            "crop.watermelon": "арбузы",
+            "crop.onion": "лук",
+            "crop.artichoke": "артишоки",
+            "crop.tomato": "помидоры",
+            "crop.kiwi": "киви",
+            "crop.persimmon": "хурма",
+            "crop.loquat": "мушмула",
+            "crop.pomegranate": "гранаты",
+            "crop.fig": "инжир",
+            "crop.avocado": "авокадо",
             "locationAdded": "Поле добавлено",
             "locationDeleted": "Поле удалено",
             "clientSaved": "Сохранено",
@@ -467,7 +561,6 @@
             "invAddedN": "Добавлено: {item}, {n} шт.",
             "invMerged": "«{item}» уже был — добавили {n} шт., на складе стало {stock}",
             "invPassShort": "Передать",
-            "todayCustomer": "Заказчик",
             "todayField": "Поле",
             "todayMap": "Открыть карту",
             "myHours": "Мои часы",
@@ -493,12 +586,6 @@
             "repToPayNote": "Часы и суммы — за выбранные даты. «К выплате сейчас» — весь долг, как в «Деньгах».",
             "showOlder": "Показать раньше",
             "myItems": "У меня на руках",
-            "locPlace": "Адрес и карта",
-            "locAddress": "Адрес",
-            "locMapUrl": "Ссылка на карту",
-            "locMapHint": "В Google Картах: «Поделиться» → «Копировать», потом вставьте сюда",
-            "locSave": "Сохранить адрес",
-            "mapUrlBad": "Это не ссылка на карту. Скопируйте ссылку из Google Карт.",
             "payUnpaidTitle": "Расчёт закрыт, деньги не отданы",
             "payMarkPaid": "Выплачено",
             "payMarkConfirm": "{name}: {sum} за расчёт {d}. Деньги отданы?",
@@ -698,6 +785,100 @@
             "clientNotes": "Нотатка (можна порожньо)",
             "locationName": "Нове поле",
             "locationDelete": "Видалити",
+            "locSetPlace": "Вказати місце",
+            "voiceRecord": "Записати голосове",
+            "voiceAllow": "Дозвольте мікрофон, якщо телефон запитає…",
+            "voiceRecording": "Триває запис",
+            "voiceStop": "Стоп і зберегти",
+            "voiceCancel": "Скасувати",
+            "voiceSaving": "Зберігаємо…",
+            "voiceRetry": "Зберегти запис",
+            "voiceNotSaved": "Запис не збережено.",
+            "voiceUnsaved": "Голосове для поля «{name}» не збережено. Відкрийте картку замовника.",
+            "voiceLabel": "Голосове: як проїхати",
+            "voiceListen": "Слухати",
+            "voiceAgain": "Записати заново",
+            "voiceDelete": "Видалити голосове",
+            "voiceDeleteConfirm": "Видалити голосове?",
+            "voiceSaved": "Голосове збережено",
+            "voiceDeleted": "Голосове видалено",
+            "voiceShort": "Запис занадто короткий.",
+            "voiceNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
+            "voiceUnsupported": "Записати тут не вдалося. Напишіть, як проїхати, текстом.",
+            "locNoteAdd": "Написати, як проїхати",
+            "locNoteEdit": "Змінити «як проїхати»",
+            "locNoteLabel": "Як проїхати — це побачить працівник",
+            "locNotePh": "Де заїзд, коли їхати",
+            "locNoteSave": "Зберегти примітку",
+            "locNoteForWorker": "Працівник прочитає:",
+            "locNoPoint": "Точки на карті немає",
+            "locHasLink": "Є посилання на карту",
+            "locHasPoint": "Точка на карті є",
+            "mapHere": "Я зараз тут",
+            "mapByNumber": "№ за кадастром",
+            "mapHint": "Натисніть на поле на знімку",
+            "mapCheckPin": "Телефон не повідомив точність: перевірте точку на знімку.",
+            "mapZoomHint": "Тепер натисніть на поле ще раз",
+            "mapSearching": "Шукаю місце…",
+            "mapServicesDown": "Іспанські бази не відповідають. Точку можна зберегти, опис напишіть самі.",
+            "mapNoData": "Для цієї точки даних немає. Точку можна зберегти, опис напишіть самі.",
+            "mapTextPh": "Місце і культура",
+            "mapReplaceConfirm": "Замінити ваш текст на «{text}»?",
+            "mapInaccurate": "Телефон визначає місце неточно (±{m} м), точку не поставлено. Натисніть ще раз або натисніть на знімок.",
+            "mapDenied": "Застосунку не дозволили дізнатися, де ви. Дозвольте це в налаштуваннях або натисніть на знімок.",
+            "mapNoLocation": "Телефон не зміг визначити місце. Натисніть на знімок.",
+            "mapLoadFailed": "Карта не завантажилась. Перевірте зв’язок і відкрийте ще раз.",
+            "mapProvince": "Провінція",
+            "mapTown": "Муніципалітет",
+            "mapFind": "Знайти",
+            "mapNumberBad": "Виберіть муніципалітет і впишіть обидва числа.",
+            "mapSaved": "Місце збережено",
+            "todayHowTo": "Як проїхати",
+            "crop.citrus": "цитрусові",
+            "crop.orange": "апельсини",
+            "crop.mandarin": "мандарини",
+            "crop.lemon": "лимони",
+            "crop.grapefruit": "грейпфрути",
+            "crop.fruit": "фруктові",
+            "crop.nuts": "горіхи",
+            "crop.olive": "оливки",
+            "crop.vine": "виноградник",
+            "crop.arable": "рілля",
+            "crop.vegetables": "город",
+            "crop.greenhouse": "теплиці",
+            "crop.almond": "мигдаль",
+            "crop.carob": "ріжкове дерево",
+            "crop.rice": "рис",
+            "crop.wheat": "пшениця",
+            "crop.corn": "кукурудза",
+            "crop.barley": "ячмінь",
+            "crop.fallow": "під паром",
+            "crop.sunflower": "соняшник",
+            "crop.alfalfa": "люцерна",
+            "crop.potato": "картопля",
+            "crop.grape": "виноград",
+            "crop.peach": "персики",
+            "crop.nectarine": "нектарини",
+            "crop.apricot": "абрикоси",
+            "crop.pear": "груші",
+            "crop.apple": "яблука",
+            "crop.cherry": "черешня",
+            "crop.plum": "сливи",
+            "crop.walnut": "волоський горіх",
+            "crop.pistachio": "фісташки",
+            "crop.pepper": "перець",
+            "crop.melon": "дині",
+            "crop.lettuce": "салат",
+            "crop.watermelon": "кавуни",
+            "crop.onion": "цибуля",
+            "crop.artichoke": "артишоки",
+            "crop.tomato": "помідори",
+            "crop.kiwi": "ківі",
+            "crop.persimmon": "хурма",
+            "crop.loquat": "мушмула",
+            "crop.pomegranate": "гранати",
+            "crop.fig": "інжир",
+            "crop.avocado": "авокадо",
             "locationAdded": "Поле додано",
             "locationDeleted": "Поле видалено",
             "clientSaved": "Збережено",
@@ -944,7 +1125,6 @@
             "invAddedN": "Додано: {item}, {n} шт.",
             "invMerged": "«{item}» уже був — додали {n} шт., на складі стало {stock}",
             "invPassShort": "Передати",
-            "todayCustomer": "Замовник",
             "todayField": "Поле",
             "todayMap": "Відкрити карту",
             "myHours": "Мої години",
@@ -970,12 +1150,6 @@
             "repToPayNote": "Години та суми — за вибрані дати. «До виплати зараз» — увесь борг, як у «Грошах».",
             "showOlder": "Показати раніше",
             "myItems": "У мене на руках",
-            "locPlace": "Адреса і карта",
-            "locAddress": "Адреса",
-            "locMapUrl": "Посилання на карту",
-            "locMapHint": "У Google Картах: «Поділитися» → «Копіювати», потім вставте сюди",
-            "locSave": "Зберегти адресу",
-            "mapUrlBad": "Це не посилання на карту. Скопіюйте посилання з Google Карт.",
             "payUnpaidTitle": "Розрахунок закрито, гроші не віддані",
             "payMarkPaid": "Виплачено",
             "payMarkConfirm": "{name}: {sum} за розрахунок {d}. Гроші віддані?",
@@ -1175,6 +1349,100 @@
             "clientNotes": "Nota (opcional)",
             "locationName": "Nuevo campo",
             "locationDelete": "Eliminar",
+            "locSetPlace": "Indicar el lugar",
+            "voiceRecord": "Grabar un audio",
+            "voiceAllow": "Permita el micrófono si el teléfono lo pide…",
+            "voiceRecording": "Grabando",
+            "voiceStop": "Parar y guardar",
+            "voiceCancel": "Cancelar",
+            "voiceSaving": "Guardando…",
+            "voiceRetry": "Guardar la grabación",
+            "voiceNotSaved": "La grabación no se guardó.",
+            "voiceUnsaved": "El audio del campo «{name}» no se guardó. Abra la ficha del cliente.",
+            "voiceLabel": "Audio: cómo llegar",
+            "voiceListen": "Escuchar",
+            "voiceAgain": "Grabar de nuevo",
+            "voiceDelete": "Borrar el audio",
+            "voiceDeleteConfirm": "¿Borrar el audio?",
+            "voiceSaved": "Audio guardado",
+            "voiceDeleted": "Audio borrado",
+            "voiceShort": "La grabación es demasiado corta.",
+            "voiceNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
+            "voiceUnsupported": "Aquí no se pudo grabar. Escriba cómo llegar.",
+            "locNoteAdd": "Escribir cómo llegar",
+            "locNoteEdit": "Cambiar «cómo llegar»",
+            "locNoteLabel": "Cómo llegar: lo verá el trabajador",
+            "locNotePh": "Dónde está la entrada, cuándo ir",
+            "locNoteSave": "Guardar la nota",
+            "locNoteForWorker": "El trabajador leerá:",
+            "locNoPoint": "Sin punto en el mapa",
+            "locHasLink": "Tiene un enlace de mapa",
+            "locHasPoint": "Punto marcado en el mapa",
+            "mapHere": "Estoy aquí",
+            "mapByNumber": "Nº catastral",
+            "mapHint": "Toque el campo en la foto",
+            "mapCheckPin": "El teléfono no indica la precisión: compruebe el punto en la foto.",
+            "mapZoomHint": "Ahora toque el campo otra vez",
+            "mapSearching": "Buscando el lugar…",
+            "mapServicesDown": "Las bases oficiales no responden. Puede guardar el punto y escribir la descripción.",
+            "mapNoData": "No hay datos para este punto. Puede guardar el punto y escribir la descripción.",
+            "mapTextPh": "Lugar y cultivo",
+            "mapReplaceConfirm": "¿Cambiar su texto por «{text}»?",
+            "mapInaccurate": "El teléfono no sabe bien dónde está (±{m} m); no se ha marcado el punto. Pulse otra vez o toque la foto.",
+            "mapDenied": "La aplicación no tiene permiso para saber dónde está. Permítalo en los ajustes o toque la foto.",
+            "mapNoLocation": "El teléfono no sabe dónde está. Toque la foto.",
+            "mapLoadFailed": "El mapa no se ha cargado. Revise la conexión y ábralo de nuevo.",
+            "mapProvince": "Provincia",
+            "mapTown": "Municipio",
+            "mapFind": "Buscar",
+            "mapNumberBad": "Elija el municipio y escriba los dos números.",
+            "mapSaved": "Lugar guardado",
+            "todayHowTo": "Cómo llegar",
+            "crop.citrus": "cítricos",
+            "crop.orange": "naranjas",
+            "crop.mandarin": "mandarinas",
+            "crop.lemon": "limones",
+            "crop.grapefruit": "pomelos",
+            "crop.fruit": "frutales",
+            "crop.nuts": "frutos secos",
+            "crop.olive": "olivos",
+            "crop.vine": "viñedo",
+            "crop.arable": "tierra de labor",
+            "crop.vegetables": "huerta",
+            "crop.greenhouse": "invernadero",
+            "crop.almond": "almendros",
+            "crop.carob": "algarrobos",
+            "crop.rice": "arroz",
+            "crop.wheat": "trigo",
+            "crop.corn": "maíz",
+            "crop.barley": "cebada",
+            "crop.fallow": "barbecho",
+            "crop.sunflower": "girasol",
+            "crop.alfalfa": "alfalfa",
+            "crop.potato": "patatas",
+            "crop.grape": "uva",
+            "crop.peach": "melocotones",
+            "crop.nectarine": "nectarinas",
+            "crop.apricot": "albaricoques",
+            "crop.pear": "peras",
+            "crop.apple": "manzanas",
+            "crop.cherry": "cerezas",
+            "crop.plum": "ciruelas",
+            "crop.walnut": "nueces",
+            "crop.pistachio": "pistachos",
+            "crop.pepper": "pimientos",
+            "crop.melon": "melones",
+            "crop.lettuce": "lechugas",
+            "crop.watermelon": "sandías",
+            "crop.onion": "cebollas",
+            "crop.artichoke": "alcachofas",
+            "crop.tomato": "tomates",
+            "crop.kiwi": "kiwis",
+            "crop.persimmon": "caquis",
+            "crop.loquat": "nísperos",
+            "crop.pomegranate": "granadas",
+            "crop.fig": "higos",
+            "crop.avocado": "aguacates",
             "locationAdded": "Campo añadido",
             "locationDeleted": "Campo eliminado",
             "clientSaved": "Guardado",
@@ -1421,7 +1689,6 @@
             "invAddedN": "Añadido: {item}, {n} uds.",
             "invMerged": "«{item}» ya existía: +{n} uds., ahora hay {stock} en almacén",
             "invPassShort": "Pasar",
-            "todayCustomer": "Cliente",
             "todayField": "Campo",
             "todayMap": "Abrir el mapa",
             "myHours": "Mis horas",
@@ -1447,12 +1714,6 @@
             "repToPayNote": "Las horas y los importes son de las fechas elegidas. «A pagar ahora» es toda la deuda, como en «Dinero».",
             "showOlder": "Ver días anteriores",
             "myItems": "Tengo en mano",
-            "locPlace": "Dirección y mapa",
-            "locAddress": "Dirección",
-            "locMapUrl": "Enlace del mapa",
-            "locMapHint": "En Google Maps: «Compartir» → «Copiar» y pegue aquí",
-            "locSave": "Guardar dirección",
-            "mapUrlBad": "Esto no es un enlace de mapa. Copie el enlace de Google Maps.",
             "payUnpaidTitle": "Cuenta cerrada, falta pagar",
             "payMarkPaid": "Pagado",
             "payMarkConfirm": "{name}: {sum}, cuenta del {d}. ¿Ya está pagado?",
@@ -2290,7 +2551,9 @@
     }
 
     document.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape' && $('#sheetRoot').innerHTML) closeSheet();
+        if (ev.key !== 'Escape') return;
+        if (fieldMap) askCloseFieldMap(); // карта лежит поверх шторки
+        else if ($('#sheetRoot').innerHTML) closeSheet();
     });
 
     /* ========================================================
@@ -2311,7 +2574,8 @@
             const url = (path.indexOf('/work-entries') === 0)
                 ? base.replace(/\/api$/, '') + path
                 : base + path;
-            const headers = { 'Content-Type': 'application/json' };
+            // raw — файл как есть (голосовое, доска #55); blob — ответ файлом.
+            const headers = { 'Content-Type': options.raw ? options.raw.type : 'application/json' };
             if (tg && tg.initData) headers['X-Telegram-Init-Data'] = tg.initData;
             if (options.headers) Object.assign(headers, options.headers);
 
@@ -2325,8 +2589,9 @@
                     method: options.method || 'GET',
                     headers: headers,
                     signal: abort ? abort.signal : undefined,
-                    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+                    body: options.raw || (options.body !== undefined ? JSON.stringify(options.body) : undefined)
                 });
+                if (options.blob && response.ok) return await response.blob();
                 text = await response.text();
             } catch (err) {
                 if (!options.quiet) toast(t('network.error'), 'error');
@@ -2430,6 +2695,15 @@
         createLocation(clientId, body) {
             return this.onceSame('/clients/' + entry_id(clientId) + '/locations', body);
         },
+        saveVoice(locId, wav) {
+            return this.request('/voice/' + entry_id(locId), { method: 'PUT', raw: wav, timeout: 120000, quiet: true });
+        },
+        getVoice(locId) {
+            return this.request('/voice/' + entry_id(locId), { blob: true, timeout: 120000, quiet: true });
+        },
+        deleteVoice(locId, rev) {
+            return this.request('/voice/' + entry_id(locId) + '?rev=' + rev, { method: 'DELETE' });
+        },
         updateLocation(clientId, locationId, body) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
@@ -2437,6 +2711,17 @@
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });
+        },
+        // Место поля (доска #55): ошибки показывает сама карта, без всплывающих сообщений.
+        geoPoint(lat, lon) { return this.request('/geo/point?lat=' + lat + '&lon=' + lon, { quiet: true }); },
+        geoProvinces() { return this.request('/geo/provinces', { quiet: true }); },
+        geoTowns(province) {
+            return this.request('/geo/towns?province=' + encodeURIComponent(province), { quiet: true });
+        },
+        geoParcel(province, town, polygon, parcel) {
+            return this.request('/geo/parcel?province=' + encodeURIComponent(province) +
+                '&town=' + encodeURIComponent(town) + '&polygon=' + polygon + '&number=' + parcel,
+                { quiet: true });
         },
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
@@ -2542,7 +2827,7 @@
     function navSync() {
         if (!tg || !tg.BackButton) return;
         const sheet = $('#sheetRoot').innerHTML; // со шторкой «назад» нужен и на вкладке
-        if (state.navStack.length > 1 || sheet) tg.BackButton.show();
+        if (state.navStack.length > 1 || sheet || fieldMap) tg.BackButton.show();
         else tg.BackButton.hide();
     }
 
@@ -2596,8 +2881,14 @@
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
         const openTask = (opts && opts.openTask) || openTaskSheet;
-        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
-        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
+        if (!tid) return done;
+        return done.then(async () => {
+            // «Закончили?» (доска #52) главнее шторки задания: ждём, спросят ли. За это время
+            // могли уйти на другой экран или открыть другую шторку — их не перебиваем.
+            const view = state.view;
+            await askComing;
+            return state.view === view && !$('#sheetRoot').innerHTML ? openTask(tid) : null;
+        });
     }
 
     function showScreen(name) {
@@ -2613,6 +2904,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
+        closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
@@ -3324,6 +3616,7 @@
      * ======================================================== */
     const askPending = new Map(); // «работа|день» -> записано, ещё не спрошено
     let askFrom = null;           // экран, на котором записывают: пока на нём, не перебиваем
+    let askComing = null;         // идущий вопрос с вкладки: шторка задания ждёт его (navBack)
 
     // Часы записаны и дошли до сервера. За вчера спрашиваем только о записанных впервые:
     // правка прошлого дня — не повод. Дни раньше вчера отсеивает сервер.
@@ -3342,7 +3635,9 @@
     function askOnScreen(name) {
         if (name === 'loading') return;
         if (name !== askFrom) askFrom = null;
-        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
+        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) {
+            askComing = new Promise((resolve) => setTimeout(() => askFlush().finally(resolve), 0));
+        }
     }
 
     // Ответ на отправку пришёл: остались на экране, с которого нажали (from), — спрашиваем,
@@ -3884,6 +4179,501 @@
     }
 
     /* ========================================================
+     * 15. МЕСТО ПОЛЯ (руководитель, доска #55): снимок с воздуха на весь экран.
+     *     Нажали — точка стоит; место и культуру подставляют Catastro и SIGPAC через
+     *     наш сервер. «Я сейчас здесь» и «№ по кадастру» — маленькими кнопками тут же.
+     *     Слой лежит поверх шторки заказчика: набранное в ней не пропадает.
+     * ======================================================== */
+    const MAP_TILES = 'https://www.ign.es/wmts/pnoa-ma?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0' +
+        '&LAYER=OI.OrthoimageCoverage&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible' +
+        '&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg';
+    // Источники по их условиям (CC BY 4.0) — на самой карте.
+    const MAP_CREDIT = 'PNOA © IGN, CC BY 4.0 scne.es · SIGPAC (FEGA) · D.G. del Catastro';
+    const MAP_START = [39.15, -0.44]; // Ла-Рибера: отсюда ведут, пока ни у одного поля нет точки
+    const MAP_TAP_ZOOM = 15;          // дальше нажатие только приближает: точка была бы наугад
+    const MAX_ACCURACY_M = 50;
+    const LEAFLET = '/app/static/vendor/leaflet/';
+
+    let fieldMap = null; // открытая карта, см. openFieldMap
+    let leafletLoading = null;
+
+    function loadLeaflet() {
+        if (window.L) return Promise.resolve();
+        if (!leafletLoading) {
+            leafletLoading = new Promise((resolve, reject) => {
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = LEAFLET + 'leaflet.css?v=1.9.4';
+                const script = document.createElement('script');
+                script.src = LEAFLET + 'leaflet.js?v=1.9.4';
+                script.onload = () => resolve();
+                script.onerror = () => { leafletLoading = null; script.remove(); reject(new Error()); };
+                document.head.appendChild(css);
+                document.head.appendChild(script);
+            });
+        }
+        return leafletLoading;
+    }
+
+    function cropName(key) {
+        if (!key) return '';
+        const name = t('crop.' + key);
+        return name === 'crop.' + key ? '' : name;
+    }
+
+    // «Pla de Corbera, Alzira (Valencia) · цитрусовые»
+    function autoPlace(loc) {
+        return [loc.place, cropName(loc.crop)].filter(Boolean).join(' · ');
+    }
+
+    function hasPoint(loc) {
+        return loc.lat !== null && loc.lat !== undefined && loc.lon !== null && loc.lon !== undefined;
+    }
+
+    // client — заказчик из state.clients, loc — его поле; onSaved — после сохранения.
+    function openFieldMap(client, loc, onSaved) {
+        closeFieldMap();
+        const root = $('#mapRoot');
+        const m = {
+            clientId: client.id, locId: loc.id, onSaved: onSaved,
+            point: hasPoint(loc) ? { lat: loc.lat, lon: loc.lon } : null,
+            moved: false,
+            place: loc.place || null, crop: loc.crop || null,
+            manual: loc.address || '', savedText: loc.address || '',
+            keepManual: false, seq: 0, timer: null, pending: false, saving: false,
+            unresolved: false, // точку поставили, а ответа баз о ней ещё нет
+            checkPin: false,   // телефон не сообщил точность
+            searching: 0,      // seq идущего поиска по номеру
+            searchError: '',   // чем кончился поиск: не теряется за ответом о нажатой точке
+            map: null, marker: null
+        };
+        fieldMap = m;
+        root.innerHTML =
+            '<div class="fmap" role="dialog" aria-modal="true">' +
+            '<div class="fmap__head"><span class="fmap__title">' + escapeHtml(loc.name) + '</span>' +
+            '<button type="button" class="btn btn-small" data-map="close">' + escapeHtml(t('close')) + '</button></div>' +
+            '<div class="fmap__stage"><div class="fmap__map" id="fmapMap"></div>' +
+            '<button type="button" class="fmap__tool fmap__tool--left" data-map="here">' +
+            escapeHtml(t('mapHere')) + '</button>' +
+            '<button type="button" class="fmap__tool fmap__tool--right" data-map="number">' +
+            escapeHtml(t('mapByNumber')) + '</button></div>' +
+            '<div class="fmap__bottom">' +
+            '<p class="fmap__msg" id="fmapMsg" role="status">' + escapeHtml(t('mapHint')) + '</p>' +
+            '<div id="fmapMain">' +
+            '<textarea id="fmapText" rows="2" maxlength="1000" placeholder="' + escapeHtml(t('mapTextPh')) + '"></textarea>' +
+            '<button type="button" class="btn btn--primary btn--block" id="fmapSave" data-map="save">' +
+            escapeHtml(t('save')) + '</button></div>' +
+            '<form id="fmapNumber" class="form" hidden></form>' +
+            '</div></div>';
+        const text = root.querySelector('#fmapText');
+        text.addEventListener('input', () => {
+            const value = text.value;
+            m.manual = value.trim() === autoPlace(m) ? '' : value;
+        });
+        root.querySelector('.fmap').addEventListener('click', onMapAction);
+        root.querySelector('#fmapNumber').addEventListener('submit', findByNumber);
+        mapText();
+        // Свайп вниз не должен закрывать приложение, пока двигают карту
+        if (tg && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+        navSync();
+        startMap(m, client);
+    }
+
+    function closeFieldMap() {
+        const m = fieldMap;
+        if (!m) return;
+        fieldMap = null;
+        clearTimeout(m.timer);
+        if (m.map) m.map.remove();
+        $('#mapRoot').innerHTML = '';
+        if (tg && typeof tg.enableVerticalSwipes === 'function') tg.enableVerticalSwipes();
+        navSync();
+    }
+
+    // «Закрыть», «назад» Telegram и Escape: несохранённое не теряется молча.
+    async function askCloseFieldMap() {
+        const m = fieldMap;
+        if (!m) return;
+        const changed = m.moved || m.manual.trim() !== m.savedText;
+        if (changed && !(await askConfirm(t('closeUnsaved')))) return;
+        if (fieldMap === m) closeFieldMap();
+    }
+
+    async function startMap(m, client) {
+        try {
+            await loadLeaflet();
+        } catch (err) {
+            if (fieldMap === m) mapMessage(t('mapLoadFailed'));
+            return;
+        }
+        if (fieldMap !== m) return;
+        const L = window.L;
+        // Начинаем у точки поля, соседнего поля или любого другого: хозяйства рядом
+        const near = (client.locations || []).find(hasPoint) ||
+            (state.clients || []).reduce((found, c) => found || (c.locations || []).find(hasPoint), null);
+        const map = L.map('fmapMap', { zoomControl: false });
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+        map.attributionControl.setPrefix(false);
+        L.tileLayer(MAP_TILES, { maxZoom: 20, maxNativeZoom: 19, attribution: MAP_CREDIT }).addTo(map);
+        if (m.point) map.setView([m.point.lat, m.point.lon], 18);
+        else if (near) map.setView([near.lat, near.lon], MAP_TAP_ZOOM);
+        else map.setView(MAP_START, 13);
+        m.map = map;
+        if (m.point) drawPin(m);
+        map.on('click', (ev) => {
+            const at = ev.latlng.wrap();
+            if (map.getZoom() < MAP_TAP_ZOOM) {
+                map.setView(at, MAP_TAP_ZOOM + 1);
+                mapMessage(t('mapZoomHint'));
+                return;
+            }
+            setPoint(at.lat, at.lng);
+        });
+    }
+
+    function drawPin(m) {
+        const L = window.L;
+        if (!m.map || !m.point) return;
+        const at = [m.point.lat, m.point.lon];
+        if (m.marker) { m.marker.setLatLng(at); return; }
+        m.marker = L.marker(at, {
+            draggable: true,
+            icon: L.divIcon({
+                className: 'fmap-pin', iconSize: [34, 44], iconAnchor: [17, 43],
+                html: '<svg viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43S2 27.5 2 17a15 15 0 0 1 30 0c0 10.5-15 26-15 26z" ' +
+                    'fill="#C81E1E" stroke="#fff" stroke-width="3"/><circle cx="17" cy="17" r="5.5" fill="#fff"/></svg>'
+            })
+        }).addTo(m.map);
+        m.marker.on('dragend', () => {
+            const at = m.marker.getLatLng().wrap();
+            // Точку подвинули ко въезду: описание поля остаётся. Спрашиваем базы, только
+            // если описания ещё нет.
+            setPoint(at.lat, at.lng, { keep: !!(m.place || m.crop) && !m.pending });
+        });
+    }
+
+    function setPoint(lat, lon, opts) {
+        const m = fieldMap;
+        if (!m) return;
+        m.point = { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
+        m.moved = true;
+        drawPin(m);
+        m.checkPin = false;
+        m.searchError = '';
+        mapText();
+        if (opts && opts.keep) { mapMessage(''); return; }
+        m.place = null;
+        m.crop = null;
+        m.unresolved = true;
+        lookUp();
+    }
+
+    function lookUp() {
+        const m = fieldMap;
+        const seq = ++m.seq;
+        clearTimeout(m.timer);
+        mapPending(true);
+        mapText();
+        // Несколько быстрых нажатий — один запрос: Catastro не любит частых
+        m.timer = setTimeout(async () => {
+            let found = null;
+            let failure = '';
+            try {
+                found = await api.geoPoint(m.point.lat, m.point.lon);
+            } catch (err) {
+                failure = err.message;
+            }
+            if (fieldMap !== m || seq !== m.seq) return;
+            applyFound(found, failure);
+        }, 600);
+    }
+
+    async function applyFound(found, failure) {
+        const m = fieldMap;
+        m.place = (found && found.place) || null;
+        m.crop = (found && found.crop) || null;
+        m.unresolved = false;
+        mapPending(false);
+        mapText();
+        const empty = !m.place && !m.crop;
+        mapMessage([
+            m.searchError || failure || (empty ? (found.failed ? t('mapServicesDown') : t('mapNoData')) : ''),
+            m.checkPin ? t('mapCheckPin') : ''
+        ].filter(Boolean).join(' '));
+        // Свой текст руководителя без вопроса не заменяем
+        const auto = autoPlace(m);
+        const own = m.manual.trim();
+        if (!own || !auto || own === auto || m.keepManual) return;
+        const seq = m.seq;
+        const replace = await askConfirm(t('mapReplaceConfirm', { text: auto }));
+        if (fieldMap !== m || seq !== m.seq) return;
+        if (replace) m.manual = '';
+        else m.keepManual = true;
+        mapText();
+    }
+
+    function mapText() {
+        const box = $('#fmapText');
+        if (!box) return;
+        box.value = fieldMap.manual || autoPlace(fieldMap);
+        // Без точки «Открыть карту» ищет по этому тексту, и он ушёл бы работнику: пишут
+        // после того, как точка стоит.
+        box.readOnly = !fieldMap.point;
+    }
+
+    function mapMessage(text) {
+        const el = $('#fmapMsg');
+        if (!el) return;
+        el.textContent = text;
+        el.hidden = !text;
+    }
+
+    // Пока ищем, «Сохранить» ждёт: иначе точка сохранится с описанием прежней.
+    function mapPending(busy) {
+        fieldMap.pending = busy;
+        const btn = $('#fmapSave');
+        if (btn) btn.disabled = busy;
+        if (busy) mapMessage(t('mapSearching'));
+    }
+
+    function onMapAction(ev) {
+        const btn = ev.target.closest('[data-map]');
+        if (!btn || !fieldMap) return;
+        const what = btn.getAttribute('data-map');
+        if (what === 'close') askCloseFieldMap();
+        else if (what === 'save') saveFieldPlace();
+        else if (what === 'here') pointHere(btn);
+        else if (what === 'number') openNumberForm();
+        else if (what === 'number-back') { showNumberForm(false); dropSearch(); }
+    }
+
+    async function saveFieldPlace() {
+        const m = fieldMap;
+        if (!m || m.pending || m.saving) return;
+        const body = {};
+        // Текст, который не трогали, не отправляем: другой мог его поправить за это время
+        if (m.manual.trim() !== m.savedText.trim()) body.address = m.manual.trim() || null;
+        if (m.moved) {
+            Object.assign(body, { lat: m.point.lat, lon: m.point.lon, place: m.place, crop: m.crop });
+        }
+        const btn = $('#fmapSave');
+        m.saving = true;
+        btn.disabled = true;
+        try {
+            await api.updateLocation(m.clientId, m.locId, body);
+        } catch (err) {
+            if (fieldMap !== m) return;
+            m.saving = false;
+            btn.disabled = false;
+            mapMessage(err.message);
+            return;
+        }
+        if (fieldMap !== m) return;
+        closeFieldMap();
+        toast(t('mapSaved'), 'success');
+        m.onSaved();
+    }
+
+    /* --- «Я сейчас здесь»: Telegram, иначе сам телефон --- */
+    function browserLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) { reject(new Error('none')); return; }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => resolve({
+                    lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy
+                }),
+                (err) => reject(new Error(err.code === 1 ? 'denied' : 'none')),
+                { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+        });
+    }
+
+    function phoneLocation() {
+        const lm = tg && tg.LocationManager;
+        if (!lm || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) {
+            return browserLocation();
+        }
+        // Доступ уже не дали — Telegram сам не переспросит, открываем его настройки
+        if (lm.isInited && lm.isAccessRequested && !lm.isAccessGranted) {
+            lm.openSettings();
+            return Promise.reject(new Error('denied'));
+        }
+        return new Promise((resolve, reject) => {
+            let done = false;
+            const once = (fn) => (value) => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                fn(value);
+            };
+            // Старый клиент может не ответить вовсе — тогда спрашиваем телефон напрямую
+            const timer = setTimeout(once(() => browserLocation().then(resolve, reject)), 30000);
+            const ask = () => {
+                if (!lm.isLocationAvailable) { once(() => browserLocation().then(resolve, reject))(); return; }
+                lm.getLocation(once((data) => {
+                    if (!data) { reject(new Error('denied')); return; }
+                    resolve({ lat: data.latitude, lon: data.longitude, accuracy: data.horizontal_accuracy });
+                }));
+            };
+            if (lm.isInited) ask();
+            else lm.init(ask);
+        });
+    }
+
+    async function pointHere(btn) {
+        const m = fieldMap;
+        btn.disabled = true;
+        showNumberForm(false);
+        dropSearch(); // нажали позже, чем «Найти»: идущий поиск по номеру больше не ждём
+        mapMessage(t('mapSearching'));
+        const seq = m.seq;
+        const point = m.point;
+        let at = null;
+        let failure = '';
+        try {
+            at = await phoneLocation();
+        } catch (err) {
+            failure = err.message === 'denied' ? t('mapDenied') : t('mapNoLocation');
+        }
+        if (fieldMap !== m) return;
+        btn.disabled = false;
+        // Пока телефон думал, точку выбрали сами: поздний ответ её не переставляет
+        if (seq !== m.seq || point !== m.point) return;
+        if (!at) { mapMessage(failure); return; }
+        if (m.map) m.map.setView([at.lat, at.lon], 18);
+        if (at.accuracy > MAX_ACCURACY_M) {
+            mapMessage(t('mapInaccurate', { m: Math.round(at.accuracy) }));
+            return;
+        }
+        setPoint(at.lat, at.lon);
+        m.checkPin = at.accuracy === null || at.accuracy === undefined;
+    }
+
+    /* --- «№ по кадастру»: провинция, муниципалитет, polígono, parcela --- */
+    function showNumberForm(show) {
+        const form = $('#fmapNumber');
+        if (!form) return;
+        form.hidden = !show;
+        $('#fmapMain').hidden = show;
+    }
+
+    function optionList(values, selected) {
+        return values.map((v) => '<option value="' + escapeHtml(v) + '"' +
+            (v === selected ? ' selected' : '') + '>' + escapeHtml(v) + '</option>').join('');
+    }
+
+    async function openNumberForm() {
+        const m = fieldMap;
+        const form = $('#fmapNumber');
+        mapMessage('');
+        showNumberForm(true);
+        if (form.innerHTML) {
+            // список муниципалитетов не загрузился — пробуем ещё раз
+            if ($('#fmapTown').disabled) loadTowns($('#fmapProvince').value);
+            return;
+        }
+        const field = (label, control) => '<label class="form-field"><span class="form-label">' +
+            escapeHtml(label) + '</span>' + control + '</label>';
+        // Polígono и Parcela — названия полей кадастра, на всех языках одни
+        form.innerHTML =
+            field(t('mapProvince'), '<select id="fmapProvince"></select>') +
+            field(t('mapTown'), '<select id="fmapTown"></select>') +
+            '<div class="fmap__pair">' +
+            field('Polígono', '<input type="text" id="fmapPolygon" inputmode="numeric" autocomplete="off">') +
+            field('Parcela', '<input type="text" id="fmapParcel" inputmode="numeric" autocomplete="off">') +
+            '</div>' +
+            '<button type="submit" class="btn btn--primary btn--block" id="fmapFind">' + escapeHtml(t('mapFind')) + '</button>' +
+            '<button type="button" class="btn btn--ghost btn--block" data-map="number-back">' +
+            escapeHtml(t('cancel')) + '</button>';
+        const province = form.querySelector('#fmapProvince');
+        province.addEventListener('change', () => loadTowns(province.value));
+        try {
+            const provinces = await api.geoProvinces();
+            if (fieldMap !== m) return;
+            const chosen = state.geoProvince || 'VALENCIA';
+            province.innerHTML = optionList(provinces, chosen);
+            await loadTowns(chosen);
+        } catch (err) {
+            if (fieldMap !== m) return;
+            form.innerHTML = ''; // следующее нажатие загрузит заново
+            showNumberForm(false);
+            mapMessage(err.message);
+        }
+    }
+
+    async function loadTowns(province) {
+        const m = fieldMap;
+        const select = $('#fmapTown');
+        select.innerHTML = '';
+        select.disabled = true;
+        try {
+            const towns = await api.geoTowns(province);
+            if (fieldMap !== m || $('#fmapProvince').value !== province) return;
+            select.innerHTML = '<option value=""></option>' + optionList(towns, state.geoTown);
+            select.disabled = false;
+        } catch (err) {
+            if (fieldMap === m) mapMessage(err.message);
+        }
+    }
+
+    // Идущий поиск по номеру отменили или не нашли: его ответ больше не ждём. Если он
+    // перебил вопрос о нажатой точке, спрашиваем о ней заново.
+    function dropSearch() {
+        const m = fieldMap;
+        if (!m.searching || m.searching !== m.seq) return; // поиска нет или его уже перебили
+        m.searching = 0;
+        m.seq++;
+        if (m.unresolved) { lookUp(); return; }
+        mapPending(false);
+        mapMessage('');
+    }
+
+    async function findByNumber(ev) {
+        ev.preventDefault();
+        const m = fieldMap;
+        const province = $('#fmapProvince').value;
+        const town = $('#fmapTown').value;
+        const polygon = $('#fmapPolygon').value.trim();
+        const parcel = $('#fmapParcel').value.trim();
+        if (!town || !/^[1-9]\d{0,4}$/.test(polygon) || !/^[1-9]\d{0,4}$/.test(parcel)) {
+            mapMessage(t('mapNumberBad'));
+            return;
+        }
+        state.geoProvince = province;
+        state.geoTown = town;
+        const btn = $('#fmapFind');
+        btn.disabled = true;
+        const seq = ++m.seq;
+        m.searching = seq;
+        m.searchError = '';
+        clearTimeout(m.timer);
+        mapPending(true);
+        let found = null;
+        let failure = '';
+        try {
+            found = await api.geoParcel(province, town, polygon, parcel);
+        } catch (err) {
+            failure = err.message;
+        }
+        if (fieldMap !== m) return;
+        btn.disabled = false;
+        if (seq !== m.seq) return; // пока искали, нажали на снимок
+        if (!found) {
+            dropSearch();
+            m.searchError = failure;
+            mapMessage(failure);
+            return;
+        }
+        m.searching = 0;
+        m.checkPin = false;
+        showNumberForm(false);
+        m.point = { lat: found.lat, lon: found.lon };
+        m.moved = true;
+        if (m.map) m.map.setView([found.lat, found.lon], 18);
+        drawPin(m);
+        await applyFound(found, '');
+    }
+
+    /* ========================================================
      * 15. ЛЮДИ: вкладка руководителя, сегменты Люди · Заказчики · Инвентарь
      *     Доска #19: одно касание по человеку — сразу его карточка (66_user_summary.js);
      *     «Добавить …» — шторка; длинные списки — с полем «Найти…».
@@ -4345,50 +5135,56 @@
         const locBox = sheet.querySelector('#ceLocations');
         const errEl = sheet.querySelector('#ceError');
         const showErr = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
-        // Адрес и карта поля (доска #27): работник видит их на своём экране.
-        // Открыт редактор только одного поля; набранное переживает перерисовку списка.
-        let editing = null; // {id, address, map}
+        // Место поля (доска #55): точка на карте и пометка, которую видит работник.
+        // Открыт редактор только одной пометки; набранное переживает перерисовку списка.
+        let editing = null; // {id, note, was}
         const editorHtml = () =>
-            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locAddress')) + '</span>' +
-            '<input type="text" id="ceAddress" autocomplete="off" value="' + escapeHtml(editing.address) + '"></label>' +
-            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locMapUrl')) + '</span>' +
-            '<input type="text" id="ceMapUrl" inputmode="url" autocomplete="off" value="' + escapeHtml(editing.map) + '">' +
-            '<span class="loc-hint">' + escapeHtml(t('locMapHint')) + '</span></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locNoteLabel')) + '</span>' +
+            '<textarea id="ceNote" rows="3" maxlength="1000" placeholder="' + escapeHtml(t('locNotePh')) + '">' +
+            escapeHtml(editing.note) + '</textarea></label>' +
             '<button type="button" class="btn btn--outline btn--block" data-loc-save>' +
-            escapeHtml(t('locSave')) + '</button>';
+            escapeHtml(t('locNoteSave')) + '</button>';
+        // Где поле: свой текст или «место · культура», а без точки — что откроется у работника
+        const whereHtml = (l) => {
+            const text = l.address || autoPlace(l);
+            const status = hasPoint(l) ? (text ? '' : t('locHasPoint'))
+                : (l.map_url ? t('locHasLink') : t('locNoPoint'));
+            return (text ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
+                    '<span>' + escapeHtml(text) + '</span></div>' : '') +
+                (status ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
+                    '<span>' + escapeHtml(status) + '</span></div>' : '');
+        };
         const renderLocs = (locs) => {
             locBox.innerHTML = (locs || []).length
                 ? locs.map((l) => {
                     const open = editing && editing.id === l.id;
-                    const where = l.address || l.map_url || '';
                     return '<div class="loc">' +
                         '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
-                        (where && !open ? '<div class="loc__where">' + PIN_ICON + escapeHtml(where) + '</div>' : '') +
-                        (open ? editorHtml() : '') +
+                        whereHtml(l) +
+                        (l.note && !open ? '<div class="loc__note"><span class="form-label">' +
+                            escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
+                        '<button type="button" class="btn btn--primary btn--block" data-loc-map="' + l.id + '">' +
+                        PIN_ICON + escapeHtml(t('locSetPlace')) + '</button>' +
+                        voiceHtml(l) +
+                        (open ? editorHtml() : '<button type="button" class="btn btn--outline btn--block" data-loc-edit="' +
+                            l.id + '">' + escapeHtml(l.note ? t('locNoteEdit') : t('locNoteAdd')) + '</button>') +
                         '<div class="loc__actions">' +
-                        (open ? '' : '<button type="button" class="btn btn-small" data-loc-edit="' + l.id + '">' +
-                            escapeHtml(t('locPlace')) + '</button>') +
                         '<button type="button" class="btn btn-small" data-loc-del="' + l.id + '">' +
                         escapeHtml(t('locationDelete')) + '</button></div></div>';
                 }).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
         };
         locBox.addEventListener('input', (ev) => {
-            if (!editing) return;
-            if (ev.target.id === 'ceAddress') editing.address = ev.target.value;
-            if (ev.target.id === 'ceMapUrl') editing.map = ev.target.value;
+            if (editing && ev.target.id === 'ceNote') editing.note = ev.target.value;
         });
-        // Enter в полях адреса сохраняет адрес, а не всю форму заказчика
-        locBox.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); saveLoc(); }
-        });
-        renderLocs(c.locations);
         const reloadLocs = async () => {
             const locs = await api.request('/clients/' + c.id + '/locations');
             c.locations = locs;
             renderLocs(locs);
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
+        voiceBind({ client: c, box: locBox, reload: reloadLocs });
+        renderLocs(c.locations);
 
         const newLoc = sheet.querySelector('#ceNewLoc');
         let adding = null; // идущее добавление участка: второе касание ждёт его, а не дублирует
@@ -4414,22 +5210,22 @@
             run.then(() => { if (adding === run) adding = null; });
             return run;
         };
-        let saving = null; // идущее сохранение адреса: второе касание ждёт его
+        let saving = null; // идущее сохранение пометки: второе касание ждёт его
         // true — сохранено (или сохранять нечего), false — ошибка
         const saveLoc = () => {
             if (saving) return saving;
             if (!editing) return Promise.resolve(true);
             errEl.hidden = true;
             const id = editing.id;
-            const link = mapLink(editing.map);
-            if (link === null) { showErr(t('mapUrlBad')); return Promise.resolve(false); }
-            const body = { address: editing.address.trim() || null, map_url: link || null };
+            // не меняли — не отправляем: чужую новую пометку прежней не затираем
+            if (editing.note === editing.was) { editing = null; renderLocs(c.locations); return Promise.resolve(true); }
+            const body = { note: editing.note.trim() || null };
             const btn = locBox.querySelector('[data-loc-save]');
-            // пока идёт запрос, в поля не печатают: после ответа редактор закроется
-            const inputs = locBox.querySelectorAll('input');
+            // пока идёт запрос, не печатают: после ответа редактор закроется
+            const box = locBox.querySelector('#ceNote');
             const lock = (busy) => {
                 if (btn) btn.disabled = busy;
-                inputs.forEach((x) => { x.readOnly = busy; });
+                if (box) box.readOnly = busy;
             };
             lock(true);
             const run = (async () => {
@@ -4461,14 +5257,26 @@
 
         locBox.addEventListener('click', async (ev) => {
             if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
+            const place = ev.target.closest('[data-loc-map]');
+            if (place) {
+                if (!(await saveLoc()) || !(await voiceFinish())) return;
+                const l = (c.locations || []).find((x) => x.id === parseInt(place.getAttribute('data-loc-map'), 10));
+                // после сохранения на карте список под шторкой перечитывается
+                if (l && sheet.isConnected) {
+                    openFieldMap(c, l, () => { reloadLocs().catch((err) => showErr(err.message)); });
+                }
+                return;
+            }
             const edit = ev.target.closest('[data-loc-edit]');
             if (edit) {
                 // набранное в другом поле сначала сохраняется
                 if (!(await saveLoc())) return;
                 const l = (c.locations || []).find((x) => x.id === parseInt(edit.getAttribute('data-loc-edit'), 10));
                 if (!l) return;
-                editing = { id: l.id, address: l.address || '', map: l.map_url || '' };
+                editing = { id: l.id, note: l.note || '', was: l.note || '' };
                 renderLocs(c.locations);
+                const box = locBox.querySelector('#ceNote');
+                if (box) box.focus();
                 return;
             }
             const btn = ev.target.closest('[data-loc-del]');
@@ -4479,6 +5287,7 @@
             errEl.hidden = true;
             try {
                 await api.deleteLocation(c.id, id);
+                if (voiceRec && voiceRec.locId === id) voiceCancel();
                 if (editing && editing.id === id) editing = null;
                 toast(t('locationDeleted'), 'success');
                 await reloadLocs();
@@ -4494,32 +5303,26 @@
             if (!name) { sheet.querySelector('#ceName').focus(); return; }
             // вписали участок, но нажали «Сохранить», а не «Добавить» — не теряем его
             if (!(await addLoc())) return;
-            // то же с адресом: «Сохранить» внизу не теряет набранное
+            // то же с пометкой: «Сохранить» внизу не теряет набранное
             if (!(await saveLoc())) return;
+            // и с голосовым: идущая запись сначала сохраняется
+            if (!(await voiceFinish())) return;
             try {
-                await api.updateClient(c.id, {
-                    name: name,
-                    notes: sheet.querySelector('#ceNotes').value.trim() || null
-                });
+                const changed = { name: name, notes: sheet.querySelector('#ceNotes').value.trim() || null };
+                await api.updateClient(c.id, changed);
                 toast(t('clientSaved'), 'success');
+                // пока отправлялось голосовое, эту карточку могли закрыть и открыть другую
+                if (!sheet.isConnected) {
+                    (state.clients || []).filter((x) => x.id === c.id).forEach((x) => Object.assign(x, changed));
+                    renderClients();
+                    return;
+                }
                 closeSheet();
                 loadClients();
             } catch (err) {
                 showErr(err.message);
             }
         });
-    }
-
-    // Что вставили из «Поделиться» Google Карт: ссылка, бывает с названием перед ней.
-    // '' — поле пустое; null — ссылки в тексте нет.
-    function mapLink(raw) {
-        const value = String(raw || '').trim();
-        if (!value) return '';
-        const found = value.match(/https?:\/\/\S+/i);
-        if (found) return found[0];
-        return /^(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.)\S*$/i.test(value)
-            ? 'https://' + value
-            : null;
     }
 
     // «Добавить заказчика»: имя и заметка; потом сразу его шторка — добавить участки.
@@ -4572,6 +5375,372 @@
             errEl.textContent = e.message;
             errEl.hidden = false;
         }
+    }
+    /* ========================================================
+     * 16a. ГОЛОСОВОЕ «КАК ПРОЕХАТЬ» (доска #55): руководитель записывает в карточке поля,
+     *      работник слушает на «Сегодня». Отдельная часть: если на телефонах не заработает,
+     *      убирается вместе с app/routers/voice.py, пометка текстом остаётся.
+     *      Телефон пишет в своём формате (Android и iPhone — в разных), а на сервер уходит
+     *      WAV: его играют оба.
+     * ======================================================== */
+    const VOICE_MAX_S = 90; // то же число в app/services/voice.py
+    const VOICE_RATE = 12000; // для речи хватает, минута — 1,4 МБ
+    const voiceUrls = {}; // 'поле:rev' -> blob:, чтобы не качать дважды
+    let voiceCard = null; // открытая карточка заказчика: {client, box, reload}
+    // Начатая запись: {locId, name, phase: asking | recording | saving | held, recorder, stream,
+    // chunks, started, stopped, timer, wav, saving, error}. held — записано, но не на сервере:
+    // не отправилось или карточку закрыли во время записи.
+    let voiceRec = null;
+    let voiceNote = null; // {locId, text} — что не получилось
+
+    function voiceClock(seconds) {
+        return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    }
+
+    // Кнопка «слушать», а после загрузки — плеер телефона.
+    function voicePlayHtml(locId, voice, label) {
+        const url = voiceUrls[locId + ':' + voice.rev];
+        if (url) return '<audio class="voice__audio" controls preload="metadata" src="' + url + '"></audio>';
+        return '<button type="button" class="btn btn--outline btn--block voice__play" data-action="voice-play" data-id="' +
+            locId + '" data-rev="' + voice.rev + '">' + escapeHtml(label) + ' · ' +
+            voiceClock(voice.seconds) + '</button>';
+    }
+
+    // Часть карточки поля у руководителя.
+    function voiceHtml(loc) {
+        const button = (action, cls, label) => '<button type="button" class="btn ' + cls +
+            '" data-action="' + action + '" data-id="' + loc.id + '">' + escapeHtml(label) + '</button>';
+        const note = voiceNote && voiceNote.locId === loc.id
+            ? '<p class="form-error">' + escapeHtml(voiceNote.text) + '</p>' : '';
+        const r = voiceRec && voiceRec.locId === loc.id ? voiceRec : null;
+        let html;
+        if (r && r.phase === 'asking') {
+            html = '<p class="voice__status">' + escapeHtml(t('voiceAllow')) + '</p>' +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (r && r.phase === 'recording') {
+            html = '<p class="voice__status voice__status--on">' + escapeHtml(t('voiceRecording')) +
+                ' <span data-voice-time>' + voiceClock((Date.now() - r.started) / 1000) + '</span></p>' +
+                button('voice-stop', 'btn--primary btn--block', t('voiceStop')) +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (r && r.phase === 'saving') {
+            html = '<p class="voice__status">' + escapeHtml(t('voiceSaving')) + '</p>';
+        } else if (r) { // записано, но не сохранено: запись не пропадает
+            html = '<p class="form-error">' + escapeHtml(r.error) + '</p>' +
+                button('voice-retry', 'btn--primary btn--block', t('voiceRetry')) +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (loc.voice) {
+            html = '<span class="form-label">' + escapeHtml(t('voiceLabel')) + '</span>' +
+                voicePlayHtml(loc.id, loc.voice, t('voiceListen')) +
+                '<div class="loc__actions">' + button('voice-rec', 'btn-small', t('voiceAgain')) +
+                button('voice-del', 'btn-small', t('voiceDelete')) + '</div>';
+        } else {
+            html = button('voice-rec', 'btn--outline btn--block', t('voiceRecord'));
+        }
+        return '<div class="voice" data-voice="' + loc.id + '">' + html + note + '</div>';
+    }
+
+    // Новая карточка заказчика: старые сообщения об ошибке к ней не относятся.
+    function voiceBind(card) {
+        voiceCard = card;
+        voiceNote = null;
+    }
+
+    function voiceShown() { return !!voiceCard && voiceCard.box.isConnected; }
+
+    function voiceLoc(locId) {
+        return voiceShown() ? (voiceCard.client.locations || []).find((l) => l.id === locId) : null;
+    }
+
+    // Все известные копии поля: ответ приходит и тогда, когда карточку уже закрыли, а
+    // открытая заново берёт данные из списка заказчиков.
+    function voiceCopies(locId) {
+        const clients = (state.clients || []).concat(voiceCard ? [voiceCard.client] : []);
+        return clients.flatMap((c) => c.locations || []).filter((l) => l.id === locId);
+    }
+
+    function voiceSet(locId, voice) {
+        voiceCopies(locId).forEach((l) => { l.voice = voice; });
+    }
+
+    // Перерисовывает только голосовое этого поля: набранную пометку и чужой плеер не трогает.
+    // Рисует в открытой сейчас карточке — её могли закрыть и открыть заново.
+    function voiceRender(locId) {
+        const loc = voiceLoc(locId);
+        const el = loc && voiceCard.box.querySelector('[data-voice="' + locId + '"]');
+        if (el) el.outerHTML = voiceHtml(loc);
+    }
+
+    function voiceFail(locId, text) {
+        voiceNote = { locId: locId, text: text };
+        voiceRender(locId);
+    }
+
+    // Микрофон отпускается всегда: иначе телефон показывает, что его всё ещё слушают.
+    function voiceRelease(r) {
+        clearInterval(r.timer);
+        if (r.stream) r.stream.getTracks().forEach((track) => track.stop());
+    }
+
+    function voiceCancel() {
+        const r = voiceRec;
+        if (!r) return;
+        voiceRec = null;
+        if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
+        voiceRelease(r);
+        voiceRender(r.locId);
+    }
+
+    async function voiceStart(locId) {
+        const loc = voiceLoc(locId);
+        if (!loc) return;
+        // Поле неотправленной записи удалили с другого телефона — сохранять её некуда
+        if (voiceRec && voiceRec.phase === 'held' &&
+            !(state.clients || []).some((c) => (c.locations || []).some((l) => l.id === voiceRec.locId))) {
+            voiceRec = null;
+        }
+        // Идущая запись другого поля сначала сохраняется; неотправленную решает человек
+        if (voiceRec && voiceRec.phase === 'held') {
+            toast(t('voiceUnsaved', { name: voiceRec.name }), 'error');
+            return;
+        }
+        if (voiceRec && voiceRec.phase === 'saving' && !voiceLoc(voiceRec.locId)) {
+            toast(t('voiceSaving'));
+            return;
+        }
+        if (voiceRec && !(await voiceFinish())) return;
+        if (voiceRec || !voiceLoc(locId)) return;
+        voiceNote = null;
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
+            voiceFail(locId, t('voiceUnsupported'));
+            return;
+        }
+        const r = { locId: locId, name: loc.name, phase: 'asking', chunks: [] };
+        voiceRec = r;
+        // Карточку закрыли или ушли с экрана — микрофон отпускаем
+        r.timer = setInterval(() => voiceTick(r), 300);
+        voiceRender(locId);
+        try {
+            r.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+            if (voiceRec !== r) return;
+            voiceRec = null;
+            voiceRelease(r);
+            voiceFail(locId, t('voiceNoMic'));
+            return;
+        }
+        if (voiceRec !== r) { voiceRelease(r); return; } // пока спрашивали, отменили
+        try {
+            r.recorder = new MediaRecorder(r.stream);
+            r.stopped = new Promise((resolve) => { r.recorder.onstop = resolve; });
+            r.recorder.ondataavailable = (ev) => { if (ev.data.size) r.chunks.push(ev.data); };
+            r.recorder.start();
+        } catch (err) {
+            voiceRec = null;
+            voiceRelease(r);
+            voiceFail(locId, t('voiceUnsupported'));
+            return;
+        }
+        r.started = Date.now();
+        r.phase = 'recording';
+        voiceRender(locId);
+    }
+
+    function voiceTick(r) {
+        if (voiceRec !== r) { clearInterval(r.timer); return; }
+        const gone = !voiceLoc(r.locId); // карточку закрыли или открыли другую
+        if (r.phase === 'asking' && gone) { voiceCancel(); return; }
+        if (r.phase !== 'recording') return;
+        // Карточку закрыли во время записи (или задели фон): сами не сохраняем — прежнее
+        // голосовое не заменяется без «Сохранить», — но и не выбрасываем.
+        if (gone) { voiceHold(r); return; }
+        const seconds = (Date.now() - r.started) / 1000;
+        const time = voiceCard.box.querySelector('[data-voice-time]');
+        if (time) time.textContent = voiceClock(seconds);
+        // время вышло, или телефон сам остановил запись (например, позвонили)
+        if (seconds >= VOICE_MAX_S || r.recorder.state === 'inactive') voiceFinish();
+    }
+
+    // WAV моно 16 бит из того, что записал телефон.
+    async function voiceWav(blob) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        const context = new Context();
+        let audio;
+        try {
+            const bytes = await blob.arrayBuffer();
+            audio = await new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject));
+        } finally {
+            context.close();
+        }
+        const input = audio.getChannelData(0);
+        const rate = Math.min(VOICE_RATE, audio.sampleRate);
+        const step = audio.sampleRate / rate;
+        const length = Math.min(Math.floor(input.length / step), VOICE_MAX_S * rate);
+        const view = new DataView(new ArrayBuffer(44 + length * 2));
+        const word = (at, text) => {
+            for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
+        };
+        word(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); word(8, 'WAVE');
+        word(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        word(36, 'data'); view.setUint32(40, length * 2, true);
+        for (let i = 0; i < length; i++) {
+            const from = Math.floor(i * step);
+            const to = Math.max(from + 1, Math.floor((i + 1) * step));
+            let sum = 0;
+            for (let j = from; j < to; j++) sum += input[j];
+            view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sum / (to - from))) * 0x7fff, true);
+        }
+        return { blob: new Blob([view], { type: 'audio/wav' }), seconds: length / rate };
+    }
+
+    // Остановить запись, отпустить микрофон и получить WAV. false — записи не вышло.
+    async function voiceTake(r) {
+        if (r.wav) return true;
+        if (r.recorder.state !== 'inactive') r.recorder.stop();
+        await r.stopped;
+        voiceRelease(r);
+        let wav = null;
+        try {
+            wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }));
+        } catch (err) { /* телефон не смог прочитать свою же запись */ }
+        if (voiceRec !== r) return false;
+        if (!wav || wav.seconds < 1) {
+            voiceRec = null;
+            const text = wav ? t('voiceShort') : t('voiceUnsupported');
+            if (voiceShown()) voiceFail(r.locId, text);
+            else toast(text, 'error');
+            return false;
+        }
+        r.wav = wav.blob;
+        return true;
+    }
+
+    // Записано, но не на сервере: ждёт «Сохранить» или «Отменить» в карточке поля.
+    function voiceKeep(r, text) {
+        r.phase = 'held';
+        r.error = text;
+        if (voiceShown()) voiceRender(r.locId);
+        if (!voiceLoc(r.locId)) toast(t('voiceUnsaved', { name: r.name }), 'error');
+    }
+
+    function voiceHold(r) {
+        r.phase = 'saving';
+        r.saving = voiceTake(r).then((ok) => {
+            if (ok) voiceKeep(r, t('voiceNotSaved'));
+            return false;
+        });
+    }
+
+    // Остановить и сохранить начатое (так же делают «Сохранить», карта и другая запись).
+    // true — сохранено или сохранять нечего.
+    function voiceFinish() {
+        const r = voiceRec;
+        if (!r) return Promise.resolve(true);
+        // отправляемое и неотправленное из другой карточки эту не держат
+        if ((r.phase === 'saving' || r.phase === 'held') && !voiceLoc(r.locId)) return Promise.resolve(true);
+        if (r.phase === 'saving') return r.saving;
+        if (r.phase === 'asking') { voiceCancel(); return Promise.resolve(true); }
+        r.phase = 'saving';
+        r.saving = voiceSend(r);
+        voiceRender(r.locId);
+        return r.saving;
+    }
+
+    async function voiceSend(r) {
+        if (!(await voiceTake(r))) return false;
+        let saved;
+        try {
+            saved = await api.saveVoice(r.locId, r.wav);
+        } catch (err) {
+            if (voiceRec !== r) return false;
+            if (err.status !== 404) { voiceKeep(r, err.message); return false; }
+            voiceRec = null; // поле удалили: отправлять некуда
+            voiceRender(r.locId);
+            toast(err.message, 'error');
+            return false;
+        }
+        if (voiceRec === r) voiceRec = null;
+        voiceUrls[r.locId + ':' + saved.rev] = URL.createObjectURL(r.wav);
+        voiceSet(r.locId, saved);
+        toast(t('voiceSaved'), 'success');
+        voiceRender(r.locId);
+        return true;
+    }
+
+    async function voiceDelete(button, locId) {
+        const loc = voiceLoc(locId);
+        if (!loc || !loc.voice) return;
+        const rev = loc.voice.rev; // удаляем ту запись, которую человек видел
+        if (!(await askConfirm(t('voiceDeleteConfirm')))) return;
+        voiceNote = null;
+        button.disabled = true;
+        try {
+            await api.deleteVoice(locId, rev);
+        } catch (err) {
+            voiceNote = { locId: locId, text: err.message };
+            // записали новое или ответ потерян — показываем то, что на сервере
+            if (voiceShown()) voiceCard.reload().catch(() => voiceRender(locId));
+            return;
+        }
+        toast(t('voiceDeleted'), 'success');
+        voiceSet(locId, null);
+        voiceRender(locId);
+    }
+
+    // Пустой звук на 0,1 с. iPhone даёт плееру играть, только если его запустили прямо из
+    // нажатия, а запись к этому времени ещё не скачана.
+    function voiceSilence() {
+        const view = new DataView(new ArrayBuffer(44 + 1600));
+        [[0, 'RIFF'], [8, 'WAVE'], [12, 'fmt '], [36, 'data']].forEach(([at, text]) => {
+            for (let i = 0; i < 4; i++) view.setUint8(at + i, text.charCodeAt(i));
+        });
+        view.setUint32(4, 36 + 1600, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true); view.setUint32(40, 1600, true);
+        return URL.createObjectURL(new Blob([view], { type: 'audio/wav' }));
+    }
+
+    function voiceStartPlayer(player) {
+        const started = player.play();
+        if (started) started.catch(() => {}); // не дал играть сам — плеер уже на экране
+    }
+
+    async function voicePlay(button) {
+        const locId = parseInt(button.getAttribute('data-id'), 10);
+        const key = locId + ':' + button.getAttribute('data-rev');
+        button.disabled = true;
+        const player = document.createElement('audio');
+        player.className = 'voice__audio';
+        player.controls = true;
+        if (!voiceUrls[key]) {
+            const silence = voiceSilence();
+            player.src = silence;
+            voiceStartPlayer(player);
+            try {
+                const sound = await api.getVoice(locId);
+                voiceUrls[key] = URL.createObjectURL(sound);
+            } catch (err) {
+                button.disabled = false;
+                toast(err.message, 'error');
+                return;
+            } finally {
+                URL.revokeObjectURL(silence);
+            }
+        }
+        if (!button.isConnected) return;
+        player.src = voiceUrls[key];
+        button.replaceWith(player);
+        voiceStartPlayer(player);
+    }
+
+    function onVoiceAction(action, button) {
+        const locId = parseInt(button.getAttribute('data-id'), 10);
+        if (action === 'voice-play') voicePlay(button);
+        else if (action === 'voice-rec') voiceStart(locId);
+        else if (action === 'voice-stop' || action === 'voice-retry') voiceFinish();
+        else if (action === 'voice-cancel') voiceCancel();
+        else if (action === 'voice-del') voiceDelete(button, locId);
     }
     /* ========================================================
      * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель). Работник видит
@@ -5323,14 +6492,10 @@
     function wkNote(text) { return wkCard('<div class="wk-note">' + escapeHtml(text) + '</div>'); }
     const WK_SKELETON = '<div class="skeleton skeleton--card"></div>';
 
-    // Ссылка на карту: своя (только http/https), иначе поиск по адресу.
+    // Куда ехать, решает сервер (точка, ссылка или адрес); открываем только http/https.
     function mapHref(loc) {
         const url = String(loc.map_url || '').trim();
-        if (/^https?:\/\//i.test(url)) return url;
-        const address = String(loc.address || '').trim();
-        return address
-            ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)
-            : '';
+        return /^https?:\/\//i.test(url) ? url : '';
     }
 
     function todayJobsHtml() {
@@ -5346,12 +6511,15 @@
             const fields = (tk.locations || []).map((loc) => {
                 const href = mapHref(loc);
                 return fact(t('todayField'),
-                    '<span class="wk-strong">' + escapeHtml(loc.name) + '</span>' +
-                    (loc.address ? '<div>' + escapeHtml(loc.address) + '</div>' : '')) +
+                    '<span class="wk-strong">' + escapeHtml(loc.name) + '</span>') +
                     (href
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
                           escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
-                        : '');
+                        : '') +
+                    // «Как проехать»: голосовое, текст или оба — что есть (доска #55).
+                    (loc.voice || loc.note ? fact(t('todayHowTo'),
+                        (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
+                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
                 // Часы, которые руководитель записал за сегодня (доска #30).
@@ -5359,10 +6527,6 @@
                     ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
                       escapeHtml(t('todayHoursLabel')) + '</span><span class="wk-strong">' +
                       escapeHtml(fmtHoursUnit(tk.my_hours_today)) + '</span></div>'
-                    : '') +
-                (tk.client_name
-                    ? fact(t('todayCustomer'),
-                        '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')
                     : '') +
                 fields);
         }).join('');
@@ -7423,7 +8587,8 @@
         // «Назад» Telegram при открытой шторке закрывает её (доска #50).
         if (tg && tg.BackButton) {
             tg.BackButton.onClick(() => {
-                if ($('#sheetRoot').innerHTML) closeSheet();
+                if (fieldMap) askCloseFieldMap();
+                else if ($('#sheetRoot').innerHTML) closeSheet();
                 else navBack();
             });
         }
@@ -7483,6 +8648,7 @@
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
+                else if (action.indexOf('voice-') === 0) onVoiceAction(action, btn);
                 else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
                 else if (action === 'open-map') {

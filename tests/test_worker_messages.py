@@ -89,8 +89,8 @@ def test_where_to_go_after_quiet_time_in_own_language(client, boss, tg):
     assert _to(tg, ana) == []
     send_notices()
     assert _to(tg, ana) == [
-        (f"🚜 {fmt_date('es', TODAY)}: Recogida (Pérez)\n📍 Поле 3\nCalle 1\n"
-        "https://maps.example/?a=1&amp;b=2")]
+        (f"🚜 {fmt_date('es', TODAY)}: Recogida\n📍 Поле 3\n"
+         '<a href="https://maps.example/?a=1&amp;b=2">Abrir el mapa</a>')]
     send_notices()
     assert len(_to(tg, ana)) == 1 and _waiting(ana) == 0
 
@@ -163,7 +163,7 @@ def test_new_task_form_with_people(client, boss, tg):
             "date_start": start.isoformat(), "user_ids": [ana["id"], bea["id"]]}
     task = _call(client, boss, "POST", "/api/tasks", json=body)
     send_notices()
-    assert _to(tg, ana) == [f"🆕 Нова робота з {fmt_date('uk', start)}: Сбор (Новый)"]
+    assert _to(tg, ana) == [f"🆕 Нова робота з {fmt_date('uk', start)}: Сбор"]
     # в тот же день поставили на эту работу — «новая работа» не повторяет «куда ехать»
     body["date_start"] = TODAY.isoformat()
     task = _call(client, boss, "POST", "/api/tasks", json=body)
@@ -175,21 +175,31 @@ def test_new_task_form_with_people(client, boss, tg):
     assert _to(tg, ana)[0].startswith("🆕")
 
 
-def test_address_change_and_client_rename_reach_people_going_today(client, boss, tg):
+def test_point_and_note_changes_reach_people_going_today(client, boss, tg):
+    """Доска #55: работнику — пометка и точка; адрес, культура и заказчик к нему не идут."""
     ana = _person("Ana addr")
     job = _job(boss, "Лимоны", client="Старый")
     _assign(client, boss, job, ana)
     send_notices()
+    assert "Старый" not in _to(tg, ana)[-1] and "Calle 1" not in _to(tg, ana)[-1]
     with SessionLocal() as db:
         loc = db.get(Task, job).locations[0]
         lid, cid = loc.id, loc.client_id
     url = f"/api/clients/{cid}/locations/{lid}"
-    _call(client, boss, "PATCH", url, json={"address": "Calle 2"})
+    _call(client, boss, "PATCH", url, json={"note": "Заезд со стороны <реки>"})
     send_notices()
-    assert "Calle 2" in _to(tg, ana)[-1]
+    assert "Заезд со стороны &lt;реки&gt;" in _to(tg, ana)[-1]
+    _call(client, boss, "PATCH", url, json={
+        "lat": 39.162178, "lon": -0.387316, "place": "Pla de Corbera, Alzira", "crop": "citrus"})
+    send_notices()
+    last = _to(tg, ana)[-1]
+    assert 'href="https://www.google.com/maps/search/?api=1&amp;query=39.162178,-0.387316"' in last
+    assert "maps.example" not in last and "Corbera" not in last
+    # то, чего работник не видит, нового сообщения не вызывает
+    _call(client, boss, "PATCH", url, json={"address": "Calle 2", "crop": "olive"})
     _call(client, boss, "PATCH", f"/api/clients/{cid}", json={"name": "Новое имя"})
     send_notices()
-    assert "(Новое имя)" in _to(tg, ana)[-1]
+    assert len(_to(tg, ana)) == 3 and _waiting(ana) == 0
     _call(client, boss, "DELETE", url)
     send_notices()
     assert len(_to(tg, ana)) == 4 and "📍" not in _to(tg, ana)[-1]
@@ -435,7 +445,7 @@ def test_name_with_ampersand_is_escaped_once(client, boss, tg):
     ana = _person("Ana amp")
     _assign(client, boss, _job(boss, "Poda & riego", client="A & B"), ana)
     send_notices()
-    assert "Poda &amp; riego (A &amp; B)" in _to(tg, ana)[0]
+    assert "Poda &amp; riego\n" in _to(tg, ana)[0] and "A &amp; B" not in _to(tg, ana)[0]
     assert "&amp;amp;" not in _to(tg, ana)[0]
 
 

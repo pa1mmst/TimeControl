@@ -16,7 +16,8 @@
             const url = (path.indexOf('/work-entries') === 0)
                 ? base.replace(/\/api$/, '') + path
                 : base + path;
-            const headers = { 'Content-Type': 'application/json' };
+            // raw — файл как есть (голосовое, доска #55); blob — ответ файлом.
+            const headers = { 'Content-Type': options.raw ? options.raw.type : 'application/json' };
             if (tg && tg.initData) headers['X-Telegram-Init-Data'] = tg.initData;
             if (options.headers) Object.assign(headers, options.headers);
 
@@ -30,8 +31,9 @@
                     method: options.method || 'GET',
                     headers: headers,
                     signal: abort ? abort.signal : undefined,
-                    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+                    body: options.raw || (options.body !== undefined ? JSON.stringify(options.body) : undefined)
                 });
+                if (options.blob && response.ok) return await response.blob();
                 text = await response.text();
             } catch (err) {
                 if (!options.quiet) toast(t('network.error'), 'error');
@@ -135,6 +137,15 @@
         createLocation(clientId, body) {
             return this.onceSame('/clients/' + entry_id(clientId) + '/locations', body);
         },
+        saveVoice(locId, wav) {
+            return this.request('/voice/' + entry_id(locId), { method: 'PUT', raw: wav, timeout: 120000, quiet: true });
+        },
+        getVoice(locId) {
+            return this.request('/voice/' + entry_id(locId), { blob: true, timeout: 120000, quiet: true });
+        },
+        deleteVoice(locId, rev) {
+            return this.request('/voice/' + entry_id(locId) + '?rev=' + rev, { method: 'DELETE' });
+        },
         updateLocation(clientId, locationId, body) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
@@ -142,6 +153,17 @@
         deleteLocation(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });
+        },
+        // Место поля (доска #55): ошибки показывает сама карта, без всплывающих сообщений.
+        geoPoint(lat, lon) { return this.request('/geo/point?lat=' + lat + '&lon=' + lon, { quiet: true }); },
+        geoProvinces() { return this.request('/geo/provinces', { quiet: true }); },
+        geoTowns(province) {
+            return this.request('/geo/towns?province=' + encodeURIComponent(province), { quiet: true });
+        },
+        geoParcel(province, town, polygon, parcel) {
+            return this.request('/geo/parcel?province=' + encodeURIComponent(province) +
+                '&town=' + encodeURIComponent(town) + '&polygon=' + polygon + '&number=' + parcel,
+                { quiet: true });
         },
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });

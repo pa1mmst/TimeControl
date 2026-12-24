@@ -19,6 +19,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -130,11 +131,30 @@ class Location(Base):
     # Ссылка на Google Maps (руководитель вставляет из "Поделиться").
     # На телефоне откроется в приложении карт автоматически.
     map_url: Mapped[str | None] = mapped_column(Text)
-    # lat/lon nullable — задел под GPS (SPEC п.23), сейчас не используются
+    # Точка на карте (доска #55): по ней «Открыть карту» у работника.
     lat: Mapped[float | None]
     lon: Mapped[float | None]
+    # Что работнику надо знать: где въезд, когда ехать. Работник это видит.
+    note: Mapped[str | None] = mapped_column(Text)
+    # Из Catastro/SIGPAC для руководителя: место и ключ культуры (services/geo.py).
+    # Свой текст руководителя — в address: он главнее этих двух.
+    place: Mapped[str | None] = mapped_column(String(200))
+    crop: Mapped[str | None] = mapped_column(String(40))
 
     client: Mapped["Client"] = relationship(back_populates="locations")
+    voice: Mapped["FieldVoice | None"] = relationship(
+        lazy="selectin", cascade="all, delete-orphan")
+
+
+class FieldVoice(Base):
+    """Голосовое «как проехать» (доска #55), одно на поле; звук читают только по просьбе."""
+    __tablename__ = "field_voices"
+
+    location_id: Mapped[int] = mapped_column(
+        ForeignKey("locations.id", ondelete="CASCADE"), primary_key=True)
+    rev: Mapped[int]  # меняется с каждой записью
+    seconds: Mapped[int]
+    audio: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
 # ---------- Задания ----------
@@ -528,3 +548,12 @@ class WorkerNotice(Base):
     note: Mapped[str | None] = mapped_column(Text)  # причина правки часов
     first_at: Mapped[datetime]                      # UTC
     due_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class GeoCache(Base):
+    """Удачные ответы Catastro/SIGPAC: одно и то же дважды не спрашиваем (доска #55)."""
+    __tablename__ = "geo_cache"
+
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime]

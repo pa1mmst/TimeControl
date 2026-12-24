@@ -145,10 +145,53 @@ def test_worker_map(app):
     app.run("worker_map")
 
 
-def test_manager_location_address(app):
-    app.run("manager_location_address")
-    rows = app.query("SELECT address, map_url FROM locations WHERE name=?", "Поле 1 (север)")
-    assert rows == [("Camino del Río, 12", "https://maps.app.goo.gl/x1")], rows
+def _field(app, column: str):
+    return app.query(f"SELECT {column} FROM locations WHERE name=?", "Поле 1 (север)")[0]
+
+
+def test_field_map_tap(app):
+    """Доска #55: нажали на снимок — точка, место и культура; свой текст не теряется."""
+    app.run("field_map_tap")
+    lat, lon, place, crop, address = _field(app, "lat, lon, place, crop, address")
+    assert lat and lon and crop == "citrus" and place.startswith("Pla de Corbera")
+    assert address == "Мой сад у реки"
+
+
+def test_field_map_number(app):
+    app.run("field_map_number")
+    assert _field(app, "lat, lon, crop, address") == (39.17, -0.39, "citrus", None)
+
+
+def test_field_map_down(app):
+    """Службы молчат: точка и свой текст всё равно сохраняются."""
+    app.run("field_map_down")
+    assert _field(app, "lat, lon, crop, address") == (39.162178, -0.387316, None, "Сад за мостом")
+
+
+def test_field_map_location(app):
+    """Telegram отдаёт место или отказывает; поздний ответ точку не переставляет."""
+    app.run("field_map_location")
+    assert _field(app, "lat, lon, address") == (39.18, -0.4, None)
+
+
+def test_field_voice(app):
+    """Доска #55: голосовое записано в приложении, работник его слышит, микрофон отпускается."""
+    app.execute("INSERT INTO clients (name, is_active) VALUES ('Ясный хутор', 1)")
+    app.run("field_voice")
+    assert app.query("SELECT COUNT(*) FROM field_voices") == [(0,)]
+    logged = app.query("SELECT new_value FROM audit_log WHERE field='voice' ORDER BY id")
+    # записано, заменено через «Сохранить», отправлено после обрыва связи, ещё раз
+    # через «Сохранить» с закрытой карточкой, удалено
+    assert len(logged) == 5 and logged[4][0] is None, logged
+    assert int(logged[1][0]) > int(logged[0][0]), logged  # длительность зависит от нагрузки
+
+
+def test_field_note(app):
+    app.execute("UPDATE locations SET address=?, map_url=?, lat=?, lon=?, crop='citrus'"
+                " WHERE name=?", "Camino del Río, 12", "https://maps.app.goo.gl/x1",
+                39.162178, -0.387316, "Поле 1 (север)")
+    app.run("field_note")
+    assert _field(app, "note, address") == ("Въезд у колодца,\nпосле восьми", "Camino del Río, 12")
 
 
 def test_manager_mark_paid(app):

@@ -1,0 +1,23 @@
+{
+ "Consulta_RCCOORResult": {
+  "control": {
+   "cucoor": 1
+  },
+  "coordenadas": {
+   "coord": [
+    {
+     "pc": {
+      "pc1": "46017A0",
+      "pc2": "1000020"
+     },
+     "geo": {
+      "xcen": "-0.387316",
+      "ycen": "39.162178",
+      "srs": "EPSG:4326"
+     },
+     "ldt": "Polígono 10 Parcela 20 PLA DE CORBERA. ALZIRA (VALENCIA)"
+    }
+   ]
+  }
+ }
+}

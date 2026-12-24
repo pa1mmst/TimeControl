@@ -45,6 +45,7 @@ from app.models import (
     WorkEntry,
     WorkerNotice,
 )
+from app.services.fields import map_link
 from app.tz import today_local
 
 log = logging.getLogger("bot")
@@ -80,11 +81,12 @@ def _job(db: Session, task: Task) -> dict:
         .where(TaskLocation.task_id == task.id, TaskLocation.send_to_reporter.is_(True))
         .order_by(Location.id)
     ).scalars().all()
+    # Работнику — только название поля, пометка и точка (доска #55): ни заказчика,
+    # ни адреса, ни культуры.
     return {
         "task": task.id,
         "title": task.title,
-        "client": task.client.name if task.client else None,
-        "places": [[p.name, p.address, p.map_url] for p in places],
+        "places": [[p.name, p.note, map_link(p)] for p in places],
     }
 
 
@@ -203,15 +205,16 @@ def _worth_going(db: Session, user_id: int, day: date, was: str | None, now: str
 
 def _places(lang, job: dict) -> list[str]:
     lines = []
-    for name, address, map_url in job["places"]:
-        details = "".join("\n" + html.escape(x, quote=False) for x in (address, map_url) if x)
+    for name, note, link in job["places"]:
+        details = "\n" + html.escape(note, quote=False) if note else ""
+        if link:  # словами: в ссылке поиска может быть адрес, которого работник не видит
+            details += f'\n<a href="{html.escape(link)}">{t(lang, "notif_map")}</a>'
         lines.append(t(lang, "notif_location", name=name) + details)
     return lines
 
 
 def _job_text(lang, key: str, job: dict, **params) -> str:
-    title = f"{job['title']} ({job['client']})" if job["client"] else job["title"]
-    return "\n".join([t(lang, key, job=title, **params), *_places(lang, job)])
+    return "\n".join([t(lang, key, job=job["title"], **params), *_places(lang, job)])
 
 
 def _place_text(lang, day: date, was: str | None, now: str | None) -> str:

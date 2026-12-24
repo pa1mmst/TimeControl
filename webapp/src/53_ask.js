@@ -6,6 +6,7 @@
      * ======================================================== */
     const askPending = new Map(); // «работа|день» -> записано, ещё не спрошено
     let askFrom = null;           // экран, на котором записывают: пока на нём, не перебиваем
+    let askComing = null;         // идущий вопрос с вкладки: шторка задания ждёт его (navBack)
 
     // Часы записаны и дошли до сервера. За вчера спрашиваем только о записанных впервые:
     // правка прошлого дня — не повод. Дни раньше вчера отсеивает сервер.
@@ -24,7 +25,9 @@
     function askOnScreen(name) {
         if (name === 'loading') return;
         if (name !== askFrom) askFrom = null;
-        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
+        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) {
+            askComing = new Promise((resolve) => setTimeout(() => askFlush().finally(resolve), 0));
+        }
     }
 
     // Ответ на отправку пришёл: остались на экране, с которого нажали (from), — спрашиваем,

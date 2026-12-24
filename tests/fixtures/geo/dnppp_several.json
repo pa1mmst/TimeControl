@@ -1,0 +1,99 @@
+{
+ "consulta_dnpppResult": {
+  "control": {
+   "cudnp": 2
+  },
+  "lrcdnp": {
+   "rcdnp": [
+    {
+     "rc": {
+      "pc1": "46017A0",
+      "pc2": "1000002",
+      "car": "0000",
+      "cc1": "I",
+      "cc2": "I"
+     },
+     "dt": {
+      "loine": {
+       "cp": "46",
+       "cm": "17"
+      },
+      "cmc": "17",
+      "np": "VALENCIA",
+      "nm": "ALZIRA",
+      "locs": {
+       "lors": {
+        "lorus": {
+         "czc": "0",
+         "cpp": {
+          "cpo": "10",
+          "cpa": "2"
+         },
+         "npa": "PLA DE CORBERA",
+         "cpaj": "209"
+        }
+       }
+      }
+     },
+     "debi": {
+      "luso": "Agrario",
+      "sfc": "282",
+      "ant": "1950"
+     }
+    },
+    {
+     "rc": {
+      "pc1": "46017A0",
+      "pc2": "1000002",
+      "car": "0001",
+      "cc1": "O",
+      "cc2": "O"
+     },
+     "dt": {
+      "loine": {
+       "cp": "46",
+       "cm": "17"
+      },
+      "cmc": "17",
+      "np": "VALENCIA",
+      "nm": "ALZIRA",
+      "locs": {
+       "lous": {
+        "lourb": {
+         "dir": {
+          "cv": "99100",
+          "tv": "PL",
+          "nv": "POLIGONO 10",
+          "pnp": "2",
+          "td": "002002000YJ23G"
+         },
+         "loint": {
+          "pt": "BO",
+          "pu": "01"
+         },
+         "dp": "46600",
+         "dm": "5"
+        },
+        "lorus": {
+         "czc": "0",
+         "cpp": {
+          "cpo": "10",
+          "cpa": "2"
+         },
+         "npa": "PLA DE CORBERA",
+         "cpaj": "209"
+        }
+       }
+      }
+     },
+     "debi": {
+      "luso": "Residencial",
+      "sfc": "494",
+      "cpt": "100,000000",
+      "ant": "1920"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -5,7 +5,8 @@
         // «Назад» Telegram при открытой шторке закрывает её (доска #50).
         if (tg && tg.BackButton) {
             tg.BackButton.onClick(() => {
-                if ($('#sheetRoot').innerHTML) closeSheet();
+                if (fieldMap) askCloseFieldMap();
+                else if ($('#sheetRoot').innerHTML) closeSheet();
                 else navBack();
             });
         }
@@ -65,6 +66,7 @@
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
+                else if (action.indexOf('voice-') === 0) onVoiceAction(action, btn);
                 else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
                 else if (action === 'open-map') {

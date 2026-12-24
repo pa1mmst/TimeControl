@@ -9,6 +9,8 @@
 Явно названное поле записи (location_id) главнее.
 Заказчик часов — тот, чьё поле: после смены заказчика работы они остаются у прежнего.
 """
+from urllib.parse import quote
+
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -21,6 +23,20 @@ def _parse(text: str) -> list[int]:
 
 def _join(ids) -> str:
     return ",".join(str(i) for i in sorted(ids))
+
+
+def map_link(loc: Location) -> str | None:
+    """Куда ведёт «Открыть карту» (доска #55): точка; без неё — вставленная ссылка,
+    а без ссылки — поиск по адресу."""
+    if loc.lat is not None and loc.lon is not None:
+        query = f"{loc.lat:.6f},{loc.lon:.6f}"
+    elif loc.map_url:
+        return loc.map_url
+    elif loc.address:
+        query = quote(loc.address, safe="")
+    else:
+        return None
+    return f"https://www.google.com/maps/search/?api=1&query={query}"
 
 
 def entry_fields(entry: WorkEntry) -> list[int]:

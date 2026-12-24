@@ -286,7 +286,7 @@ def test_04b_reporter_gets_location(scenario):
     w1 = scenario["w1"]
     sent = scenario["sent_after_active"]
     msg_reporter = next(t for c, t, _ in sent if c == 100000 + w1["id"])
-    assert "Поле №1" in msg_reporter and "с. Тестовое 1" in msg_reporter, (
+    assert "Поле №1" in msg_reporter and "https://maps.example/1" in msg_reporter, (
         msg_reporter[:120])
 
 
@@ -302,8 +302,8 @@ def test_04d_member_also_gets_location(scenario):
     w2 = scenario["w2"]
     sent = scenario["sent_after_active"]
     msg_member = next(t for c, t, _ in sent if c == 100000 + w2["id"])
-    # «Куда ехать» нужно каждому (доска #49): в приложении адрес и так видят все.
-    assert "с. Тестовое 1" in msg_member
+    # «Куда ехать» нужно каждому (доска #49); адрес словами работнику не пишется (#55).
+    assert "https://maps.example/1" in msg_member and "Тестовое" not in msg_member
 
 
 # ---------- 5. Групповой ввод часов ----------

@@ -7,11 +7,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.limits import MAX_AMOUNT, MAX_RATE
 from app.models import Lang, PayoutStatus, TaskStatus
+from app.services import geo
 
 CENT = Decimal("0.01")
 
@@ -142,6 +143,14 @@ class ClientUpdate(BaseModel):
     is_active: Annotated[bool | None, AfterValidator(_required)] = None
 
 
+class VoiceOut(BaseModel):
+    """Голосовое поля без звука (доска #55): звук отдаёт /api/voice."""
+    model_config = ConfigDict(from_attributes=True)
+
+    rev: int
+    seconds: int
+
+
 class LocationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -152,6 +161,10 @@ class LocationOut(BaseModel):
     map_url: str | None
     lat: float | None
     lon: float | None
+    note: str | None
+    place: str | None
+    crop: str | None
+    voice: VoiceOut | None = None
     repeated: bool = False
 
 
@@ -180,24 +193,51 @@ def _web_url(value: str | None) -> str | None:
     return value
 
 
+def _known_crop(value: str | None) -> str | None:
+    value = _blank_to_none(value)
+    if value is not None and value not in geo.CROPS:
+        raise ValueError("unknown crop")
+    return value
+
+
 Address = Annotated[str | None, AfterValidator(_blank_to_none)]
 MapUrl = Annotated[str | None, AfterValidator(_web_url)]
+Lat = Annotated[float | None, Field(ge=-90, le=90, allow_inf_nan=False)]
+Lon = Annotated[float | None, Field(ge=-180, le=180, allow_inf_nan=False)]
+Note = Annotated[str | None, Field(max_length=1000), AfterValidator(_blank_to_none)]
+Place = Annotated[str | None, Field(max_length=200), AfterValidator(_blank_to_none)]
+Crop = Annotated[str | None, AfterValidator(_known_crop)]
 
 
-class LocationCreate(Sendable):
+class _Point(BaseModel):
+    lat: Lat = None
+    lon: Lon = None
+
+    @model_validator(mode="after")
+    def _both(self):
+        """Точка — это широта и долгота вместе: половина увела бы работника не туда."""
+        if ("lat" in self.model_fields_set) != ("lon" in self.model_fields_set) or \
+                (self.lat is None) != (self.lon is None):
+            raise ValueError("lat and lon go together")
+        return self
+
+
+class LocationCreate(Sendable, _Point):
     name: Name
     address: Address = None
     map_url: MapUrl = None
-    lat: float | None = None
-    lon: float | None = None
+    note: Note = None
+    place: Place = None
+    crop: Crop = None
 
 
-class LocationUpdate(BaseModel):
+class LocationUpdate(_Point):
     name: NewName = None
     address: Address = None
     map_url: MapUrl = None
-    lat: float | None = None
-    lon: float | None = None
+    note: Note = None
+    place: Place = None
+    crop: Crop = None
 
 
 # ---------- Задания (модуль 4) ----------

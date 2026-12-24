@@ -36,7 +36,7 @@ from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
 from app.services.ended import done_day, left_days
-from app.services.fields import field_names, place
+from app.services.fields import field_names, map_link, place
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -143,12 +143,8 @@ def _hours_per_user_day(
 
 # ---------- 1. Мои задания на сегодня ----------
 
-@router.get("/api/me/today")
-def me_today(
-    db: Session = Depends(get_db),
-    me: User = Depends(require_actor),
-):
-    today = today_local()
+def today_tasks(db: Session, me: User, today: date) -> list[Task]:
+    """Работы на экране «Сегодня» у этого человека (и по ним же — чьё голосовое он слышит)."""
     tasks = _active_today_filter(
         db.query(Task)
         .options(
@@ -173,7 +169,7 @@ def me_today(
     if extra_ids:
         tasks = sorted(
             tasks + db.query(Task)
-            .options(selectinload(Task.locations), selectinload(Task.client))
+            .options(selectinload(Task.locations))
             .filter(Task.id.in_(extra_ids))
             .all(),
             key=lambda t: t.id,
@@ -196,20 +192,33 @@ def me_today(
         # День уже расставлен, а этого человека не ставили (доска #27):
         # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).
         tasks = [t for t in tasks if hours_map.get((t.id, me.id))]
+    return tasks
+
+
+@router.get("/api/me/today")
+def me_today(
+    db: Session = Depends(get_db),
+    me: User = Depends(require_actor),
+):
+    today = today_local()
+    tasks = today_tasks(db, me, today)
     task_ids = [t.id for t in tasks]
+    hours_map = _hours_per_user_day(db, task_ids, today)
     reporters = _reporter_ids_by_task(task_ids, db)
 
     # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
-    # эта информация»; чужие данные он не видит).
+    # эта информация»; чужие данные он не видит). Заказчика, адрес и культуру тоже не
+    # отдаём: только название поля, пометку и точку (доска #55).
     out = []
     for t in tasks:
         out.append({
             "id": t.id,
             "title": t.title,
-            "client_name": t.client.name if t.client else None,
             "location_names": [loc.name for loc in t.locations],
             "locations": [
-                {"name": loc.name, "address": loc.address, "map_url": loc.map_url}
+                {"id": loc.id, "name": loc.name, "note": loc.note, "map_url": map_link(loc),
+                 "voice": {"rev": loc.voice.rev, "seconds": loc.voice.seconds}
+                 if loc.voice else None}
                 for loc in t.locations
             ],
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),

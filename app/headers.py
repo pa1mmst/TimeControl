@@ -11,7 +11,9 @@ CSP = (
     # свои файлы и SDK Telegram; встроенных скриптов на страницах нет
     "script-src 'self' https://telegram.org; "
     "style-src 'self' 'unsafe-inline'; "  # цвет кружка с инициалами и стили SDK
-    "img-src 'self' data:; "  # QR приглашения
+    # QR приглашения и снимки с воздуха для выбора места поля (доска #55)
+    "img-src 'self' data: https://www.ign.es; "
+    "media-src 'self' blob:; "  # голосовое «как проехать»: загружается с initData и играет из памяти
     "connect-src 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "

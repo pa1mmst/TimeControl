@@ -124,14 +124,10 @@
     function wkNote(text) { return wkCard('<div class="wk-note">' + escapeHtml(text) + '</div>'); }
     const WK_SKELETON = '<div class="skeleton skeleton--card"></div>';
 
-    // Ссылка на карту: своя (только http/https), иначе поиск по адресу.
+    // Куда ехать, решает сервер (точка, ссылка или адрес); открываем только http/https.
     function mapHref(loc) {
         const url = String(loc.map_url || '').trim();
-        if (/^https?:\/\//i.test(url)) return url;
-        const address = String(loc.address || '').trim();
-        return address
-            ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)
-            : '';
+        return /^https?:\/\//i.test(url) ? url : '';
     }
 
     function todayJobsHtml() {
@@ -147,12 +143,15 @@
             const fields = (tk.locations || []).map((loc) => {
                 const href = mapHref(loc);
                 return fact(t('todayField'),
-                    '<span class="wk-strong">' + escapeHtml(loc.name) + '</span>' +
-                    (loc.address ? '<div>' + escapeHtml(loc.address) + '</div>' : '')) +
+                    '<span class="wk-strong">' + escapeHtml(loc.name) + '</span>') +
                     (href
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
                           escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
-                        : '');
+                        : '') +
+                    // «Как проехать»: голосовое, текст или оба — что есть (доска #55).
+                    (loc.voice || loc.note ? fact(t('todayHowTo'),
+                        (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
+                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
                 // Часы, которые руководитель записал за сегодня (доска #30).
@@ -160,10 +159,6 @@
                     ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
                       escapeHtml(t('todayHoursLabel')) + '</span><span class="wk-strong">' +
                       escapeHtml(fmtHoursUnit(tk.my_hours_today)) + '</span></div>'
-                    : '') +
-                (tk.client_name
-                    ? fact(t('todayCustomer'),
-                        '<span class="wk-strong">' + escapeHtml(tk.client_name) + '</span>')
                     : '') +
                 fields);
         }).join('');
