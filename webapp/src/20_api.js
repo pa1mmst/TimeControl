@@ -143,6 +143,17 @@
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'DELETE' });
         },
+        // Место поля (доска #55): ошибки показывает сама карта, без всплывающих сообщений.
+        geoPoint(lat, lon) { return this.request('/geo/point?lat=' + lat + '&lon=' + lon, { quiet: true }); },
+        geoProvinces() { return this.request('/geo/provinces', { quiet: true }); },
+        geoTowns(province) {
+            return this.request('/geo/towns?province=' + encodeURIComponent(province), { quiet: true });
+        },
+        geoParcel(province, town, polygon, parcel) {
+            return this.request('/geo/parcel?province=' + encodeURIComponent(province) +
+                '&town=' + encodeURIComponent(town) + '&polygon=' + polygon + '&number=' + parcel,
+                { quiet: true });
+        },
         deleteItem(itemId) {
             return this.request('/inventory/' + entry_id(itemId), { method: 'DELETE' });
         },

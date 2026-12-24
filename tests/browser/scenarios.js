@@ -63,42 +63,18 @@ const scenarios = {
     }
   },
 
-  // Поле с адресом: крупная кнопка «Открыть карту» открывает ссылку руководителя
-  // средствами Telegram. pytest записал адрес и ссылку первому полю.
+  // Поле со ссылкой и адресом: крупная кнопка «Открыть карту» открывает ссылку руководителя
+  // средствами Telegram. Адрес и заказчика работник не видит (доска #55).
   async worker_map(data) {
     const { page } = await openApp(SEED.worker.tg_id);
     const body = await text(page, '#screenToday');
-    expect(body.includes('Camino del Río, 12'), 'нет адреса поля: ' + body.slice(0, 500));
-    expect(body.includes('Ферма Солнечная') && body.includes('Поле 1 (север)'), 'нет заказчика или поля');
+    expect(body.includes('Поле 1 (север)'), 'нет поля: ' + body.slice(0, 500));
+    expect(!body.includes('Camino') && !body.includes('Ферма Солнечная'), 'лишнее: ' + body.slice(0, 500));
     await page.locator('#screenToday [data-action="open-map"]').first().click();
     const links = await page.evaluate(() => window.__tgCalls.filter((x) => x.name === 'openLink'));
     data.links = links;
     expect(links.length === 1 && links[0].args[0] === 'https://maps.app.goo.gl/x1',
       'карта открылась не так: ' + JSON.stringify(links));
-  },
-
-  // Руководитель вписывает адрес и вставляет текст из «Поделиться» Google Карт: остаётся
-  // одна ссылка; «не ссылка» не сохраняется; «Сохранить» внизу не теряет набранное.
-  async manager_location_address(data) {
-    const { page } = await openApp(SEED.manager.tg_id);
-    await page.click('.bottom-nav__item[data-nav-target="team"]');
-    await page.click('#teamSegment [data-team-tab="clients"]');
-    await page.click('#clientsList [data-client-id]');
-    const first = page.locator('.sheet .loc', { hasText: 'Поле 1' });
-    await first.locator('[data-loc-edit]').click();
-    await page.fill('#ceAddress', 'Camino del Río, 12');
-    await page.fill('#ceMapUrl', 'просто текст');
-    await page.click('.sheet [data-loc-save]');
-    const err = await text(page, '#ceError');
-    data.err = err;
-    expect(err.startsWith('Это не ссылка на карту'), 'не отклонена не-ссылка: ' + err);
-    await page.fill('#ceMapUrl', 'Campo del Río https://maps.app.goo.gl/x1');
-    await page.click('#clientEditForm button[type="submit"]');
-    await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 5000 });
-    await page.click('#clientsList [data-client-id]');
-    const where = await text(page, '.sheet .loc__where');
-    data.where = where;
-    expect(where.includes('Camino del Río, 12'), 'в шторке не виден адрес: ' + where);
   },
 
   // «Выплачено» после расчёта: с вопросом («нет» ничего не меняет), потом работник
@@ -470,6 +446,7 @@ Object.assign(scenarios, require('./offline46')(SEED));
 Object.assign(scenarios, require('./reports50')(SEED));
 // Доска #52: «Работу закончили?».
 Object.assign(scenarios, require('./ask52')(SEED));
+Object.assign(scenarios, require('./field55')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

@@ -12,7 +12,7 @@ from app.bot.notifications import Pending
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.errors import AppError
-from app.models import Client, Location, Task, TaskLocation, User
+from app.models import Client, Location, TaskLocation, User
 from app.schemas import (
     ClientCreate,
     ClientOut,
@@ -86,8 +86,6 @@ def update_client(
     client = db.get(Client, client_id)
     if not client:
         raise AppError(404, "err_client_not_found")
-    pending = Pending(actor.id)  # имя заказчика есть в «куда ехать»
-    pending.watch_jobs(db, db.scalars(select(Task.id).where(Task.client_id == client_id)).all())
     for field, value in data.model_dump(exclude_unset=True).items():
         old = getattr(client, field)
         if str(old) != str(value):
@@ -97,7 +95,6 @@ def update_client(
             )
             setattr(client, field, value)
     db.commit()
-    pending.queue()
     db.refresh(client)
     return client
 
@@ -105,7 +102,7 @@ def update_client(
 # ---------- Локации заказчика ----------
 
 def _watch_places(db: Session, actor: User, location_id: int) -> Pending:
-    """Адрес и карта — это «куда ехать» (доска #49): кто туда ставится, узнает о правке."""
+    """Точка и пометка — это «куда ехать» (доска #49): кто туда ставится, узнает о правке."""
     pending = Pending(actor.id)
     pending.watch_jobs(db, db.scalars(select(TaskLocation.task_id).where(
         TaskLocation.location_id == location_id)).all())

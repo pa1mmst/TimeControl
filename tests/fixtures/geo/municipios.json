@@ -1,0 +1,44 @@
+{
+ "consulta_municipieroResult": {
+  "control": {
+   "cumun": 266
+  },
+  "municipiero": {
+   "muni": [
+    {
+     "locat": {
+      "cd": "46",
+      "cmc": "1"
+     },
+     "loine": {
+      "cp": "46",
+      "cm": "1"
+     },
+     "nm": "ADEMUZ"
+    },
+    {
+     "locat": {
+      "cd": "46",
+      "cmc": "17"
+     },
+     "loine": {
+      "cp": "46",
+      "cm": "17"
+     },
+     "nm": "ALZIRA"
+    },
+    {
+     "locat": {
+      "cd": "46",
+      "cmc": "85"
+     },
+     "loine": {
+      "cp": "46",
+      "cm": "83"
+     },
+     "nm": "CARCAIXENT"
+    }
+   ]
+  }
+ }
+}

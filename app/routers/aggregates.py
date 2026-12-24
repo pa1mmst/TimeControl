@@ -36,7 +36,7 @@ from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
 from app.services.ended import done_day, left_days
-from app.services.fields import field_names, place
+from app.services.fields import field_names, map_link, place
 from app.tz import today_local
 
 router = APIRouter(tags=["aggregates"])
@@ -173,7 +173,7 @@ def me_today(
     if extra_ids:
         tasks = sorted(
             tasks + db.query(Task)
-            .options(selectinload(Task.locations), selectinload(Task.client))
+            .options(selectinload(Task.locations))
             .filter(Task.id.in_(extra_ids))
             .all(),
             key=lambda t: t.id,
@@ -200,16 +200,16 @@ def me_today(
     reporters = _reporter_ids_by_task(task_ids, db)
 
     # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
-    # эта информация»; чужие данные он не видит).
+    # эта информация»; чужие данные он не видит). Заказчика, адрес и культуру тоже не
+    # отдаём: только название поля, пометку и точку (доска #55).
     out = []
     for t in tasks:
         out.append({
             "id": t.id,
             "title": t.title,
-            "client_name": t.client.name if t.client else None,
             "location_names": [loc.name for loc in t.locations],
             "locations": [
-                {"name": loc.name, "address": loc.address, "map_url": loc.map_url}
+                {"name": loc.name, "note": loc.note, "map_url": map_link(loc)}
                 for loc in t.locations
             ],
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),

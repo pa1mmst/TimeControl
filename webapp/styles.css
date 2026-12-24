@@ -1301,7 +1301,73 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .loc .form-field { margin-top: 8px; }
 .loc .btn--block { margin-top: 8px; }
 .loc__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.loc-hint { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; }
+.loc__note { font-size: 15px; margin-top: 6px; white-space: pre-line; }
+.loc__note .form-label { display: block; }
+.wk-howto { white-space: pre-line; }
+
+/* ---------- Выбор места поля на снимке (доска #55) ---------- */
+.fmap {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100vh;
+    height: var(--tg-viewport-stable-height, 100vh);
+    z-index: 45; /* выше шторки (41), ниже всплывающих сообщений (50) */
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+}
+.fmap__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px var(--pad);
+}
+.fmap__title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmap__stage { position: relative; flex: 1; min-height: 140px; }
+.fmap__map { position: absolute; inset: 0; z-index: 0; background: var(--surface-2); }
+.fmap__tool {
+    position: absolute;
+    top: 10px;
+    z-index: 1;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+.fmap__tool:disabled { opacity: .5; }
+.fmap__tool--left { left: 10px; }
+.fmap__tool--right { right: 10px; }
+.fmap__bottom {
+    max-height: 62%;
+    overflow-y: auto;
+    padding: 8px var(--pad);
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+.fmap__msg { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
+.fmap__bottom textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    resize: none;
+}
+.fmap__pair { display: flex; gap: 8px; }
+.fmap__pair .form-field { flex: 1; min-width: 0; }
+.fmap-pin { background: none; border: 0; }
+.fmap .leaflet-control-attribution { font-size: 10px; }
 
 /* Инвентарь: «у кого что» — склад, потом люди */
 .inv-group + .inv-group { margin-top: 16px; }

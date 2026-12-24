@@ -43,6 +43,8 @@
     }
 
     document.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape' && $('#sheetRoot').innerHTML) closeSheet();
+        if (ev.key !== 'Escape') return;
+        if (fieldMap) askCloseFieldMap(); // карта лежит поверх шторки
+        else if ($('#sheetRoot').innerHTML) closeSheet();
     });
 

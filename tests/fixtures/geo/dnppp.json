@@ -1,0 +1,69 @@
+{
+ "consulta_dnpppResult": {
+  "control": {
+   "cudnp": 1,
+   "cucul": 1
+  },
+  "bico": {
+   "bi": {
+    "idbi": {
+     "cn": "RU",
+     "rc": {
+      "pc1": "46017A0",
+      "pc2": "1000020",
+      "car": "0000",
+      "cc1": "I",
+      "cc2": "Q"
+     }
+    },
+    "dt": {
+     "loine": {
+      "cp": "46",
+      "cm": "17"
+     },
+     "cmc": "17",
+     "np": "VALENCIA",
+     "nm": "ALZIRA",
+     "locs": {
+      "lors": {
+       "lorus": {
+        "czc": "0",
+        "cpp": {
+         "cpo": "10",
+         "cpa": "20"
+        },
+        "npa": "PLA DE CORBERA",
+        "cpaj": "209"
+       }
+      }
+     }
+    },
+    "ldt": "Polígono 10 Parcela 20 PLA DE CORBERA. ALZIRA (VALENCIA)",
+    "debi": {
+     "luso": "Agrario",
+     "sfc": "0"
+    }
+   },
+   "finca": {
+    "ldt": "Polígono 10 Parcela 20  PLA DE CORBERA. ALZIRA (VALENCIA)",
+    "dff": {
+     "ss": "4652"
+    },
+    "infgraf": {
+     "igraf": "https://www1.sedecatastro.gob.es/Cartografia/mapa.aspx?del=46&mun=17&refcat=46017A01000020"
+    }
+   },
+   "lspr": [
+    {
+     "cspr": "0",
+     "dspr": {
+      "ccc": "NR",
+      "dcc": "AGRIOS REGADÍO",
+      "ip": "01",
+      "ssp": "4652"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -33,7 +33,7 @@
     function navSync() {
         if (!tg || !tg.BackButton) return;
         const sheet = $('#sheetRoot').innerHTML; // со шторкой «назад» нужен и на вкладке
-        if (state.navStack.length > 1 || sheet) tg.BackButton.show();
+        if (state.navStack.length > 1 || sheet || fieldMap) tg.BackButton.show();
         else tg.BackButton.hide();
     }
 
@@ -104,6 +104,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
+        closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;

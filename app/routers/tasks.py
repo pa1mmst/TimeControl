@@ -42,7 +42,7 @@ from app.services import once
 from app.services.access import lock_writes
 from app.services.audit import log_change
 from app.services.ended import ENTITY_TASK
-from app.services.fields import keep_fields
+from app.services.fields import keep_fields, map_link
 from app.tz import today_local
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -198,7 +198,8 @@ def list_tasks(
     for t in tasks:
         out.append(TaskShortOut.model_validate({
             **{c.name: getattr(t, c.name) for c in Task.__table__.columns},
-            "client_name": t.client.name if t.client else None,
+            # заказчика работнику не называем (доска #55)
+            "client_name": t.client.name if t.client and actor.is_manager else None,
             "location_names": [loc.name for loc in t.locations],
             "workers": [
                 {
@@ -233,6 +234,12 @@ def get_task(
         # чужая работа для работника всё равно что несуществующая
         raise AppError(404, "err_task_not_found")
     out.groups = [g for g in out.groups if g.reporter.id == actor.id]
+    # От поля работнику — название, пометка и куда ехать (доска #55).
+    out.locations = [
+        shown.model_copy(update={
+            "address": None, "place": None, "crop": None, "map_url": map_link(loc)})
+        for shown, loc in zip(out.locations, task.locations, strict=True)
+    ]
     return out
 
 

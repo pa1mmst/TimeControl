@@ -13,7 +13,11 @@ execution: code
 
 - **Objective:** the manager gives a field an exact point in a few seconds, and the worker drives to it.
 - **Ticket:** board #55. No code before the owner's «да».
-- **Mockup:** `docs/plans/55-mockup.png`.
+- **Screens as built:** `docs/screenshots/55/screens.png` (they replace the mockup).
+- **After the owner's answers of 2026-12-24 (they override R1, R4, R5 and KTD7):** no voice note
+  (in-app recording could not be shown to be reliable on phones); the manager writes a text
+  «как проехать» instead and the worker reads it. The customer name is hidden from the worker.
+  Nothing is merged until the owner has seen the screens and said yes.
 - **One PR.**
 
 ## Product Contract

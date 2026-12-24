@@ -145,10 +145,35 @@ def test_worker_map(app):
     app.run("worker_map")
 
 
-def test_manager_location_address(app):
-    app.run("manager_location_address")
-    rows = app.query("SELECT address, map_url FROM locations WHERE name=?", "Поле 1 (север)")
-    assert rows == [("Camino del Río, 12", "https://maps.app.goo.gl/x1")], rows
+def _field(app, column: str):
+    return app.query(f"SELECT {column} FROM locations WHERE name=?", "Поле 1 (север)")[0]
+
+
+def test_field_map_tap(app):
+    """Доска #55: нажали на снимок — точка, место и культура; свой текст не теряется."""
+    app.run("field_map_tap")
+    lat, lon, place, crop, address = _field(app, "lat, lon, place, crop, address")
+    assert lat and lon and crop == "citrus" and place.startswith("Pla de Corbera")
+    assert address == "Мой сад у реки"
+
+
+def test_field_map_number(app):
+    app.run("field_map_number")
+    assert _field(app, "lat, lon, crop, address") == (39.17, -0.39, "citrus", None)
+
+
+def test_field_map_down(app):
+    """Службы молчат: точка и свой текст всё равно сохраняются."""
+    app.run("field_map_down")
+    assert _field(app, "lat, lon, crop, address") == (39.162178, -0.387316, None, "Сад за мостом")
+
+
+def test_field_note(app):
+    app.execute("UPDATE locations SET address=?, map_url=?, lat=?, lon=?, crop='citrus'"
+                " WHERE name=?", "Camino del Río, 12", "https://maps.app.goo.gl/x1",
+                39.162178, -0.387316, "Поле 1 (север)")
+    app.run("field_note")
+    assert _field(app, "note, address") == ("Въезд у колодца,\nпосле восьми", "Camino del Río, 12")
 
 
 def test_manager_mark_paid(app):
