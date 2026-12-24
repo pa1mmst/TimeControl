@@ -18,21 +18,24 @@ execution: code
 
 ## Product Contract
 
+Revised after the owner's answer of 2026-12-24: "much simpler", the worker sees only the name and the point, and the manager adds a voice note about how to get there.
+
 ### Requirements
 
-- R1. The field in the client card gets three ways to set the place: by plot number (province, municipio, polígono, parcela), «Я сейчас на поле», and a tap on an aerial photo. Manager only.
-- R2. Each way ends the same: point on the map, coordinates, and a description «place · crop», e.g. «Pla de Corbera, Alzira (Valencia) · цитрусовые», in the viewer's language (ru, uk, es).
-- R3. The manager can move the point and correct the description. A description he typed is not overwritten without asking.
-- R4. The worker sees the field name, «Открыть карту» and the hand-typed address as today. No description, crop or plot number. «Открыть карту» opens exactly the saved point.
-- R5. With Catastro or SIGPAC unavailable, or a point they do not cover, the point is still saved, with a plain message; the description is typed by hand.
-- R6. A refused location permission or an inaccurate position gets a clear message; an inaccurate position is not saved.
-- R7. Fields with only a pasted map link keep working.
+- R1. The field in the client card has two buttons for the manager: «Указать место» and «Записать голосовое».
+- R2. «Указать место» opens the aerial photo; a tap sets the point. «Я сейчас здесь» and «№ участка» are small buttons on that map. No separate three-way choice.
+- R3. One description line «place · crop» is filled in automatically in the viewer's language (ru, uk, es). The manager can correct it; typed text is not overwritten without asking. It replaces the separate «Адрес словами» input; a stored address is shown in this line as the manager's text.
+- R4. The worker sees the field name, «Открыть карту» and, when there is one, «Как проехать» (the voice note). No address, description, crop or plot number, in the app and in bot messages. Without a saved point the button works as today (pasted link, else a map search by the stored address).
+- R5. Voice note: recorded in the chat with the bot, one per field, a new one replaces it. The worker gets it with the «where to go» message and on «Как проехать».
+- R6. With Catastro or SIGPAC unavailable, or a point they do not cover, the point is still saved, with a plain message.
+- R7. A refused location permission or an inaccurate position gets a clear message; an inaccurate position is not saved.
+- R8. No stored data is deleted or rewritten. Fields with only a pasted map link keep working.
 
 ### Assumptions (the owner's answer overrides them)
 
-- The hand-typed «Адрес» stays as it is and stays visible to the worker.
-- When a field has a point, it wins over a pasted link.
-- Province defaults to Valencia; other provinces can be chosen.
+- Customer name on the worker's screen: asked in the plan question.
+- A point wins over a pasted link.
+- Province defaults to Valencia; other provinces can be chosen under «№ участка».
 
 ### Scope Boundaries
 
@@ -56,7 +59,8 @@ execution: code
 - KTD3. **Crop source order:** declared crop, then SIGPAC land use at the point, then Catastro's text. An unknown product code falls back to the land use.
 - KTD4. **Map:** Leaflet copied into `webapp/vendor/` (the CSP allows own scripts only). Tiles load from `www.ign.es`, added to `img-src`. Telegram's vertical swipe is switched off while the map is open. Attribution on the map.
 - KTD5. **Position:** `Telegram.WebApp.LocationManager`, then `navigator.geolocation`. Accuracy worse than 50 m is reported and not saved.
-- KTD6. **Worker side:** the point is used for «Открыть карту» and in the bot message about today's place; worker responses carry no `place`, `crop` or `description`.
+- KTD6. **Worker side:** the point is used for «Открыть карту» and in the bot message about today's place; worker responses and messages carry no `address`, `place`, `crop` or `description`. The address-search fallback is built on the server as a link.
+- KTD7. **Voice goes through the bot, not the Mini App.** Microphone access inside the Telegram WebView is not promised by Telegram and is reported to re-prompt on Android (third-party reports; not tested on real phones). «Записать голосовое» makes the bot ask the manager for a voice message, remembers which field for a short time, and closes the app. Only the Telegram `file_id` is stored; the bot re-sends it with `sendVoice`.
 
 ## Implementation Units
 
@@ -71,11 +75,11 @@ execution: code
 - **Files:** `webapp/src/`, `webapp/i18n.json`, `webapp/styles.css`, `webapp/index.html`, built `webapp/app.js`, `webapp/vendor/leaflet/`, `app/headers.py`, `tests/browser/`.
 - **Test scenarios:** all three ways fill the same fields; typed description is kept unless confirmed; unavailable services still allow save; refused and inaccurate position show messages; old link-only field unchanged.
 
-### U3. Worker and bot
+### U3. Worker, voice and bot
 
 - **Dependencies:** U1.
-- **Files:** `app/routers/aggregates.py`, `app/bot/notifications.py`, `webapp/src/`, `tests/`.
-- **Test scenarios:** button and bot message lead to the saved point; worker responses have no description, crop or plot data.
+- **Files:** `app/routers/aggregates.py`, `app/routers/clients.py`, `app/bot/router.py`, `app/bot/telegram.py`, `app/bot/notifications.py`, `app/models.py`, `migrations/versions/`, `webapp/src/`, `tests/`.
+- **Test scenarios:** button and bot message lead to the saved point; worker responses have no address, description, crop or plot data; a voice from the manager is attached to the asked field; a voice without a request, after the time limit, or from a worker is not attached; a new voice replaces the old one; only a worker assigned to the field gets it.
 
 ## Verification Contract
 
@@ -83,4 +87,4 @@ execution: code
 
 ## Definition of Done
 
-R1–R7 hold with tests, `STATUS.md` updated.
+R1–R8 hold with tests, `STATUS.md` updated.
