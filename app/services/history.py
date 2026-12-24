@@ -249,6 +249,9 @@ def _settings(r: _Reader, row: AuditLog):
     return r.t("log_week_start"), r.change(row, day)
 
 
+# Точка пишется в журнал двумя полями, место с культурой тоже: человеку это одна строка.
+_FIELD_PAIRS = {"lat": "point", "lon": "point", "place": "auto", "crop": "auto"}
+
 _KINDS = {
     "work_entries": _hours, "users": _people, "tasks": _jobs, "clients": _clients,
     "locations": _locations, "advances": _advances, "payouts": _payouts,
@@ -271,8 +274,14 @@ def changes(db: Session, lang, *, before: int | None = None, limit: int = PAGE) 
     r = _Reader(db, lang)
     items: list[dict] = []
     places: dict[tuple, dict] = {}  # расстановка: одно действие — одна строка
+    paired: set[tuple] = set()  # то же с точкой и описанием поля (доска #55)
     for row in rows:
         stamp = _local(row.created_at)
+        if row.entity == "locations" and row.field in _FIELD_PAIRS:
+            pair = (row.actor_id, row.entity_id, _FIELD_PAIRS[row.field], f"{stamp:%Y%m%d%H%M}")
+            if pair in paired:
+                continue
+            paired.add(pair)
         item = {
             "id": row.id,
             "who": r.user(row.actor_id),

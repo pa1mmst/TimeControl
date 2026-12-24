@@ -215,17 +215,23 @@ def test_saving_keeps_other_data_and_is_in_the_history(client, world):
     headers = init_for(world["boss"])
     client.patch(world["url"], json={"address": "Мой текст", "lat": None, "lon": None},
                  headers=headers)
-    r = client.patch(world["url"], json={**POINT, "crop": "citrus", "note": " У колодца "},
+    with SessionLocal() as db:
+        db.query(AuditLog).delete()
+        db.commit()
+    r = client.patch(world["url"], json={
+        **POINT, "place": "Pla de Corbera", "crop": "citrus", "note": " У колодца "},
                      headers=headers)
     assert r.status_code == 200, r.text
     assert (r.json()["address"], r.json()["note"]) == ("Мой текст", "У колодца")
     with SessionLocal() as db:
         fields = {a.field for a in db.query(AuditLog).filter_by(
             entity="locations", entity_id=world["loc"])}
-    assert {"lat", "lon", "crop", "note"} <= fields
+    assert {"lat", "lon", "place", "crop", "note"} <= fields
     rows = client.get("/api/reports/changes", headers=headers).json()["items"]
     whats = [row["what"] for row in rows]
-    assert "Точка на карте: Campo 3" in whats and "Как проехать: Campo 3" in whats
+    # широта с долготой и место с культурой — по одной строке, а не по две
+    assert sorted(whats) == ["Как проехать: Campo 3", "Место и культура: Campo 3",
+                             "Точка на карте: Campo 3"]
     assert not any("citrus" in row["detail"] or "39.16" in row["detail"] for row in rows)
 
 
