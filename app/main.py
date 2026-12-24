@@ -30,6 +30,7 @@ from app.routers import (
     reports,
     tasks,
     users,
+    voice,
     work_entries,
 )
 from app.version import RUNNING_COMMIT
@@ -66,6 +67,7 @@ app.include_router(invite.router)  # вход по приглашению: ещ�
 app.include_router(users.router)
 app.include_router(clients.router)
 app.include_router(geo.router)
+app.include_router(voice.router)
 app.include_router(tasks.router)
 app.include_router(work_entries.router)
 app.include_router(payroll.router)

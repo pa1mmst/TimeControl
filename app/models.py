@@ -19,6 +19,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -141,6 +142,19 @@ class Location(Base):
     crop: Mapped[str | None] = mapped_column(String(40))
 
     client: Mapped["Client"] = relationship(back_populates="locations")
+    voice: Mapped["FieldVoice | None"] = relationship(
+        lazy="selectin", cascade="all, delete-orphan")
+
+
+class FieldVoice(Base):
+    """Голосовое «как проехать» (доска #55), одно на поле; звук читают только по просьбе."""
+    __tablename__ = "field_voices"
+
+    location_id: Mapped[int] = mapped_column(
+        ForeignKey("locations.id", ondelete="CASCADE"), primary_key=True)
+    rev: Mapped[int]  # меняется с каждой записью
+    seconds: Mapped[int]
+    audio: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
 # ---------- Задания ----------

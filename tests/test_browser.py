@@ -174,6 +174,14 @@ def test_field_map_location(app):
     assert _field(app, "lat, lon, address") == (39.18, -0.4, None)
 
 
+def test_field_voice(app):
+    """Доска #55: голосовое записано в приложении, работник его слышит, микрофон отпускается."""
+    app.run("field_voice")
+    assert app.query("SELECT COUNT(*) FROM field_voices") == [(0,)]
+    logged = app.query("SELECT new_value FROM audit_log WHERE field='voice' ORDER BY id")
+    assert len(logged) == 3 and logged[1][0] == "3" and logged[2][0] is None, logged
+
+
 def test_field_note(app):
     app.execute("UPDATE locations SET address=?, map_url=?, lat=?, lon=?, crop='citrus'"
                 " WHERE name=?", "Camino del Río, 12", "https://maps.app.goo.gl/x1",

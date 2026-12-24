@@ -13,6 +13,7 @@ CSP = (
     "style-src 'self' 'unsafe-inline'; "  # цвет кружка с инициалами и стили SDK
     # QR приглашения и снимки с воздуха для выбора места поля (доска #55)
     "img-src 'self' data: https://www.ign.es; "
+    "media-src 'self' blob:; "  # голосовое «как проехать»: загружается с initData и играет из памяти
     "connect-src 'self'; "
     "object-src 'none'; "
     "base-uri 'self'; "

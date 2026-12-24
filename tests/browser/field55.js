@@ -14,8 +14,8 @@ const PIN = { latitude: 39.162178, longitude: -0.387316 };
 
 module.exports = (SEED) => {
   // geo — что отвечает «сервер» на /api/geo/*; меняется по ходу сценария
-  async function manager(geo, asked) {
-    return openApp(SEED.manager.tg_id, {
+  async function manager(geo, asked, more) {
+    return openApp(SEED.manager.tg_id, Object.assign({}, more, {
       beforeGoto: async (page, ctx) => {
         await ctx.route('https://www.ign.es/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: TILE }));
         await ctx.route('**/api/geo/**', (r) => {
@@ -29,9 +29,19 @@ module.exports = (SEED) => {
         });
         await ctx.grantPermissions(['geolocation']);
         await ctx.setGeolocation(Object.assign({ accuracy: 10 }, PIN));
+        if (more) await ctx.grantPermissions(['geolocation', 'microphone']);
       },
-    });
+    }));
   }
+
+  // Ненастоящий микрофон Chromium: пишет ровный писк
+  const MIC = { launch: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } };
+
+  // Плеер скачал запись и знает её длину — значит, телефон сможет её сыграть
+  const playable = (page, selector) => page.waitForFunction((s) => {
+    const a = document.querySelector(s);
+    return a && a.readyState >= 1 && a.duration >= 1 && !a.error;
+  }, selector, { timeout: 8000 });
 
   async function openClient(page) {
     await page.click('.bottom-nav__item[data-nav-target="team"]');
@@ -242,6 +252,73 @@ module.exports = (SEED) => {
       await page.waitForFunction(() => !document.querySelector('.fmap'), null, { timeout: 6000 });
       data.sent = sent;
       expect(sent.length === 1 && !('address' in sent[0]) && sent[0].lat === 39.18, 'отправлено: ' + JSON.stringify(sent));
+    },
+
+    // Голосовое: руководитель записывает и слушает, работник слушает одной кнопкой;
+    // закрытая шторка отпускает микрофон; отказ в микрофоне — понятная фраза.
+    async field_voice(data) {
+      const { page } = await manager({}, [], MIC);
+      await page.evaluate(() => {
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.__tracks = [];
+        navigator.mediaDevices.getUserMedia = async (c) => {
+          const stream = await real(c);
+          window.__tracks.push(...stream.getTracks());
+          return stream;
+        };
+      });
+      const live = () => page.evaluate(() => window.__tracks.filter((x) => x.readyState === 'live').length);
+      await openClient(page);
+      const card = () => field(page, 'Поле 1');
+      const record = async (ms) => {
+        await card().locator('[data-action="voice-rec"]').click();
+        await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
+        await page.waitForTimeout(ms);
+      };
+
+      // отменили — ничего не сохранено, микрофон отпущен
+      await record(1200);
+      await card().locator('[data-action="voice-cancel"]').click();
+      await card().locator('[data-action="voice-rec"]').waitFor();
+      expect(await live() === 0, 'микрофон не отпущен после отмены');
+
+      await record(2200);
+      expect((await card().innerText()).includes('Идёт запись'), 'не видно, что идёт запись');
+      await card().locator('[data-action="voice-stop"]').click();
+      await card().locator('[data-action="voice-del"]').waitFor({ timeout: 8000 });
+      expect(await live() === 0, 'микрофон не отпущен после записи');
+      await card().locator('[data-action="voice-play"], audio').first().waitFor();
+      await playable(page, '.sheet .voice audio');
+
+      // «Сохранить» внизу во время записи заново не теряет её
+      await record(3300);
+      await page.click('#clientEditForm button[type="submit"]');
+      await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
+
+      // закрыли шторку во время записи — микрофон отпущен, прежнее голосовое на месте
+      await page.click('#clientsList [data-client-id]');
+      await record(500);
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.waitForFunction(() => window.__tracks.every((x) => x.readyState === 'ended'), null, { timeout: 4000 });
+
+      const worker = (await openApp(SEED.worker.tg_id)).page;
+      data.body = await text(worker, '#screenToday');
+      expect(data.body.includes('Как проехать') && data.body.includes('Слушать · 0:0'), 'нет голосового: ' + data.body);
+      await worker.click('#screenToday [data-action="voice-play"]');
+      await playable(worker, '#screenToday audio');
+
+      // телефон не дал микрофон
+      await page.click('#clientsList [data-client-id]');
+      await page.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('нет', 'NotAllowedError'));
+      });
+      await card().locator('[data-action="voice-rec"]').click();
+      await page.waitForFunction(() => document.querySelector('.sheet .voice .form-error') &&
+        document.querySelector('.sheet .voice .form-error').textContent.includes('не дал микрофон'), null, { timeout: 4000 });
+
+      // удалить
+      await card().locator('[data-action="voice-del"]').click();
+      await page.waitForFunction(() => !document.querySelector('.sheet .voice [data-action="voice-del"]'), null, { timeout: 6000 });
     },
 
     // Пометка «как проехать»: руководитель пишет, «Сохранить» внизу не теряет набранное,

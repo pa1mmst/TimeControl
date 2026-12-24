@@ -98,8 +98,10 @@ def test_3_returned_to_first_value_is_not_a_change(client, world):
 
 def test_4_today_has_field_and_map_but_no_customer_address_or_coworkers(client, world):
     job = _jobs(client, TG_ANA)[0]
-    assert job["locations"] == [{"name": "Campo 3", "note": None,
-                                 "map_url": "https://maps.app.goo.gl/x1"}]
+    field = dict(job["locations"][0])
+    assert field.pop("id")
+    assert [field] == [{"name": "Campo 3", "note": None, "voice": None,
+                        "map_url": "https://maps.app.goo.gl/x1"}]
     assert "workers" not in job and "Bob" not in str(job)
     assert "Antonio" not in str(job) and "Camino" not in str(job)
 
@@ -110,6 +112,7 @@ def test_4a_no_worker_answer_names_the_customer_or_the_field_data(client, world)
         loc = db.get(Task, world["job"]).locations[0]
         loc.place, loc.crop, loc.lat, loc.lon = "Pla de Corbera", "citrus", 39.162178, -0.387316
         loc.note = "Заезд у колодца"
+        loc_id = loc.id
         db.commit()
     link = "https://www.google.com/maps/search/?api=1&query=39.162178,-0.387316"
     try:
@@ -119,7 +122,8 @@ def test_4a_no_worker_answer_names_the_customer_or_the_field_data(client, world)
             for secret in ("Antonio", "Camino", "Corbera", "citrus", "goo.gl"):
                 assert secret not in r.text, (path, secret)
         today = _jobs(client, TG_ANA)[0]["locations"]
-        assert today == [{"name": "Campo 3", "note": "Заезд у колодца", "map_url": link}]
+        assert today == [{"id": loc_id, "name": "Campo 3", "note": "Заезд у колодца",
+                          "voice": None, "map_url": link}]
         boss = client.get(f"/api/tasks/{world['job']}", headers=init_for(world["boss"])).json()
         assert boss["locations"][0]["address"] == "Camino del Río, 12"
         assert boss["locations"][0]["crop"] == "citrus"

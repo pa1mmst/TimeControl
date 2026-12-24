@@ -222,6 +222,24 @@
             "locationName": "Новое поле",
             "locationDelete": "Удалить",
             "locSetPlace": "Указать место",
+            "voiceRecord": "Записать голосовое",
+            "voiceAllow": "Разрешите микрофон, если телефон спросит…",
+            "voiceRecording": "Идёт запись",
+            "voiceStop": "Стоп и сохранить",
+            "voiceCancel": "Отменить",
+            "voiceSaving": "Сохраняем…",
+            "voiceRetry": "Отправить ещё раз",
+            "voiceLabel": "Голосовое: как проехать",
+            "voiceListen": "Слушать",
+            "voiceAgain": "Записать заново",
+            "voiceDelete": "Удалить голосовое",
+            "voiceDeleteConfirm": "Удалить голосовое?",
+            "voiceSaved": "Голосовое сохранено",
+            "voiceDeleted": "Голосовое удалено",
+            "voiceShort": "Запись слишком короткая.",
+            "voiceLost": "Голосовое не отправилось. Запишите ещё раз.",
+            "voiceNoMic": "Телефон не дал микрофон. Разрешите его для Telegram в настройках телефона или напишите, как проехать, текстом.",
+            "voiceUnsupported": "Записать здесь не получилось. Напишите, как проехать, текстом.",
             "locNoteAdd": "Написать, как проехать",
             "locNoteEdit": "Изменить «как проехать»",
             "locNoteLabel": "Как проехать — это увидит работник",
@@ -767,6 +785,24 @@
             "locationName": "Нове поле",
             "locationDelete": "Видалити",
             "locSetPlace": "Вказати місце",
+            "voiceRecord": "Записати голосове",
+            "voiceAllow": "Дозвольте мікрофон, якщо телефон запитає…",
+            "voiceRecording": "Триває запис",
+            "voiceStop": "Стоп і зберегти",
+            "voiceCancel": "Скасувати",
+            "voiceSaving": "Зберігаємо…",
+            "voiceRetry": "Надіслати ще раз",
+            "voiceLabel": "Голосове: як проїхати",
+            "voiceListen": "Слухати",
+            "voiceAgain": "Записати заново",
+            "voiceDelete": "Видалити голосове",
+            "voiceDeleteConfirm": "Видалити голосове?",
+            "voiceSaved": "Голосове збережено",
+            "voiceDeleted": "Голосове видалено",
+            "voiceShort": "Запис занадто короткий.",
+            "voiceLost": "Голосове не надіслалося. Запишіть ще раз.",
+            "voiceNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
+            "voiceUnsupported": "Записати тут не вдалося. Напишіть, як проїхати, текстом.",
             "locNoteAdd": "Написати, як проїхати",
             "locNoteEdit": "Змінити «як проїхати»",
             "locNoteLabel": "Як проїхати — це побачить працівник",
@@ -1312,6 +1348,24 @@
             "locationName": "Nuevo campo",
             "locationDelete": "Eliminar",
             "locSetPlace": "Indicar el lugar",
+            "voiceRecord": "Grabar un audio",
+            "voiceAllow": "Permita el micrófono si el teléfono lo pide…",
+            "voiceRecording": "Grabando",
+            "voiceStop": "Parar y guardar",
+            "voiceCancel": "Cancelar",
+            "voiceSaving": "Guardando…",
+            "voiceRetry": "Enviar otra vez",
+            "voiceLabel": "Audio: cómo llegar",
+            "voiceListen": "Escuchar",
+            "voiceAgain": "Grabar de nuevo",
+            "voiceDelete": "Borrar el audio",
+            "voiceDeleteConfirm": "¿Borrar el audio?",
+            "voiceSaved": "Audio guardado",
+            "voiceDeleted": "Audio borrado",
+            "voiceShort": "La grabación es demasiado corta.",
+            "voiceLost": "El audio no se envió. Grabe otra vez.",
+            "voiceNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
+            "voiceUnsupported": "Aquí no se pudo grabar. Escriba cómo llegar.",
             "locNoteAdd": "Escribir cómo llegar",
             "locNoteEdit": "Cambiar «cómo llegar»",
             "locNoteLabel": "Cómo llegar: lo verá el trabajador",
@@ -2517,7 +2571,8 @@
             const url = (path.indexOf('/work-entries') === 0)
                 ? base.replace(/\/api$/, '') + path
                 : base + path;
-            const headers = { 'Content-Type': 'application/json' };
+            // raw — файл как есть (голосовое, доска #55); blob — ответ файлом.
+            const headers = { 'Content-Type': options.raw ? options.raw.type : 'application/json' };
             if (tg && tg.initData) headers['X-Telegram-Init-Data'] = tg.initData;
             if (options.headers) Object.assign(headers, options.headers);
 
@@ -2531,8 +2586,9 @@
                     method: options.method || 'GET',
                     headers: headers,
                     signal: abort ? abort.signal : undefined,
-                    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+                    body: options.raw || (options.body !== undefined ? JSON.stringify(options.body) : undefined)
                 });
+                if (options.blob && response.ok) return await response.blob();
                 text = await response.text();
             } catch (err) {
                 if (!options.quiet) toast(t('network.error'), 'error');
@@ -2635,6 +2691,15 @@
         },
         createLocation(clientId, body) {
             return this.onceSame('/clients/' + entry_id(clientId) + '/locations', body);
+        },
+        saveVoice(locId, wav) {
+            return this.request('/voice/' + entry_id(locId), { method: 'PUT', raw: wav, timeout: 120000, quiet: true });
+        },
+        getVoice(locId) {
+            return this.request('/voice/' + entry_id(locId), { blob: true, timeout: 120000, quiet: true });
+        },
+        deleteVoice(locId, rev) {
+            return this.request('/voice/' + entry_id(locId) + '?rev=' + rev, { method: 'DELETE' });
         },
         updateLocation(clientId, locationId, body) {
             return this.request('/clients/' + entry_id(clientId) +
@@ -5088,6 +5153,7 @@
                             escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
                         '<button type="button" class="btn btn--primary btn--block" data-loc-map="' + l.id + '">' +
                         PIN_ICON + escapeHtml(t('locSetPlace')) + '</button>' +
+                        voiceHtml(l) +
                         (open ? editorHtml() : '<button type="button" class="btn btn--outline btn--block" data-loc-edit="' +
                             l.id + '">' + escapeHtml(l.note ? t('locNoteEdit') : t('locNoteAdd')) + '</button>') +
                         '<div class="loc__actions">' +
@@ -5099,13 +5165,14 @@
         locBox.addEventListener('input', (ev) => {
             if (editing && ev.target.id === 'ceNote') editing.note = ev.target.value;
         });
-        renderLocs(c.locations);
         const reloadLocs = async () => {
             const locs = await api.request('/clients/' + c.id + '/locations');
             c.locations = locs;
             renderLocs(locs);
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
+        voiceCard = { client: c, box: locBox, render: () => renderLocs(c.locations), reload: reloadLocs };
+        renderLocs(c.locations);
 
         const newLoc = sheet.querySelector('#ceNewLoc');
         let adding = null; // идущее добавление участка: второе касание ждёт его, а не дублирует
@@ -5180,7 +5247,7 @@
             if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
             const place = ev.target.closest('[data-loc-map]');
             if (place) {
-                if (!(await saveLoc())) return;
+                if (!(await saveLoc()) || !(await voiceFinish())) return;
                 const l = (c.locations || []).find((x) => x.id === parseInt(place.getAttribute('data-loc-map'), 10));
                 // после сохранения на карте список под шторкой перечитывается
                 if (l && sheet.isConnected) {
@@ -5206,6 +5273,7 @@
             const loc = (c.locations || []).find((l) => l.id === id);
             if (!(await askConfirm(t('locationDeleteConfirm', { name: loc ? loc.name : '' })))) return;
             errEl.hidden = true;
+            if (voiceRec && voiceRec.locId === id) voiceCancel();
             try {
                 await api.deleteLocation(c.id, id);
                 if (editing && editing.id === id) editing = null;
@@ -5225,6 +5293,8 @@
             if (!(await addLoc())) return;
             // то же с пометкой: «Сохранить» внизу не теряет набранное
             if (!(await saveLoc())) return;
+            // и с голосовым: идущая запись сначала сохраняется
+            if (!(await voiceFinish())) return;
             try {
                 await api.updateClient(c.id, {
                     name: name,
@@ -5289,6 +5359,281 @@
             errEl.textContent = e.message;
             errEl.hidden = false;
         }
+    }
+    /* ========================================================
+     * 16a. ГОЛОСОВОЕ «КАК ПРОЕХАТЬ» (доска #55): руководитель записывает в карточке поля,
+     *      работник слушает на «Сегодня». Отдельная часть: если на телефонах не заработает,
+     *      убирается вместе с app/routers/voice.py, пометка текстом остаётся.
+     *      Телефон пишет в своём формате (Android и iPhone — в разных), а на сервер уходит
+     *      WAV: его играют оба.
+     * ======================================================== */
+    const VOICE_MAX_S = 90; // то же число в app/services/voice.py
+    const VOICE_RATE = 12000; // для речи хватает, минута — 1,4 МБ
+    const voiceUrls = {}; // 'поле:rev' -> blob:, чтобы не качать дважды
+    let voiceCard = null; // открытая карточка заказчика: {client, box, render, reload}
+    // Идущая запись: {locId, card, phase: asking | recording | saving | failed, recorder,
+    // stream, chunks, started, stopped, timer, wav, saving, error}
+    let voiceRec = null;
+    let voiceNote = null; // {locId, text} — что не получилось
+
+    function voiceClock(seconds) {
+        return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    }
+
+    // Кнопка «слушать», а после загрузки — плеер телефона.
+    function voicePlayHtml(locId, voice, label) {
+        const url = voiceUrls[locId + ':' + voice.rev];
+        if (url) return '<audio class="voice__audio" controls preload="metadata" src="' + url + '"></audio>';
+        return '<button type="button" class="btn btn--outline btn--block voice__play" data-action="voice-play" data-id="' +
+            locId + '" data-rev="' + voice.rev + '">' + escapeHtml(label) + ' · ' +
+            voiceClock(voice.seconds) + '</button>';
+    }
+
+    // Часть карточки поля у руководителя.
+    function voiceHtml(loc) {
+        const button = (action, cls, label) => '<button type="button" class="btn ' + cls +
+            '" data-action="' + action + '" data-id="' + loc.id + '">' + escapeHtml(label) + '</button>';
+        const note = voiceNote && voiceNote.locId === loc.id
+            ? '<p class="form-error">' + escapeHtml(voiceNote.text) + '</p>' : '';
+        const r = voiceRec && voiceRec.locId === loc.id ? voiceRec : null;
+        let html;
+        if (r && r.phase === 'asking') {
+            html = '<p class="voice__status">' + escapeHtml(t('voiceAllow')) + '</p>' +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (r && r.phase === 'recording') {
+            html = '<p class="voice__status voice__status--on">' + escapeHtml(t('voiceRecording')) +
+                ' <span data-voice-time>' + voiceClock((Date.now() - r.started) / 1000) + '</span></p>' +
+                button('voice-stop', 'btn--primary btn--block', t('voiceStop')) +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (r && r.phase === 'saving') {
+            html = '<p class="voice__status">' + escapeHtml(t('voiceSaving')) + '</p>';
+        } else if (r) { // не отправилось: запись не пропадает
+            html = '<p class="form-error">' + escapeHtml(r.error) + '</p>' +
+                button('voice-retry', 'btn--primary btn--block', t('voiceRetry')) +
+                button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
+        } else if (loc.voice) {
+            html = '<span class="form-label">' + escapeHtml(t('voiceLabel')) + '</span>' +
+                voicePlayHtml(loc.id, loc.voice, t('voiceListen')) +
+                '<div class="loc__actions">' + button('voice-rec', 'btn-small', t('voiceAgain')) +
+                button('voice-del', 'btn-small', t('voiceDelete')) + '</div>';
+        } else {
+            html = button('voice-rec', 'btn--outline btn--block', t('voiceRecord'));
+        }
+        return '<div class="voice">' + html + note + '</div>';
+    }
+
+    function voiceRender(card) {
+        if (card.box.isConnected) card.render();
+    }
+
+    function voiceFail(locId, card, text) {
+        voiceNote = { locId: locId, text: text };
+        voiceRender(card);
+    }
+
+    // Микрофон отпускается всегда: иначе телефон показывает, что его всё ещё слушают.
+    function voiceRelease(r) {
+        clearInterval(r.timer);
+        if (r.stream) r.stream.getTracks().forEach((track) => track.stop());
+    }
+
+    function voiceCancel() {
+        const r = voiceRec;
+        if (!r) return;
+        voiceRec = null;
+        if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
+        voiceRelease(r);
+        voiceRender(r.card);
+    }
+
+    async function voiceStart(locId) {
+        const card = voiceCard;
+        if (!card) return;
+        // Запись другого поля сначала сохраняется
+        if (voiceRec && !(await voiceFinish())) return;
+        if (voiceRec || !card.box.isConnected) return;
+        voiceNote = null;
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
+            voiceFail(locId, card, t('voiceUnsupported'));
+            return;
+        }
+        const r = { locId: locId, card: card, phase: 'asking', chunks: [] };
+        voiceRec = r;
+        // Шторку закрыли или ушли с экрана — запись бросаем и микрофон отпускаем
+        r.timer = setInterval(() => voiceTick(r), 300);
+        voiceRender(card);
+        try {
+            r.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+            if (voiceRec !== r) return;
+            voiceRec = null;
+            voiceRelease(r);
+            voiceFail(locId, card, t('voiceNoMic'));
+            return;
+        }
+        if (voiceRec !== r) { voiceRelease(r); return; } // пока спрашивали, отменили
+        try {
+            r.recorder = new MediaRecorder(r.stream);
+            r.stopped = new Promise((resolve) => { r.recorder.onstop = resolve; });
+            r.recorder.ondataavailable = (ev) => { if (ev.data.size) r.chunks.push(ev.data); };
+            r.recorder.start();
+        } catch (err) {
+            voiceRec = null;
+            voiceRelease(r);
+            voiceFail(locId, card, t('voiceUnsupported'));
+            return;
+        }
+        r.started = Date.now();
+        r.phase = 'recording';
+        voiceRender(card);
+    }
+
+    function voiceTick(r) {
+        if (voiceRec !== r) { clearInterval(r.timer); return; }
+        if (r.phase !== 'saving' && !r.card.box.isConnected) { voiceCancel(); return; }
+        if (r.phase !== 'recording') return;
+        const seconds = (Date.now() - r.started) / 1000;
+        const time = r.card.box.querySelector('[data-voice-time]');
+        if (time) time.textContent = voiceClock(seconds);
+        // время вышло, или телефон сам остановил запись (например, позвонили)
+        if (seconds >= VOICE_MAX_S || r.recorder.state === 'inactive') voiceFinish();
+    }
+
+    // WAV моно 16 бит из того, что записал телефон.
+    async function voiceWav(blob) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        const context = new Context();
+        let audio;
+        try {
+            const bytes = await blob.arrayBuffer();
+            audio = await new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject));
+        } finally {
+            context.close();
+        }
+        const input = audio.getChannelData(0);
+        const rate = Math.min(VOICE_RATE, audio.sampleRate);
+        const step = audio.sampleRate / rate;
+        const length = Math.min(Math.floor(input.length / step), VOICE_MAX_S * rate);
+        const view = new DataView(new ArrayBuffer(44 + length * 2));
+        const word = (at, text) => {
+            for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
+        };
+        word(0, 'RIFF'); view.setUint32(4, 36 + length * 2, true); word(8, 'WAVE');
+        word(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        word(36, 'data'); view.setUint32(40, length * 2, true);
+        for (let i = 0; i < length; i++) {
+            const from = Math.floor(i * step);
+            const to = Math.max(from + 1, Math.floor((i + 1) * step));
+            let sum = 0;
+            for (let j = from; j < to; j++) sum += input[j];
+            view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sum / (to - from))) * 0x7fff, true);
+        }
+        return { blob: new Blob([view], { type: 'audio/wav' }), seconds: length / rate };
+    }
+
+    // Остановить и сохранить начатое (так же делают «Сохранить», карта и другая запись).
+    // true — сохранено или сохранять нечего.
+    function voiceFinish() {
+        const r = voiceRec;
+        if (!r) return Promise.resolve(true);
+        if (r.phase === 'saving') return r.saving;
+        if (r.phase === 'asking') { voiceCancel(); return Promise.resolve(true); }
+        r.phase = 'saving';
+        voiceRender(r.card);
+        r.saving = voiceSend(r);
+        return r.saving;
+    }
+
+    async function voiceSend(r) {
+        if (!r.wav) {
+            if (r.recorder.state !== 'inactive') r.recorder.stop();
+            await r.stopped;
+            voiceRelease(r);
+            let wav = null;
+            try {
+                wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }));
+            } catch (err) { /* телефон не смог прочитать свою же запись */ }
+            if (voiceRec !== r) return true;
+            if (!wav || wav.seconds < 1) {
+                voiceRec = null;
+                voiceFail(r.locId, r.card, wav ? t('voiceShort') : t('voiceUnsupported'));
+                return false;
+            }
+            r.wav = wav.blob;
+        }
+        let saved;
+        try {
+            saved = await api.saveVoice(r.locId, r.wav);
+        } catch (err) {
+            if (voiceRec !== r) return false;
+            if (!r.card.box.isConnected) { // шторку уже закрыли — сказать всё равно надо
+                voiceRec = null;
+                toast(t('voiceLost'), 'error');
+                return false;
+            }
+            r.phase = 'failed';
+            r.error = err.message;
+            clearInterval(r.timer);
+            r.timer = setInterval(() => voiceTick(r), 300);
+            voiceRender(r.card);
+            return false;
+        }
+        if (voiceRec === r) voiceRec = null;
+        voiceUrls[r.locId + ':' + saved.rev] = URL.createObjectURL(r.wav);
+        const loc = (r.card.client.locations || []).find((l) => l.id === r.locId);
+        if (loc) loc.voice = saved;
+        toast(t('voiceSaved'), 'success');
+        voiceRender(r.card);
+        return true;
+    }
+
+    async function voiceDelete(locId) {
+        const card = voiceCard;
+        const loc = card && (card.client.locations || []).find((l) => l.id === locId);
+        if (!loc || !loc.voice) return;
+        const rev = loc.voice.rev; // удаляем ту запись, которую человек видел
+        if (!(await askConfirm(t('voiceDeleteConfirm')))) return;
+        voiceNote = null;
+        try {
+            await api.deleteVoice(locId, rev);
+            toast(t('voiceDeleted'), 'success');
+        } catch (err) {
+            voiceNote = { locId: locId, text: err.message };
+        }
+        if (card.box.isConnected) card.reload().catch(() => {});
+    }
+
+    async function voicePlay(button) {
+        const locId = parseInt(button.getAttribute('data-id'), 10);
+        const key = locId + ':' + button.getAttribute('data-rev');
+        button.disabled = true;
+        try {
+            if (!voiceUrls[key]) voiceUrls[key] = URL.createObjectURL(await api.getVoice(locId));
+        } catch (err) {
+            button.disabled = false;
+            toast(err.message, 'error');
+            return;
+        }
+        if (!button.isConnected) return;
+        const player = document.createElement('audio');
+        player.className = 'voice__audio';
+        player.controls = true;
+        player.src = voiceUrls[key];
+        button.replaceWith(player);
+        // Телефон может не дать играть без второго нажатия — плеер уже на экране.
+        const started = player.play();
+        if (started) started.catch(() => {});
+    }
+
+    function onVoiceAction(action, button) {
+        const locId = parseInt(button.getAttribute('data-id'), 10);
+        if (action === 'voice-play') voicePlay(button);
+        else if (action === 'voice-rec') voiceStart(locId);
+        else if (action === 'voice-stop' || action === 'voice-retry') voiceFinish();
+        else if (action === 'voice-cancel') voiceCancel();
+        else if (action === 'voice-del') voiceDelete(locId);
     }
     /* ========================================================
      * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель). Работник видит
@@ -6064,8 +6409,10 @@
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
                           escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
                         : '') +
-                    (loc.note ? fact(t('todayHowTo'),
-                        '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>') : '');
+                    // «Как проехать»: голосовое, текст или оба — что есть (доска #55).
+                    (loc.voice || loc.note ? fact(t('todayHowTo'),
+                        (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
+                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
                 // Часы, которые руководитель записал за сегодня (доска #30).
@@ -8194,6 +8541,7 @@
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
+                else if (action.indexOf('voice-') === 0) onVoiceAction(action, btn);
                 else if (action === 'enter-hours') openHoursEntry(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
                 else if (action === 'open-map') {

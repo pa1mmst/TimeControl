@@ -98,6 +98,7 @@
                             escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
                         '<button type="button" class="btn btn--primary btn--block" data-loc-map="' + l.id + '">' +
                         PIN_ICON + escapeHtml(t('locSetPlace')) + '</button>' +
+                        voiceHtml(l) +
                         (open ? editorHtml() : '<button type="button" class="btn btn--outline btn--block" data-loc-edit="' +
                             l.id + '">' + escapeHtml(l.note ? t('locNoteEdit') : t('locNoteAdd')) + '</button>') +
                         '<div class="loc__actions">' +
@@ -109,13 +110,14 @@
         locBox.addEventListener('input', (ev) => {
             if (editing && ev.target.id === 'ceNote') editing.note = ev.target.value;
         });
-        renderLocs(c.locations);
         const reloadLocs = async () => {
             const locs = await api.request('/clients/' + c.id + '/locations');
             c.locations = locs;
             renderLocs(locs);
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
+        voiceCard = { client: c, box: locBox, render: () => renderLocs(c.locations), reload: reloadLocs };
+        renderLocs(c.locations);
 
         const newLoc = sheet.querySelector('#ceNewLoc');
         let adding = null; // идущее добавление участка: второе касание ждёт его, а не дублирует
@@ -190,7 +192,7 @@
             if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
             const place = ev.target.closest('[data-loc-map]');
             if (place) {
-                if (!(await saveLoc())) return;
+                if (!(await saveLoc()) || !(await voiceFinish())) return;
                 const l = (c.locations || []).find((x) => x.id === parseInt(place.getAttribute('data-loc-map'), 10));
                 // после сохранения на карте список под шторкой перечитывается
                 if (l && sheet.isConnected) {
@@ -216,6 +218,7 @@
             const loc = (c.locations || []).find((l) => l.id === id);
             if (!(await askConfirm(t('locationDeleteConfirm', { name: loc ? loc.name : '' })))) return;
             errEl.hidden = true;
+            if (voiceRec && voiceRec.locId === id) voiceCancel();
             try {
                 await api.deleteLocation(c.id, id);
                 if (editing && editing.id === id) editing = null;
@@ -235,6 +238,8 @@
             if (!(await addLoc())) return;
             // то же с пометкой: «Сохранить» внизу не теряет набранное
             if (!(await saveLoc())) return;
+            // и с голосовым: идущая запись сначала сохраняется
+            if (!(await voiceFinish())) return;
             try {
                 await api.updateClient(c.id, {
                     name: name,

@@ -143,6 +143,14 @@ class ClientUpdate(BaseModel):
     is_active: Annotated[bool | None, AfterValidator(_required)] = None
 
 
+class VoiceOut(BaseModel):
+    """Голосовое поля без звука (доска #55): звук отдаёт /api/voice."""
+    model_config = ConfigDict(from_attributes=True)
+
+    rev: int
+    seconds: int
+
+
 class LocationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -156,6 +164,7 @@ class LocationOut(BaseModel):
     note: str | None
     place: str | None
     crop: str | None
+    voice: VoiceOut | None = None
     repeated: bool = False
 
 

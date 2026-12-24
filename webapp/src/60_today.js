@@ -148,8 +148,10 @@
                         ? '<a class="wk-map" data-action="open-map" target="_blank" rel="noopener" href="' +
                           escapeHtml(href) + '">' + PIN_ICON + escapeHtml(t('todayMap')) + '</a>'
                         : '') +
-                    (loc.note ? fact(t('todayHowTo'),
-                        '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>') : '');
+                    // «Как проехать»: голосовое, текст или оба — что есть (доска #55).
+                    (loc.voice || loc.note ? fact(t('todayHowTo'),
+                        (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
+                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
             return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
                 // Часы, которые руководитель записал за сегодня (доска #30).

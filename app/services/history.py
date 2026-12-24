@@ -182,8 +182,11 @@ def _locations(r: _Reader, row: AuditLog):
     if row.field == "deleted":
         return r.t("log_field_deleted", name=row.old_value or name), ""
     key = {"lat": "log_field_point", "lon": "log_field_point", "note": "log_field_note",
-           "place": "log_field_auto", "crop": "log_field_auto"}.get(row.field)
-    if key in ("log_field_point", "log_field_auto"):
+           "place": "log_field_auto", "crop": "log_field_auto",
+           "voice": "log_field_voice"}.get(row.field)
+    if row.field == "voice" and row.new_value is None:
+        key = "log_field_voice_off"
+    if key in ("log_field_point", "log_field_auto", "log_field_voice", "log_field_voice_off"):
         # координаты и ключи культуры человеку ничего не говорят
         return r.t(key, name=name), ""
     return r.t(key or "log_field", name=name), r.change(row)

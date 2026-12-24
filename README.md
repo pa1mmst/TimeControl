@@ -15,6 +15,8 @@ Telegram-бот и Telegram Mini App.
 - `app/routers/geo.py` + `app/services/geo.py` — место поля (доска #55): точка или номер участка →
   место и культура из Catastro и SIGPAC (ответы кэшируются в `geo_cache`). На карте
   (`webapp/src/57_map.js`, Leaflet лежит в `webapp/vendor/`) снимки IGN PNOA.
+- `app/routers/voice.py` + `app/services/voice.py` + `webapp/src/58a_voice.js` — голосовое «как
+  проехать» к полю (доска #55): телефон переводит запись в WAV, он лежит в таблице `field_voices`.
 - `app/services/invites.py` — приглашение по ссылке и QR (`POST/DELETE /api/users/{id}/invite`,
   `DELETE /api/users/{id}/telegram`; таблицы `invites`, `invite_openings`). Ссылка
   `t.me/<бот>?startapp=<код>` открывает Mini App, тот просит «Поделиться» номером

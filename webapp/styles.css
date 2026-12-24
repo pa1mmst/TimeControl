@@ -1304,6 +1304,11 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .loc__note { font-size: 15px; margin-top: 6px; white-space: pre-line; }
 .loc__note .form-label { display: block; }
 .wk-howto { white-space: pre-line; }
+.voice { margin-top: 8px; }
+.voice__status { margin: 0; }
+.voice__status--on { color: var(--danger); font-weight: 600; font-variant-numeric: tabular-nums; }
+.voice__audio { display: block; width: 100%; margin-top: 8px; }
+.wk-fact .voice__play { min-height: 54px; }
 
 /* ---------- Выбор места поля на снимке (доска #55) ---------- */
 .fmap {

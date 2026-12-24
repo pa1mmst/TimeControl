@@ -14,10 +14,14 @@ execution: code
 - **Objective:** the manager gives a field an exact point in a few seconds, and the worker drives to it.
 - **Ticket:** board #55. No code before the owner's «да».
 - **Screens as built:** `docs/screenshots/55/screens.png` (they replace the mockup).
-- **After the owner's answers of 2026-12-24 (they override R1, R4, R5 and KTD7):** no voice note
-  (in-app recording could not be shown to be reliable on phones); the manager writes a text
-  «как проехать» instead and the worker reads it. The customer name is hidden from the worker.
-  Nothing is merged until the owner has seen the screens and said yes.
+- **After the owner's answers of 2026-12-24 (they override R1, R4, R5 and KTD7):** the voice note is
+  recorded only inside the Mini App (never through the bot), and a text «как проехать» stays next to
+  it; the worker gets whichever exists. The voice part is kept separate so it can be removed if it
+  does not work on real phones. The customer name is hidden from the worker. The owner has said yes
+  to merging and deploying the screens plus the voice note.
+- **Voice as built:** the phone converts its recording to mono 16-bit WAV (Android and iPhone record
+  different formats), the server stores it in `field_voices`, at most 90 s. The voice is not sent in
+  bot messages.
 - **One PR.**
 
 ## Product Contract

@@ -143,12 +143,8 @@ def _hours_per_user_day(
 
 # ---------- 1. Мои задания на сегодня ----------
 
-@router.get("/api/me/today")
-def me_today(
-    db: Session = Depends(get_db),
-    me: User = Depends(require_actor),
-):
-    today = today_local()
+def today_tasks(db: Session, me: User, today: date) -> list[Task]:
+    """Работы на экране «Сегодня» у этого человека (и по ним же — чьё голосовое он слышит)."""
     tasks = _active_today_filter(
         db.query(Task)
         .options(
@@ -196,7 +192,18 @@ def me_today(
         # День уже расставлен, а этого человека не ставили (доска #27):
         # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).
         tasks = [t for t in tasks if hours_map.get((t.id, me.id))]
+    return tasks
+
+
+@router.get("/api/me/today")
+def me_today(
+    db: Session = Depends(get_db),
+    me: User = Depends(require_actor),
+):
+    today = today_local()
+    tasks = today_tasks(db, me, today)
     task_ids = [t.id for t in tasks]
+    hours_map = _hours_per_user_day(db, task_ids, today)
     reporters = _reporter_ids_by_task(task_ids, db)
 
     # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
@@ -209,7 +216,9 @@ def me_today(
             "title": t.title,
             "location_names": [loc.name for loc in t.locations],
             "locations": [
-                {"name": loc.name, "note": loc.note, "map_url": map_link(loc)}
+                {"id": loc.id, "name": loc.name, "note": loc.note, "map_url": map_link(loc),
+                 "voice": {"rev": loc.voice.rev, "seconds": loc.voice.seconds}
+                 if loc.voice else None}
                 for loc in t.locations
             ],
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),
