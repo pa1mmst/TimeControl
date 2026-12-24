@@ -87,8 +87,14 @@
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
         const openTask = (opts && opts.openTask) || openTaskSheet;
-        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
-        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
+        if (!tid) return done;
+        return done.then(async () => {
+            // «Закончили?» (доска #52) главнее шторки задания: ждём, спросят ли. За это время
+            // могли уйти на другой экран или открыть другую шторку — их не перебиваем.
+            const view = state.view;
+            await askComing;
+            return state.view === view && !$('#sheetRoot').innerHTML ? openTask(tid) : null;
+        });
     }
 
     function showScreen(name) {

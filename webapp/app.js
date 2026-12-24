@@ -2881,8 +2881,14 @@
         if (leaving === 'hours-entry') state.heCtx = null;
         const done = Promise.resolve(rerenderScreen(prev));
         const openTask = (opts && opts.openTask) || openTaskSheet;
-        // Пока грузился экран, могли спросить «закончили?» (доска #52): вопрос не закрываем.
-        return tid ? done.then(() => ($('#sheetRoot').innerHTML ? null : openTask(tid))) : done;
+        if (!tid) return done;
+        return done.then(async () => {
+            // «Закончили?» (доска #52) главнее шторки задания: ждём, спросят ли. За это время
+            // могли уйти на другой экран или открыть другую шторку — их не перебиваем.
+            const view = state.view;
+            await askComing;
+            return state.view === view && !$('#sheetRoot').innerHTML ? openTask(tid) : null;
+        });
     }
 
     function showScreen(name) {
@@ -3610,6 +3616,7 @@
      * ======================================================== */
     const askPending = new Map(); // «работа|день» -> записано, ещё не спрошено
     let askFrom = null;           // экран, на котором записывают: пока на нём, не перебиваем
+    let askComing = null;         // идущий вопрос с вкладки: шторка задания ждёт его (navBack)
 
     // Часы записаны и дошли до сервера. За вчера спрашиваем только о записанных впервые:
     // правка прошлого дня — не повод. Дни раньше вчера отсеивает сервер.
@@ -3628,7 +3635,9 @@
     function askOnScreen(name) {
         if (name === 'loading') return;
         if (name !== askFrom) askFrom = null;
-        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) setTimeout(askFlush, 0);
+        if (!askFrom && askPending.size && MANAGER_TABS.indexOf(name) !== -1) {
+            askComing = new Promise((resolve) => setTimeout(() => askFlush().finally(resolve), 0));
+        }
     }
 
     // Ответ на отправку пришёл: остались на экране, с которого нажали (from), — спрашиваем,
