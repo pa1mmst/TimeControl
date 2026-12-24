@@ -176,11 +176,13 @@ def test_field_map_location(app):
 
 def test_field_voice(app):
     """Доска #55: голосовое записано в приложении, работник его слышит, микрофон отпускается."""
+    app.execute("INSERT INTO clients (name, is_active) VALUES ('Ясный хутор', 1)")
     app.run("field_voice")
     assert app.query("SELECT COUNT(*) FROM field_voices") == [(0,)]
     logged = app.query("SELECT new_value FROM audit_log WHERE field='voice' ORDER BY id")
-    # записано, заменено через «Сохранить», отправлено после обрыва связи, удалено
-    assert len(logged) == 4 and logged[3][0] is None, logged
+    # записано, заменено через «Сохранить», отправлено после обрыва связи, ещё раз
+    # через «Сохранить» с закрытой карточкой, удалено
+    assert len(logged) == 5 and logged[4][0] is None, logged
     assert int(logged[1][0]) > int(logged[0][0]), logged  # длительность зависит от нагрузки
 
 

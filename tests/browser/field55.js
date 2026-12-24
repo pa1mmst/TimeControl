@@ -325,6 +325,12 @@ module.exports = (SEED) => {
       // не отправилось (нет связи): запись ждёт, «Сохранить запись» отправляет её
       await page.evaluate(() => {
         delete navigator.mediaDevices.getUserMedia;
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = async (c) => {
+          const stream = await real(c);
+          window.__tracks.push(...stream.getTracks());
+          return stream;
+        };
       });
       await page.route('**/api/voice/**', (r) => r.abort());
       await card().locator('[data-action="voice-rec"]').click();
@@ -344,6 +350,30 @@ module.exports = (SEED) => {
       await page.click('.sheet [data-action="close-sheet"]');
       await page.click('#clientsList [data-client-id]');
       await card().locator('[data-action="voice-del"]').waitFor({ timeout: 8000 });
+
+      // «Сохранить» и сразу закрыли: всё дошло, и открытая потом карточка это показывает
+      await card().locator('[data-action="voice-rec"]').click();
+      await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
+      await page.waitForTimeout(1800);
+      await page.fill('#ceNotes', 'новая заметка');
+      await page.click('#clientEditForm button[type="submit"]');
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.waitForTimeout(3500);
+      await page.click('#clientsList [data-client-id]');
+      expect(await page.inputValue('#ceNotes') === 'новая заметка', 'старая заметка заказчика');
+      await card().locator('[data-action="voice-del"]').waitFor({ timeout: 3000 });
+      // другая карточка открыта, пока идёт запись: запись не продолжается без кнопок
+      await card().locator('[data-action="voice-rec"]').click();
+      await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => {
+        document.querySelector('.sheet [data-action="close-sheet"]').click();
+        document.querySelectorAll('#clientsList [data-client-id]')[1].click();
+      });
+      await page.waitForFunction(() => window.__tracks.every((x) => x.readyState === 'ended'), null, { timeout: 4000 });
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.click('#clientsList [data-client-id]');
+      await card().locator('[data-action="voice-cancel"]').click();
 
       // удалить
       await card().locator('[data-action="voice-del"]').click();

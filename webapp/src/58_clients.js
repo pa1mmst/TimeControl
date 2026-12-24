@@ -241,13 +241,15 @@
             // и с голосовым: идущая запись сначала сохраняется
             if (!(await voiceFinish())) return;
             try {
-                await api.updateClient(c.id, {
-                    name: name,
-                    notes: sheet.querySelector('#ceNotes').value.trim() || null
-                });
+                const changed = { name: name, notes: sheet.querySelector('#ceNotes').value.trim() || null };
+                await api.updateClient(c.id, changed);
                 toast(t('clientSaved'), 'success');
                 // пока отправлялось голосовое, эту карточку могли закрыть и открыть другую
-                if (!sheet.isConnected) return;
+                if (!sheet.isConnected) {
+                    (state.clients || []).filter((x) => x.id === c.id).forEach((x) => Object.assign(x, changed));
+                    renderClients();
+                    return;
+                }
                 closeSheet();
                 loadClients();
             } catch (err) {

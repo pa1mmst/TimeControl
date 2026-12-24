@@ -5299,13 +5299,15 @@
             // и с голосовым: идущая запись сначала сохраняется
             if (!(await voiceFinish())) return;
             try {
-                await api.updateClient(c.id, {
-                    name: name,
-                    notes: sheet.querySelector('#ceNotes').value.trim() || null
-                });
+                const changed = { name: name, notes: sheet.querySelector('#ceNotes').value.trim() || null };
+                await api.updateClient(c.id, changed);
                 toast(t('clientSaved'), 'success');
                 // пока отправлялось голосовое, эту карточку могли закрыть и открыть другую
-                if (!sheet.isConnected) return;
+                if (!sheet.isConnected) {
+                    (state.clients || []).filter((x) => x.id === c.id).forEach((x) => Object.assign(x, changed));
+                    renderClients();
+                    return;
+                }
                 closeSheet();
                 loadClients();
             } catch (err) {
@@ -5440,6 +5442,17 @@
         return voiceShown() ? (voiceCard.client.locations || []).find((l) => l.id === locId) : null;
     }
 
+    // Все известные копии поля: ответ приходит и тогда, когда карточку уже закрыли, а
+    // открытая заново берёт данные из списка заказчиков.
+    function voiceCopies(locId) {
+        const clients = (state.clients || []).concat(voiceCard ? [voiceCard.client] : []);
+        return clients.flatMap((c) => c.locations || []).filter((l) => l.id === locId);
+    }
+
+    function voiceSet(locId, voice) {
+        voiceCopies(locId).forEach((l) => { l.voice = voice; });
+    }
+
     // Перерисовывает только голосовое этого поля: набранную пометку и чужой плеер не трогает.
     // Рисует в открытой сейчас карточке — её могли закрыть и открыть заново.
     function voiceRender(locId) {
@@ -5471,9 +5484,18 @@
     async function voiceStart(locId) {
         const loc = voiceLoc(locId);
         if (!loc) return;
+        // Поле неотправленной записи удалили с другого телефона — сохранять её некуда
+        if (voiceRec && voiceRec.phase === 'held' &&
+            !(state.clients || []).some((c) => (c.locations || []).some((l) => l.id === voiceRec.locId))) {
+            voiceRec = null;
+        }
         // Идущая запись другого поля сначала сохраняется; неотправленную решает человек
         if (voiceRec && voiceRec.phase === 'held') {
             toast(t('voiceUnsaved', { name: voiceRec.name }), 'error');
+            return;
+        }
+        if (voiceRec && voiceRec.phase === 'saving' && !voiceLoc(voiceRec.locId)) {
+            toast(t('voiceSaving'));
             return;
         }
         if (voiceRec && !(await voiceFinish())) return;
@@ -5516,7 +5538,7 @@
 
     function voiceTick(r) {
         if (voiceRec !== r) { clearInterval(r.timer); return; }
-        const gone = !voiceShown();
+        const gone = !voiceLoc(r.locId); // карточку закрыли или открыли другую
         if (r.phase === 'asking' && gone) { voiceCancel(); return; }
         if (r.phase !== 'recording') return;
         // Карточку закрыли во время записи (или задели фон): сами не сохраняем — прежнее
@@ -5606,10 +5628,10 @@
     function voiceFinish() {
         const r = voiceRec;
         if (!r) return Promise.resolve(true);
+        // отправляемое и неотправленное из другой карточки эту не держат
+        if ((r.phase === 'saving' || r.phase === 'held') && !voiceLoc(r.locId)) return Promise.resolve(true);
         if (r.phase === 'saving') return r.saving;
         if (r.phase === 'asking') { voiceCancel(); return Promise.resolve(true); }
-        // неотправленное из другой карточки эта не трогает
-        if (r.phase === 'held' && !voiceLoc(r.locId)) return Promise.resolve(true);
         r.phase = 'saving';
         r.saving = voiceSend(r);
         voiceRender(r.locId);
@@ -5622,13 +5644,16 @@
         try {
             saved = await api.saveVoice(r.locId, r.wav);
         } catch (err) {
-            if (voiceRec === r) voiceKeep(r, err.message);
+            if (voiceRec !== r) return false;
+            if (err.status !== 404) { voiceKeep(r, err.message); return false; }
+            voiceRec = null; // поле удалили: отправлять некуда
+            voiceRender(r.locId);
+            toast(err.message, 'error');
             return false;
         }
         if (voiceRec === r) voiceRec = null;
         voiceUrls[r.locId + ':' + saved.rev] = URL.createObjectURL(r.wav);
-        const loc = voiceLoc(r.locId);
-        if (loc) loc.voice = saved;
+        voiceSet(r.locId, saved);
         toast(t('voiceSaved'), 'success');
         voiceRender(r.locId);
         return true;
@@ -5650,8 +5675,7 @@
             return;
         }
         toast(t('voiceDeleted'), 'success');
-        const now = voiceLoc(locId);
-        if (now) now.voice = null;
+        voiceSet(locId, null);
         voiceRender(locId);
     }
 
