@@ -228,7 +228,9 @@
             "voiceStop": "Стоп и сохранить",
             "voiceCancel": "Отменить",
             "voiceSaving": "Сохраняем…",
-            "voiceRetry": "Отправить ещё раз",
+            "voiceRetry": "Сохранить запись",
+            "voiceNotSaved": "Запись не сохранена.",
+            "voiceUnsaved": "Голосовое для поля «{name}» не сохранено. Откройте карточку заказчика.",
             "voiceLabel": "Голосовое: как проехать",
             "voiceListen": "Слушать",
             "voiceAgain": "Записать заново",
@@ -237,7 +239,6 @@
             "voiceSaved": "Голосовое сохранено",
             "voiceDeleted": "Голосовое удалено",
             "voiceShort": "Запись слишком короткая.",
-            "voiceLost": "Голосовое не отправилось. Запишите ещё раз.",
             "voiceNoMic": "Телефон не дал микрофон. Разрешите его для Telegram в настройках телефона или напишите, как проехать, текстом.",
             "voiceUnsupported": "Записать здесь не получилось. Напишите, как проехать, текстом.",
             "locNoteAdd": "Написать, как проехать",
@@ -791,7 +792,9 @@
             "voiceStop": "Стоп і зберегти",
             "voiceCancel": "Скасувати",
             "voiceSaving": "Зберігаємо…",
-            "voiceRetry": "Надіслати ще раз",
+            "voiceRetry": "Зберегти запис",
+            "voiceNotSaved": "Запис не збережено.",
+            "voiceUnsaved": "Голосове для поля «{name}» не збережено. Відкрийте картку замовника.",
             "voiceLabel": "Голосове: як проїхати",
             "voiceListen": "Слухати",
             "voiceAgain": "Записати заново",
@@ -800,7 +803,6 @@
             "voiceSaved": "Голосове збережено",
             "voiceDeleted": "Голосове видалено",
             "voiceShort": "Запис занадто короткий.",
-            "voiceLost": "Голосове не надіслалося. Запишіть ще раз.",
             "voiceNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
             "voiceUnsupported": "Записати тут не вдалося. Напишіть, як проїхати, текстом.",
             "locNoteAdd": "Написати, як проїхати",
@@ -1354,7 +1356,9 @@
             "voiceStop": "Parar y guardar",
             "voiceCancel": "Cancelar",
             "voiceSaving": "Guardando…",
-            "voiceRetry": "Enviar otra vez",
+            "voiceRetry": "Guardar la grabación",
+            "voiceNotSaved": "La grabación no se guardó.",
+            "voiceUnsaved": "El audio del campo «{name}» no se guardó. Abra la ficha del cliente.",
             "voiceLabel": "Audio: cómo llegar",
             "voiceListen": "Escuchar",
             "voiceAgain": "Grabar de nuevo",
@@ -1363,7 +1367,6 @@
             "voiceSaved": "Audio guardado",
             "voiceDeleted": "Audio borrado",
             "voiceShort": "La grabación es demasiado corta.",
-            "voiceLost": "El audio no se envió. Grabe otra vez.",
             "voiceNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
             "voiceUnsupported": "Aquí no se pudo grabar. Escriba cómo llegar.",
             "locNoteAdd": "Escribir cómo llegar",
@@ -5171,7 +5174,7 @@
             renderLocs(locs);
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
-        voiceCard = { client: c, box: locBox, render: () => renderLocs(c.locations), reload: reloadLocs };
+        voiceBind({ client: c, box: locBox, reload: reloadLocs });
         renderLocs(c.locations);
 
         const newLoc = sheet.querySelector('#ceNewLoc');
@@ -5273,9 +5276,9 @@
             const loc = (c.locations || []).find((l) => l.id === id);
             if (!(await askConfirm(t('locationDeleteConfirm', { name: loc ? loc.name : '' })))) return;
             errEl.hidden = true;
-            if (voiceRec && voiceRec.locId === id) voiceCancel();
             try {
                 await api.deleteLocation(c.id, id);
+                if (voiceRec && voiceRec.locId === id) voiceCancel();
                 if (editing && editing.id === id) editing = null;
                 toast(t('locationDeleted'), 'success');
                 await reloadLocs();
@@ -5301,6 +5304,8 @@
                     notes: sheet.querySelector('#ceNotes').value.trim() || null
                 });
                 toast(t('clientSaved'), 'success');
+                // пока отправлялось голосовое, эту карточку могли закрыть и открыть другую
+                if (!sheet.isConnected) return;
                 closeSheet();
                 loadClients();
             } catch (err) {
@@ -5370,9 +5375,10 @@
     const VOICE_MAX_S = 90; // то же число в app/services/voice.py
     const VOICE_RATE = 12000; // для речи хватает, минута — 1,4 МБ
     const voiceUrls = {}; // 'поле:rev' -> blob:, чтобы не качать дважды
-    let voiceCard = null; // открытая карточка заказчика: {client, box, render, reload}
-    // Идущая запись: {locId, card, phase: asking | recording | saving | failed, recorder,
-    // stream, chunks, started, stopped, timer, wav, saving, error}
+    let voiceCard = null; // открытая карточка заказчика: {client, box, reload}
+    // Начатая запись: {locId, name, phase: asking | recording | saving | held, recorder, stream,
+    // chunks, started, stopped, timer, wav, saving, error}. held — записано, но не на сервере:
+    // не отправилось или карточку закрыли во время записи.
     let voiceRec = null;
     let voiceNote = null; // {locId, text} — что не получилось
 
@@ -5407,7 +5413,7 @@
                 button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
         } else if (r && r.phase === 'saving') {
             html = '<p class="voice__status">' + escapeHtml(t('voiceSaving')) + '</p>';
-        } else if (r) { // не отправилось: запись не пропадает
+        } else if (r) { // записано, но не сохранено: запись не пропадает
             html = '<p class="form-error">' + escapeHtml(r.error) + '</p>' +
                 button('voice-retry', 'btn--primary btn--block', t('voiceRetry')) +
                 button('voice-cancel', 'btn--outline btn--block', t('voiceCancel'));
@@ -5419,16 +5425,32 @@
         } else {
             html = button('voice-rec', 'btn--outline btn--block', t('voiceRecord'));
         }
-        return '<div class="voice">' + html + note + '</div>';
+        return '<div class="voice" data-voice="' + loc.id + '">' + html + note + '</div>';
     }
 
-    function voiceRender(card) {
-        if (card.box.isConnected) card.render();
+    // Новая карточка заказчика: старые сообщения об ошибке к ней не относятся.
+    function voiceBind(card) {
+        voiceCard = card;
+        voiceNote = null;
     }
 
-    function voiceFail(locId, card, text) {
+    function voiceShown() { return !!voiceCard && voiceCard.box.isConnected; }
+
+    function voiceLoc(locId) {
+        return voiceShown() ? (voiceCard.client.locations || []).find((l) => l.id === locId) : null;
+    }
+
+    // Перерисовывает только голосовое этого поля: набранную пометку и чужой плеер не трогает.
+    // Рисует в открытой сейчас карточке — её могли закрыть и открыть заново.
+    function voiceRender(locId) {
+        const loc = voiceLoc(locId);
+        const el = loc && voiceCard.box.querySelector('[data-voice="' + locId + '"]');
+        if (el) el.outerHTML = voiceHtml(loc);
+    }
+
+    function voiceFail(locId, text) {
         voiceNote = { locId: locId, text: text };
-        voiceRender(card);
+        voiceRender(locId);
     }
 
     // Микрофон отпускается всегда: иначе телефон показывает, что его всё ещё слушают.
@@ -5443,32 +5465,36 @@
         voiceRec = null;
         if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
         voiceRelease(r);
-        voiceRender(r.card);
+        voiceRender(r.locId);
     }
 
     async function voiceStart(locId) {
-        const card = voiceCard;
-        if (!card) return;
-        // Запись другого поля сначала сохраняется
-        if (voiceRec && !(await voiceFinish())) return;
-        if (voiceRec || !card.box.isConnected) return;
-        voiceNote = null;
-        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
-            voiceFail(locId, card, t('voiceUnsupported'));
+        const loc = voiceLoc(locId);
+        if (!loc) return;
+        // Идущая запись другого поля сначала сохраняется; неотправленную решает человек
+        if (voiceRec && voiceRec.phase === 'held') {
+            toast(t('voiceUnsaved', { name: voiceRec.name }), 'error');
             return;
         }
-        const r = { locId: locId, card: card, phase: 'asking', chunks: [] };
+        if (voiceRec && !(await voiceFinish())) return;
+        if (voiceRec || !voiceLoc(locId)) return;
+        voiceNote = null;
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
+            voiceFail(locId, t('voiceUnsupported'));
+            return;
+        }
+        const r = { locId: locId, name: loc.name, phase: 'asking', chunks: [] };
         voiceRec = r;
-        // Шторку закрыли или ушли с экрана — запись бросаем и микрофон отпускаем
+        // Карточку закрыли или ушли с экрана — микрофон отпускаем
         r.timer = setInterval(() => voiceTick(r), 300);
-        voiceRender(card);
+        voiceRender(locId);
         try {
             r.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch (err) {
             if (voiceRec !== r) return;
             voiceRec = null;
             voiceRelease(r);
-            voiceFail(locId, card, t('voiceNoMic'));
+            voiceFail(locId, t('voiceNoMic'));
             return;
         }
         if (voiceRec !== r) { voiceRelease(r); return; } // пока спрашивали, отменили
@@ -5480,20 +5506,24 @@
         } catch (err) {
             voiceRec = null;
             voiceRelease(r);
-            voiceFail(locId, card, t('voiceUnsupported'));
+            voiceFail(locId, t('voiceUnsupported'));
             return;
         }
         r.started = Date.now();
         r.phase = 'recording';
-        voiceRender(card);
+        voiceRender(locId);
     }
 
     function voiceTick(r) {
         if (voiceRec !== r) { clearInterval(r.timer); return; }
-        if (r.phase !== 'saving' && !r.card.box.isConnected) { voiceCancel(); return; }
+        const gone = !voiceShown();
+        if (r.phase === 'asking' && gone) { voiceCancel(); return; }
         if (r.phase !== 'recording') return;
+        // Карточку закрыли во время записи (или задели фон): сами не сохраняем — прежнее
+        // голосовое не заменяется без «Сохранить», — но и не выбрасываем.
+        if (gone) { voiceHold(r); return; }
         const seconds = (Date.now() - r.started) / 1000;
-        const time = r.card.box.querySelector('[data-voice-time]');
+        const time = voiceCard.box.querySelector('[data-voice-time]');
         if (time) time.textContent = voiceClock(seconds);
         // время вышло, или телефон сам остановил запись (например, позвонили)
         if (seconds >= VOICE_MAX_S || r.recorder.state === 'inactive') voiceFinish();
@@ -5533,6 +5563,44 @@
         return { blob: new Blob([view], { type: 'audio/wav' }), seconds: length / rate };
     }
 
+    // Остановить запись, отпустить микрофон и получить WAV. false — записи не вышло.
+    async function voiceTake(r) {
+        if (r.wav) return true;
+        if (r.recorder.state !== 'inactive') r.recorder.stop();
+        await r.stopped;
+        voiceRelease(r);
+        let wav = null;
+        try {
+            wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }));
+        } catch (err) { /* телефон не смог прочитать свою же запись */ }
+        if (voiceRec !== r) return false;
+        if (!wav || wav.seconds < 1) {
+            voiceRec = null;
+            const text = wav ? t('voiceShort') : t('voiceUnsupported');
+            if (voiceShown()) voiceFail(r.locId, text);
+            else toast(text, 'error');
+            return false;
+        }
+        r.wav = wav.blob;
+        return true;
+    }
+
+    // Записано, но не на сервере: ждёт «Сохранить» или «Отменить» в карточке поля.
+    function voiceKeep(r, text) {
+        r.phase = 'held';
+        r.error = text;
+        if (voiceShown()) voiceRender(r.locId);
+        if (!voiceLoc(r.locId)) toast(t('voiceUnsaved', { name: r.name }), 'error');
+    }
+
+    function voiceHold(r) {
+        r.phase = 'saving';
+        r.saving = voiceTake(r).then((ok) => {
+            if (ok) voiceKeep(r, t('voiceNotSaved'));
+            return false;
+        });
+    }
+
     // Остановить и сохранить начатое (так же делают «Сохранить», карта и другая запись).
     // true — сохранено или сохранять нечего.
     function voiceFinish() {
@@ -5540,91 +5608,97 @@
         if (!r) return Promise.resolve(true);
         if (r.phase === 'saving') return r.saving;
         if (r.phase === 'asking') { voiceCancel(); return Promise.resolve(true); }
+        // неотправленное из другой карточки эта не трогает
+        if (r.phase === 'held' && !voiceLoc(r.locId)) return Promise.resolve(true);
         r.phase = 'saving';
-        voiceRender(r.card);
         r.saving = voiceSend(r);
+        voiceRender(r.locId);
         return r.saving;
     }
 
     async function voiceSend(r) {
-        if (!r.wav) {
-            if (r.recorder.state !== 'inactive') r.recorder.stop();
-            await r.stopped;
-            voiceRelease(r);
-            let wav = null;
-            try {
-                wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }));
-            } catch (err) { /* телефон не смог прочитать свою же запись */ }
-            if (voiceRec !== r) return true;
-            if (!wav || wav.seconds < 1) {
-                voiceRec = null;
-                voiceFail(r.locId, r.card, wav ? t('voiceShort') : t('voiceUnsupported'));
-                return false;
-            }
-            r.wav = wav.blob;
-        }
+        if (!(await voiceTake(r))) return false;
         let saved;
         try {
             saved = await api.saveVoice(r.locId, r.wav);
         } catch (err) {
-            if (voiceRec !== r) return false;
-            if (!r.card.box.isConnected) { // шторку уже закрыли — сказать всё равно надо
-                voiceRec = null;
-                toast(t('voiceLost'), 'error');
-                return false;
-            }
-            r.phase = 'failed';
-            r.error = err.message;
-            clearInterval(r.timer);
-            r.timer = setInterval(() => voiceTick(r), 300);
-            voiceRender(r.card);
+            if (voiceRec === r) voiceKeep(r, err.message);
             return false;
         }
         if (voiceRec === r) voiceRec = null;
         voiceUrls[r.locId + ':' + saved.rev] = URL.createObjectURL(r.wav);
-        const loc = (r.card.client.locations || []).find((l) => l.id === r.locId);
+        const loc = voiceLoc(r.locId);
         if (loc) loc.voice = saved;
         toast(t('voiceSaved'), 'success');
-        voiceRender(r.card);
+        voiceRender(r.locId);
         return true;
     }
 
-    async function voiceDelete(locId) {
-        const card = voiceCard;
-        const loc = card && (card.client.locations || []).find((l) => l.id === locId);
+    async function voiceDelete(button, locId) {
+        const loc = voiceLoc(locId);
         if (!loc || !loc.voice) return;
         const rev = loc.voice.rev; // удаляем ту запись, которую человек видел
         if (!(await askConfirm(t('voiceDeleteConfirm')))) return;
         voiceNote = null;
+        button.disabled = true;
         try {
             await api.deleteVoice(locId, rev);
-            toast(t('voiceDeleted'), 'success');
         } catch (err) {
             voiceNote = { locId: locId, text: err.message };
+            // записали новое или ответ потерян — показываем то, что на сервере
+            if (voiceShown()) voiceCard.reload().catch(() => voiceRender(locId));
+            return;
         }
-        if (card.box.isConnected) card.reload().catch(() => {});
+        toast(t('voiceDeleted'), 'success');
+        const now = voiceLoc(locId);
+        if (now) now.voice = null;
+        voiceRender(locId);
+    }
+
+    // Пустой звук на 0,1 с. iPhone даёт плееру играть, только если его запустили прямо из
+    // нажатия, а запись к этому времени ещё не скачана.
+    function voiceSilence() {
+        const view = new DataView(new ArrayBuffer(44 + 1600));
+        [[0, 'RIFF'], [8, 'WAVE'], [12, 'fmt '], [36, 'data']].forEach(([at, text]) => {
+            for (let i = 0; i < 4; i++) view.setUint8(at + i, text.charCodeAt(i));
+        });
+        view.setUint32(4, 36 + 1600, true); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true);
+        view.setUint16(32, 2, true); view.setUint16(34, 16, true); view.setUint32(40, 1600, true);
+        return URL.createObjectURL(new Blob([view], { type: 'audio/wav' }));
+    }
+
+    function voiceStartPlayer(player) {
+        const started = player.play();
+        if (started) started.catch(() => {}); // не дал играть сам — плеер уже на экране
     }
 
     async function voicePlay(button) {
         const locId = parseInt(button.getAttribute('data-id'), 10);
         const key = locId + ':' + button.getAttribute('data-rev');
         button.disabled = true;
-        try {
-            if (!voiceUrls[key]) voiceUrls[key] = URL.createObjectURL(await api.getVoice(locId));
-        } catch (err) {
-            button.disabled = false;
-            toast(err.message, 'error');
-            return;
-        }
-        if (!button.isConnected) return;
         const player = document.createElement('audio');
         player.className = 'voice__audio';
         player.controls = true;
+        if (!voiceUrls[key]) {
+            const silence = voiceSilence();
+            player.src = silence;
+            voiceStartPlayer(player);
+            try {
+                const sound = await api.getVoice(locId);
+                voiceUrls[key] = URL.createObjectURL(sound);
+            } catch (err) {
+                button.disabled = false;
+                toast(err.message, 'error');
+                return;
+            } finally {
+                URL.revokeObjectURL(silence);
+            }
+        }
+        if (!button.isConnected) return;
         player.src = voiceUrls[key];
         button.replaceWith(player);
-        // Телефон может не дать играть без второго нажатия — плеер уже на экране.
-        const started = player.play();
-        if (started) started.catch(() => {});
+        voiceStartPlayer(player);
     }
 
     function onVoiceAction(action, button) {
@@ -5633,7 +5707,7 @@
         else if (action === 'voice-rec') voiceStart(locId);
         else if (action === 'voice-stop' || action === 'voice-retry') voiceFinish();
         else if (action === 'voice-cancel') voiceCancel();
-        else if (action === 'voice-del') voiceDelete(locId);
+        else if (action === 'voice-del') voiceDelete(button, locId);
     }
     /* ========================================================
      * 17. ИНВЕНТАРЬ: сегмент экрана «Люди» (руководитель). Работник видит

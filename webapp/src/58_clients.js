@@ -116,7 +116,7 @@
             renderLocs(locs);
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
-        voiceCard = { client: c, box: locBox, render: () => renderLocs(c.locations), reload: reloadLocs };
+        voiceBind({ client: c, box: locBox, reload: reloadLocs });
         renderLocs(c.locations);
 
         const newLoc = sheet.querySelector('#ceNewLoc');
@@ -218,9 +218,9 @@
             const loc = (c.locations || []).find((l) => l.id === id);
             if (!(await askConfirm(t('locationDeleteConfirm', { name: loc ? loc.name : '' })))) return;
             errEl.hidden = true;
-            if (voiceRec && voiceRec.locId === id) voiceCancel();
             try {
                 await api.deleteLocation(c.id, id);
+                if (voiceRec && voiceRec.locId === id) voiceCancel();
                 if (editing && editing.id === id) editing = null;
                 toast(t('locationDeleted'), 'success');
                 await reloadLocs();
@@ -246,6 +246,8 @@
                     notes: sheet.querySelector('#ceNotes').value.trim() || null
                 });
                 toast(t('clientSaved'), 'success');
+                // пока отправлялось голосовое, эту карточку могли закрыть и открыть другую
+                if (!sheet.isConnected) return;
                 closeSheet();
                 loadClients();
             } catch (err) {

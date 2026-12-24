@@ -179,7 +179,9 @@ def test_field_voice(app):
     app.run("field_voice")
     assert app.query("SELECT COUNT(*) FROM field_voices") == [(0,)]
     logged = app.query("SELECT new_value FROM audit_log WHERE field='voice' ORDER BY id")
-    assert len(logged) == 3 and logged[1][0] == "3" and logged[2][0] is None, logged
+    # записано, заменено через «Сохранить», отправлено после обрыва связи, удалено
+    assert len(logged) == 4 and logged[3][0] is None, logged
+    assert int(logged[1][0]) > int(logged[0][0]), logged  # длительность зависит от нагрузки
 
 
 def test_field_note(app):

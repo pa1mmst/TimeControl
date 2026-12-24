@@ -295,11 +295,17 @@ module.exports = (SEED) => {
       await page.click('#clientEditForm button[type="submit"]');
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
 
-      // закрыли шторку во время записи — микрофон отпущен, прежнее голосовое на месте
+      // закрыли шторку во время записи — микрофон отпущен, запись не пропала и прежнюю не заменила
       await page.click('#clientsList [data-client-id]');
-      await record(500);
+      await record(1500);
       await page.click('.sheet [data-action="close-sheet"]');
       await page.waitForFunction(() => window.__tracks.every((x) => x.readyState === 'ended'), null, { timeout: 4000 });
+      await page.waitForTimeout(800);
+      await page.click('#clientsList [data-client-id]');
+      expect((await card().innerText()).includes('Запись не сохранена'), 'нет несохранённой записи');
+      await card().locator('[data-action="voice-cancel"]').click();
+      await card().locator('[data-action="voice-del"]').waitFor();
+      await page.click('.sheet [data-action="close-sheet"]');
 
       const worker = (await openApp(SEED.worker.tg_id)).page;
       data.body = await text(worker, '#screenToday');
@@ -315,6 +321,29 @@ module.exports = (SEED) => {
       await card().locator('[data-action="voice-rec"]').click();
       await page.waitForFunction(() => document.querySelector('.sheet .voice .form-error') &&
         document.querySelector('.sheet .voice .form-error').textContent.includes('не дал микрофон'), null, { timeout: 4000 });
+
+      // не отправилось (нет связи): запись ждёт, «Сохранить запись» отправляет её
+      await page.evaluate(() => {
+        delete navigator.mediaDevices.getUserMedia;
+      });
+      await page.route('**/api/voice/**', (r) => r.abort());
+      await card().locator('[data-action="voice-rec"]').click();
+      await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
+      await page.fill('#ceName', 'Ферма (набрано)');
+      await page.waitForTimeout(2200);
+      await card().locator('[data-action="voice-stop"]').click();
+      await card().locator('[data-action="voice-retry"]').waitFor({ timeout: 8000 });
+      // закрыли и открыли — запись на месте
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.click('#clientsList [data-client-id]');
+      await card().locator('[data-action="voice-retry"]').waitFor();
+      // связь вернулась, но медленная: карточку закрыли и открыли, пока шла отправка
+      await page.unroute('**/api/voice/**');
+      await page.route('**/api/voice/**', (r) => setTimeout(() => r.continue().catch(() => {}), 1500));
+      await card().locator('[data-action="voice-retry"]').click();
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.click('#clientsList [data-client-id]');
+      await card().locator('[data-action="voice-del"]').waitFor({ timeout: 8000 });
 
       // удалить
       await card().locator('[data-action="voice-del"]').click();
