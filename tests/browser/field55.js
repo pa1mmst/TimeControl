@@ -24,7 +24,8 @@ module.exports = (SEED) => {
           asked.push(what + url.search);
           const answer = geo[what] || { point: FOUND, provinces: ['ALACANT', 'VALENCIA'],
             towns: ['ALZIRA', 'CARCAIXENT'], parcel: Object.assign({ lat: PIN.latitude, lon: PIN.longitude }, FOUND) }[what];
-          r.fulfill({ status: answer.status || 200, contentType: 'application/json', body: JSON.stringify(answer.body || answer) });
+          setTimeout(() => r.fulfill({ status: answer.status || 200, contentType: 'application/json',
+            body: JSON.stringify(answer.body || answer) }).catch(() => {}), answer.delay || 0);
         });
         await ctx.grantPermissions(['geolocation']);
         await ctx.setGeolocation(Object.assign({ accuracy: 10 }, PIN));
@@ -208,9 +209,30 @@ module.exports = (SEED) => {
         document.querySelector('#fmapNumber').requestSubmit();
       });
       await msg('такого номера нет');
-      await page.click('.fmap [data-map="number-back"]');
       await filled(page, AUTO);
       expect(points() === was + 1, 'о точке не спросили заново: ' + asked.join(' '));
+      // сообщение о неудачном поиске не теряется за ответом о нажатой точке
+      expect((await text(page, '#fmapMsg')).includes('такого номера нет'), 'пропало сообщение');
+      await page.click('.fmap [data-map="number-back"]');
+
+      // «Найти», а потом «Я сейчас здесь»: позднее нажатие главнее, поиск не ждём
+      geo.parcel = { delay: 1500, body: Object.assign({ lat: 39.1, lon: -0.3 }, FOUND) };
+      await page.click('.fmap [data-map="number"]');
+      await page.click('#fmapFind');
+      await page.click('.fmap [data-map="here"]');
+      await page.waitForTimeout(2000);
+      await answer({ latitude: 39.19, longitude: -0.41, horizontal_accuracy: 5 });
+      await filled(page, AUTO);
+      await page.waitForTimeout(900);
+      expect(asked.includes('point?lat=39.19&lon=-0.41'), 'ответ телефона пропал: ' + asked.join(' '));
+      // отмена формы без поиска ответ телефона не отбрасывает
+      await page.click('.fmap [data-map="here"]');
+      await page.click('.fmap [data-map="number"]');
+      await page.click('.fmap [data-map="number-back"]');
+      await answer({ latitude: 39.195, longitude: -0.405, horizontal_accuracy: 5 });
+      await page.waitForTimeout(900);
+      expect(asked.includes('point?lat=39.195&lon=-0.405'), 'отмена отбросила ответ телефона: ' + asked.join(' '));
+      await filled(page, AUTO);
 
       // неизвестная точность: точка ставится, но просим проверить
       await page.click('.fmap [data-map="here"]');

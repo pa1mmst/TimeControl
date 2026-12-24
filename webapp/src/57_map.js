@@ -63,6 +63,8 @@
             keepManual: false, seq: 0, timer: null, pending: false, saving: false,
             unresolved: false, // точку поставили, а ответа баз о ней ещё нет
             checkPin: false,   // телефон не сообщил точность
+            searching: 0,      // seq идущего поиска по номеру
+            searchError: '',   // чем кончился поиск: не теряется за ответом о нажатой точке
             map: null, marker: null
         };
         fieldMap = m;
@@ -177,6 +179,7 @@
         m.moved = true;
         drawPin(m);
         m.checkPin = false;
+        m.searchError = '';
         mapText();
         if (opts && opts.keep) { mapMessage(''); return; }
         m.place = null;
@@ -213,8 +216,10 @@
         mapPending(false);
         mapText();
         const empty = !m.place && !m.crop;
-        mapMessage(failure || (empty ? (found.failed ? t('mapServicesDown') : t('mapNoData'))
-            : (m.checkPin ? t('mapCheckPin') : '')));
+        mapMessage([
+            m.searchError || failure || (empty ? (found.failed ? t('mapServicesDown') : t('mapNoData')) : ''),
+            m.checkPin ? t('mapCheckPin') : ''
+        ].filter(Boolean).join(' '));
         // Свой текст руководителя без вопроса не заменяем
         const auto = autoPlace(m);
         const own = m.manual.trim();
@@ -338,6 +343,7 @@
         const m = fieldMap;
         btn.disabled = true;
         showNumberForm(false);
+        dropSearch(); // нажали позже, чем «Найти»: идущий поиск по номеру больше не ждём
         mapMessage(t('mapSearching'));
         const seq = m.seq;
         const point = m.point;
@@ -429,10 +435,12 @@
         }
     }
 
-    // Поиск по номеру отменили или не нашли: его ответ больше не ждём. Если он перебил
-    // вопрос о нажатой точке, спрашиваем о ней заново.
+    // Идущий поиск по номеру отменили или не нашли: его ответ больше не ждём. Если он
+    // перебил вопрос о нажатой точке, спрашиваем о ней заново.
     function dropSearch() {
         const m = fieldMap;
+        if (!m.searching || m.searching !== m.seq) return; // поиска нет или его уже перебили
+        m.searching = 0;
         m.seq++;
         if (m.unresolved) { lookUp(); return; }
         mapPending(false);
@@ -455,6 +463,8 @@
         const btn = $('#fmapFind');
         btn.disabled = true;
         const seq = ++m.seq;
+        m.searching = seq;
+        m.searchError = '';
         clearTimeout(m.timer);
         mapPending(true);
         let found = null;
@@ -469,9 +479,12 @@
         if (seq !== m.seq) return; // пока искали, нажали на снимок
         if (!found) {
             dropSearch();
+            m.searchError = failure;
             mapMessage(failure);
             return;
         }
+        m.searching = 0;
+        m.checkPin = false;
         showNumberForm(false);
         m.point = { lat: found.lat, lon: found.lon };
         m.moved = true;
