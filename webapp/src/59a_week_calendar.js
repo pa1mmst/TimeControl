@@ -242,6 +242,8 @@
         } else {
             state.cardWeek = value;
             state.cardMonth = shown;
+            // Пока неделя не пришла, «Выплачено» у прежней не нажимается (доска #66).
+            $('#userSummaryBody').setAttribute('aria-busy', 'true');
             refreshUserSummary();
         }
     }

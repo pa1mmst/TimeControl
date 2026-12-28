@@ -42,13 +42,43 @@
             '</span><span class="pay-person__go" aria-hidden="true">›</span></button></div>';
     }
 
+    // Кнопки выплат (доска #66), одни в окне человека и в его карточке. week — «Выплачено»
+    // у показанной недели, rest — остальные неотданные недели, у каждой своя, и «Выплатить всё».
+    // p — строка «Денег» или неделя из карточки: {due, week_pay, owed_now}.
+    function payButtons(userId, p, weekStart, startDay) {
+        const user = ' data-user="' + escapeHtml(userId) + '"';
+        const one = (start, cls) => '<button type="button" class="btn ' + cls + '" data-action="pay-one"' +
+            user + ' data-week="' + escapeHtml(start) + '">' + escapeHtml(t('payMarkPaid')) + '</button>';
+        const due = p.due || [];
+        const others = due.filter((d) => d.week_start !== weekStart);
+        const other = otherDue(p.owed_now, p.week_pay);
+        let rest = other > 0 ? '<p class="week-other pay-due-head warn-text" data-testid="pay-other">' +
+            escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>' : '';
+        if (others.length) {
+            rest += '<div class="pay-due">' + others.map((d) =>
+                '<div class="pay-due__row" data-testid="pay-due-week">' +
+                '<span class="pay-person__main"><span>' + escapeHtml(weekTitle(d.week_start, startDay)) +
+                '</span><b>' + escapeHtml(fmtMoneyShort(d.pay)) + '</b></span>' +
+                one(d.week_start, 'btn--outline btn-small') + '</div>').join('') + '</div>';
+        }
+        // «Всё» — кроме случая, когда это то же самое, что кнопка единственной недели.
+        if (num(p.owed_now) > 0 && !(due.length === 1 && num(due[0].pay) === num(p.owed_now))) {
+            rest += '<button type="button" class="btn btn--outline btn--block" data-action="pay-everything"' +
+                user + '>' + escapeHtml(t('payEverything', { sum: fmtMoneyShort(p.owed_now) })) + '</button>';
+        }
+        return {
+            week: num(p.week_pay) > 0 ? one(weekStart, 'btn--primary btn--block btn--big') : '',
+            rest: rest
+        };
+    }
+
     // Неделя одного человека: что заработал, что взял, что отдать — и кнопки выплат.
     function openWeekPerson(userId) {
         const w = state.payWeekData;
         const r = (state.payRows || []).find((x) => x.user_id === userId);
         if (!w || !r) return;
         const user = ' data-user="' + escapeHtml(r.user_id) + '"';
-        const other = otherDue(r.owed_now, r.week_pay);
+        const pay = payButtons(r.user_id, r, w.week_start, w.start_day);
         const entry = r.state === 'none' ? null : { state: r.state, sum: r.amount };
         let html = '<div class="week-head" data-testid="week-person">' +
             '<h3 class="sheet__title">' + escapeHtml(r.name) + '</h3>' +
@@ -58,20 +88,7 @@
             html += '<p class="pay-note muted" data-testid="pay-ahead">' +
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
         }
-        if (num(r.week_pay) > 0) {
-            html += '<button type="button" class="btn btn--primary btn--block btn--big" data-action="pay-one"' +
-                user + ' data-week="' + escapeHtml(w.week_start) + '">' +
-                escapeHtml(t('payWeekOne')) + '</button>';
-        }
-        if (other > 0) {
-            html += '<p class="week-other warn-text" data-testid="pay-other">' +
-                escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>';
-        }
-        // «Всё» — кроме случая, когда это то же самое, что кнопка недели.
-        if (num(r.owed_now) > 0 && num(r.owed_now) !== num(r.week_pay)) {
-            html += '<button type="button" class="btn btn--outline btn--block" data-action="pay-everything"' +
-                user + '>' + escapeHtml(t('payEverything', { sum: fmtMoneyShort(r.owed_now) })) + '</button>';
-        }
+        html += pay.week + pay.rest;
         html += '<button type="button" class="btn btn--ghost btn--block" data-action="pay-person"' + user + '>' +
             escapeHtml(t('openCard')) + '</button>' + sheetExitHtml('close');
         openSheet(html);
@@ -116,24 +133,45 @@
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
     // week — первый день недели, за которую платят; null — весь долг.
-    async function sendPay(rows, amounts, week) {
+    // sheet — вопрос «Сколько отдали» про одного человека: если его не закрыли, пока шёл
+    // запрос, вместо него снова окно человека, пока ему есть что отдать (доска #66).
+    async function sendPay(rows, amounts, week, sheet, top) {
         const expected = {};
         rows.forEach((r) => { expected[r.user_id] = r.owed_now; });
         const body = { amounts: amounts, expected: expected };
         if (week) body.week = week;
         const scroll = window.scrollY;
+        const view = state.view;
         try {
             await api.pay(body);
-            closeSheet();
+            if (!sheet) closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
             // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
-            closeSheet();
+            if (!sheet) closeSheet();
             toast(err.message, 'error');
         }
-        await refreshMoneyTable();
+        // Заплатили из карточки человека — перечитывается она, иначе «Деньги».
+        await (state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable());
         // Список недель длинный: остаёмся там же, где нажали.
-        if (state.view === 'money') window.scrollTo(0, scroll);
+        if (state.view === view) window.scrollTo(0, scroll);
+        if (!sheet || !sheet.isConnected) return;
+        const row = state.view === 'money' && (state.payRows || []).find((r) => r.user_id === rows[0].user_id);
+        if (row && (row.due.length || otherDue(row.owed_now, 0))) {
+            openWeekPerson(row.user_id);
+            document.querySelector('#sheetRoot .sheet').scrollTop = top;
+        } else closeSheet();
+    }
+
+    // Кому платят: открытая карточка человека или строка «Денег».
+    function payTarget(userId) {
+        if (state.view === 'user-summary') {
+            const s = state.summary;
+            return s && s.id === userId
+                ? Object.assign({ user_id: s.id, name: s.name }, s.week) : null;
+        }
+        const row = (state.payRows || []).find((r) => r.user_id === userId);
+        return row ? Object.assign({ start_day: state.payWeekData.start_day }, row) : null;
     }
 
     // Кому есть что отдать за показанную неделю.
@@ -143,7 +181,7 @@
 
     // «Выплатить» одному: одна неделя (week) или весь долг; сумму можно уменьшить.
     function openPayOne(userId, week) {
-        const row = (state.payRows || []).find((r) => r.user_id === userId);
+        const row = payTarget(userId);
         if (!row) return;
         const due = (row.due || []).filter((d) => !week || d.week_start === week);
         const limit = week ? (due[0] || {}).pay : row.owed_now;
@@ -151,11 +189,14 @@
         const line = (label, sum) =>
             '<div class="pay-row"><span class="pay-row__label">' + escapeHtml(label) +
             '</span><span class="pay-row__sum">' + escapeHtml(fmtMoneyShort(sum)) + '</span></div>';
+        // Где прокрутили окно человека: после отметки вернёмся к тому же месту списка.
+        const win = document.querySelector('#sheetRoot .sheet');
+        const top = win ? win.scrollTop : 0;
         // Весь долг может быть на копейку больше суммы недель (округление) — покажем отдельно.
         const rest = week ? 0 : Math.round(num(limit) * 100 - num(sumOf(due, 'pay')) * 100) / 100;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(row.name) + '</h3>' +
-            due.map((d) => line(weekTitle(d.week_start, state.payWeekData.start_day), d.pay)).join('') +
+            due.map((d) => line(weekTitle(d.week_start, row.start_day), d.pay)).join('') +
             (rest > 0 ? line(t('payRounding'), rest) : '') +
             (!week && due.length + (rest > 0 ? 1 : 0) > 1 ? line(t('weekPayTotal'), limit) : '') +
             '<div class="form">' +
@@ -186,10 +227,11 @@
             if (state.payMarking) return;
             state.payMarking = true;
             btn.disabled = true;
+            sheet.querySelector('.sheet__exit').disabled = true;
             try {
                 const amounts = {};
                 amounts[row.user_id] = v.toFixed(2);
-                await sendPay([row], amounts, week);
+                await sendPay([row], amounts, week, sheet, top);
             } finally {
                 state.payMarking = false;
             }

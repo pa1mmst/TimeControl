@@ -1212,6 +1212,11 @@ def person_week(data: dict, start: date) -> dict:
         "week_pay": min(shown["remaining"], limit) if shown["status"] == "waiting" else ZERO,
         "status": shown["status"], "paid_on": shown["paid_on"],
         "ahead": data["ahead"], "owed_now": data["owed"],
+        # Все неотданные недели, не только показанная: у каждой своя «Выплачено»
+        # (доски #32, #66).
+        "due": [{"week_start": w["start"], "week_end": w["end"], "pay": min(w["remaining"], limit)}
+                for w in data["weeks"]
+                if w["status"] == "waiting" and min(w["remaining"], limit) > 0],
     }
 
 
@@ -1247,17 +1252,13 @@ def weekly_overview(db: Session, day: date | None) -> dict:
             continue
         d = d or _empty_weekly(cur)
         p = person_week(d, start)
-        # Недели с долгом, каждая со своей кнопкой «Выплатить эту неделю» (доска #32).
-        limit = max(d["owed"], ZERO)
-        due = [{"week_start": w["start"], "week_end": w["end"], "pay": min(w["remaining"], limit)}
-               for w in d["weeks"] if w["status"] == "waiting" and min(w["remaining"], limit) > 0]
         zero_hours = zero[u.id]["hours"] if u.id in zero else ZERO
         if not u.is_active and not (
                 p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"] or zero_hours):
             continue
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
-            "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p, "due": due,
+            "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p,
             "zero_hours": zero_hours,
             "open": bool(p["gross"] or p["advances"] or p["to_pay"] or p["ahead"] or zero_hours),
         })

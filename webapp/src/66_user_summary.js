@@ -24,10 +24,12 @@
         try {
             const s = await api.userSummary(userId, state.cardWeek);
             if (state.summaryUserId !== userId || state.cardToken !== token) return; // уже другое
+            body.removeAttribute('aria-busy');
             state.summary = s;
             renderUserSummary(s);
         } catch (err) {
             if (state.summaryUserId !== userId || state.cardToken !== token) return;
+            body.removeAttribute('aria-busy');
             // Не открылась другая неделя — карточка остаётся на прежней.
             if (state.summary && state.summary.id === userId && body.querySelector('.cal')) {
                 const wk = state.summary.week;
@@ -111,21 +113,17 @@
         loadPersonGiven(s.id);
     }
 
-    // Деньги человека: тот же календарь и неделя, что в «Деньгах» (доска #60).
+    // Деньги человека: тот же календарь, неделя и кнопки выплат, что в «Деньгах» (#60, #66).
     function summaryMoneyHtml(s) {
         const wk = s.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
-        const other = otherDue(wk.owed_now, wk.week_pay);
+        const pay = payButtons(s.id, wk, wk.week_start, wk.start_day);
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
-            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
             '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
             escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
-            escapeHtml(fmtMoneyShort(s.to_pay_period)) + '</span></div>' +
-            (other > 0
-                ? '<p class="week-other warn-text" data-testid="summary-debt">' +
-                  escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>'
-                : '') +
+            escapeHtml(fmtMoneyShort(s.to_pay_period)) + '</span></div>' + pay.rest +
             (num(wk.ahead) > 0
                 ? '<p class="pay-note muted">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'

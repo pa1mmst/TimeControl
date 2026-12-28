@@ -1266,10 +1266,13 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 
 /* «Деньги»: расчёт закрыт, деньги ещё не отданы (доска #27) */
 .pay-unpaid { margin-bottom: 12px; }
-.pay-unpaid__row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
-.pay-unpaid__row + .pay-unpaid__row { border-top: 1px solid var(--border); }
+.pay-unpaid__row, .pay-due__row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.pay-unpaid__row + .pay-unpaid__row, .pay-due__row + .pay-due__row { border-top: 1px solid var(--border); }
 .pay-unpaid__row .pay-person__main { flex: 1; min-width: 0; }
-.pay-unpaid__row .btn { flex: none; }
+.pay-unpaid__row .btn, .pay-due__row .btn { flex: none; }
+.pay-due { margin-bottom: 12px; }
+.week-other.pay-due-head { margin-top: 16px; }
+#userSummaryBody [data-action="pay-everything"] { margin-bottom: 8px; }
 
 /* Поле заказчика в его шторке: название, адрес, кнопки (доска #27) */
 .loc { padding-bottom: 10px; overflow-wrap: anywhere; }
@@ -1559,7 +1562,7 @@ button.cal__row { cursor: pointer; }
 .pay-person__state { font-size: 12px; font-weight: 600; }
 .pay-person__go { color: var(--muted); font-size: 20px; flex-shrink: 0; }
 .sheet .btn--block + .btn--block { margin-top: 8px; }
-#payTable[aria-busy="true"] { opacity: .6; pointer-events: none; }
+#payTable[aria-busy="true"], #userSummaryBody[aria-busy="true"] { opacity: .6; pointer-events: none; }
 
 /* Доска #57: «Работа на сегодня», новое поле в шторке, окошко «Часы по полям» */
 .dn-title { margin: 22px 0 10px; font-size: 18px; }
