@@ -1907,27 +1907,27 @@
             "calDue": "por pagar",
             "calNotGiven": "sin pagar",
             "calGiven": "✓ pagado",
-            "calOwedMe": "te deben",
+            "calOwedMe": "le deben",
             "calGot": "✓ cobrado",
             "calSettled": "calculado",
-            "calAdvance": "✓ anticipo",
+            "calAdvance": "✓ adelanto",
             "sumDue": "Por pagar de esta semana",
-            "sumOwedMe": "Te deben por esta semana",
+            "sumOwedMe": "Le deben por esta semana",
             "sumPaid": "Pagado de esta semana",
             "sumSettled": "Calculado de esta semana",
-            "sumAdvance": "Cubierto con anticipo esta semana",
+            "sumAdvance": "Cubierto con adelanto esta semana",
             "stNotPaid": "aún sin pagar",
             "stPaidNoDate": "pagado",
-            "stAdvance": "cubierto con anticipo",
+            "stAdvance": "cubierto con adelanto",
             "stSettled": "pago aún sin marcar",
             "factHours": "Horas trabajadas",
-            "factHoursMine": "Has trabajado, horas",
-            "factEarnedMine": "Has ganado",
-            "factAdvance": "Tomado como anticipo",
-            "factAdvanceMine": "Has tomado como anticipo",
+            "factHoursMine": "Horas trabajadas",
+            "factEarnedMine": "Ha ganado",
+            "factAdvance": "Tomado como adelanto",
+            "factAdvanceMine": "Ha tomado como adelanto",
             "factGiven": "Ya pagado",
-            "factGivenMine": "Ya has cobrado",
-            "owedMeNow": "En total te deben ahora",
+            "factGivenMine": "Ya ha cobrado",
+            "owedMeNow": "En total le deben ahora",
             "otherWeeksDue": "De otras semanas falta pagar: {sum}",
             "openCard": "Abrir la ficha"
         }
@@ -7042,11 +7042,12 @@
      * ======================================================== */
 
     // Деньги на этих экранах: копейки только когда они есть — «1 390 €», «12,50 €».
+    // Пробел перед € неразрывный: на узком экране знак не уходит на другую строку.
     function fmtMoneyShort(v) {
         const cents = Math.round(num(v) * 100) % 100 !== 0;
         return num(v).toLocaleString(localeTag(), {
             minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0
-        }) + ' €';
+        }) + '\u00a0€';
     }
 
     function dateOf(iso) { return new Date(iso + 'T00:00:00'); }

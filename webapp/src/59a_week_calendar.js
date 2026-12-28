@@ -6,11 +6,12 @@
      * ======================================================== */
 
     // Деньги на этих экранах: копейки только когда они есть — «1 390 €», «12,50 €».
+    // Пробел перед € неразрывный: на узком экране знак не уходит на другую строку.
     function fmtMoneyShort(v) {
         const cents = Math.round(num(v) * 100) % 100 !== 0;
         return num(v).toLocaleString(localeTag(), {
             minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0
-        }) + ' €';
+        }) + '\u00a0€';
     }
 
     function dateOf(iso) { return new Date(iso + 'T00:00:00'); }
