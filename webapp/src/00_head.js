@@ -51,6 +51,8 @@
         moneySeq: 0,        //   то же для денег: листание недель не ждёт часов
         myWeek: null,       //   показанная неделя работника (null — текущая)
         payWeek: null,      // показанная неделя руководителя (null — текущая)
+        cardWeek: null,     // показанная неделя в карточке человека (null — текущая)
+        myMonth: null, payMonth: null, cardMonth: null, // месяц календаря, если листали
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки

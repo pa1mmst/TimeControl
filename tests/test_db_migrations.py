@@ -148,3 +148,33 @@ def test_several_fields_a_day_keeps_placements(migrated_db):
     names = {r[1] for r in con.execute("PRAGMA index_list('day_assignments')")}
     assert {"ix_day_task_date", "ix_day_assignments_work_date"} <= names
     con.close()
+
+
+@pytest.mark.parametrize("had, logged", [(None, ["0"]), ("2", ["2"]), ("6", [])])
+def test_week_starts_on_sunday_once_with_audit(migrated_db, had, logged):
+    """Доска #60: неделя с воскресенья включается миграцией, с записью в журнал; уже
+    стоящее воскресенье не трогается."""
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{migrated_db}", "DB_PATH": migrated_db}
+
+    def alembic(*args):
+        r = subprocess.run([PY, "-m", "alembic", *args], cwd=ROOT, capture_output=True,
+                           text=True, env=env, check=False)
+        assert r.returncode == 0, f"{r.stdout}\n{r.stderr}"
+
+    alembic("downgrade", "d2f6b8e4a913")
+    con = sqlite3.connect(migrated_db)
+    con.execute("DELETE FROM audit_log")
+    con.execute("DELETE FROM settings")
+    con.execute("DELETE FROM users")
+    con.execute("INSERT INTO users (id, name, lang, hourly_rate, is_manager, is_active)"
+                " VALUES (7, 'boss', 'ru', 0, 1, 1)")
+    if had:
+        con.execute("INSERT INTO settings (key, value) VALUES ('week_start', ?)", (had,))
+    con.commit()
+    con.close()
+    alembic("upgrade", "head")
+    con = sqlite3.connect(migrated_db)
+    assert con.execute("SELECT value FROM settings WHERE key = 'week_start'").fetchall() == [("6",)]
+    assert con.execute("SELECT actor_id, old_value, new_value, created_at IS NOT NULL"
+                       " FROM audit_log").fetchall() == [(7, old, "6", 1) for old in logged]
+    con.close()

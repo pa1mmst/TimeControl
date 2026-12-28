@@ -6,17 +6,11 @@
     const GIVEN_STEP = 30;
     const GIVEN_ON_CARD = 5;
 
-    // «22 дек», у прошлых лет — с годом.
-    function givenDate(iso) {
-        const year = iso.slice(0, 4);
-        return fmtDateHuman(iso) + (year === todayIso().slice(0, 4) ? '' : ' ' + year);
-    }
-
     function givenWhat(p) {
         const what = p.kind === 'advance' ? t('givenAdvance')
-            : p.week ? t('givenPayoutWeek', { r: fmtWeekRange(p.week, addDaysIso(p.week, 6)) })
+            : p.week ? t('givenPayoutWeek', { r: fmtWeekDays(p.week, addDaysIso(p.week, 6)) })
                 : t('givenPayout');
-        return givenDate(p.date) + ' · ' + what;
+        return fmtDayMonth(p.date) + ' · ' + what;
     }
 
     // opts.who — показать имя (общий список), opts.cancel — кнопка «Отменить».
@@ -25,7 +19,7 @@
         const off = !!p.cancelled_at;
         let tail = '';
         if (off) {
-            const d = givenDate(p.cancelled_at.slice(0, 10));
+            const d = fmtDayMonth(p.cancelled_at.slice(0, 10));
             tail = '<div class="given__note">' + escapeHtml(p.cancelled_by
                 ? t('givenCancelledBy', { d: d, name: p.cancelled_by })
                 : t('givenCancelled', { d: d })) + '</div>';
@@ -38,7 +32,7 @@
             '<div class="given__line"><span class="given__main">' +
             (opts.who ? '<span class="given__name">' + escapeHtml(p.name) + '</span>' : '') +
             '<span class="given__what">' + escapeHtml(givenWhat(p)) + '</span></span>' +
-            '<span class="given__sum">' + escapeHtml(fmtMoney(p.amount)) + '</span></div>' +
+            '<span class="given__sum">' + escapeHtml(fmtMoneyShort(p.amount)) + '</span></div>' +
             tail + '</div>';
     }
 
@@ -102,7 +96,7 @@
         state.givenBusy = true;
         btn.disabled = true;
         try {
-            const vars = { sum: fmtMoney(p.amount), name: p.name, d: givenDate(p.date) };
+            const vars = { sum: fmtMoneyShort(p.amount), name: p.name, d: fmtDayMonth(p.date) };
             const ok = await askConfirm(kind === 'advance'
                 ? t('givenCancelAdvanceConfirm', vars) : t('givenCancelPayoutConfirm', vars));
             if (!ok) return;

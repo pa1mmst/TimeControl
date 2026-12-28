@@ -24,6 +24,7 @@
         state.meHist = null;
         state.money = null;
         state.myWeek = null;
+        state.myMonth = null;
         state.meHistError = '';
         state.moneyError = '';
         state.histShown = HOURS_FIRST;
@@ -71,18 +72,11 @@
         });
     }
 
-    // Шаг считается от недели, которую уже запросили: два быстрых нажатия — две недели.
-    function stepMyWeek(dir) {
-        const wk = state.money && state.money.week;
-        if (!wk) return;
-        state.myWeek = addDaysIso(state.myWeek || wk.week_start, dir * 7);
-        loadMyMoney();
-    }
-
     // Вкладка работника: «Сегодня» перечитывается целиком, остальные открываются
     // сразу с тем, что уже есть, и тихо обновляются.
     function openWorkerTab(name) {
         if (name === 'today') return loadToday();
+        state.myMonth = null; // календарь открывается на месяце выбранной недели
         renderMyHours();
         renderMyMoney();
         showScreen(name);
@@ -220,38 +214,19 @@
             items.innerHTML = html;
             return;
         }
-        // Доска #29: деньги по неделям. Неделя — со стрелками, долг за прошлые недели
-        // отдельной строкой, ниже — прошлые недели со статусом.
+        // Доска #60: календарь, под ним показанная неделя и весь долг отдельной рамкой.
         const wk = m.week;
-        const row = (k, label, value) =>
-            '<div class="wk-row" data-testid="pay-' + k + '"><span>' + escapeHtml(label) +
-            '</span><span class="wk-num wk-num--sm">' + escapeHtml(value) + '</span></div>';
-        const st = weekStatusText(wk);
-        const history = wk.history || [];
-        slot.innerHTML = wkCard(
-            weekNavHtml(wk, 'wk-week') +
-            '<div class="wk-topay" data-testid="pay-topay">' +
-            '<span class="wk-label">' + escapeHtml(t('payRowToPay')) + '</span>' +
-            '<span class="wk-sum">' + escapeHtml(fmtMoney(wk.to_pay)) + '</span></div>' +
-            row('earned', t('payRowEarned'), fmtMoney(wk.gross)) +
-            row('advances', t('payRowAdvances'),
-                (num(wk.advances) > 0 ? '−' : '') + fmtMoney(wk.advances)) +
-            (num(wk.debt_before) > 0 ? row('debt', t('weekDebtRow'), fmtMoney(wk.debt_before)) : '') +
+        const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
+        const owed = Math.max(num(wk.owed_now), 0);
+        slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
+            '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
+            '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') + '" data-testid="pay-owed">' +
+            '<span>' + escapeHtml(t('owedMeNow')) + '</span><b>' + escapeHtml(fmtMoneyShort(owed)) +
+            '</b></div>' +
             (num(wk.ahead) > 0
-                ? '<div class="wk-note" data-testid="pay-ahead">' +
-                  escapeHtml(t('weekAhead', { sum: fmtMoney(wk.ahead) })) + '</div>'
-                : '') +
-            (st ? '<div class="wk-status" data-testid="pay-last"><b>' + escapeHtml(st) +
-                  (wk.status === 'paid' ? ' ✓' : '') + '</b></div>' : '')) +
-            (history.length
-                ? '<div class="card wk-card" data-testid="pay-history">' +
-                  '<div class="card-title">' + escapeHtml(t('weekHistoryTitle')) + '</div>' +
-                  history.map((h) =>
-                      '<div class="wk-row" data-testid="pay-history-row"><span>' +
-                      escapeHtml(fmtWeekRange(h.start, h.end)) + '<br><span class="muted">' +
-                      escapeHtml(weekStatusText(h)) + '</span></span>' +
-                      '<span class="wk-num wk-num--sm">' + escapeHtml(fmtMoney(h.net)) +
-                      '</span></div>').join('') + '</div>'
+                ? '<p class="wk-note" data-testid="pay-ahead">' +
+                  escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'
                 : '') +
             // Доска #43: что отдали — выплаты и авансы, отменённые зачёркнуты.
             ((m.payments || []).length

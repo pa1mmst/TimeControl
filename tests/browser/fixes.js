@@ -3,7 +3,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   Пётр, Олег и Иван назначены на «Сбор урожая — томаты», часов там нет.
 'use strict';
-const { openApp, workerTab, text, norm, expect } = require('./harness');
+const { openApp, workerTab, text, norm, expect, openCard } = require('./harness');
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -32,7 +32,7 @@ module.exports = (SEED) => {
     await waitVisible(page, '#todayPayCard [data-testid="pay-period"]');
     const card = norm(await text(page, '#todayPayCard'));
     data.card = card;
-    expect(card.includes('К выплате'), 'нет «К выплате»: ' + card);
+    expect(card.includes('Вам должны'), 'нет «Вам должны»: ' + card);
     expect(!/за (январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь)/i.test(card),
       'в подписи остался месяц: ' + card);
     const period = norm(await text(page, '#todayPayCard [data-testid="pay-period"]'));
@@ -136,13 +136,13 @@ module.exports = (SEED) => {
   // П. 4: у работника подпись денег честная: «К выплате» + с какого дня (не «за декабрь»).
   async fix_worker_pay_label(data) {
     const period = await workerPayCard(data);
-    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'период без расчётов: ' + period);
+    expect(period.startsWith('Эта неделя: '), 'период без расчётов: ' + period);
   },
 
   // То же после расчёта (pytest добавил расчёт по вчера): период — с последнего расчёта.
   async fix_worker_pay_label_after_close(data) {
     const period = await workerPayCard(data);
-    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'период после расчёта: ' + period);
+    expect(period.startsWith('Эта неделя: '), 'период после расчёта: ' + period);
   },
 
   // П. 5 и 19: карточка человека — «Статус: Активен», а не «Роль: Активен»;
@@ -150,12 +150,12 @@ module.exports = (SEED) => {
   async fix_people_labels(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await gotoTab(page, 'money', '#screenMoney');
-    await page.click('#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]');
+    await openCard(page, SEED.worker.id);
     await waitVisible(page, '#userSummaryBody .card');
     const card = norm(await text(page, '#userSummaryBody .card'));
     data.card = card;
     expect(card.includes('Статус') && !card.includes('Роль'), 'карточка: ' + card);
-    expect(/Неделя \d/.test(await text(page, '#userSummaryBody')),
+    expect((await text(page, '#userSummaryBody')).includes('Эта неделя: '),
       'в карточке нет понятного периода');
     await gotoTab(page, 'team', '#screenTeam');
     await waitVisible(page, '#teamList [data-user-id="' + SEED.worker.id + '"]');

@@ -3,7 +3,7 @@
 // SHOTS=<папка> — снимки экранов для проверки глазами.
 'use strict';
 const path = require('path');
-const { openApp, text, expect } = require('./harness');
+const { openApp, text, expect, openCard } = require('./harness');
 
 module.exports = (SEED) => {
   const shot = async (page, name) => {
@@ -28,10 +28,10 @@ module.exports = (SEED) => {
       await shot(page, '1-people');
       await tab(page, 'money');
       await page.waitForSelector('[data-testid="pay-norate"]', { timeout: 6000 });
-      expect((await text(page, '[data-testid="pay-norate"]')).includes('по 0 €: 8 ч'),
+      expect((await text(page, '[data-testid="pay-norate"]')).includes('Часов по 0 €: 8'),
         'в «Деньгах»: ' + await text(page, '[data-testid="pay-norate"]'));
       await shot(page, '2-money');
-      await page.click('[data-testid="pay-row"][data-user="' + SEED.worker3.id + '"]');
+      await openCard(page, SEED.worker3.id);
       await page.waitForSelector(notice, { timeout: 6000 });
       expect((await text(page, notice)).includes('Ставка не указана'), await text(page, notice));
       await shot(page, '3-card-norate');
@@ -42,7 +42,7 @@ module.exports = (SEED) => {
       await page.click('#userEditForm button[type="submit"]');
       await page.waitForSelector(notice + ' [data-action="person-recalc"]', { timeout: 6000 });
       const offer = await text(page, notice);
-      expect(offer.includes('8 ч') && offer.includes('96,00 €'), 'цифры: ' + offer);
+      expect(offer.includes('по 0 €: 8') && offer.includes('96,00 €'), 'цифры: ' + offer);
       await shot(page, '4-card-recalc');
       await answer(page, false);
       await page.click(notice + ' [data-action="person-recalc"]');
