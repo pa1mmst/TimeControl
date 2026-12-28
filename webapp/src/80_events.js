@@ -15,7 +15,7 @@
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
-                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; loadMoney(); }
+                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; state.payMonth = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
                 else openWorkerTab(target);

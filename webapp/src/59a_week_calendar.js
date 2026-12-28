@@ -201,6 +201,13 @@
     }
 
     // Нажали на строку календаря или листнули месяц.
+    // «За другие недели ещё не отдано» — не из-за копеек округления (сервер тоже считает
+    // неделю с такими копейками выплаченной).
+    function otherDue(owed, weekPay) {
+        const sum = num(owed) - num(weekPay);
+        return sum > 0.025 ? sum : 0;
+    }
+
     function onCalendar(action, btn) {
         const kind = btn.getAttribute('data-cal');
         const wk = kind === 'pay' ? state.payWeekData

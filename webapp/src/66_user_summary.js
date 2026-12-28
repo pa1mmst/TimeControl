@@ -28,6 +28,14 @@
             renderUserSummary(s);
         } catch (err) {
             if (state.summaryUserId !== userId || state.cardToken !== token) return;
+            // Не открылась другая неделя — карточка остаётся на прежней.
+            if (state.summary && state.summary.id === userId && body.querySelector('.cal')) {
+                const wk = state.summary.week;
+                state.cardWeek = wk.week_start === weekStartIso(todayIso(), wk.start_day)
+                    ? null : wk.week_start;
+                toast(err.message, 'error');
+                return;
+            }
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
@@ -107,7 +115,7 @@
     function summaryMoneyHtml(s) {
         const wk = s.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
-        const other = num(wk.owed_now) - num(wk.week_pay);
+        const other = otherDue(wk.owed_now, wk.week_pay);
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) +

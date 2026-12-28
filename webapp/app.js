@@ -7043,6 +7043,13 @@
     }
 
     // Нажали на строку календаря или листнули месяц.
+    // «За другие недели ещё не отдано» — не из-за копеек округления (сервер тоже считает
+    // неделю с такими копейками выплаченной).
+    function otherDue(owed, weekPay) {
+        const sum = num(owed) - num(weekPay);
+        return sum > 0.025 ? sum : 0;
+    }
+
     function onCalendar(action, btn) {
         const kind = btn.getAttribute('data-cal');
         const wk = kind === 'pay' ? state.payWeekData
@@ -7155,6 +7162,7 @@
     // сразу с тем, что уже есть, и тихо обновляются.
     function openWorkerTab(name) {
         if (name === 'today') return loadToday();
+        state.myMonth = null; // календарь открывается на месяце выбранной недели
         renderMyHours();
         renderMyMoney();
         showScreen(name);
@@ -7484,7 +7492,7 @@
         const past = w.week_end < todayIso();
         const mark = r.state === 'due' && !past ? null
             : r.state !== 'none' ? calendarMark({ state: r.state }, past, false) : null;
-        const other = inRest ? num(r.owed_now) - num(r.week_pay) : 0;
+        const other = inRest ? otherDue(r.owed_now, r.week_pay) : 0;
         // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — неделя человека).
         const warn = num(r.zero_hours)
             ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
@@ -7510,7 +7518,7 @@
         const r = (state.payRows || []).find((x) => x.user_id === userId);
         if (!w || !r) return;
         const user = ' data-user="' + escapeHtml(r.user_id) + '"';
-        const other = num(r.owed_now) - num(r.week_pay);
+        const other = otherDue(r.owed_now, r.week_pay);
         const entry = r.state === 'none' ? null : { state: r.state, sum: r.amount };
         let html = '<div class="week-head" data-testid="week-person">' +
             '<h3 class="sheet__title">' + escapeHtml(r.name) + '</h3>' +
@@ -8956,6 +8964,14 @@
             renderUserSummary(s);
         } catch (err) {
             if (state.summaryUserId !== userId || state.cardToken !== token) return;
+            // Не открылась другая неделя — карточка остаётся на прежней.
+            if (state.summary && state.summary.id === userId && body.querySelector('.cal')) {
+                const wk = state.summary.week;
+                state.cardWeek = wk.week_start === weekStartIso(todayIso(), wk.start_day)
+                    ? null : wk.week_start;
+                toast(err.message, 'error');
+                return;
+            }
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
@@ -9035,7 +9051,7 @@
     function summaryMoneyHtml(s) {
         const wk = s.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
-        const other = num(wk.owed_now) - num(wk.week_pay);
+        const other = otherDue(wk.owed_now, wk.week_pay);
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) +
@@ -9493,7 +9509,7 @@
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
                 if (target === 'tasks') loadTasks();
-                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; loadMoney(); }
+                else if (target === 'money') { state.payQuery = ''; state.payPlace = null; state.payMonth = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
                 else openWorkerTab(target);

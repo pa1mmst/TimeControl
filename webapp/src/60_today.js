@@ -76,6 +76,7 @@
     // сразу с тем, что уже есть, и тихо обновляются.
     function openWorkerTab(name) {
         if (name === 'today') return loadToday();
+        state.myMonth = null; // календарь открывается на месяце выбранной недели
         renderMyHours();
         renderMyMoney();
         showScreen(name);

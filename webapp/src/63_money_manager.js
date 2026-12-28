@@ -22,7 +22,7 @@
         const past = w.week_end < todayIso();
         const mark = r.state === 'due' && !past ? null
             : r.state !== 'none' ? calendarMark({ state: r.state }, past, false) : null;
-        const other = inRest ? num(r.owed_now) - num(r.week_pay) : 0;
+        const other = inRest ? otherDue(r.owed_now, r.week_pay) : 0;
         // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — неделя человека).
         const warn = num(r.zero_hours)
             ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
@@ -48,7 +48,7 @@
         const r = (state.payRows || []).find((x) => x.user_id === userId);
         if (!w || !r) return;
         const user = ' data-user="' + escapeHtml(r.user_id) + '"';
-        const other = num(r.owed_now) - num(r.week_pay);
+        const other = otherDue(r.owed_now, r.week_pay);
         const entry = r.state === 'none' ? null : { state: r.state, sum: r.amount };
         let html = '<div class="week-head" data-testid="week-person">' +
             '<h3 class="sheet__title">' + escapeHtml(r.name) + '</h3>' +
