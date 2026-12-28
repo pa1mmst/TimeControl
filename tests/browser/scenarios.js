@@ -244,10 +244,10 @@ const scenarios = {
     expect(allBtn === 'Отметить: всем выплачено', 'кнопка «всем»: ' + allBtn);
     await openPerson(page, SEED.worker.id);
     const week = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
-    for (const s of ['Отработано часов 4', 'Заработано 50 €', 'Взято авансом 20 €', 'ещё не выплачено',
-      'Выплатить эту неделю']) {
+    for (const s of ['Отработано часов 4', 'Заработано 50 €', 'Взято авансом 20 €', 'ещё не выплачено']) {
       expect(week.includes(s), 'неделя Петра без «' + s + '»: ' + week);
     }
+    expect(norm(await text(page, '.sheet [data-action="pay-one"]')) === 'Выплачено', 'кнопка недели: ' + week);
     await page.click('.sheet [data-action="close-sheet"]');
     // Ширина телефона: ни имя, ни суммы не вылезают за экран.
     const overflow = await page.evaluate(() =>
@@ -474,6 +474,8 @@ Object.assign(scenarios, require('./money62')(SEED));
 Object.assign(scenarios, require('./fields64')(SEED));
 // Доска #65: «Завершённые» и удаление ошибочной работы.
 Object.assign(scenarios, require('./jobs65')(SEED));
+// доска #66: у каждой неотданной недели своя кнопка
+Object.assign(scenarios, require('./weeks66')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

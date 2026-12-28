@@ -75,7 +75,8 @@ module.exports = (SEED) => ({
       const el = document.querySelector(s);
       return el && el.textContent.includes('✓ отдано');
     }, row, { timeout: 6000 });
-    await openPerson(page, SEED.worker2.id);
+    // Этой неделе ещё должны — окно человека осталось открытым (доска #66).
+    await page.waitForSelector('.sheet [data-testid="week-person"]', { timeout: 6000 });
     const status = norm(await text(page, '.sheet [data-testid="pay-last"]'));
     expect(/^выплачено \d{1,2} [а-я]+$/.test(status), 'статус словами: ' + status);
     await page.click('.sheet [data-action="close-sheet"]');
@@ -104,6 +105,8 @@ module.exports = (SEED) => ({
     expect((await page.inputValue('#payAmount')) === '20.00', 'сумма недели: ' + await page.inputValue('#payAmount'));
     await page.click('[data-testid="pay-give"]');
     await page.waitForSelector('#screenMoney [data-testid="pay-all-done"]', { timeout: 6000 });
+    // Этой неделе ещё должны — окно человека осталось открытым (доска #66).
+    await page.click('.sheet [data-action="close-sheet"]');
     await pickWeek(page, '#screenMoney', -1);
     await openPerson(page, SEED.worker2.id);
     const after = norm(await text(page, '.sheet'));

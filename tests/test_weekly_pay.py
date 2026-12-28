@@ -566,6 +566,46 @@ def test_person_summary_takes_a_week(client, world):
     assert D(wk["owed_now"]) == 140 and len(wk["calendar"]) == 2
 
 
+# ---------- Неотданные недели человека, у каждой своя кнопка (доска #66) ----------
+
+def test_person_summary_lists_every_unpaid_week(client, world):
+    """В карточке человека видны все неотданные недели, а не только выбранная: по ним
+    приложение рисует кнопки. Заплатили одну — остальные на месте."""
+    cur = svc.week_start_of(api_today())
+    old, prev = cur - timedelta(days=14), cur - timedelta(days=7)
+    hours(world, "ana", old, 10)
+    hours(world, "ana", prev, 5)
+    hours(world, "ana", cur, 4)
+    boss = init_for(world["boss"])
+
+    def week(shown):
+        r = client.get(f"/api/users/{world['ana']}/summary?week={shown}", headers=boss)
+        return r.json()["week"]
+
+    def due(wk):
+        return [(d["week_start"], D(d["pay"])) for d in wk["due"]]
+
+    # Список не зависит от того, какая неделя выбрана в календаре.
+    for shown in (old, cur):
+        assert due(week(shown)) == [(old.isoformat(), 100), (prev.isoformat(), 50),
+                                    (cur.isoformat(), 40)]
+    a = str(world["ana"])
+    assert pay_api(client, boss, {a: "50"}, {a: week(cur)["owed_now"]},
+                   prev).status_code == 200
+    wk = week(cur)
+    assert due(wk) == [(old.isoformat(), 100), (cur.isoformat(), 40)]
+    assert D(wk["owed_now"]) == 140
+
+    # «Отменить» выплату — неделя снова в списке, со своей кнопкой.
+    db = SessionLocal()
+    paid = db.query(Payout).one().id
+    db.close()
+    assert client.post(f"/api/payroll/payouts/{paid}/cancel", json={},
+                       headers=boss).status_code == 200
+    assert due(week(cur)) == [(old.isoformat(), 100), (prev.isoformat(), 50),
+                              (cur.isoformat(), 40)]
+
+
 # ---------- Смена первого дня недели (доска #60) ----------
 
 SUN = 6
