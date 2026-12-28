@@ -573,7 +573,7 @@
     "dayNotHereDone": "{name}: не был(а) на «{job}»",
     "splitOwn": "записано отдельно",
     "splitSum": "Всего за день: {h}",
-    "splitNote": "0 ч не записываем. Если у одного человека иначе, закройте окошко и нажмите на него.",
+    "splitNote": "0 ч — на этом поле не были. Если у одного человека иначе, закройте окошко и нажмите на него.",
     "splitSave": "Записать всё",
     "splitSaved": "Записано: {n}",
     "taskPeopleToday": "Кто едет сегодня"
@@ -1152,7 +1152,7 @@
     "dayNotHereDone": "{name}: не був(ла) на «{job}»",
     "splitOwn": "записано окремо",
     "splitSum": "Усього за день: {h}",
-    "splitNote": "0 год не записуємо. Якщо в однієї людини інакше, закрийте віконце й натисніть на неї.",
+    "splitNote": "0 год — на цьому полі не були. Якщо в однієї людини інакше, закрийте віконце й натисніть на неї.",
     "splitSave": "Записати все",
     "splitSaved": "Записано: {n}",
     "taskPeopleToday": "Хто їде сьогодні"
@@ -1731,7 +1731,7 @@
     "dayNotHereDone": "{name}: no estuvo en «{job}»",
     "splitOwn": "registrado aparte",
     "splitSum": "Total del día: {h}",
-    "splitNote": "0 h no se registra. Si una persona tiene otras horas, cierre la ventana y tóquela.",
+    "splitNote": "0 h: no estuvieron en ese campo. Si una persona tiene otras horas, cierre la ventana y tóquela.",
     "splitSave": "Registrar todo",
     "splitSaved": "Registrado: {n}",
     "taskPeopleToday": "Quién va hoy"

@@ -2,7 +2,8 @@
      * 19d-2. Окошко «Часы по полям» (доска #57): за день было несколько полей — у каждого
      *        своё число часов, сохраняется всё сразу. Люди с одинаковым днём (те же поля и
      *        те же часы) — одной группой: видно, чьи это часы, и сумма за день верна
-     *        каждому. Записанное отдельно окошко показывает, но не меняет.
+     *        каждому. Записанное отдельно окошко показывает, но не меняет; 0 ч — на этом
+     *        поле не были.
      * ======================================================== */
     const DAY_NORM = 8; // сколько часов делим между полями, где ещё пусто
 
@@ -85,14 +86,25 @@
     function daySplitSave(sheet, which, day, groups) {
         const from = state.view;
         const changed = groups.flatMap((g) => g.fields.map((f) => ({ g: g, f: f })))
-            .filter((x) => !x.f.fixed && x.f.h > 0 && x.f.h !== x.f.was)
+            .filter((x) => !x.f.fixed && (!x.f.h || x.f.h !== x.f.was))
             // сначала убавить: иначе день на мгновение вышел бы больше 24 ч
             .sort((a, b) => (a.f.h - a.f.was) - (b.f.h - b.f.was));
         return dayRun(async () => {
             if (!changed.length) { closeSheet(); return; }
+            sheet.querySelectorAll('button').forEach((b) => { b.disabled = true; });
             // Часы на других полях — какими они станут к этой отправке: предыдущие уже дойдут.
             let jobs = day.jobs;
-            const ops = changed.map(({ g, f }) => {
+            const ops = changed.flatMap(({ g, f }) => {
+                // 0 ч: снять с этого поля, как «На этом поле не был(а)» у одного человека.
+                if (!f.h) {
+                    return g.ids.map((id, i) => {
+                        const off = { kind: 'person',
+                            body: { work_date: day.date, task_id: f.job.task_id, user_id: id, hours: '0.00', seen: f.seen },
+                            label: { job: dayTitle(f.job), who: g.names[i], h: 0 } };
+                        jobs = applyToJobs(jobs, off);
+                        return off;
+                    });
+                }
                 const seen = {};
                 const seenOther = {};
                 g.ids.forEach((id) => {
@@ -117,19 +129,17 @@
                 const res = s.res || {};
                 if (res.created || res.changed) askNote(s.item.body.task_id, day.date, res.created > 0);
             });
+            // Часть полей могла не записаться, а часть — ждать связи: говорим обо всём.
+            const notes = out.refused.map((it) => ({ text: it.error, job: it.label.job }))
+                .concat(out.sent.map((s) => ({ text: jobNotes(s.res), job: s.item.label.job })))
+                .filter((x) => x.text).map((x) => x.job + ': ' + x.text);
+            if (out.sent.length || out.refused.length) await dayReload(out);
+            dayRerender();
             if (out.queued) {
-                dayRerender();
-                toast(outboxSavedText(), 'error');
+                toast([outboxSavedText()].concat(notes).join(' '), 'error');
                 return;
             }
-            await dayReload(out);
-            dayRerender();
-            if (out.refused.length) {
-                throw new Error(out.refused.map((it) => it.label.job + ': ' + it.error).join('. '));
-            }
             const ids = Array.from(new Set(changed.flatMap((x) => x.g.ids)));
-            const notes = out.sent.map((s) => ({ text: jobNotes(s.res), job: s.item.label.job }))
-                .filter((x) => x.text).map((x) => x.job + ': ' + x.text);
             const free = Array.from(new Set(changed.flatMap((x) => splitNoRate(x.g))));
             toast([notes.length ? '' : t('splitSaved', { n: peopleCount(ids.length) }), notes.join('. '),
                 free.length ? t('dayNoRate', { names: free.join(', ') }) : ''

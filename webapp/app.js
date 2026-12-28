@@ -653,7 +653,7 @@
             "dayNotHereDone": "{name}: не был(а) на «{job}»",
             "splitOwn": "записано отдельно",
             "splitSum": "Всего за день: {h}",
-            "splitNote": "0 ч не записываем. Если у одного человека иначе, закройте окошко и нажмите на него.",
+            "splitNote": "0 ч — на этом поле не были. Если у одного человека иначе, закройте окошко и нажмите на него.",
             "splitSave": "Записать всё",
             "splitSaved": "Записано: {n}",
             "taskPeopleToday": "Кто едет сегодня"
@@ -1232,7 +1232,7 @@
             "dayNotHereDone": "{name}: не був(ла) на «{job}»",
             "splitOwn": "записано окремо",
             "splitSum": "Усього за день: {h}",
-            "splitNote": "0 год не записуємо. Якщо в однієї людини інакше, закрийте віконце й натисніть на неї.",
+            "splitNote": "0 год — на цьому полі не були. Якщо в однієї людини інакше, закрийте віконце й натисніть на неї.",
             "splitSave": "Записати все",
             "splitSaved": "Записано: {n}",
             "taskPeopleToday": "Хто їде сьогодні"
@@ -1811,7 +1811,7 @@
             "dayNotHereDone": "{name}: no estuvo en «{job}»",
             "splitOwn": "registrado aparte",
             "splitSum": "Total del día: {h}",
-            "splitNote": "0 h no se registra. Si una persona tiene otras horas, cierre la ventana y tóquela.",
+            "splitNote": "0 h: no estuvieron en ese campo. Si una persona tiene otras horas, cierre la ventana y tóquela.",
             "splitSave": "Registrar todo",
             "splitSaved": "Registrado: {n}",
             "taskPeopleToday": "Quién va hoy"
@@ -7935,7 +7935,7 @@
             const res = await api.dayCopy({ work_date: state.day.date, task_id: taskId });
             state.tasks = null;
             await dayRefresh();
-            renderManagerDash();
+            dayRerender();
             toast([res.placed ? t('dayAssigned', { n: peopleCount(res.placed), job: dayPlace(job) }) : '',
                 res.skipped.length ? t('dayCopySkipped', { names: res.skipped.join(', ') }) : ''
             ].filter(Boolean).join('. '), res.skipped.length ? 'error' : 'success');
@@ -8034,7 +8034,7 @@
             await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             state.tasks = null;
             await dayRefresh();
-            renderManagerDash();
+            if (state.view === 'day-people') renderManagerDash();
             toast(ids.length ? t('dayAssigned', { n: peopleCount(ids.length), job: dayPlace(job) })
                 : t('dayUnplaced', { job: dayPlace(job) }), 'success');
         });
@@ -8064,7 +8064,7 @@
                 closeSheet();
                 state.tasks = null;
                 await dayRefresh();
-                renderManagerDash();
+                dayRerender();
                 toast(t('dayAssigned', { n: who.name, job: dayPlace(job) }), 'success');
             });
         });
@@ -8098,7 +8098,10 @@
         const day = dayHoursDay();
         const jobs = day.jobs || [];
         // Пока экран открыт, появилось второе поле: общие часы пишутся окошком с «Сегодня».
-        if (jobs.length > 1) { renderManagerDash(); return; }
+        if (jobs.length > 1) {
+            if (state.view === 'day-hours') renderManagerDash();
+            return;
+        }
         const yesterday = state.dayWhich === 'yesterday';
         const h2 = $('#dayHoursTitle');
         h2.setAttribute('data-i18n', yesterday ? 'dayHoursTitleY' : 'dayHoursTitle');
@@ -8259,7 +8262,8 @@
      * 19d-2. Окошко «Часы по полям» (доска #57): за день было несколько полей — у каждого
      *        своё число часов, сохраняется всё сразу. Люди с одинаковым днём (те же поля и
      *        те же часы) — одной группой: видно, чьи это часы, и сумма за день верна
-     *        каждому. Записанное отдельно окошко показывает, но не меняет.
+     *        каждому. Записанное отдельно окошко показывает, но не меняет; 0 ч — на этом
+     *        поле не были.
      * ======================================================== */
     const DAY_NORM = 8; // сколько часов делим между полями, где ещё пусто
 
@@ -8342,14 +8346,25 @@
     function daySplitSave(sheet, which, day, groups) {
         const from = state.view;
         const changed = groups.flatMap((g) => g.fields.map((f) => ({ g: g, f: f })))
-            .filter((x) => !x.f.fixed && x.f.h > 0 && x.f.h !== x.f.was)
+            .filter((x) => !x.f.fixed && (!x.f.h || x.f.h !== x.f.was))
             // сначала убавить: иначе день на мгновение вышел бы больше 24 ч
             .sort((a, b) => (a.f.h - a.f.was) - (b.f.h - b.f.was));
         return dayRun(async () => {
             if (!changed.length) { closeSheet(); return; }
+            sheet.querySelectorAll('button').forEach((b) => { b.disabled = true; });
             // Часы на других полях — какими они станут к этой отправке: предыдущие уже дойдут.
             let jobs = day.jobs;
-            const ops = changed.map(({ g, f }) => {
+            const ops = changed.flatMap(({ g, f }) => {
+                // 0 ч: снять с этого поля, как «На этом поле не был(а)» у одного человека.
+                if (!f.h) {
+                    return g.ids.map((id, i) => {
+                        const off = { kind: 'person',
+                            body: { work_date: day.date, task_id: f.job.task_id, user_id: id, hours: '0.00', seen: f.seen },
+                            label: { job: dayTitle(f.job), who: g.names[i], h: 0 } };
+                        jobs = applyToJobs(jobs, off);
+                        return off;
+                    });
+                }
                 const seen = {};
                 const seenOther = {};
                 g.ids.forEach((id) => {
@@ -8374,19 +8389,17 @@
                 const res = s.res || {};
                 if (res.created || res.changed) askNote(s.item.body.task_id, day.date, res.created > 0);
             });
+            // Часть полей могла не записаться, а часть — ждать связи: говорим обо всём.
+            const notes = out.refused.map((it) => ({ text: it.error, job: it.label.job }))
+                .concat(out.sent.map((s) => ({ text: jobNotes(s.res), job: s.item.label.job })))
+                .filter((x) => x.text).map((x) => x.job + ': ' + x.text);
+            if (out.sent.length || out.refused.length) await dayReload(out);
+            dayRerender();
             if (out.queued) {
-                dayRerender();
-                toast(outboxSavedText(), 'error');
+                toast([outboxSavedText()].concat(notes).join(' '), 'error');
                 return;
             }
-            await dayReload(out);
-            dayRerender();
-            if (out.refused.length) {
-                throw new Error(out.refused.map((it) => it.label.job + ': ' + it.error).join('. '));
-            }
             const ids = Array.from(new Set(changed.flatMap((x) => x.g.ids)));
-            const notes = out.sent.map((s) => ({ text: jobNotes(s.res), job: s.item.label.job }))
-                .filter((x) => x.text).map((x) => x.job + ': ' + x.text);
             const free = Array.from(new Set(changed.flatMap((x) => splitNoRate(x.g))));
             toast([notes.length ? '' : t('splitSaved', { n: peopleCount(ids.length) }), notes.join('. '),
                 free.length ? t('dayNoRate', { names: free.join(', ') }) : ''
@@ -8485,7 +8498,7 @@
             (canEnter ? button('btn--primary he-save', 'mx-enter-hours', 'enterHours',
                 done ? ' data-date="' + until + '"' : '') : '') +
             // Второй день на том же поле и добавить человека — отсюда же (доска #57).
-            (!done && task.date_start <= todayIso() && !(task.date_end && task.date_end < todayIso())
+            (!done && !(task.date_start > todayIso()) && !(task.date_end && task.date_end < todayIso())
                 ? '<button class="btn btn--block btn--ghost" data-action="mx-people" data-id="' + task.id + '">' +
                   escapeHtml(t('taskPeopleToday')) + '</button>' : '') +
             (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +

@@ -135,6 +135,16 @@ def test_several_fields_a_day_keeps_placements(migrated_db):
     con.execute(row, (2,))  # второе поле в тот же день
     with pytest.raises(sqlite3.IntegrityError):
         con.execute(row, (2,))
+    con.commit()
+    # Откат с двумя полями в день останавливается и ничего не теряет; лишнее убрали — проходит.
+    r = subprocess.run([PY, "-m", "alembic", "downgrade", "a7d3e9b1c5f2"], cwd=ROOT,
+                       capture_output=True, text=True, env=env, check=False)
+    assert r.returncode != 0
+    assert con.execute("SELECT COUNT(*) FROM day_assignments").fetchone() == (2,)
+    con.execute("DELETE FROM day_assignments WHERE task_id=2")
+    con.commit()
+    alembic("downgrade", "a7d3e9b1c5f2")
+    alembic("upgrade", "head")
     names = {r[1] for r in con.execute("PRAGMA index_list('day_assignments')")}
     assert {"ix_day_task_date", "ix_day_assignments_work_date"} <= names
     con.close()

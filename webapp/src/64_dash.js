@@ -275,7 +275,7 @@
             const res = await api.dayCopy({ work_date: state.day.date, task_id: taskId });
             state.tasks = null;
             await dayRefresh();
-            renderManagerDash();
+            dayRerender();
             toast([res.placed ? t('dayAssigned', { n: peopleCount(res.placed), job: dayPlace(job) }) : '',
                 res.skipped.length ? t('dayCopySkipped', { names: res.skipped.join(', ') }) : ''
             ].filter(Boolean).join('. '), res.skipped.length ? 'error' : 'success');
@@ -374,7 +374,7 @@
             await api.dayAssign({ work_date: state.day.date, task_id: pick.taskId, user_ids: ids, mode: 'set' });
             state.tasks = null;
             await dayRefresh();
-            renderManagerDash();
+            if (state.view === 'day-people') renderManagerDash();
             toast(ids.length ? t('dayAssigned', { n: peopleCount(ids.length), job: dayPlace(job) })
                 : t('dayUnplaced', { job: dayPlace(job) }), 'success');
         });
@@ -404,7 +404,7 @@
                 closeSheet();
                 state.tasks = null;
                 await dayRefresh();
-                renderManagerDash();
+                dayRerender();
                 toast(t('dayAssigned', { n: who.name, job: dayPlace(job) }), 'success');
             });
         });
@@ -438,7 +438,10 @@
         const day = dayHoursDay();
         const jobs = day.jobs || [];
         // Пока экран открыт, появилось второе поле: общие часы пишутся окошком с «Сегодня».
-        if (jobs.length > 1) { renderManagerDash(); return; }
+        if (jobs.length > 1) {
+            if (state.view === 'day-hours') renderManagerDash();
+            return;
+        }
         const yesterday = state.dayWhich === 'yesterday';
         const h2 = $('#dayHoursTitle');
         h2.setAttribute('data-i18n', yesterday ? 'dayHoursTitleY' : 'dayHoursTitle');

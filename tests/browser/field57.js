@@ -141,6 +141,39 @@ module.exports = (SEED) => {
       await page.waitForSelector('.sheet [data-testid="day-split"]', { state: 'detached' });
     },
 
+    // pytest: Пётр и Олег на двух полях, Иван только на «Поливе». Часы уже есть, день почти
+    // полный: одно поле меньше, другое больше. На «Поливе» не был никто из первой пары — 0 ч.
+    async f57_window_edit(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      const [a, b] = [SEED.task_harvest, SEED.task_water];
+      await openSplit(page);
+      data.before = [await hoursOf(page, 1, a), await hoursOf(page, 1, b)];
+      expect(data.before.join() === '20 ч,4 ч', 'записанное: ' + data.before);
+      expect(await page.isDisabled(splitRow(1, a) + ' [data-delta="0.5"]'), 'можно больше 24 ч');
+      for (let i = 0; i < 4; i++) await page.click(splitRow(1, a) + ' [data-delta="-0.5"]');
+      for (let i = 0; i < 4; i++) await page.click(splitRow(1, b) + ' [data-delta="0.5"]');
+      for (let i = 0; i < 16; i++) await page.click(splitRow(2, b) + ' [data-delta="-0.5"]');
+      await page.click('.sheet [data-testid="split-save"]');
+      await page.waitForSelector('.sheet [data-testid="day-split"]', { state: 'detached' });
+      await page.waitForSelector(DASH + ' [data-testid="day-off"]');
+      data.summary = await flat(page, DASH + ' [data-testid="day-summary"]');
+      expect(data.summary === '2 из 3 на работе 48 ч часы записаны', 'плитки: ' + data.summary);
+    },
+
+    // Одно поле сервер не принял, другое ждёт связи: сказано и о том, и о другом.
+    async f57_window_mixed(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openSplit(page);
+      await page.route('**/day/hours', (r) => (r.request().postDataJSON().task_id === SEED.task_harvest
+        ? r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'Часы уже поменяли' }) })
+        : r.abort('failed')));
+      await page.click('.sheet [data-testid="split-save"]');
+      await page.waitForSelector('#outboxBar:not([hidden])', { timeout: 8000 });
+      await page.waitForFunction(() => document.getElementById('toastRoot').innerText.trim());
+      data.toast = await flat(page, '#toast');
+      expect(data.toast.includes('Сбор урожая — томаты · Поле 1 (север): Часы уже поменяли'), 'отказ потерян: ' + data.toast);
+    },
+
     // Без связи окошко кладёт всё в телефон, потом уходит само; повтора нет.
     async f57_window_offline(data) {
       const { page } = await openApp(SEED.manager.tg_id);

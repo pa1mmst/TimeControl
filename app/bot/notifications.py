@@ -199,9 +199,9 @@ def _day_jobs(state: str | None) -> list[dict]:
 
 def _worth_going(db: Session, user_id: int, day: date, known: bool, job: dict) -> bool:
     """Звать ли: не на уже закрытую работу и не повторно тому, у кого часы там уже записаны."""
-    if not known:
-        return db.get(Task, job["task"]).status == TaskStatus.active
-    return not db.execute(select(WorkEntry.id).where(
+    if db.get(Task, job["task"]).status != TaskStatus.active:
+        return False
+    return not known or not db.execute(select(WorkEntry.id).where(
         WorkEntry.user_id == user_id, WorkEntry.task_id == job["task"],
         WorkEntry.work_date == day, WorkEntry.hours > 0)).first()
 
@@ -222,15 +222,15 @@ def _job_text(lang, key: str, job: dict, **params) -> str:
 
 def _place_blocks(db: Session, user: User, day: date, was: list[dict],
                   now: list[dict]) -> tuple[list[str], set[int]]:
-    """Куда ехать в этот день: все его поля сразу (доска #57), а если только сняли —
-    куда ехать не нужно. Рядом — работы, о которых сказали."""
+    """Куда ехать в этот день: все его поля сразу (доска #57), и куда уже не нужно: новое
+    поле прибавляется к прежним, поэтому о снятом говорим отдельно. Рядом — работы, о
+    которых сказали."""
     old = {job["task"]: job for job in was}
     going = [job for job in now if _worth_going(db, user.id, day, job["task"] in old, job)]
-    if any(old.get(job["task"]) != job for job in going):
-        return ([_job_text(user.lang, "notif_place", job, date=day) for job in going],
-                {job["task"] for job in going})
+    if all(old.get(job["task"]) == job for job in going):
+        going = []  # об этих полях уже сказано
+    blocks = [_job_text(user.lang, "notif_place", job, date=day) for job in going]
     left = {job["title"] for job in now}
-    blocks = []
     for job in was:
         if any(job["task"] == other["task"] for other in now):
             continue
@@ -238,7 +238,7 @@ def _place_blocks(db: Session, user: User, day: date, was: list[dict],
         fields = ", ".join(place[0] for place in job["places"]) if job["title"] in left else ""
         name = f"{job['title']}, {fields}" if fields else job["title"]
         blocks.append(t(user.lang, "notif_place_off", date=day, job=name))
-    return blocks, set()
+    return blocks, {job["task"] for job in going}
 
 
 def _hours_text(lang, day: date, was: str | None, now: str | None, note: str | None) -> str:

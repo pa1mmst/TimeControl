@@ -152,6 +152,31 @@ def test_all_fields_of_the_day_come_in_one_message(client, boss, tg):
     assert _to(tg, ana)[-1].count("🚜") == 1 and "Обрезка" in _to(tg, ana)[-1]
 
 
+def test_moved_to_another_field(client, boss, tg):
+    """Новое поле вместо прежнего: без «сюда ехать не нужно» его поняли бы как второе."""
+    ana = _person("Ana moved")
+    morning, noon = _job(boss, "Утреннее"), _job(boss, "Дневное")
+    _assign(client, boss, morning, ana)
+    send_notices()
+    _assign(client, boss, noon, ana)
+    _assign(client, boss, morning, mode="set")
+    send_notices()
+    text = _to(tg, ana)[-1]
+    assert "🚜" in text and "Дневное" in text
+    assert "на работу «Утреннее» ехать не нужно" in text
+
+
+def test_finished_field_is_not_announced_again(client, boss, tg):
+    ana = _person("Ana finished")
+    done, new = _job(boss, "Законченное"), _job(boss, "Новое")
+    _assign(client, boss, done, ana)
+    send_notices()
+    _call(client, boss, "PATCH", f"/api/tasks/{done}", json={"status": "done"})
+    _assign(client, boss, new, ana)
+    send_notices()
+    assert "Новое" in _to(tg, ana)[-1] and "Законченное" not in _to(tg, ana)[-1]
+
+
 def test_notice_queued_before_several_fields(client, boss, tg):
     """Строка очереди, поставленная до доски #57 (одна работа без списка), понятна и после."""
     ana = _person("Ana old notice")

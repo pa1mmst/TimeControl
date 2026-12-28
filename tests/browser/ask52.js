@@ -76,13 +76,11 @@ module.exports = (SEED) => {
       await gone(page);
     },
 
-    // pytest: на «Сборе урожая» трое без часов, на третьей работе тоже. Записали одну —
-    // спрашиваем при уходе; закрыли без ответа — ничего не меняется.
+    // pytest: трое на трёх работах. Были только на одной (на двух — 0 ч): спрашиваем о ней
+    // одной; закрыли без ответа — ничего не меняется.
     async a52_leave(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await writeSplit(page, { [SEED.task_water]: 0, [SEED.task_third]: 0 });
-      await quiet(page, 'есть незаполненная работа');
-      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
       await asked(page);
       data.sheet = norm(await text(page, SHEET));
       expect(data.sheet.includes('Сбор урожая') && !data.sheet.includes('Обрезка'), 'вопрос: ' + data.sheet);

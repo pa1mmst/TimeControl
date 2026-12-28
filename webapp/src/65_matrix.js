@@ -88,7 +88,7 @@
             (canEnter ? button('btn--primary he-save', 'mx-enter-hours', 'enterHours',
                 done ? ' data-date="' + until + '"' : '') : '') +
             // Второй день на том же поле и добавить человека — отсюда же (доска #57).
-            (!done && task.date_start <= todayIso() && !(task.date_end && task.date_end < todayIso())
+            (!done && !(task.date_start > todayIso()) && !(task.date_end && task.date_end < todayIso())
                 ? '<button class="btn btn--block btn--ghost" data-action="mx-people" data-id="' + task.id + '">' +
                   escapeHtml(t('taskPeopleToday')) + '</button>' : '') +
             (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +

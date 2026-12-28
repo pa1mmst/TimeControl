@@ -1277,6 +1277,31 @@ def test_f57_window(app):
     assert _hours_pairs(app) == {(petr, a): 2, (petr, b): 3, (oleg, a): 5.5, (oleg, b): 3, (ivan, b): 8}
 
 
+def _hours_sum(app):
+    return {t: float(h) for t, h in app.query(
+        "SELECT task_id, SUM(hours) FROM work_entries WHERE work_date=? GROUP BY task_id", app.seed["today"])}
+
+
+def test_f57_window_edit(app):
+    _two_fields(app)
+    s = app.seed
+    for who in ("worker", "worker2"):
+        _entry(app, who, "task_harvest", s["today"], 20, "10.00")
+        _entry(app, who, "task_water", s["today"], 4, "10.00")
+    app.execute("UPDATE work_entries SET entered_by=?", s["manager"]["id"])
+    app.execute("UPDATE day_assignments SET all_hours=(SELECT hours FROM work_entries w WHERE"
+                " w.user_id=day_assignments.user_id AND w.task_id=day_assignments.task_id"
+                " AND w.work_date=day_assignments.work_date)")
+    app.run("f57_window_edit")
+    assert _hours_sum(app) == {s["task_harvest"]: 36, s["task_water"]: 12}
+    assert s["worker3"]["id"] not in [u for u, _ in _placed_pairs(app)]
+
+
+def test_f57_window_mixed(app):
+    _two_fields(app)
+    app.run("f57_window_mixed")
+
+
 def test_f57_window_offline(app):
     _two_fields(app)
     app.run("f57_window_offline")

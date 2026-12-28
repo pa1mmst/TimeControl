@@ -26,6 +26,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     # Если кто-то уже стоит на двух полях в один день, откат остановится с ошибкой:
     # какую расстановку выбросить, миграция не решает.
+    # Копия таблицы от такой остановки мешала бы повторить.
+    op.execute('DROP TABLE IF EXISTS _alembic_tmp_day_assignments')
     with op.batch_alter_table('day_assignments') as batch:
         batch.drop_constraint('uq_day_user_task', type_='unique')
         batch.create_unique_constraint('uq_day_user', ['work_date', 'user_id'])
