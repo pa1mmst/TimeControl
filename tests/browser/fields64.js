@@ -16,6 +16,10 @@ module.exports = (SEED) => {
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, name + '.png') });
   };
 
+  // Окно выезжает снизу: где что стоит, меряем после
+  const settled = (page) => page.waitForFunction(() =>
+    document.querySelector('.sheet').getAnimations().every((a) => a.playState === 'finished'));
+
   async function openClient(page) {
     await page.click('.bottom-nav__item[data-nav-target="team"]');
     await page.click('#teamSegment [data-team-tab="clients"]');
@@ -116,6 +120,7 @@ module.exports = (SEED) => {
       // свёрнутые строки: на виду только название и где это
       expect(await page.locator('#ceLocations [data-loc-map], #ceLocations [data-loc-del], #ceLocations .voice').count() === 0,
         'кнопки на виду');
+      await settled(page);
       const add = await page.locator('[data-testid="field-add"]').boundingBox();
       const list = await page.locator(ROW).first().boundingBox();
       expect(add.y < list.y && add.y + add.height < 780, '«Добавить поле» не над списком: ' + JSON.stringify(add));
@@ -161,6 +166,7 @@ module.exports = (SEED) => {
       await page.waitForSelector('#clientEditForm');
       await page.waitForSelector(row('Новая низина'));
       expect((await names(page))[0] === 'Новая низина', 'новое поле не сверху: ' + await names(page));
+      await settled(page);
       const fresh = await page.locator(row('Новая низина')).boundingBox();
       expect(fresh.y + fresh.height < 780, 'новое поле не видно: ' + JSON.stringify(fresh));
       await openField(page, 'Новая низина');
