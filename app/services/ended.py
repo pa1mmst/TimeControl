@@ -23,6 +23,17 @@ from app.tz import TZ, today_local
 ENTITY_TASK = "tasks"
 
 
+def live_task(db: Session, task_id: int) -> Task:
+    """Работа по id. Удалённую (доска #65) называем удалённой, а не пропавшей: часы по
+    ней могли ждать отправки в другом телефоне."""
+    task = db.get(Task, task_id)
+    if task is None:
+        raise AppError(404, "err_task_not_found")
+    if task.deleted_at is not None:
+        raise AppError(404, "err_task_deleted")
+    return task
+
+
 def local_date(stamp: datetime) -> date:
     """created_at из базы (UTC без зоны) — в день хозяйства."""
     return stamp.replace(tzinfo=UTC).astimezone(TZ).date()

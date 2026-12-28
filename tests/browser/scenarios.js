@@ -472,6 +472,8 @@ Object.assign(scenarios, require('./forgot61')(SEED));
 Object.assign(scenarios, require('./money62')(SEED));
 // Доска #64: поля в карточке заказчика
 Object.assign(scenarios, require('./fields64')(SEED));
+// Доска #65: «Завершённые» и удаление ошибочной работы.
+Object.assign(scenarios, require('./jobs65')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

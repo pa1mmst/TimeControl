@@ -173,6 +173,10 @@ class Task(Base):
     date_end: Mapped[date | None]
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Удалена как созданная по ошибке (доска #65). Строка остаётся: SQLite выдал бы её id
+    # следующей работе, и часы из телефона, ждавшие отправки, уехали бы туда. Статус у такой
+    # работы cancelled; часы по ней не принимаются (services/ended.live_task).
+    deleted_at: Mapped[datetime | None]
 
     client: Mapped["Client"] = relationship()
     # many-to-many: одно задание — несколько локаций (SPEC п.2, п.18)

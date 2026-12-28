@@ -31,7 +31,7 @@ from app.models import (
 )
 from app.services.access import lock_writes
 from app.services.audit import history_for, log_change
-from app.services.ended import check_takes_hours, check_worked_on, worked_on
+from app.services.ended import check_takes_hours, check_worked_on, live_task, worked_on
 from app.services.rates import rate_on
 
 ENTITY = "work_entries"
@@ -50,9 +50,7 @@ def _manager_only(actor: User) -> None:
 
 
 def _get_task_for_work(db: Session, task_id: int) -> Task:
-    task = db.get(Task, task_id)
-    if task is None:
-        raise WorkEntryError(404, "err_task_not_found")
+    task = live_task(db, task_id)
     if task.status != TaskStatus.active:
         raise WorkEntryError(409, "err_hours_active_task_only")
     return task
@@ -137,6 +135,7 @@ def create_entry(
 ) -> WorkEntry:
     """Индивидуальная запись: руководитель — за любого, в том числе за себя."""
     _manager_only(actor)
+    lock_writes(db)  # работу тем временем могли удалить (доска #65)
     target_id = user_id if user_id is not None else actor.id
     target = db.get(User, target_id)
     if target is None:
@@ -144,9 +143,7 @@ def create_entry(
     # И отключённому, и по завершённой работе, за дни, когда человек ещё работал
     # и работа шла (доска #45).
     check_worked_on(db, target, work_date)
-    task = db.get(Task, task_id)
-    if task is None:
-        raise WorkEntryError(404, "err_task_not_found")
+    task = live_task(db, task_id)
     check_takes_hours(db, task, work_date)
     _check_assignment(db, task_id, target_id)
     _check_location(db, task_id, location_id)
@@ -189,6 +186,7 @@ def create_group_entries(
     """
     _manager_only(actor)
     exclude = set(exclude_user_ids or [])
+    lock_writes(db)
 
     group = db.get(TaskGroup, group_id)
     if group is None:
@@ -345,8 +343,7 @@ def task_summary(db: Session, *, actor: User, task_id: int) -> dict:
     """
     if not actor.is_manager:
         raise WorkEntryError(403, "err_task_summary_manager_only")
-    if db.get(Task, task_id) is None:
-        raise WorkEntryError(404, "err_task_not_found")
+    live_task(db, task_id)
 
     # по людям (+ начислено по снимку ставки)
     by_user_rows = db.execute(

@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=54">
+    <link rel="stylesheet" href="/app/static/styles.css?v=55">
 </head>
 <body>
 
@@ -75,6 +75,8 @@
                     <button class="segment__btn is-active" data-tasks-seg="active" data-i18n="segActive">Активные</button>
                     <button class="segment__btn" data-tasks-seg="done" data-i18n="segDone">Завершённые</button>
                 </div>
+                <input type="search" class="search-field" id="tasksSearch" data-testid="tasks-search" hidden
+                       data-i18n-placeholder="searchPh" autocomplete="off">
                 <div class="list" id="tasksList">
                     <!-- Карточки заданий будет добавлять app.js -->
                 </div>
@@ -320,10 +322,10 @@
 
     <!-- Базовая инициализация Telegram Mini App. Отдельным файлом: CSP
          (app/headers.py) встроенные скрипты не выполняет. -->
-    <script src="/app/static/boot.js?v=54"></script>
+    <script src="/app/static/boot.js?v=55"></script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=54"></script>
+    <script src="/app/static/app.js?v=55"></script>
 
 </body>
 </html>
