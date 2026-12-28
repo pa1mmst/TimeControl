@@ -359,6 +359,10 @@ class TaskOut(BaseModel):
     groups: list[GroupOut] = []
     assignments: list[AssignmentOut] = []
     repeated: bool = False
+    # Только руководителю в GET /api/tasks/{id} (доска #65): можно ли удалить и отпечаток
+    # того, о чём спросить перед удалением.
+    has_hours: bool | None = None
+    delete_seen: str | None = None
 
 
 # ---------- Модуль 8: авансы, выплаты, инвентарь ----------

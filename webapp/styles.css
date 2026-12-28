@@ -1097,6 +1097,9 @@ body.tg-back .btn-back { display: none; }
 .day-other .btn { flex: none; }
 body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6; }
 .tasks-new { margin-bottom: 12px; }
+/* Завершённые (доска #65): поле и название одного веса, дата видна без приглядывания */
+.card-field { margin-bottom: 0; }
+.card-when { color: var(--text); }
 .empty .btn { margin-top: 12px; }
 #sheetRoot #efTasks { margin-bottom: 12px; }
 

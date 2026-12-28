@@ -1567,3 +1567,45 @@ def test_f64_new_client(app):
     app.run("f64_new_client")
     assert app.query("SELECT c.name FROM locations l JOIN clients c ON c.id=l.client_id "
                      "WHERE l.name='Kakis, campo 7'") == [("Rosa Martínez",)]
+
+
+# ---------- Доска #65: «Завершённые» и удаление ошибочной работы (tests/browser/jobs65.js) ----------
+
+def test_j65_finished(app):
+    s = app.seed
+    client_id = app.query("SELECT id FROM clients")[0][0]
+    today = date.fromisoformat(s["today"])
+    for n in range(1, 36):
+        day = (today - timedelta(days=n)).isoformat()
+        app.execute("INSERT INTO locations (client_id, name) VALUES (?, ?)", client_id, f"Участок {n}")
+        app.execute("INSERT INTO tasks (title, client_id, status, created_by, date_start) "
+                    "VALUES ('Сбор винограда', ?, 'done', ?, ?)", client_id, s["manager"]["id"], day)
+        app.execute("INSERT INTO task_locations (task_id, location_id, send_to_reporter) VALUES ("
+                    "(SELECT MAX(id) FROM tasks), (SELECT MAX(id) FROM locations), 1)")
+        if n == 2:
+            task_id = app.query("SELECT MAX(id) FROM tasks")[0][0]
+            app.execute("INSERT INTO task_assignments (task_id, user_id) VALUES (?, ?)",
+                        task_id, s["worker"]["id"])
+            for worked in (day, (today - timedelta(days=3)).isoformat()):
+                app.execute(
+                    "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot,"
+                    " pay_type, entered_by) VALUES (?, ?, ?, '8', '12.50', 'hourly', ?)",
+                    s["worker"]["id"], task_id, worked, s["manager"]["id"])
+    app.run("j65_finished")
+
+
+def test_j65_delete(app):
+    _two_on_field1(app)
+    app.run("j65_delete")
+    task = app.seed["task_harvest"]
+    assert app.query("SELECT status, deleted_at IS NOT NULL FROM tasks WHERE id=?",
+                     task) == [("cancelled", 1)]
+    assert app.query("SELECT COUNT(*) FROM day_assignments WHERE task_id=?", task) == [(0,)]
+
+
+@pytest.mark.parametrize("scenario", ["j65_unsent", "j65_gone"])
+def test_j65_refusals(app, scenario):
+    app.run(scenario)
+    deleted = app.query("SELECT deleted_at IS NOT NULL FROM tasks WHERE id=?",
+                        app.seed["task_harvest"])
+    assert deleted == [(int(scenario == "j65_gone"),)]

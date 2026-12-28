@@ -42,11 +42,16 @@ def map_link(loc: Location) -> str | None:
 
 def entry_fields(entry: WorkEntry) -> list[int]:
     """id полей этих часов. Задание и его поля грузит вызывающий (selectinload)."""
-    if entry.location_id is not None:
-        return [entry.location_id]
-    if entry.job_fields is not None:
-        return _parse(entry.job_fields)
-    return sorted(loc.id for loc in entry.task.locations)
+    return fields_of(entry.location_id, entry.job_fields, entry.task)
+
+
+def fields_of(location_id: int | None, job_fields: str | None, task: Task) -> list[int]:
+    """То же по значениям колонок — для сводных запросов без самих записей."""
+    if location_id is not None:
+        return [location_id]
+    if job_fields is not None:
+        return _parse(job_fields)
+    return sorted(loc.id for loc in task.locations)
 
 
 def field_names(db: Session) -> dict[int, str]:

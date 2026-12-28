@@ -8,7 +8,7 @@ API заданий: создание, назначение людей, груп�
 """
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -38,10 +38,11 @@ from app.schemas import (
     TaskShortOut,
     TaskUpdate,
 )
-from app.services import once
+from app.services import finished as finished_jobs
+from app.services import once, removal
 from app.services.access import lock_writes
 from app.services.audit import log_change
-from app.services.ended import ENTITY_TASK
+from app.services.ended import ENTITY_TASK, live_task
 from app.services.fields import keep_fields, map_link
 from app.tz import today_local
 
@@ -55,13 +56,6 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
 # ---------- Вспомогательные ----------
-
-def _get_task(task_id: int, db: Session) -> Task:
-    task = db.get(Task, task_id)
-    if not task:
-        raise AppError(404, "err_task_not_found")
-    return task
-
 
 def _is_assigned(user: User):
     return Task.assignments.any(TaskAssignment.user_id == user.id)
@@ -169,7 +163,7 @@ def list_tasks(
     actor: User = Depends(require_actor),
 ):
     """Список заданий, можно фильтровать: ?status=active"""
-    q = db.query(Task).options(
+    q = db.query(Task).filter(Task.deleted_at.is_(None)).options(
         # Без N+1: локации, назначения с user и client грузим заранее
         selectinload(Task.locations),
         selectinload(Task.assignments).selectinload(TaskAssignment.user),
@@ -219,15 +213,29 @@ def list_tasks(
     return out
 
 
+@router.get("/finished")
+def finished(
+    q: str = Query("", max_length=200),
+    limit: int = Query(finished_jobs.PAGE, ge=1, le=10_000),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """«Завершённые»: новые сверху, поиск по работе, полю и заказчику, порциями."""
+    return finished_jobs.finished(db, query=q, limit=limit)
+
+
 @router.get("/{task_id}", response_model=TaskOut)
 def get_task(
     task_id: int,
     db: Session = Depends(get_db),
     actor: User = Depends(require_actor),
 ):
-    task = _get_task(task_id, db)
+    task = live_task(db, task_id)
     if actor.is_manager:
-        return task
+        out = TaskOut.model_validate(task)
+        out.has_hours = removal.has_hours(db, task)
+        out.delete_seen = removal.seen(db, task)
+        return out
     out = TaskOut.model_validate(task)
     out.assignments = [a for a in out.assignments if a.user.id == actor.id]
     if not out.assignments:
@@ -252,7 +260,7 @@ def update_task(
 ):
     # Руководительское действие: actor обязан быть is_manager.
     lock_writes(db)
-    task = _get_task(task_id, db)
+    task = live_task(db, task_id)
     old_status = task.status
     pending = _watch_job(db, actor, task)
     payload = data.model_dump(exclude_unset=True)
@@ -299,6 +307,16 @@ def update_task(
     return task
 
 
+@router.delete("/{task_id}")
+def delete_task(
+    task_id: int, seen: str | None = None,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_manager_dep),
+):
+    """Удалить работу, созданную по ошибке: пока в ней нет ни одной записи часов."""
+    return removal.delete(db, actor=actor, task_id=task_id, shown=seen)
+
+
 # ---------- Назначения людей ----------
 
 @router.post("/{task_id}/assignments", response_model=AssignmentOut)
@@ -308,7 +326,8 @@ def assign_user(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    task = _get_task(task_id, db)
+    lock_writes(db)  # работу тем временем могли удалить (доска #65)
+    task = live_task(db, task_id)
     user = db.get(User, data.user_id)
     if not user or not user.is_active:
         raise AppError(404, "err_worker_not_found_or_inactive")
@@ -394,7 +413,8 @@ def create_group(
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
-    task = _get_task(task_id, db)
+    lock_writes(db)
+    task = live_task(db, task_id)
     # Учётчик автоматически считается участником группы
     member_ids = set(data.member_ids) | {data.reporter_id}
     # Все участники должны быть уже назначены на задание
@@ -427,6 +447,7 @@ def delete_group(
     actor: User = Depends(require_manager_dep),
 ):
     """Распустить группу: участники остаются на задании как одиночки."""
+    live_task(db, task_id)  # группу удалённой работы не трогаем: её номер не освобождаем
     group = db.get(TaskGroup, group_id)
     if not group or group.task_id != task_id:
         raise AppError(404, "err_group_not_found")

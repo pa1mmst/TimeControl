@@ -342,6 +342,9 @@
             "moneyNoInventory": "Инвентаря на руках нет",
             "dashTitle": "Сегодня",
             "tasksNone": "Заданий нет.",
+            "tasksMore": "Показать ещё",
+            "jobNoHoursPlaced": "Часов нет · назначали {d}",
+            "jobNoHoursCreated": "Часов нет · создана {d}",
             "segActive": "Активные",
             "segDone": "Завершённые",
             "moneyOpenReports": "Отчёты",
@@ -614,6 +617,14 @@
             "matrixNoPeople": "На этом задании пока никого нет",
             "matrixNoDays": "Дней с часами пока нет",
             "reopenTask": "Вернуть в активные",
+            "taskDelete": "Удалить работу",
+            "taskDeleteConfirm": "Удалить работу «{job}»?",
+            "taskDeleteField": "Поле: {field}",
+            "taskDeletePeople": "Туда назначено: {n}",
+            "taskDeleteNobody": "Туда никто не назначен",
+            "taskDeleted": "Работа удалена",
+            "taskDeleteUnsent": "Часы по этой работе ещё в телефоне и не отправлены. Удалить нельзя.",
+            "taskDeleteHasHours": "В этой работе уже есть часы. Удалить нельзя, можно завершить.",
             "taskReopened": "Задание снова в активных",
             "taskDoneUntil": "Завершено. Часы можно записать за дни до {d} включительно",
             "taskDoneClosed": "Завершено. Чтобы записать часы, верните задание в активные",
@@ -942,6 +953,9 @@
             "moneyNoInventory": "Інвентарю на руках немає",
             "dashTitle": "Сьогодні",
             "tasksNone": "Завдань немає.",
+            "tasksMore": "Показати ще",
+            "jobNoHoursPlaced": "Годин немає · призначали {d}",
+            "jobNoHoursCreated": "Годин немає · створена {d}",
             "segActive": "Активні",
             "segDone": "Завершені",
             "moneyOpenReports": "Звіти",
@@ -1214,6 +1228,14 @@
             "matrixNoPeople": "На цьому завданні поки нікого немає",
             "matrixNoDays": "Днів з годинами поки немає",
             "reopenTask": "Повернути в активні",
+            "taskDelete": "Видалити роботу",
+            "taskDeleteConfirm": "Видалити роботу «{job}»?",
+            "taskDeleteField": "Поле: {field}",
+            "taskDeletePeople": "Туди призначено: {n}",
+            "taskDeleteNobody": "Туди нікого не призначено",
+            "taskDeleted": "Роботу видалено",
+            "taskDeleteUnsent": "Години за цією роботою ще в телефоні й не надіслані. Видалити не можна.",
+            "taskDeleteHasHours": "У цій роботі вже є години. Видалити не можна, можна завершити.",
             "taskReopened": "Завдання знову в активних",
             "taskDoneUntil": "Завершено. Години можна записати за дні до {d} включно",
             "taskDoneClosed": "Завершено. Щоб записати години, поверніть завдання в активні",
@@ -1542,6 +1564,9 @@
             "moneyNoInventory": "Sin inventario en mano",
             "dashTitle": "Hoy",
             "tasksNone": "No hay tareas.",
+            "tasksMore": "Mostrar más",
+            "jobNoHoursPlaced": "Sin horas · asignado {d}",
+            "jobNoHoursCreated": "Sin horas · creado {d}",
             "segActive": "Activas",
             "segDone": "Terminadas",
             "moneyOpenReports": "Informes",
@@ -1814,6 +1839,14 @@
             "matrixNoPeople": "En esta tarea todavía no hay nadie",
             "matrixNoDays": "Todavía no hay días con horas",
             "reopenTask": "Volver a activar",
+            "taskDelete": "Eliminar trabajo",
+            "taskDeleteConfirm": "¿Eliminar el trabajo «{job}»?",
+            "taskDeleteField": "Campo: {field}",
+            "taskDeletePeople": "Asignados: {n}",
+            "taskDeleteNobody": "No hay nadie asignado",
+            "taskDeleted": "Trabajo eliminado",
+            "taskDeleteUnsent": "Las horas de este trabajo siguen en el teléfono sin enviar. No se puede eliminar.",
+            "taskDeleteHasHours": "Este trabajo ya tiene horas. No se puede eliminar, sí terminar.",
             "taskReopened": "La tarea está activa otra vez",
             "taskDoneUntil": "Terminada. Se pueden anotar horas de días hasta el {d} incluido",
             "taskDoneClosed": "Terminada. Para anotar horas, vuelva a activar la tarea",
@@ -2754,7 +2787,16 @@
             return this.request('/me/lang', { method: 'PATCH', body: { lang: lang } });
         },
         getTasks() { return this.request('/tasks?status=active'); },
-        getAllTasks() { return this.request('/tasks'); },
+        finishedTasks(query, limit) {
+            return this.request('/tasks/finished?q=' + encodeURIComponent(query) + '&limit=' + limit);
+        },
+        readTask(taskId) {
+            return this.request('/tasks/' + entry_id(taskId), { quiet: true });
+        },
+        deleteTask(taskId, seen) {
+            return this.request('/tasks/' + entry_id(taskId) + '?seen=' + encodeURIComponent(seen),
+                { method: 'DELETE', quiet: true });
+        },
         getEntries(params) {
             return this.request('/work-entries' + (params ? '?' + params : ''));
         },
@@ -3141,6 +3183,34 @@
             '</div>';
     }
 
+    // «3 дек», а не в этом году — «3 дек 2025 г.»: за год набирается много работ.
+    function fmtJobDate(iso) {
+        if (iso.slice(0, 4) === todayIso().slice(0, 4)) return fmtDateHuman(iso);
+        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
+            { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function jobWhen(task) {
+        const range = task.date_from === task.date_to ? fmtJobDate(task.date_from)
+            : fmtJobDate(task.date_from) + ' — ' + fmtJobDate(task.date_to);
+        if (task.date_kind === 'worked') return range;
+        return task.date_kind === 'placed' ? t('jobNoHoursPlaced', { d: range })
+            : t('jobNoHoursCreated', { d: range });
+    }
+
+    // Завершённая работа (доска #65): поле — так же крупно, как название, и когда там были.
+    function doneCardHtml(task) {
+        const line = (html, cls) => (html
+            ? '<div class="' + (cls || 'card-sub') + '"><span>' + html + '</span></div>' : '');
+        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+            line(escapeHtml(task.location_names.join(', ')), 'card-title card-field') +
+            '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
+            line(escapeHtml(jobWhen(task)), 'card-sub card-when') +
+            line(escapeHtml(task.client_name || '')) +
+            line((task.workers || []).map((w) => escapeHtml(w.name)).join(', ')) +
+            '</div>';
+    }
+
     /* ========================================================
      * 9b. Возврат на «домашний» экран по роли
      * ======================================================== */
@@ -3158,6 +3228,9 @@
     /* ========================================================
      * 10. Список заданий (вкладка руководителя)
      * ======================================================== */
+    const DONE_PAGE = 30;   // «Завершённые» показываем порциями (доска #65)
+    let doneTimer = null;
+
     async function loadTasks() {
         showScreen('tasks');
         // v5 §3.2: сегменты Активные | Завершённые
@@ -3166,37 +3239,109 @@
             b.classList.toggle('is-active',
                 b.getAttribute('data-tasks-seg') === state.tasksSeg);
         });
+        if (state.tasksSeg === 'done') return loadDone();
+        syncSearch('tasksSearch', 0, '');
         try {
-            state.tasks = await (state.tasksSeg === 'active'
-                ? api.getTasks() : api.getAllTasks());
+            const tasks = await api.getTasks();
+            if (state.tasksSeg !== 'active') return;
+            state.tasks = tasks;
             renderTasks();
         } catch (err) {
+            if (state.tasksSeg !== 'active') return;
             setList('tasksList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
         }
     }
 
-    function renderTasks() {
-        let tasks = state.tasks || [];
-        // v5: фильтр по сегменту (getAllTasks отдаёт все статусы)
-        if (state.tasksSeg === 'active') {
-            tasks = tasks.filter((tk) => tk.status === 'active');
-        } else {
-            tasks = tasks.filter((tk) => tk.status === 'done');
+    // Ответ, пришедший после нового набора в поиске или смены сегмента, отбрасывается.
+    async function loadDone() {
+        const token = state.doneToken = (state.doneToken || 0) + 1;
+        const current = () => state.doneToken === token && state.tasksSeg === 'done';
+        const query = state.doneQuery || '';
+        // Под «Завершёнными» не остаются активные работы, пока идёт ответ.
+        if (!state.done) setList('tasksList', '<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        else renderDone();
+        try {
+            const done = await api.finishedTasks(query, state.doneLimit || DONE_PAGE);
+            if (!current()) return;
+            state.done = Object.assign(done, { query: query });
+            renderDone();
+            if (state.donePlace !== null && state.donePlace !== undefined && state.view === 'tasks') {
+                window.scrollTo(0, state.donePlace); // вернулись из работы — на то же место
+                state.donePlace = null;
+            }
+        } catch (err) {
+            if (!current()) return;
+            setList('tasksList', '<p class="screen-message">' + escapeHtml(err.message) + '</p>');
         }
-        tasks = sortTasksByTitle(tasks);
-        const newBtn = '<button type="button" class="btn btn--primary btn--block tasks-new" data-action="day-assign">' +
-            escapeHtml(t('dayAssign')) + '</button>';
-        if (!tasks.length) {
-            setList('tasksList', '<div class="empty"><div class="empty__text">' +
-                escapeHtml(t('tasksNone')) + '</div>' +
-                '<button type="button" class="btn btn--primary" data-action="day-assign">' +
-                escapeHtml(t('dayAssign')) + '</button></div>');
-            return;
-        }
-        setList('tasksList', newBtn + tasks.map((tk) =>
-            taskCardHtml(tk, { canEnter: true, hideStatus: state.tasksSeg === 'active' })).join(''));
     }
 
+    function searchDone(value) {
+        state.doneQuery = value;
+        state.doneLimit = DONE_PAGE;
+        state.donePlace = null;
+        state.doneToken = (state.doneToken || 0) + 1; // идущий ответ уже не про это
+        clearTimeout(doneTimer);
+        doneTimer = setTimeout(() => {
+            if (state.view === 'tasks' && state.tasksSeg === 'done') loadDone();
+        }, 300);
+    }
+
+    async function showMoreDone(btn) {
+        btn.disabled = true;
+        const before = state.doneLimit || DONE_PAGE;
+        state.doneLimit = before + DONE_PAGE;
+        const token = state.doneToken = (state.doneToken || 0) + 1;
+        const query = state.doneQuery || '';
+        try {
+            const done = await api.finishedTasks(query, state.doneLimit);
+            if (state.doneToken !== token || state.tasksSeg !== 'done') return;
+            state.done = Object.assign(done, { query: query });
+            renderDone();
+        } catch (err) {
+            if (state.doneToken !== token) return;
+            state.doneLimit = before;
+            btn.disabled = false;
+            if (err.status) toast(err.message, 'error');
+        }
+    }
+
+    function assignButtonHtml(cls) {
+        return '<button type="button" class="btn btn--primary' + cls + '" data-action="day-assign">' +
+            escapeHtml(t('dayAssign')) + '</button>';
+    }
+
+    function noTasksHtml() {
+        return '<div class="empty"><div class="empty__text">' + escapeHtml(t('tasksNone')) + '</div>' +
+            assignButtonHtml('') + '</div>';
+    }
+
+    function renderDone() {
+        const done = state.done;
+        if (!done) return;
+        const query = (state.doneQuery || '').trim();
+        syncSearch('tasksSearch', done.total, state.doneQuery || '');
+        if (!done.items.length) {
+            setList('tasksList', query
+                ? '<p class="screen-message">' + escapeHtml(t('searchNothing')) + '</p>' : noTasksHtml());
+            return;
+        }
+        setList('tasksList', (query ? '' : assignButtonHtml(' btn--block tasks-new')) +
+            done.items.map(doneCardHtml).join('') +
+            (done.total > done.items.length
+                ? '<button type="button" class="btn btn--outline btn--block" data-action="tasks-more" ' +
+                  'data-testid="tasks-more">' + escapeHtml(t('tasksMore')) + '</button>' : ''));
+    }
+
+    function renderTasks() {
+        if (state.tasksSeg === 'done') return renderDone();
+        const tasks = sortTasksByTitle((state.tasks || []).filter((tk) => tk.status === 'active'));
+        if (!tasks.length) {
+            setList('tasksList', noTasksHtml());
+            return;
+        }
+        setList('tasksList', assignButtonHtml(' btn--block tasks-new') + tasks.map((tk) =>
+            taskCardHtml(tk, { canEnter: true, hideStatus: true })).join(''));
+    }
     /* ========================================================
      * 11. Лист задания (bottom sheet, руководитель: открывается после
      *     ввода часов из списка заданий, см. navBack)
@@ -3268,6 +3413,7 @@
                     : '') +
                 '<button class="btn btn--ghost btn--block" data-action="edit-task" data-id="' + task.id + '">' +
                 escapeHtml(t('editTask')) + '</button>' +
+                deleteTaskButtonHtml(task) +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
                 '</div>';
             sheet.innerHTML = html;
@@ -3275,6 +3421,80 @@
             sheet.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>';
         }
+    }
+
+    // Доска #65: удалить можно работу, в которой нет ни одной записи часов (решает сервер).
+    function deleteTaskButtonHtml(task) {
+        return task.has_hours === false
+            ? '<button type="button" class="btn btn--danger btn--block" data-action="delete-task" data-id="' +
+              task.id + '" data-testid="task-delete">' + escapeHtml(t('taskDelete')) + '</button>'
+            : '';
+    }
+
+    // Часы по этой работе, ещё не отправленные из этого телефона (кем бы ни записаны).
+    function hoursWaitingFor(taskId) {
+        return outboxAll().some((x) => !x.error && !x.note && x.body.task_id === taskId);
+    }
+
+    // Окно Telegram принимает не больше 256 знаков, поэтому длинные названия обрезаются.
+    function taskDeleteAsk(task) {
+        const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+        const fields = (task.locations || []).map((l) => l.name).join(', ');
+        const people = (task.assignments || []).length;
+        return [t('taskDeleteConfirm', { job: cut(task.title, 60) }),
+            fields ? t('taskDeleteField', { field: cut(fields, 80) }) : '',
+            people ? t('taskDeletePeople', { n: peopleCount(people) }) : t('taskDeleteNobody')
+        ].filter(Boolean).join('\n').slice(0, 256);
+    }
+
+    async function deleteTask(taskId, btn) {
+        if (hoursWaitingFor(taskId)) {
+            toast(t('taskDeleteUnsent'), 'error');
+            return;
+        }
+        const view = state.view;
+        const inSheet = !!btn.closest('#sheetRoot');
+        // Ушли с этой работы, пока ждали ответа, — экран под руками не меняем.
+        const here = () => state.view === view && btn.isConnected;
+        btn.disabled = true;
+        try {
+            const task = await api.readTask(taskId); // вопрос — о том, что в работе сейчас
+            if (!here()) return;
+            if (task.has_hours) {
+                toast(t('taskDeleteHasHours'), 'error');
+                await showTaskAgain(taskId, inSheet);
+                return;
+            }
+            if (!(await askConfirm(taskDeleteAsk(task))) || !here()) return;
+            if (hoursWaitingFor(taskId)) {
+                toast(t('taskDeleteUnsent'), 'error');
+                return;
+            }
+            await api.deleteTask(taskId, task.delete_seen);
+            toast(t('taskDeleted'), 'success');
+            state.tasks = null;
+            if (here()) await leaveDeletedTask();
+        } catch (err) {
+            toast(err.message, 'error');
+            if (!here()) return;
+            if (err.status === 404) await leaveDeletedTask();       // удалили с другого телефона
+            else if (err.status === 409) await showTaskAgain(taskId, inSheet);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function showTaskAgain(taskId, inSheet) {
+        if (inSheet) await openTaskSheet(taskId);
+        else await openMatrix(taskId);
+    }
+
+    async function leaveDeletedTask() {
+        if (state.view === 'matrix') return navBack();
+        closeSheet();
+        if (state.view === 'tasks') return loadTasks();
+        if (state.view === 'manager-dash') return loadManagerDash();
+        return goBackHome();
     }
 
     function finishTask(taskId) {
@@ -8899,6 +9119,7 @@
             (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +
             button('btn--ghost', 'edit-task', 'editTask') +
             (task.status === 'active' ? button('btn--ghost', 'mx-finish', 'finishTask') : '') +
+            deleteTaskButtonHtml(task) +
             '</div>';
         const wrap = body.querySelector('.matrix-wrap');
         if (wrap) wrap.scrollLeft = wrap.scrollWidth - view.fromEnd;
@@ -9475,7 +9696,13 @@
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
-                if (target === 'tasks') loadTasks();
+                if (target === 'tasks') {
+                    state.doneQuery = '';
+                    state.doneLimit = 0;
+                    state.donePlace = null;
+                    state.done = null;
+                    loadTasks();
+                }
                 else if (target === 'money') { state.payQuery = ''; state.payPlace = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
@@ -9542,6 +9769,8 @@
                 else if (action === 'mx-people') openTaskPeople(parseInt(id, 10));
                 else if (action === 'mx-finish') finishTaskFromScreen(parseInt(id, 10));
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
+                else if (action === 'delete-task') deleteTask(parseInt(id, 10), btn);
+                else if (action === 'tasks-more') showMoreDone(btn);
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
                 else if (action === 'close-sheet') closeSheet();
@@ -9591,6 +9820,7 @@
             const taskCard = ev.target.closest('[data-task-id]');
             if (taskCard && !ev.target.closest('[data-action]')) {
                 state.matrixView = null; // открыли из списка — снова с последних дней
+                if (state.view === 'tasks' && state.tasksSeg === 'done') state.donePlace = window.scrollY;
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
@@ -9630,9 +9860,13 @@
         document.querySelectorAll('#tasksSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => {
                 state.tasksSeg = b.getAttribute('data-tasks-seg');
+                state.donePlace = null;
                 loadTasks();
             });
         });
+
+        // «Найти…» над завершёнными: ищет сервер — по всем, а не только по показанным
+        $('#tasksSearch').addEventListener('input', (ev) => searchDone(ev.target.value));
 
         // Экран ввода часов
         $('#heSame').addEventListener('change', () => {

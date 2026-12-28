@@ -44,6 +44,34 @@
             '</div>';
     }
 
+    // «3 дек», а не в этом году — «3 дек 2025 г.»: за год набирается много работ.
+    function fmtJobDate(iso) {
+        if (iso.slice(0, 4) === todayIso().slice(0, 4)) return fmtDateHuman(iso);
+        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
+            { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function jobWhen(task) {
+        const range = task.date_from === task.date_to ? fmtJobDate(task.date_from)
+            : fmtJobDate(task.date_from) + ' — ' + fmtJobDate(task.date_to);
+        if (task.date_kind === 'worked') return range;
+        return task.date_kind === 'placed' ? t('jobNoHoursPlaced', { d: range })
+            : t('jobNoHoursCreated', { d: range });
+    }
+
+    // Завершённая работа (доска #65): поле — так же крупно, как название, и когда там были.
+    function doneCardHtml(task) {
+        const line = (html, cls) => (html
+            ? '<div class="' + (cls || 'card-sub') + '"><span>' + html + '</span></div>' : '');
+        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+            line(escapeHtml(task.location_names.join(', ')), 'card-title card-field') +
+            '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
+            line(escapeHtml(jobWhen(task)), 'card-sub card-when') +
+            line(escapeHtml(task.client_name || '')) +
+            line((task.workers || []).map((w) => escapeHtml(w.name)).join(', ')) +
+            '</div>';
+    }
+
     /* ========================================================
      * 9b. Возврат на «домашний» экран по роли
      * ======================================================== */
