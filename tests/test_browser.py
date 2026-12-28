@@ -225,6 +225,8 @@ def test_worker_no_work(app):
 
 def test_worker_not_placed(app):
     """Доска #63: пока никого не назначили, старых работ под «Сегодня» нет."""
+    # Часы за сегодня из сида значат, что день уже расставлен: здесь утро, их ещё нет.
+    app.execute("DELETE FROM work_entries WHERE work_date=?", app.seed["today"])
     app.run("worker_not_placed")
 
 
