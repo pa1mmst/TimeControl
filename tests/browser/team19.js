@@ -89,7 +89,7 @@ module.exports = (SEED) => ({
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
     await page.waitForTimeout(150);
     expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
-    await waitVisible(page, '#userSummaryBody .stat');
+    await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     const screens = await visibleScreens(page);
     expect(screens.includes('screenUserSummary'), 'не открылась карточка: ' + screens);
     const card = norm(await text(page, '#userSummaryBody'));

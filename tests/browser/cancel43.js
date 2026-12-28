@@ -57,7 +57,7 @@ module.exports = (SEED) => {
       await workerTab(w.page, 'my-money');
       await contains(w.page, '[data-testid="my-payments"]', 'отменено');
       const mine = norm(await text(w.page, '[data-testid="my-payments"]'));
-      expect(mine.includes('60,00 €') && !mine.includes('Анна'), 'у работника: ' + mine);
+      expect(mine.includes('60 €') && !mine.includes('Анна'), 'у работника: ' + mine);
     },
 
     // Нажатие на имя — карточка человека; там аванс отменяется, долг растёт.

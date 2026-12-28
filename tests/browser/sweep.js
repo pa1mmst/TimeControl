@@ -211,7 +211,7 @@ module.exports = (SEED) => {
     await closeAnySheet(page);
     // доска #19: одно касание — сразу карточка
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-    await waitVisible(page, '#userSummaryBody .stat');
+    await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     await checkLang(page, lang, 'Карточка работника', data);
     await page.click('#userSummaryBody [data-action="person-edit"]');
     await waitVisible(page, '#userEditForm');
@@ -287,11 +287,12 @@ module.exports = (SEED) => {
       }
       // доска #19: одно касание по человеку — сразу карточка, без промежуточной шторки
       await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-      await waitVisible(page, '#userSummaryBody .stat');
+      await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
       expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
-      const card = await text(page, '#userSummaryBody');
+      const card = norm(await text(page, '#userSummaryBody')).replace(/\s+/g, ' ');
       data.card = card;
-      for (const s of ['Пётр Сидоров', '4 ч', '50,00 €', '12,50 €/ч', 'Секатор №3', 'Полив · Поле 2']) {
+      for (const s of ['Пётр Сидоров', 'Отработано часов 4', 'Заработано 50 €', '12,50 €/ч', 'Секатор №3',
+        'Полив · Поле 2']) {
         expect(card.includes(s), 'в карточке работника нет «' + s + '»: ' + card);
       }
       // назад -> «Люди»; сегмент «Инвентарь»

@@ -86,7 +86,7 @@ const scenarios = {
     await page.waitForSelector(row, { timeout: 6000 });
     const before = await text(page, row);
     data.before = before;
-    expect(before.includes('Пётр Сидоров') && before.includes('120,00 €'), 'строка: ' + before);
+    expect(before.includes('Пётр Сидоров') && norm(before).includes('120 €'), 'строка: ' + before);
     await page.evaluate(() => { window.__tgConfirmAnswer = false; });
     await page.click(row + ' [data-action="pay-mark"]');
     await page.waitForTimeout(500);

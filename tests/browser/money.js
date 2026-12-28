@@ -16,7 +16,9 @@ module.exports = (SEED) => ({
     Object.assign(data, { o, total });
     // Олег: 6 ч сегодня (60,00 €) + 30,00 € поправки = 90,00 €; Пётр 30,00 €; всего 120,00 €.
     // Позавчерашние 3 ч — в этой неделе или (в начале недели) в долге за прошлую; сумма та же.
-    expect(total.includes('За другие недели') || o.includes('90 €'), 'строка Олега: ' + o);
+    const debt = norm(await text(page, '#screenMoney [data-testid="pay-debt-total"]'));
+    Object.assign(data, { debt });
+    expect(o.includes('90 €') || debt.includes('30 €'), 'строка Олега: ' + o + ' | ' + debt);
     // Олег: 6 ч сегодня (60 €) + 30 € поправки = 90 €; Пётр 30 €; всего 120 €.
     // Позавчерашние 3 ч — в этой неделе или (в начале недели) в долге за прошлую; сумма та же.
     // «Всем выплачено» платит только эту неделю. Если поправка упала в прошлую,
@@ -30,6 +32,7 @@ module.exports = (SEED) => ({
       await page.waitForFunction(() => !document.querySelector('.sheet') &&
         !document.querySelector('#payTable .skeleton'), null, { timeout: 6000 });
     } else {
+      // поправка в этой неделе: весь долг Олега — это и есть неделя
       expect(o.includes('90 €'), 'строка Олега: ' + o);
       await page.click('.sheet [data-action="close-sheet"]');
     }
