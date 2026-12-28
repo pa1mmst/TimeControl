@@ -204,6 +204,8 @@ def test_all_by_names_the_person_moved_away_meanwhile(client, world):
     day = _ago(3)
     task = _job(client, world, "Откуда", petr, oleg, day=day)
     _job(client, world, "Куда", oleg, day=day)
+    client.post("/api/day/unassign", json={"work_date": day, "task_id": task, "user_id": oleg["id"]},
+                headers=world["h"])
     r = client.post("/api/day/hours", json={
         "work_date": day, "task_id": task, "hours": "7",
         "seen": {str(petr["id"]): None, str(oleg["id"]): None}}, headers=world["h"])

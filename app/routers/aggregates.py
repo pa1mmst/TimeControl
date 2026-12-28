@@ -178,16 +178,18 @@ def today_tasks(db: Session, me: User, today: date) -> list[Task]:
     hours_map = _hours_per_user_day(db, task_ids, today)
     # Руководитель поставил человека на работу сегодня (доска #16): показываем
     # её (и работы, где у него уже есть часы), а не все задания, где он числится.
-    placed = (
-        db.query(DayAssignment.task_id)
+    # Полей за день бывает несколько (доска #57) — по порядку назначения.
+    placed = [
+        tid for (tid,) in db.query(DayAssignment.task_id)
         .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
-        .scalar()
-    )
+        .order_by(DayAssignment.id)
+    ]
     # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
     # чтобы экран не остался пустым.
-    if placed is not None:
-        if any(t.id == placed for t in tasks):
-            tasks = [t for t in tasks if t.id == placed or hours_map.get((t.id, me.id))]
+    if placed:
+        if any(t.id in placed for t in tasks):
+            tasks = [t for t in tasks if t.id in placed or hours_map.get((t.id, me.id))]
+            tasks.sort(key=lambda t: placed.index(t.id) if t.id in placed else len(placed))
     elif db.query(DayAssignment.id).filter(DayAssignment.work_date == today).first():
         # День уже расставлен, а этого человека не ставили (доска #27):
         # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).

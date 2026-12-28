@@ -362,22 +362,13 @@ def test_client_and_fields_of_a_job_can_be_changed(client, world):
 
 # ---------- 40: «Как вчера» называет, кого не поставило ----------
 
-def test_like_yesterday_names_who_was_not_placed_and_why(client, world):
-    src, dst = -20, -21  # свои дни, чтобы не мешали другие тесты
-    a, b, c, d = (_person(n) for n in ("Ana 40", "Bea 40", "Ciro 40", "Dora 40"))
+def test_same_field_again_names_who_left(client, world):
+    src = -20  # свои дни, чтобы не мешали другие тесты
+    a, b = _person("Ana 40"), _person("Bea 40")
     ok = _task(world, "ok 40")
-    closed = _task(world, "closed 40", status=TaskStatus.done)
-    ended = _task(world, "ended 40", end=1)
     _place(world, ok, a, src)
     _place(world, ok, b, src)
-    _place(world, closed, c, src)
-    _place(world, ended, d, src)
     _req(client, world, "DELETE", f"/users/{b}")
     res = _req(client, world, "POST", "/day/copy", json={
-        "work_date": ago(dst).isoformat(), "from_date": ago(src).isoformat()})
-    assert res["placed"] == 1
-    assert res["skipped"] == [
-        {"name": "Bea 40", "why": "off", "job": "ok 40"},
-        {"name": "Ciro 40", "why": "done", "job": "closed 40"},
-        {"name": "Dora 40", "why": "dates", "job": "ended 40"},
-    ]
+        "work_date": ago(src - 1).isoformat(), "task_id": ok})
+    assert res == {"placed": 1, "skipped": ["Bea 40"]}

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import require_manager_dep
 from app.models import User
+from app.schemas import CrewIn
 from app.services import day as svc
 from app.tz import today_local
 
@@ -29,12 +30,13 @@ class AssignIn(BaseModel):
 
 class UnassignIn(BaseModel):
     work_date: date | None = None
+    task_id: int
     user_id: int
 
 
 class CopyIn(BaseModel):
     work_date: date | None = None
-    from_date: date | None = None
+    task_id: int
 
 
 class JobHoursIn(BaseModel):
@@ -45,6 +47,7 @@ class JobHoursIn(BaseModel):
     # позже (доска #46): кому этого не показывали или у кого уже другое — не трогаем.
     seen: dict[int, Decimal | None] | None = None
     seen_other: dict[int, Decimal] | None = None
+    whole_day: bool = False  # окошко показало все поля дня (доска #57)
 
 
 class PersonHoursIn(BaseModel):
@@ -91,21 +94,28 @@ def assign(body: AssignIn, db: Session = Depends(get_db),
 def unassign(body: UnassignIn, db: Session = Depends(get_db),
              manager: User = Depends(require_manager_dep)):
     return svc.unassign(db, actor=manager, d=body.work_date or today_local(),
-                        user_id=body.user_id)
+                        task_id=body.task_id, user_id=body.user_id)
+
+
+@router.post("/job")
+def send_crew(body: CrewIn, db: Session = Depends(get_db),
+              manager: User = Depends(require_manager_dep)):
+    return svc.send_crew(db, actor=manager, d=body.work_date or today_local(), data=body)
 
 
 @router.post("/copy")
-def copy_day(body: CopyIn, db: Session = Depends(get_db),
+def copy_job(body: CopyIn, db: Session = Depends(get_db),
              manager: User = Depends(require_manager_dep)):
-    return svc.copy_day(db, actor=manager, d=body.work_date or today_local(),
-                        src=body.from_date)
+    return svc.copy_job(db, actor=manager, d=body.work_date or today_local(),
+                        task_id=body.task_id)
 
 
 @router.post("/hours")
 def job_hours(body: JobHoursIn, db: Session = Depends(get_db),
               manager: User = Depends(require_manager_dep)):
     return svc.job_hours(db, actor=manager, d=body.work_date or today_local(),
-                         task_id=body.task_id, hours=body.hours, seen=body.seen, seen_other=body.seen_other)
+                         task_id=body.task_id, hours=body.hours, seen=body.seen,
+                         seen_other=body.seen_other, whole_day=body.whole_day)
 
 
 @router.post("/person-hours")

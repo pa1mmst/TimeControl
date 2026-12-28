@@ -111,14 +111,18 @@ def test_03_assign_many_at_once(client, world):
     db.close()
 
 
-def test_04_set_mode_moves_and_unticks(client, world):
+def test_04_second_field_adds_and_set_mode_unticks(client, world):
     a, b, c, d_, e = world["ids"]
-    # На киви теперь e и d_: d_ уходит с мандаринов, остальные там же
+    # На киви теперь e и d_: d_ остаётся и на мандаринах — полей за день бывает несколько (доска #57)
     res = _post(client, world, "assign", {"task_id": world["kiwi"], "user_ids": [e, d_]})
     assert res == {"placed": 2, "changed": 1, "removed": 0}
-    # На мандаринах сняли галочку с c
+    day = _get(client, world)["today"]
+    assert [p["user_id"] for p in _job(day, world["mand"])["people"]] == [a, b, c, d_]
+    assert day["people_count"] == 5  # человек на двух полях — один человек
+    assert [j["task_id"] for j in day["jobs"]] == [world["mand"], world["kiwi"]]  # по порядку
+    # На мандаринах сняли галочки с c и d_: на киви d_ остаётся
     res = _post(client, world, "assign", {"task_id": world["mand"], "user_ids": [a, b]})
-    assert res == {"placed": 2, "changed": 0, "removed": 1}
+    assert res == {"placed": 2, "changed": 0, "removed": 2}
     day = _get(client, world)["today"]
     assert [p["user_id"] for p in _job(day, world["mand"])["people"]] == [a, b]
     assert {p["user_id"] for p in _job(day, world["kiwi"])["people"]} == {d_, e}
@@ -205,8 +209,10 @@ def test_09_did_not_work(client, world):
 
 def test_10_unassign(client, world):
     c = world["ids"][2]
-    assert _post(client, world, "unassign", {"user_id": c}) == {"removed": 1}
-    assert _post(client, world, "unassign", {"user_id": c}) == {"removed": 0}
+    body = {"task_id": world["mand"], "user_id": c}
+    assert _post(client, world, "unassign", {**body, "task_id": world["kiwi"]}) == {"removed": 0}
+    assert _post(client, world, "unassign", body) == {"removed": 1}
+    assert _post(client, world, "unassign", body) == {"removed": 0}
     day = _get(client, world)["today"]
     # Часы остались — человек виден на работе с часами (не «расставлен»)
     row = next(p for p in _job(day, world["mand"])["people"] if p["user_id"] == c)
@@ -237,32 +243,34 @@ def test_12_today_becomes_yesterday_and_copy(client, world):
     assert d["open_jobs"][0]["task_id"] == world["mand"]
     assert d["open_jobs"][0]["yesterday_count"] == 2  # a и c (c — по часам)
 
-    res = _post(client, world, "copy", {"work_date": tomorrow.isoformat()})
-    # a — по расстановке, c — по часам без расстановки, e — киви
-    assert res["placed"] == 3
-    day = _get(client, world, work_date=tomorrow.isoformat())["today"]
-    assert {p["user_id"] for p in _job(day, world["mand"])["people"]} == {a, c}
-    assert {p["user_id"] for p in _job(day, world["kiwi"])["people"]} == {e}
-    # Повтор ничего не делает: все уже стоят
-    assert _post(client, world, "copy", {"work_date": tomorrow.isoformat()})["placed"] == 0
-
-
-def test_13_copy_skips_finished_job_and_empty_day(client, world):
-    a = world["ids"][0]
-    two_days = TODAY - timedelta(days=2)
+    # «Сегодня туда же» — по одному полю: a — по расстановке, c — по часам без расстановки
     db = SessionLocal()
-    db.add(DayAssignment(work_date=two_days, user_id=a, task_id=world["ended"],
+    tasks = db.query(Task).count()
+    db.close()
+    same = {"work_date": tomorrow.isoformat(), "task_id": world["mand"]}
+    for _ in range(2):  # повтор ничего не меняет
+        assert _post(client, world, "copy", same) == {"placed": 2, "skipped": []}
+        day = _get(client, world, work_date=tomorrow.isoformat())["today"]
+        assert {p["user_id"] for p in _job(day, world["mand"])["people"]} == {a, c}
+        assert _job(day, world["kiwi"]) is None
+    db = SessionLocal()
+    assert db.query(Task).count() == tasks  # задание то же
+    db.close()
+
+
+def test_13_copy_refuses_finished_job_and_empty_day(client, world):
+    a = world["ids"][0]
+    db = SessionLocal()
+    db.add(DayAssignment(work_date=YESTERDAY, user_id=a, task_id=world["ended"],
                          created_by=world["boss"]["id"]))
     db.commit()
     db.close()
-    later = TODAY + timedelta(days=2)
-    res = _post(client, world, "copy", {"work_date": later.isoformat(),
-                                        "from_date": two_days.isoformat()})
-    assert res == {"placed": 0, "skipped": [
-        {"name": "Ana", "why": "dates", "job": "Riego (terminado)"}]}
-    _post(client, world, "copy", {"work_date": later.isoformat(),
-                                  "from_date": (TODAY - timedelta(days=30)).isoformat()},
-          status=409)
+    _post(client, world, "copy", {"task_id": world["ended"]}, status=409)  # сегодня не идёт
+    _post(client, world, "copy", {"task_id": world["kiwi"]}, status=409)   # вчера там никого
+    db = SessionLocal()
+    db.query(DayAssignment).filter_by(work_date=YESTERDAY, task_id=world["ended"]).delete()
+    db.commit()
+    db.close()
 
 
 def test_14_worker_today_shows_the_job_he_is_placed_on(client, world):
@@ -426,9 +434,8 @@ def test_21_hours_not_from_all_are_kept(client, world):
     assert r.status_code == 200, r.text
     res = _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "8"})
     assert (res["people"], res["changed"]) == (1, 1) and [k["user_id"] for k in res["kept"]] == [a], res
-    # Ушёл на другую работу и вернулся — его часы остаются как есть
-    _post(client, world, "assign", {"work_date": d2, "task_id": world["mand"],
-                                    "user_ids": [e], "mode": "add"})
+    # Сняли с работы и вернули — его часы остаются как есть
+    _post(client, world, "unassign", {"work_date": d2, "task_id": world["kiwi"], "user_id": e})
     _post(client, world, "assign", {"work_date": d2, "task_id": world["kiwi"],
                                     "user_ids": [e], "mode": "add"})
     res = _post(client, world, "hours", {"work_date": d2, "task_id": world["kiwi"], "hours": "7"})
@@ -439,10 +446,10 @@ def test_22_placement_log_names_person_and_day(client, world):
     """Журнал расстановки говорит, кого и на какой день, даже когда строку сняли."""
     a = world["ids"][0]
     d = YESTERDAY
-    _post(client, world, "unassign", {"work_date": d.isoformat(), "user_id": a})
     _post(client, world, "assign", {"work_date": d.isoformat(), "task_id": world["kiwi"],
                                     "user_ids": [a], "mode": "add"})
-    _post(client, world, "unassign", {"work_date": d.isoformat(), "user_id": a})
+    _post(client, world, "unassign", {"work_date": d.isoformat(), "task_id": world["kiwi"],
+                                      "user_id": a})
     db = SessionLocal()
     rows = (db.query(AuditLog).filter_by(entity="day_assignments")
             .filter(AuditLog.reason == f"user={a} date={d.isoformat()}")

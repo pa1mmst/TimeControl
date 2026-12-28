@@ -1,4 +1,5 @@
 """Сообщения работнику в Telegram (доска #49, аудит #41, находки 11, 41, 42)."""
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -100,6 +101,7 @@ def test_several_edits_are_one_message_with_the_last_state(client, boss, tg):
     first, second = _job(boss, "Первая"), _job(boss, "Вторая")
     _assign(client, boss, first, ana)
     _assign(client, boss, second, ana)
+    _assign(client, boss, first, mode="set")  # с первой сняли
     _hours(client, boss, second, ana, "8")
     _hours(client, boss, second, ana, "7.5")
     send_notices()
@@ -112,7 +114,8 @@ def test_undone_change_sends_nothing(client, boss, tg):
     ana = _person("Ana undo")
     job = _job(boss)
     _assign(client, boss, job, ana)
-    _call(client, boss, "POST", "/api/day/unassign", json={"user_id": ana["id"]})
+    _call(client, boss, "POST", "/api/day/unassign",
+          json={"task_id": job, "user_id": ana["id"]})
     send_notices()
     assert _to(tg, ana) == [] and _waiting(ana) == 0
 
@@ -122,9 +125,44 @@ def test_removed_after_being_told(client, boss, tg):
     job = _job(boss, "Олива")
     _assign(client, boss, job, ana)
     send_notices()
-    _call(client, boss, "POST", "/api/day/unassign", json={"user_id": ana["id"]})
+    _call(client, boss, "POST", "/api/day/unassign",
+          json={"task_id": job, "user_id": ana["id"]})
     send_notices()
     assert _to(tg, ana)[-1] == f"{fmt_date('ru', TODAY)}: на работу «Олива» ехать не нужно."
+
+
+def test_all_fields_of_the_day_come_in_one_message(client, boss, tg):
+    """Доска #57: второе поле в тот же день — в сообщении оба; сняли с одного — называем поле."""
+    ana = _person("Ana fields")
+    first, second = _job(boss, "Мандарины"), _job(boss, "Мандарины")
+    _assign(client, boss, first, ana)
+    send_notices()
+    _assign(client, boss, second, ana)
+    send_notices()
+    assert _to(tg, ana)[-1].count("🚜") == 2 and _to(tg, ana)[-1].count("📍 Поле 3") == 2
+    _call(client, boss, "POST", "/api/day/unassign", json={"task_id": first, "user_id": ana["id"]})
+    send_notices()
+    assert _to(tg, ana)[-1] == (
+        f"{fmt_date('ru', TODAY)}: на работу «Мандарины, Поле 3» ехать не нужно.")
+    # часы на первом уже есть — зовём только на новое
+    _hours(client, boss, second, ana, "4")
+    third = _job(boss, "Обрезка")
+    _assign(client, boss, third, ana)
+    send_notices()
+    assert _to(tg, ana)[-1].count("🚜") == 1 and "Обрезка" in _to(tg, ana)[-1]
+
+
+def test_notice_queued_before_several_fields(client, boss, tg):
+    """Строка очереди, поставленная до доски #57 (одна работа без списка), понятна и после."""
+    ana = _person("Ana old notice")
+    job = _job(boss, "Старая очередь")
+    _assign(client, boss, job, ana)
+    with SessionLocal() as db:
+        row = db.query(WorkerNotice).filter_by(user_id=ana["id"]).one()
+        row.was = json.dumps(notif._job(db, db.get(Task, job)), ensure_ascii=False)
+        db.commit()
+    send_notices()
+    assert _to(tg, ana) == []  # об этой работе он уже знал
 
 
 def test_edits_do_not_postpone_the_message_forever(client, boss, tg):
@@ -234,7 +272,7 @@ def test_as_yesterday(client, boss, tg):
           json={"task_id": job, "user_ids": [ana["id"]], "work_date": yesterday})
     send_notices()
     assert _to(tg, ana) == []  # расстановка за вчера — не «куда ехать»
-    _call(client, boss, "POST", "/api/day/copy", json={})
+    _call(client, boss, "POST", "/api/day/copy", json={"task_id": job})
     send_notices()
     assert "Вчерашняя" in _to(tg, ana)[0]
 

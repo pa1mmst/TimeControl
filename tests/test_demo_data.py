@@ -214,7 +214,7 @@ def test_remove_cleans_demo_day_placements(real, client):
                     headers={"X-Telegram-Init-Data": make_init_data(TG_BOSS)})
     assert r.status_code == 200, r.text
     # Одного сняли: его строки расстановки уже нет, а журнал о ней остался
-    r = client.post("/api/day/unassign", json={"user_id": ids[0]},
+    r = client.post("/api/day/unassign", json={"task_id": job.id, "user_id": ids[0]},
                     headers={"X-Telegram-Init-Data": make_init_data(TG_BOSS)})
     assert r.status_code == 200, r.text
     db = SessionLocal()
