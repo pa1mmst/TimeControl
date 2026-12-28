@@ -211,7 +211,7 @@ module.exports = (SEED) => {
     await closeAnySheet(page);
     // доска #19: одно касание — сразу карточка
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-    await waitVisible(page, '#userSummaryBody .stat');
+    await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     await checkLang(page, lang, 'Карточка работника', data);
     await page.click('#userSummaryBody [data-action="person-edit"]');
     await waitVisible(page, '#userEditForm');
@@ -287,11 +287,12 @@ module.exports = (SEED) => {
       }
       // доска #19: одно касание по человеку — сразу карточка, без промежуточной шторки
       await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
-      await waitVisible(page, '#userSummaryBody .stat');
+      await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
       expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
-      const card = await text(page, '#userSummaryBody');
+      const card = norm(await text(page, '#userSummaryBody')).replace(/\s+/g, ' ');
       data.card = card;
-      for (const s of ['Пётр Сидоров', '4 ч', '50,00 €', '12,50 €/ч', 'Секатор №3', 'Полив · Поле 2']) {
+      for (const s of ['Пётр Сидоров', 'Отработано часов 4', 'Заработано 50 €', '12,50 €/ч', 'Секатор №3',
+        'Полив · Поле 2']) {
         expect(card.includes(s), 'в карточке работника нет «' + s + '»: ' + card);
       }
       // назад -> «Люди»; сегмент «Инвентарь»
@@ -594,17 +595,18 @@ module.exports = (SEED) => {
       const label = () => text(page, '#screenMoney [data-testid="pay-period"]');
       const thisWeek = await label();
       data.labels = [thisWeek];
-      // Раньше этой недели записей нет — назад листать некуда, вперёд тоже.
-      expect(await page.locator('#screenMoney [data-testid="week-prev"]').isDisabled(), 'стрелка назад активна без записей');
-      expect(await page.locator('#screenMoney [data-testid="week-next"]').isDisabled(), 'стрелка вперёд активна');
-      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'), 'итог недели не 90,00 €');
+      expect(thisWeek.startsWith('Эта неделя: '), 'открылась не эта неделя: ' + thisWeek);
+      // Раньше этой недели записей нет — в календаре нажимается только она, будущего месяца нет.
+      expect(await page.locator('#screenMoney [data-testid="cal-week"]').count() === 1, 'нажимаются чужие недели');
+      expect(await page.locator('#screenMoney [data-testid="cal-next"]').count() === 0, 'есть будущий месяц');
+      expect(norm(await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90 €'), 'итог недели не 90 €');
       // Начало недели меняется настройкой; сумма та же.
       await page.selectOption('#weekStart', '6');
       await page.waitForFunction(() => document.getElementById('weekStart') &&
         document.getElementById('weekStart').value === '6' && !document.querySelector('#payTable .skeleton'),
         null, { timeout: 5000 });
-      expect((await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90,00 €'),
-        'после смены начала недели итог не 90,00 €');
+      expect(norm(await text(page, '#screenMoney [data-testid="pay-total"]')).includes('90 €'),
+        'после смены начала недели итог не 90 €');
     },
 
     // После «Отметить всем»: неделя — 0 и никому ничего не должны.
@@ -613,17 +615,14 @@ module.exports = (SEED) => {
       await managerTab(page, 'money');
       await waitVisible(page, '#screenMoney [data-action="pay-all"]');
       await page.click('[data-action="pay-all"]');
-      await page.waitForFunction(() => {
-        const b = document.querySelector('#screenMoney .pay-summary__big');
-        return b && b.textContent.trim().startsWith('0,00');
-      }, null, { timeout: 6000 });
+      await page.waitForSelector('#screenMoney [data-testid="pay-all-done"]', { timeout: 6000 });
       const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').length);
       expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
       const body = await text(page, '#payTable');
       data.body = body;
-      expect(/выплачено \d\d\.\d\d/.test(body), 'у людей нет статуса «выплачено»: ' + body);
-      expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
-        'после выплаты остались кнопки');
+      expect(body.includes('✓ отдано'), 'у людей нет статуса «отдано»: ' + body);
+      expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
+        'после выплаты осталась кнопка');
     },
 
     /* ---------- Языки ---------- */

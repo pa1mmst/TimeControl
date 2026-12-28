@@ -4,8 +4,11 @@
      *      изменить имя/ставку/телефон, язык, выдать или забрать инвентарь,
      *      «Больше не работает» / «Вернуть в список».
      * ======================================================== */
-    async function openUserSummary(userId) {
+    // week — неделя, которую показать (из «Денег»); без неё — текущая.
+    async function openUserSummary(userId, week) {
         state.summaryUserId = userId;
+        state.cardWeek = week || null;
+        state.cardMonth = null;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('user-summary');
@@ -16,13 +19,23 @@
     async function refreshUserSummary() {
         const userId = state.summaryUserId;
         const body = $('#userSummaryBody');
+        const token = {};
+        state.cardToken = token;
         try {
-            const s = await api.userSummary(userId);
-            if (state.summaryUserId !== userId) return; // уже открыли другого
+            const s = await api.userSummary(userId, state.cardWeek);
+            if (state.summaryUserId !== userId || state.cardToken !== token) return; // уже другое
             state.summary = s;
             renderUserSummary(s);
         } catch (err) {
-            if (state.summaryUserId !== userId) return;
+            if (state.summaryUserId !== userId || state.cardToken !== token) return;
+            // Не открылась другая неделя — карточка остаётся на прежней.
+            if (state.summary && state.summary.id === userId && body.querySelector('.cal')) {
+                const wk = state.summary.week;
+                state.cardWeek = wk.week_start === weekStartIso(todayIso(), wk.start_day)
+                    ? null : wk.week_start;
+                toast(err.message, 'error');
+                return;
+            }
             body.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
     }
@@ -38,20 +51,7 @@
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
             rateNoticeHtml(s) +
-            '<p class="muted my-hours">' + escapeHtml(weekLabel(s.week)) + '</p>' +
-            '<div class="stat-row stat-row--2">' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtHoursUnit(s.week.hours)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyHours')) + '</span></div>' +
-            '<div class="stat"><span class="stat__value">' + escapeHtml(fmtMoney(s.week.gross)) + '</span>' +
-            '<span class="stat__label">' + escapeHtml(t('moneyEarned')) + '</span></div>' +
-            '</div>' +
-            '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
-            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
-            escapeHtml(fmtMoney(s.to_pay_period)) + '</span></div>' +
-            (num(s.week.debt_before) > 0
-                ? '<p class="pay-note muted" data-testid="summary-debt">' +
-                  escapeHtml(t('weekDebtNote', { sum: fmtMoney(s.week.debt_before) })) + '</p>'
-                : '') +
+            summaryMoneyHtml(s) +
             // Аванс и «что отдали» (доска #43)
             (s.is_active
                 ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
@@ -111,6 +111,27 @@
         loadPersonGiven(s.id);
     }
 
+    // Деньги человека: тот же календарь и неделя, что в «Деньгах» (доска #60).
+    function summaryMoneyHtml(s) {
+        const wk = s.week;
+        const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
+        const other = otherDue(wk.owed_now, wk.week_pay);
+        return calendarHtml('card', wk, state.cardMonth) +
+            '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) +
+            '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+            escapeHtml(fmtMoneyShort(s.to_pay_period)) + '</span></div>' +
+            (other > 0
+                ? '<p class="week-other warn-text" data-testid="summary-debt">' +
+                  escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>'
+                : '') +
+            (num(wk.ahead) > 0
+                ? '<p class="pay-note muted">' +
+                  escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'
+                : '');
+    }
+
     // Доска #44: нет ставки — сказать и дать указать; часы по 0 € — сколько, на какую
     // сумму и «Пересчитать». Пересчёт — только этой кнопкой.
     function rateNoticeHtml(s) {
@@ -121,13 +142,13 @@
             if (s.is_manager && !zero) return ''; // руководитель без своих часов — не напоминаем
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
-                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursUnit(s.zero_hours) })) + '</p>' : '') +
+                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
                 button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
-                h: fmtHoursUnit(s.zero_hours), sum: fmtMoney(s.zero_amount)
+                h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
             })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
     }
 

@@ -2,7 +2,7 @@
 // Подключаются из scenarios.js; данные перед сценарием готовит pytest (tests/test_browser.py).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, text, norm, openPerson, openCard, pickWeek, expect } = require('./harness');
 
 const MONEY = '#screenMoney';
 const ALL = MONEY + ' [data-action="pay-all"]';
@@ -16,22 +16,13 @@ module.exports = (SEED) => {
   const flat = async (page, sel) => (await text(page, sel)).replace(/\s+/g, ' ');
   const count = (page, sel) => page.locator(sel).count();
   const loaded = (page) => page.waitForFunction(() => !document.querySelector('#payTable .skeleton') &&
-    !!document.querySelector('#payTable [data-testid="week-nav"]'), null, { timeout: 6000 });
+    !!document.querySelector('#payTable [data-testid="calendar"]'), null, { timeout: 6000 });
   async function openMoney(tgId, opts) {
     const app = await openApp(tgId, opts);
     await app.page.click('.bottom-nav__item[data-nav-target="money"]');
     await loaded(app.page);
     return app;
   }
-  const week = async (page, dir) => {
-    const before = await text(page, MONEY + ' [data-testid="pay-period"]');
-    await page.click(MONEY + ' [data-testid="week-' + dir + '"]');
-    await page.waitForFunction((b) => {
-      const el = document.querySelector('#screenMoney [data-testid="pay-period"]');
-      return el && el.innerText.trim() !== b;
-    }, before, { timeout: 6000 });
-    await loaded(page);
-  };
   // Окно открыто: в нём одна кнопка выхода с этой подписью, и она закрывает окно.
   async function leaves(page, what, label) {
     const out = '#sheetRoot [data-action="close-sheet"]';
@@ -50,7 +41,7 @@ module.exports = (SEED) => {
       const { page } = await openMoney(SEED.manager.tg_id);
       expect(await count(page, ALL) === 1, 'кнопок «всем»: ' + await count(page, ALL));
       data.label = await flat(page, ALL);
-      expect(/^Отметить: всем выплачено за \d.*\(90,00 €\)$/.test(data.label), 'подпись: ' + data.label);
+      expect(data.label === 'Отметить: всем выплачено', 'подпись: ' + data.label);
       const at = await page.evaluate(([b, r]) => ({
         scroll: window.scrollY,
         button: document.querySelector(b).getBoundingClientRect(),
@@ -83,7 +74,7 @@ module.exports = (SEED) => {
       await page.click(ALL);
       await page.waitForSelector(DONE, { timeout: 6000 });
       const asked = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm').map((c) => c.args[0]));
-      expect(asked.length === 1 && asked[0].includes('2 чел.') && norm(asked[0]).includes('90,00 €'),
+      expect(asked.length === 1 && asked[0].includes('2 чел.') && norm(asked[0]).includes('90 €'),
         'вопрос перед отметкой: ' + JSON.stringify(asked));
       expect(await flat(page, DONE) === 'За эту неделю всем выплачено', 'отметка: ' + await flat(page, DONE));
       expect(!(await count(page, ALL)), 'кнопка осталась рядом с отметкой');
@@ -102,12 +93,13 @@ module.exports = (SEED) => {
       expect(data.done.includes('без ставки'), 'не сказано о часах без ставки: ' + data.done);
       await shot(page, '4-done-notes');
 
-      await week(page, 'prev');
+      await pickWeek(page, MONEY, 1);
       expect(!(await count(page, DONE)) && !(await count(page, ALL)), 'неделя без заработка: отметка или кнопка');
 
-      await week(page, 'prev');
+      await pickWeek(page, MONEY, 1);
       data.old = await flat(page, ALL);
-      expect(/всем выплачено за \d.*\(20,00 €\)$/.test(data.old), 'старая неделя: ' + data.old);
+      data.oldSum = norm(await flat(page, MONEY + ' [data-testid="pay-total"]'));
+      expect(data.old === 'Отметить: всем выплачено' && data.oldSum.includes('20 €'), 'старая неделя: ' + data.oldSum);
       await page.click(ALL);
       await page.waitForSelector(DONE, { timeout: 6000 });
       data.oldDone = await flat(page, DONE);
@@ -117,18 +109,18 @@ module.exports = (SEED) => {
     // pytest: прошлую неделю посчитали старым расчётом, но деньги не отмечены отданными.
     async m62_not_given(data) {
       const { page } = await openMoney(SEED.manager.tg_id);
-      await week(page, 'prev');
+      await pickWeek(page, MONEY, 1);
       data.body = await flat(page, '#payTable');
-      expect(data.body.includes('рассчитано'), 'нет расчёта на прошлой неделе: ' + data.body);
+      expect(data.body.includes('Посчитано за эту неделю'), 'нет расчёта на прошлой неделе: ' + data.body);
       expect(!(await count(page, DONE)), 'неотданные деньги названы выплаченными');
     },
 
     // pytest: прошлая неделя по статусу «выплачена», но часть посчитана и не отдана.
     async m62_old_calc_not_given(data) {
       const { page } = await openMoney(SEED.manager.tg_id);
-      await week(page, 'prev');
+      await pickWeek(page, MONEY, 1);
       data.body = await flat(page, '#payTable');
-      expect(data.body.includes('выплачено') && !data.body.includes('рассчитано'), 'неделя: ' + data.body);
+      expect(data.body.includes('Выплачено за эту неделю') && !data.body.includes('Посчитано'), 'неделя: ' + data.body);
       expect(!(await count(page, ALL)) && !(await count(page, DONE)), 'неотданные деньги названы выплаченными');
     },
 
@@ -138,12 +130,15 @@ module.exports = (SEED) => {
       await page.waitForSelector('#sheetRoot #advUser');
       await shot(page, '5-advance');
       await leaves(page, 'аванс', 'Отмена');
-      await page.click(MONEY + ' [data-action="pay-one"]');
+      await openPerson(page, SEED.worker.id);
+      await leaves(page, 'неделя человека', 'Закрыть');
+      await openPerson(page, SEED.worker.id);
+      await page.click('.sheet [data-action="pay-one"]');
       await leaves(page, 'выплата одному', 'Отмена');
       await page.click(MONEY + ' [data-action="given-open"]');
       await leaves(page, '«Что отдали»', 'Закрыть');
       // аванс из карточки человека
-      await page.click(MONEY + ' [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]');
+      await openCard(page, SEED.worker.id);
       await page.click('#screenUserSummary [data-action="person-advance"]');
       await leaves(page, 'аванс из карточки', 'Отмена');
       // окна карточки: отчёт по человеку и выдача инвентаря

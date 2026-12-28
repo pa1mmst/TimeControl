@@ -245,8 +245,8 @@
         taskMatrix(taskId) {
             return this.request('/tasks/' + entry_id(taskId) + '/matrix');
         },
-        userSummary(userId) {
-            return this.request('/users/' + entry_id(userId) + '/summary');
+        userSummary(userId, week) {
+            return this.request('/users/' + entry_id(userId) + '/summary' + (week ? '?week=' + week : ''));
         }
     };
 

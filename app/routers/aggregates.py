@@ -289,7 +289,7 @@ def me_money(
 ):
     start = _open_period_start(db, me.id)
     money = _money_for(db, me, start)
-    # Доска #29: деньги по неделям — показанная неделя и список прошлых.
+    # Доска #29: деньги по неделям — показанная неделя и календарь (доска #60).
     money["week"] = payroll_service.money_json(payroll_service.worker_weeks(db, me.id, week))
     money["inventory"] = _inventory(db, me.id)
     money["payments"] = _my_payments(db, me.id)
@@ -466,6 +466,7 @@ def task_matrix(
 @router.get("/api/users/{user_id}/summary")
 def user_summary(
     user_id: int,
+    week: date | None = None,
     db: Session = Depends(get_db),
     manager: User = Depends(require_manager_dep),
 ):
@@ -511,8 +512,8 @@ def user_summary(
         "advances_period": money["advances"],
         "to_pay_period": money["to_pay"],
         "carried": money["carried"],
-        # Доска #29: неделя человека (текущая) и долг за прошлые недели.
-        "week": payroll_service.money_json(payroll_service.worker_weeks(db, user.id, None)),
+        # Неделя человека (по умолчанию текущая) и его календарь (доска #60).
+        "week": payroll_service.money_json(payroll_service.worker_weeks(db, user.id, week)),
         "inventory": _inventory(db, user.id),
         "last_entries": [
             {

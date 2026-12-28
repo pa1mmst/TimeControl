@@ -54,10 +54,13 @@ def world(client, fresh_db):
     return w
 
 
-def hours(w, who, day, h, rate=10):
+def hours(w, who, day, h, rate=10, *, entered=None):
+    """entered — каким днём часы записали (по умолчанию тем же, утром: раньше выплат дня)."""
     db = SessionLocal()
     db.add(WorkEntry(user_id=w[who], task_id=w["task"], work_date=day, hours=D(h),
-                     rate_snapshot=D(rate), entered_by=w["boss"]["id"]))
+                     rate_snapshot=D(rate), entered_by=w["boss"]["id"],
+                     created_at=datetime.combine(entered or day, datetime.min.time())
+                     + timedelta(hours=8)))
     db.commit()
     db.close()
 
@@ -381,7 +384,7 @@ def test_pay_for_past_week_after_paying_another_person_current(client, world):
         headers=boss).status_code == 200
 
 
-def test_me_money_has_week_and_history_and_no_one_elses(client, world):
+def test_me_money_has_week_and_calendar_and_no_one_elses(client, world):
     cur = svc.week_start_of(api_today())
     hours(world, "ana", cur - timedelta(days=3), 10)
     hours(world, "ana", cur, 4)
@@ -392,9 +395,8 @@ def test_me_money_has_week_and_history_and_no_one_elses(client, world):
     wk = r.json()["week"]
     assert wk["week_start"] == cur.isoformat() and D(wk["gross"]) == 40
     assert D(wk["to_pay"]) == 40 and D(wk["debt_before"]) == 0
-    [h] = wk["history"]
-    assert h["status"] == "paid" and D(h["gross"]) == 100
-    assert h["paid_on"] == (cur - timedelta(days=1)).isoformat()
+    assert [(c["week_start"], c["state"], D(c["sum"])) for c in wk["calendar"]] == [
+        ((cur - timedelta(days=7)).isoformat(), "paid", 100), (cur.isoformat(), "due", 40)]
 
 
 def test_week_start_setting_manager_only_and_audited(client, world):
@@ -522,6 +524,416 @@ def test_week_payment_survives_week_start_change(world):
     assert data["owed"] == D(140)
 
 
+# ---------- Календарь недель (доска #60) ----------
+
+def test_calendar_sum_is_what_is_still_to_give_for_that_week(client, world):
+    """Неделя, где одному отдали, а другому нет: в календаре только то, что ещё отдать.
+    Когда отдано всё, — сколько пришлось на неделю за вычетом аванса."""
+    cur = svc.week_start_of(api_today())
+    prev = cur - timedelta(days=7)
+    hours(world, "ana", prev, 10)
+    advance(world, "ana", prev, 30)
+    hours(world, "bob", prev, 5)
+    boss = init_for(world["boss"])
+
+    def entry():
+        body = client.get(f"/api/payroll/weeks?week={prev}", headers=boss).json()
+        return next(c for c in body["calendar"] if c["week_start"] == prev.isoformat()), body
+
+    c, body = entry()
+    assert (c["state"], D(c["sum"])) == ("due", 120) and D(body["totals"]["week_pay"]) == 120
+    assert pay_api(client, boss, {str(world["ana"]): "70"}, {str(world["ana"]): "70"},
+                   prev).status_code == 200
+    c, body = entry()
+    assert (c["state"], D(c["sum"])) == ("due", 50)
+    ana = next(x for x in body["rows"] if x["user_id"] == world["ana"])
+    assert (ana["state"], D(ana["amount"])) == ("paid", 70)
+    assert pay_api(client, boss, {str(world["bob"]): "50"}, {str(world["bob"]): "50"},
+                   prev).status_code == 200
+    c, _ = entry()
+    assert (c["state"], D(c["sum"])) == ("paid", 120)
+
+
+def test_person_summary_takes_a_week(client, world):
+    cur = svc.week_start_of(api_today())
+    prev = cur - timedelta(days=7)
+    hours(world, "ana", prev, 10)
+    hours(world, "ana", cur, 4)
+    r = client.get(f"/api/users/{world['ana']}/summary?week={prev}",
+                   headers=init_for(world["boss"]))
+    wk = r.json()["week"]
+    assert (wk["week_start"], wk["state"], D(wk["amount"])) == (prev.isoformat(), "due", 100)
+    assert D(wk["owed_now"]) == 140 and len(wk["calendar"]) == 2
+
+
+# ---------- Смена первого дня недели (доска #60) ----------
+
+SUN = 6
+
+
+def switch_week_start(w, value, on=None):
+    """Как «Неделя начинается с»: настройка и журнал. on — каким днём её сменили."""
+    db = SessionLocal()
+    svc.set_week_start(db, value, w["boss"]["id"])
+    row = db.query(AuditLog).filter(AuditLog.entity == "settings").order_by(AuditLog.id.desc()).first()
+    day = on or TODAY
+    row.created_at = datetime(day.year, day.month, day.day, 12)
+    db.commit()
+    db.close()
+
+
+@pytest.fixture()
+def monday_again(world):
+    yield world
+    db = SessionLocal()
+    db.query(Setting).delete()
+    db.query(AuditLog).delete()
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("for_week", [W2, None], ids=["выплата за неделю", "выплата без недели"])
+@pytest.mark.parametrize("late_hours", [False, True], ids=["только аванс в вс", "и часы после"])
+def test_paid_week_stays_paid_after_switch_to_sunday(monday_again, for_week, late_hours):
+    """Аванс в воскресенье 20.12 уходит в новую неделю с 20.12: оплаченная неделя 14–20.12
+    не должна из-за этого открыться снова на сумму аванса."""
+    world = monday_again
+    hours(world, "ana", W1 + timedelta(days=1), 10)          # 100, не выплачено
+    hours(world, "ana", W2, 10)                              # пн 14.12: 100
+    advance(world, "ana", W2 + timedelta(days=6), 30)        # вс 20.12
+    # «Без недели» — это «Выплатить всё» по тому, что было на тот день: 170.
+    if for_week is None:
+        payout(world, "ana", 170, day=date(2026, 12, 20))
+    else:
+        payout(world, "ana", 70, day=date(2026, 12, 20), for_week=for_week)
+    if late_hours:
+        hours(world, "ana", MON, 10)                         # ещё не выплачено
+    before, _ = weeks(world, "ana")
+    switch_week_start(world, SUN)
+    after, by = weeks(world, "ana", ws=SUN)                  # weeks() сверяет с долгом
+    assert after["owed"] == before["owed"]
+    paid = by[date(2026, 12, 13)]
+    assert (paid["gross"], paid["advances"], paid["remaining"]) == (D(100), D(30), D(0))
+    assert paid["status"] == "paid"
+    if late_hours:
+        assert by[date(2026, 12, 20)]["remaining"] == D(100)
+
+
+def test_week_payment_covers_its_own_days_first_after_switch(monday_again):
+    """Воскресенье 13.12 из прошлой (неоплаченной) недели попало в новую неделю 13.12:
+    выплата за 14–20.12 сначала гасит свои дни, а не его."""
+    world = monday_again
+    hours(world, "ana", W1 + timedelta(days=6), 5)           # вс 13.12: 50, не выплачено
+    hours(world, "ana", W2, 8)                               # пн 14.12: 80
+    hours(world, "ana", W2 + timedelta(days=6), 2)           # вс 20.12: 20
+    payout(world, "ana", 100, day=date(2026, 12, 22), for_week=W2)
+    switch_week_start(world, SUN)
+    data, by = weeks(world, "ana", ws=SUN)
+    assert by[date(2026, 12, 20)]["remaining"] == D(0)
+    assert by[date(2026, 12, 13)]["remaining"] == D(50)
+    assert data["owed"] == D(50)
+
+
+def test_week_paid_in_two_payments_stays_paid_after_switch(monday_again):
+    world = monday_again
+    hours(world, "ana", W1 + timedelta(days=6), 5)           # вс 13.12: 50, не выплачено
+    hours(world, "ana", W2, 8)                               # пн 14.12: 80
+    hours(world, "ana", W2 + timedelta(days=6), 2)           # вс 20.12: 20
+    payout(world, "ana", 80, day=date(2026, 12, 19), for_week=W2)
+    payout(world, "ana", 20, day=date(2026, 12, 22), for_week=W2)
+    switch_week_start(world, SUN)
+    _, by = weeks(world, "ana", ws=SUN)
+    assert by[date(2026, 12, 20)]["remaining"] == D(0)
+    assert by[date(2026, 12, 13)]["remaining"] == D(50)
+
+
+def test_week_paid_under_sunday_stays_paid_after_switching_back(monday_again):
+    """Аванс в вс 27.12 выдан ещё при неделях с понедельника: выплаченную потом «воскресную»
+    неделю возврат на понедельник открыть не должен."""
+    world = monday_again
+    today = date(2026, 12, 31)
+    for i in range(5):
+        hours(world, "ana", W2 + timedelta(days=i), 8)       # 14–18.12: 400, не выплачено
+    advance(world, "ana", date(2026, 12, 27), 50)
+    for i in range(6):
+        hours(world, "ana", MON + timedelta(days=i), 8)      # 21–26.12: 480
+    switch_week_start(world, SUN, on=date(2026, 12, 28))
+    for i in range(7, 11):
+        hours(world, "ana", MON + timedelta(days=i), 8)      # 28–31.12: 320
+    data, _ = weeks(world, "ana", today=today, ws=SUN)
+    due = svc.person_week(data, date(2026, 12, 27))["week_pay"]
+    assert due == D(320)
+    payout(world, "ana", due, day=today, for_week=date(2026, 12, 27))
+    switch_week_start(world, 0, on=today)
+    _, by = weeks(world, "ana", today=today)
+    assert by[date(2026, 12, 28)]["remaining"] == D(0)
+
+
+def test_advance_over_earnings_keeps_closed_weeks_closed_after_switch(monday_again):
+    world = monday_again
+    hours(world, "ana", date(2026, 12, 8), 3)                # 30
+    hours(world, "ana", W2, 10)                              # 100
+    advance(world, "ana", W2 + timedelta(days=6), 130)       # вс 20.12: закрывает обе недели
+    hours(world, "ana", MON + timedelta(days=2), 1)          # 10
+    before, old = weeks(world, "ana")
+    assert [w["remaining"] for w in old.values()] == [D(0), D(0), D(10)]
+    switch_week_start(world, SUN)
+    after, by = weeks(world, "ana", ws=SUN)
+    assert after["owed"] == before["owed"]
+    assert by[date(2026, 12, 6)]["remaining"] == D(0)
+    assert by[date(2026, 12, 13)]["remaining"] == D(0)
+
+
+def test_advance_entered_after_the_switch_is_of_the_new_week_even_if_dated_before(monday_again):
+    """Записали 29.12 задним числом на вс 27.12: вс уже в новой неделе, вычитаем из неё."""
+    world = monday_again
+    for i in range(6):
+        hours(world, "ana", MON + timedelta(days=i), 8)      # 21–26.12: 480
+    switch_week_start(world, SUN, on=date(2026, 12, 28))
+    advance(world, "ana", date(2026, 12, 27), 50)
+    db = SessionLocal()
+    row = db.query(Advance).one()
+    db.add(AuditLog(actor_id=world["boss"]["id"], entity="advances", entity_id=row.id,
+                    field="created", created_at=datetime(2026, 12, 29, 12)))
+    db.commit()
+    db.close()
+    _, by = weeks(world, "ana", today=date(2026, 12, 29), ws=SUN)
+    assert by[date(2026, 12, 20)]["advances"] == D(0)
+    assert by[date(2026, 12, 27)]["advances"] == D(50)
+
+
+@pytest.mark.parametrize("money", ["аванс", "выплата"])
+def test_hours_added_after_the_switch_do_not_take_money_from_paid_week(monday_again, money):
+    """Деньги за воскресенье 27.12 отданы; забытые часы вторника 22.12, записанные уже после
+    смены, не должны перетянуть их на себя."""
+    world = monday_again
+    hours(world, "ana", date(2026, 12, 27), 10)
+    if money == "аванс":
+        advance(world, "ana", date(2026, 12, 27), 100)
+    else:
+        payout(world, "ana", 100, day=date(2026, 12, 27), for_week=MON)
+    switch_week_start(world, SUN, on=date(2026, 12, 28))
+    hours(world, "ana", date(2026, 12, 22), 10, entered=date(2026, 12, 29))
+    _, by = weeks(world, "ana", today=date(2026, 12, 29), ws=SUN)
+    assert by[date(2026, 12, 27)]["remaining"] == D(0)
+    assert by[date(2026, 12, 20)]["remaining"] == D(100)
+
+
+def edit_hours(w, day, h, on):
+    """Правка часов, как её делает приложение: та же запись и строка в журнале."""
+    db = SessionLocal()
+    entry = db.query(WorkEntry).filter(WorkEntry.work_date == day).one()
+    db.add(AuditLog(actor_id=w["boss"]["id"], entity="work_entries", entity_id=entry.id,
+                    field="hours", old_value=str(entry.hours), new_value=str(h),
+                    created_at=datetime.combine(on, datetime.min.time()) + timedelta(hours=18)))
+    entry.hours = D(h)
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("money", ["аванс", "выплата"])
+@pytest.mark.parametrize("change", ["забытый день до смены", "исправили после смены"])
+def test_hours_changed_after_the_money_do_not_reopen_paid_week(monday_again, money, change):
+    """Отдали за пн 14, ср 16 и вс 20.12. Потом вторник дописали (до смены) или исправили
+    (после неё): должен открыться он, а не воскресенье в новой неделе с 20.12."""
+    world = monday_again
+    days = [W2, W2 + timedelta(days=2), W2 + timedelta(days=6)]
+    tue = W2 + timedelta(days=1)
+    for day in days:
+        hours(world, "ana", day, 8)
+    if change == "исправили после смены":
+        hours(world, "ana", tue, 4)
+    data, _ = weeks(world, "ana")
+    due = data["owed"]
+    if money == "аванс":
+        advance(world, "ana", W2 + timedelta(days=6), due)
+    else:
+        payout(world, "ana", due, day=MON, for_week=W2)
+    if change == "забытый день до смены":
+        hours(world, "ana", tue, 4, entered=date(2026, 12, 22))
+    switch_week_start(world, SUN)
+    if change == "исправили после смены":
+        edit_hours(world, tue, 8, on=date(2026, 12, 24))
+    _, by = weeks(world, "ana", today=date(2026, 12, 24), ws=SUN)
+    assert by[date(2026, 12, 20)]["remaining"] == D(0)
+    assert by[date(2026, 12, 13)]["remaining"] == D(40)
+
+
+@pytest.mark.parametrize("late", ["пятницу записали после аванса", "всю неделю в вс"])
+def test_saturday_advance_stays_off_the_following_sunday(monday_again, late):
+    """Аванс в сб 19.12 за пн–сб, часы вписали позже: после смены на воскресенье он не должен
+    уехать на вс 20.12, а пятница — открыться долгом."""
+    world = monday_again
+    for i in range(7):                                       # пн 14 — вс 20.12
+        day = W2 + timedelta(days=i)
+        entered = day
+        if late == "всю неделю в вс":
+            entered = W2 + timedelta(days=6)
+        elif i == 4:
+            entered = W2 + timedelta(days=5)                 # пт — в сб, после аванса
+        hours(world, "ana", day, 8, entered=entered)
+    advance(world, "ana", W2 + timedelta(days=5), 480)
+    switch_week_start(world, SUN)
+    _, by = weeks(world, "ana", ws=SUN)
+    assert by[date(2026, 12, 13)]["remaining"] == D(0)
+    assert by[date(2026, 12, 20)]["remaining"] == D(80)
+
+
+def test_advance_of_the_new_week_reduces_it_not_the_paid_sunday(monday_again):
+    world = monday_again
+    hours(world, "ana", W2 + timedelta(days=1), 10)          # старый долг 100
+    hours(world, "ana", date(2026, 12, 27), 10)              # вс, выплачен с неделей 21–27
+    payout(world, "ana", 100, day=date(2026, 12, 27), for_week=MON)
+    switch_week_start(world, SUN, on=date(2026, 12, 28))
+    hours(world, "ana", date(2026, 12, 28), 10)
+    advance(world, "ana", date(2026, 12, 28), 40)
+    _, by = weeks(world, "ana", today=date(2026, 12, 28), ws=SUN)
+    assert by[date(2026, 12, 27)]["remaining"] == D(60)
+    assert by[date(2026, 12, 13)]["remaining"] == D(100)
+
+
+def test_rounding_cent_does_not_go_to_a_day_with_zero_hours(world):
+    hours(world, "ana", date(2026, 12, 7), "0.25", "12.86")
+    hours(world, "ana", date(2026, 12, 8), 1, "13.33")
+    hours(world, "ana", W2 + timedelta(days=2), 0)
+    _, by = weeks(world, "ana")
+    assert (by[W2]["gross"], by[W2]["remaining"]) == (D(0), D(0))
+
+
+def test_advance_after_the_switch_belongs_to_the_new_week(monday_again):
+    world = monday_again
+    switch_week_start(world, SUN, on=date(2026, 12, 14))
+    hours(world, "ana", W2, 10)                              # пн 14.12
+    advance(world, "ana", date(2026, 12, 20), 30)            # вс 20.12, уже новая неделя
+    _, by = weeks(world, "ana", ws=SUN)
+    assert by[date(2026, 12, 20)]["advances"] == D(30)
+    assert by[date(2026, 12, 13)]["advances"] == D(0)
+
+
+def test_switching_there_and_back_leaves_the_weeks_as_they_were(monday_again):
+    world = monday_again
+    hours(world, "ana", W2, 10)                              # пн 14.12
+    hours(world, "ana", MON, 10)                             # пн 21.12
+    advance(world, "ana", W2 + timedelta(days=6), 30)        # вс 20.12
+    payout(world, "ana", 70, day=date(2026, 12, 22), for_week=W2)
+    before, old = weeks(world, "ana")
+    switch_week_start(world, SUN)
+    switch_week_start(world, 0)
+    after, new = weeks(world, "ana")
+    assert (after, new) == (before, old)
+
+
+def assert_paid_stay_paid(world, paid_days: set, new: dict):
+    """Неделя, все часы которой пришлись на выплаченные дни, не открывается снова."""
+    db = SessionLocal()
+    records = [r[0] for r in db.query(WorkEntry.work_date).all()]
+    db.close()
+    for start, week in new.items():
+        own = [d for d in records if start <= d <= week["end"]]
+        if own and all(d in paid_days for d in own):
+            assert week["remaining"] <= svc.ROUNDING_DUST, (start, week)
+
+
+def days_paid(by: dict) -> set:
+    return {start + timedelta(days=i) for start, w in by.items()
+            if w["remaining"] <= svc.ROUNDING_DUST for i in range(7)}
+
+
+def pay_week(world, start, rng, ws=0, today=TODAY):
+    """Выплатить неделю: целиком или двумя частями."""
+    data, _ = weeks(world, "ana", today=today, ws=ws)
+    due = svc.person_week(data, start)["week_pay"]
+    if due <= 0:
+        return
+    first = (due / 2).quantize(D("0.01")) if rng.random() < 0.4 else due
+    for part in (first, due - first):
+        if part > 0:
+            payout(world, "ana", part, day=today, for_week=start)
+
+
+def test_switching_week_start_never_changes_debt_or_given(monday_again):
+    """Доска #60: на случайных историях смена первого дня и возврат не меняют ни долг, ни
+    «что отдали», а выплаченное не открывается снова."""
+    import random
+    world = monday_again
+    rng = random.Random(60)
+    checked = 0
+    for _ in range(150):
+        db = SessionLocal()
+        for model in (Payout, Advance, WorkEntry, Setting, AuditLog):
+            db.query(model).delete()
+        db.commit()
+        db.close()
+        worked: set[date] = set()
+        for i in rng.sample(range(34), rng.randint(2, 14)):
+            day = date(2026, 11, 20) + timedelta(days=i)
+            if rng.random() < 0.75:
+                hours(world, "ana", day, rng.choice([1, "2.5", "7.25", 8]),
+                      rng.choice([10, "13.33", "11.17"]))
+            else:
+                advance(world, "ana", day, rng.randint(5, 90))
+            worked.add(svc.week_start_of(day))
+        # Все недели, кроме самой старой, выплачены по одной.
+        for start in sorted(worked - {min(worked)}):
+            pay_week(world, start, rng)
+        before, old = weeks(world, "ana")
+        db = SessionLocal()
+        given = svc.given_history(db, world["ana"])
+        db.close()
+        ws = rng.randint(1, 6)
+        switch_week_start(world, ws)
+        after, new = weeks(world, "ana", ws=ws)
+        assert after["owed"] == before["owed"]
+        db = SessionLocal()
+        assert svc.given_history(db, world["ana"]) == given
+        db.close()
+        assert_paid_stay_paid(world, days_paid(old), new)
+        switch_week_start(world, 0)
+        assert weeks(world, "ana") == (before, old)
+
+        # Часы, дописанные задним числом после выплат (ещё до смены или уже после) и
+        # исправленные, выплаченное не открывают.
+        when = rng.choice(["до смены", "после смены"])
+        if when == "после смены":
+            switch_week_start(world, ws)
+        db = SessionLocal()
+        taken = {r[0] for r in db.query(WorkEntry.work_date)}
+        db.close()
+        free = [date(2026, 11, 20) + timedelta(days=i) for i in range(34)]
+        for day in rng.sample([d for d in free if d not in taken], 3):
+            hours(world, "ana", day, 8, entered=date(2026, 12, 24))
+        if when == "до смены":
+            switch_week_start(world, ws, on=date(2026, 12, 25))
+        _, late = weeks(world, "ana", ws=ws)
+        db = SessionLocal()
+        added = {r[0] for r in db.query(WorkEntry.work_date)} - taken
+        db.close()
+        # Излишек аванса и без смены уходит в самый старый долг, в том числе в дописанный.
+        spare = any(w["net"] < 0 for w in old.values())
+        checked += not spare
+        for start, week in new.items():
+            if not spare and week["remaining"] <= svc.ROUNDING_DUST and not any(
+                    start <= d <= week["end"] for d in added):
+                assert late[start]["remaining"] <= svc.ROUNDING_DUST, (ws, start, old, late)
+        db = SessionLocal()
+        db.query(WorkEntry).filter(WorkEntry.work_date.in_(added)).delete()
+        db.commit()
+        db.close()
+        switch_week_start(world, 0)
+
+        # Ещё раз: теперь неделю платят уже при новом первом дне и возвращают понедельник.
+        switch_week_start(world, ws)
+        unpaid = [s for s, w in new.items() if w["remaining"] > svc.ROUNDING_DUST]
+        if unpaid:
+            pay_week(world, rng.choice(unpaid), rng, ws=ws)
+        last, paid = weeks(world, "ana", ws=ws)
+        switch_week_start(world, 0)
+        back, final = weeks(world, "ana")
+        assert back["owed"] == last["owed"]
+        assert_paid_stay_paid(world, days_paid(paid), final)
+    assert checked >= 40
+
+
 def pay_api(client, boss, amounts, expected, week=None):
     body = {"amounts": amounts, "expected": expected}
     if week:
@@ -581,8 +993,8 @@ def test_pay_one_week_api(client, world):
     me = client.get("/api/me/money",
                     headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
     assert me["status"] == "paid" and D(me["debt_before"]) == 100
-    assert [(h["start"], h["status"]) for h in me["history"]] == [
-        (mid.isoformat(), "paid"), (old.isoformat(), "waiting")]
+    assert [(c["week_start"], c["state"]) for c in me["calendar"]] == [
+        (old.isoformat(), "due"), (mid.isoformat(), "paid"), (cur.isoformat(), "paid")]
 
     # «Выплатить всё» без недели — по-прежнему весь долг
     assert pay_api(client, boss, {a: "100"}, {a: "100"}).status_code == 200

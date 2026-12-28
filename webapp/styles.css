@@ -193,19 +193,9 @@ body.tg-back .btn-back { display: none; }
     font-weight: 600;
 }
 .wk-older { margin-top: 8px; min-height: 48px; }
-.wk-topay { text-align: center; padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
-.wk-sum {
-    display: block;
-    margin-top: 4px;
-    font-size: 44px;
-    font-weight: 800;
-    line-height: 1.1;
-    color: var(--accent);
-}
-.wk-sum--minus { color: var(--text); }
 .wk-note { font-size: 17px; margin-top: 6px; }
 .wk-note:first-child { margin-top: 0; }
-.wk-status { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 17px; }
+
 
 /* Доска #46: вход устарел и «не отправлено» — сверху экрана, видны при прокрутке */
 .app-bar {
@@ -1156,23 +1146,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .hints--one .hint { flex: 1; min-width: 0; padding: 8px 12px; font-size: 15px; }
 .hints--one .hints__ok { align-self: center; flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; }
 
-/* Доска #11, шаг 2: «Деньги» руководителя — итог сверху и список людей */
-.pay-summary {
-    background: var(--surface);
-    border-radius: var(--r-md);
-    padding: 14px var(--pad);
-    margin-bottom: 12px;
-    text-align: center;
-}
-.pay-summary__label { font-size: 14px; color: var(--muted); }
-.pay-summary__big {
-    font-size: 32px;
-    font-weight: 800;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-}
-.pay-summary__sub { font-size: 14px; margin-top: 2px; }
-.pay-summary__closed { font-size: 14px; margin-top: 8px; font-weight: 600; color: var(--text); }
+/* Доска #11, шаг 2: «Деньги» руководителя — список людей */
 .pay-list { margin-bottom: 12px; }
 /* Доска #62: «всем выплачено» вверху — кнопка или отметка; при поиске кнопки не видно */
 .pay-all, .pay-done { margin-bottom: 12px; }
@@ -1194,11 +1168,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .given__sum { font-weight: 700; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .given--off .given__sum { text-decoration: line-through; color: var(--muted); }
 .given__cancel { align-self: flex-start; }
-.pay-item .pay-one { min-height: 44px; }
 .pay-list .pay-item + .pay-item { margin-top: 16px; }
-/* Доска #32: недели с долгом под человеком, у каждой своя кнопка */
-.pay-week { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.pay-week__text { font-size: 15px; font-variant-numeric: tabular-nums; }
 .pay-person__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
 .pay-person__sub { font-size: 14px; overflow-wrap: anywhere; }
 .pay-person__net {
@@ -1489,17 +1459,106 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 [data-testid="invite-sheet"] > .btn--block { margin-top: 8px; }
 
 /* --- Доска #29: деньги по неделям --- */
-.week-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 12px; }
-.week-nav__btn {
-  min-width: 44px; min-height: 44px; border-radius: var(--r-md); border: 1px solid var(--border, rgba(127,127,127,.35));
-  background: transparent; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer;
-}
-.week-nav__btn:disabled { opacity: .3; cursor: default; }
-.week-nav__title { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
-.week-nav__label { font-weight: 600; font-size: 17px; }
-.week-nav__sub { font-size: 13px; }
-.pay-person__notes { color: var(--text); }
 .week-start { margin-top: 16px; }
+
+/* Доска #60: календарь недель и показанная неделя. Колонка денег фиксирована, чтобы числа
+   стояли в столбик; дни сжимаются (на 320px по ~27px). */
+.cal {
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: 6px 2px;
+    margin-bottom: 14px;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+.cal__head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+.cal__title { font-size: 17px; font-weight: 800; text-align: center; }
+.cal__right { text-align: right; }
+.cal__nav {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cal__row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) 84px;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 3px;
+    border: 2px solid transparent;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: center;
+}
+button.cal__row { cursor: pointer; }
+.cal__days { min-height: 28px; font-size: 13px; color: var(--muted); }
+.cal__row--on { border-color: var(--accent); background: rgba(21, 128, 61, .1); font-weight: 700; }
+:root[data-theme="dark"] .cal__row--on { background: rgba(74, 222, 128, .14); }
+.cal__row--none, .cal__day--off { color: var(--muted); }
+.cal__row--none .cal__day { opacity: .6; }
+.cal__day--today {
+    justify-self: center;
+    width: 26px;
+    height: 26px;
+    line-height: 26px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+}
+.cal__money { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; line-height: 1.15; }
+.cal__money b { font-size: 15px; white-space: nowrap; }
+.cal__money small { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cal__money--due { color: var(--text); }
+.cal__money--warn { color: var(--warn); }
+.cal__money--ok { color: var(--accent); }
+.cal__money--muted { color: var(--muted); }
+
+.week-head { text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
+.week-head__title { font-size: 20px; font-weight: 800; line-height: 1.3; }
+.week-head__label { margin-top: 6px; font-size: 16px; color: var(--muted); }
+.week-head__big { font-size: 44px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.week-head__status { font-size: 17px; font-weight: 700; }
+.week-head__status--warn { color: var(--warn); }
+.week-head__status--ok { color: var(--accent); }
+.week-head__status--muted { color: var(--muted); }
+.week-facts {
+    background: var(--surface);
+    border-radius: var(--r-md);
+    padding: 6px var(--pad);
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+.week-facts__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; }
+.week-facts__row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border: 2px solid var(--border);
+    border-radius: var(--r-md);
+    padding: 12px var(--pad);
+    margin-bottom: 10px;
+    font-weight: 700;
+}
+.week-total--due { border-color: var(--warn); }
+.week-total b { font-size: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-other { margin: 0 0 12px; text-align: center; font-size: 16px; font-weight: 600; }
+.pay-person__net { display: flex; flex-direction: column; align-items: flex-end; }
+.pay-person__state { font-size: 12px; font-weight: 600; }
+.pay-person__go { color: var(--muted); font-size: 20px; flex-shrink: 0; }
+.sheet .btn--block + .btn--block { margin-top: 8px; }
+#payTable[aria-busy="true"] { opacity: .6; pointer-events: none; }
 
 /* Доска #57: «Работа на сегодня», новое поле в шторке, окошко «Часы по полям» */
 .dn-title { margin: 22px 0 10px; font-size: 18px; }
