@@ -1523,3 +1523,47 @@ def test_m62_sheets_day(app):
     _two_fields(app)
     _person(app, "Семён")
     app.run("m62_sheets_day")
+
+
+# ---------- Доска #64: поля в карточке заказчика (tests/browser/fields64.js) ----------
+
+def _two_on_field1(app):
+    for who in ("worker", "worker2"):
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) "
+                    "VALUES (?, ?, ?, ?)", app.seed["today"], app.seed[who]["id"],
+                    app.seed["task_harvest"], app.seed["manager"]["id"])
+
+
+def test_f64_rename(app):
+    _two_on_field1(app)
+    app.run("f64_rename")
+    assert app.query("SELECT l.name FROM locations l JOIN task_locations tl ON tl.location_id=l.id "
+                     "WHERE tl.task_id=?", app.seed["task_harvest"]) == [("Поле за мостом",)]
+
+
+def test_f64_delete(app):
+    _two_on_field1(app)
+    app.run("f64_delete")
+    assert app.query("SELECT name FROM locations") == [("Поле 2",)]
+    assert app.query("SELECT COUNT(*) FROM task_locations WHERE task_id=?",
+                     app.seed["task_harvest"]) == [(0,)]
+
+
+def test_f64_add(app):
+    client_id = app.query("SELECT id FROM clients")[0][0]
+    for n in range(3, 9):
+        app.execute("INSERT INTO locations (client_id, name) VALUES (?, ?)", client_id, f"Участок {n}")
+    app.run("f64_add")
+    assert app.query("SELECT note FROM locations WHERE name='Новая низина'") == [("Въезд у колодца",)]
+
+
+def test_f64_voice(app):
+    app.run("f64_voice")
+    # записано один раз: запись взамен без «Сохранить» прежнюю не заменила
+    assert app.query("SELECT COUNT(*) FROM audit_log WHERE field='voice'") == [(1,)]
+
+
+def test_f64_new_client(app):
+    app.run("f64_new_client")
+    assert app.query("SELECT c.name FROM locations l JOIN clients c ON c.id=l.client_id "
+                     "WHERE l.name='Kakis, campo 7'") == [("Rosa Martínez",)]

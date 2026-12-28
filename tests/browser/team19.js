@@ -236,7 +236,7 @@ module.exports = (SEED) => ({
     expect(await page.inputValue('#teamSearch') === '', 'поиск остался после перехода на вкладку');
   },
 
-  // Заказчик: «Добавить» -> сразу его шторка; участок по Enter, второй кнопкой; удалить — с вопросом.
+  // Заказчик: «Добавить» -> сразу новое поле; второе кнопкой сверху (доска #64); удалить — с вопросом.
   async t19_client_add_places(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page, 'clients');
@@ -244,16 +244,17 @@ module.exports = (SEED) => ({
     await waitVisible(page, '#clientAddForm');
     await page.fill('#clName', 'Rosa Martínez');
     await page.click('#clSubmit');
-    await waitVisible(page, '#clientEditForm #ceNewLoc');
-    expect(await page.inputValue('#ceName') === 'Rosa Martínez', 'открылась не та шторка');
-    await page.fill('#ceNewLoc', 'Kakis, campo 7');
-    await page.press('#ceNewLoc', 'Enter');
+    await waitVisible(page, '#fieldNewForm #nfName');
+    await page.fill('#nfName', 'Kakis, campo 7');
+    await page.press('#nfName', 'Enter');
     await waitText(page, '#ceLocations', 'Kakis, campo 7');
-    expect(await page.locator('.sheet #clientEditForm').count() === 1, 'Enter закрыл шторку');
-    await page.fill('#ceNewLoc', 'Kiwis, campo 9');
+    expect(await page.inputValue('#ceName') === 'Rosa Martínez', 'открылась не та шторка');
     await page.click('#ceAddLoc');
+    await page.fill('#nfName', 'Kiwis, campo 9');
+    await page.click('#nfDone');
     await waitText(page, '#ceLocations', 'Kiwis, campo 9');
-    await page.click('#ceLocations [data-loc-del]');   // первый по алфавиту: Kakis
+    await page.click('#ceLocations .loc:has-text("Kakis") [data-loc-open]');
+    await page.click('#ceLocations [data-loc-del]');
     await page.waitForFunction(() => !/Kakis/.test(document.getElementById('ceLocations').innerText),
       null, { timeout: 4000 });
     const asked = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
@@ -270,13 +271,17 @@ module.exports = (SEED) => ({
     await page.click('#clientsList [data-client-id]');
     await waitVisible(page, '#ceLocations .row-line');
     await page.evaluate(() => { window.__tgConfirmAnswer = false; });
+    await page.click('#ceLocations .loc:has-text("Поле 1") [data-loc-open]');
     await page.click('#ceLocations [data-loc-del]');
     await page.waitForTimeout(500);
     expect((await text(page, '#ceLocations')).includes('Поле 1 (север)'), 'участок удалился без «да»');
     await page.fill('#ceName', 'Ферма Солнечная 2');
     await page.fill('#ceNotes', 'Хозяин: Хосе');
-    // участок вписан, но нажата «Сохранить», а не «Добавить» — он не теряется
-    await page.fill('#ceNewLoc', 'Поле 3');
+    // набранные название и заметка не теряются, пока добавляли поле
+    await page.click('#ceAddLoc');
+    await page.fill('#nfName', 'Поле 3');
+    await page.click('#nfDone');
+    await waitText(page, '#ceLocations', 'Поле 3');
     await page.click('#clientEditForm button[type="submit"]');
     await waitNoSheet(page);
     await waitText(page, '#clientsList', 'Ферма Солнечная 2');

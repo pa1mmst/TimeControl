@@ -24,7 +24,7 @@ from app.schemas import (
 from app.services import once
 from app.services.access import lock_writes
 from app.services.audit import log_change
-from app.services.fields import release_field
+from app.services.fields import field_use, release_field
 
 router = APIRouter(
     prefix="/api/clients",
@@ -173,9 +173,18 @@ def update_location(
     return loc
 
 
+@router.get("/{client_id}/locations/{location_id}/use")
+def location_use(client_id: int, location_id: int, db: Session = Depends(get_db)):
+    """Что спросить перед удалением поля (services/fields.field_use)."""
+    loc = db.get(Location, location_id)
+    if not loc or loc.client_id != client_id:
+        raise AppError(404, "err_location_not_found")
+    return field_use(db, location_id)
+
+
 @router.delete("/{client_id}/locations/{location_id}")
 def delete_location(
-    client_id: int, location_id: int,
+    client_id: int, location_id: int, seen: str | None = None,
     db: Session = Depends(get_db),
     actor: User = Depends(require_manager_dep),
 ):
@@ -186,6 +195,9 @@ def delete_location(
     loc = db.get(Location, location_id)
     if not loc or loc.client_id != client_id:
         raise AppError(404, "err_location_not_found")
+    if seen is not None and seen != field_use(db, location_id)["seen"]:
+        db.rollback()
+        raise AppError(409, "err_field_use_changed")
     if not release_field(db, location_id):
         db.rollback()
         raise AppError(400, "err_location_has_hours")
