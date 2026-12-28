@@ -4237,6 +4237,8 @@
         const chip = (id, name, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-nf-client="' + id + '">' + escapeHtml(name) + '</button>';
         const renderClient = () => {
+            // Поле или новый заказчик уже на сервере: «Отмена» их бы не отменила.
+            sheet.querySelector('.sheet__exit').textContent = t(nf.loc || nf.made ? 'close' : 'cancel');
             // Поле уже сохранено — заказчика у него не меняют.
             el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc
                 ? '<b>' + escapeHtml(nf.client.name) + '</b>'
@@ -4246,8 +4248,6 @@
             el('nfClientName').readOnly = !!nf.made;
         };
         const renderPlace = () => {
-            // Поле уже на сервере: «Отмена» его бы не отменила.
-            sheet.querySelector('.sheet__exit').textContent = t(nf.loc ? 'close' : 'cancel');
             placeBox.innerHTML = (nf.loc ? fieldWhereHtml(nf.loc) : '') +
                 '<button type="button" class="btn btn--outline btn--block" data-nf="map">' + PIN_ICON +
                 escapeHtml(t('locSetPlace')) + '</button>' +
@@ -7481,8 +7481,8 @@
     }
 
     // Вверху «Денег» (доска #62): кнопка «всем выплачено» или, когда за неделю отдавать
-    // уже нечего, отметка. Отметки нет, если никто не заработал или неделя только
-    // «рассчитана» (деньги не отмечены отданными).
+    // уже нечего, отметка. Отметки нет, если никто не заработал, неделя только
+    // «рассчитана» или есть расчёт с этой недели и позже, деньги по которому не отданы.
     function payAllHtml(w) {
         const range = fmtWeekRange(w.week_start, w.week_end);
         const rows = payableRows();
@@ -7492,7 +7492,9 @@
                 escapeHtml(t('payWeekAll', { r: range, sum: fmtMoney(sumOf(rows, 'week_pay')) })) +
                 '</button></div>';
         }
-        if (!(num(w.totals.gross) > 0) || (w.rows || []).some((r) => r.status === 'settled')) return '';
+        const notGiven = (w.rows || []).some((r) => r.status === 'settled') ||
+            (w.unpaid || []).some((u) => u.date >= w.week_start);
+        if (!(num(w.totals.gross) > 0) || notGiven) return '';
         const notes = [];
         if (w.hours_missing) notes.push(t('weekPaidNoHours'));
         if (w.zero_rate) notes.push(t('weekPaidNoRate'));

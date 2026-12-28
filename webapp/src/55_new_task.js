@@ -248,6 +248,8 @@
         const chip = (id, name, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-nf-client="' + id + '">' + escapeHtml(name) + '</button>';
         const renderClient = () => {
+            // Поле или новый заказчик уже на сервере: «Отмена» их бы не отменила.
+            sheet.querySelector('.sheet__exit').textContent = t(nf.loc || nf.made ? 'close' : 'cancel');
             // Поле уже сохранено — заказчика у него не меняют.
             el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc
                 ? '<b>' + escapeHtml(nf.client.name) + '</b>'
@@ -257,8 +259,6 @@
             el('nfClientName').readOnly = !!nf.made;
         };
         const renderPlace = () => {
-            // Поле уже на сервере: «Отмена» его бы не отменила.
-            sheet.querySelector('.sheet__exit').textContent = t(nf.loc ? 'close' : 'cancel');
             placeBox.innerHTML = (nf.loc ? fieldWhereHtml(nf.loc) : '') +
                 '<button type="button" class="btn btn--outline btn--block" data-nf="map">' + PIN_ICON +
                 escapeHtml(t('locSetPlace')) + '</button>' +

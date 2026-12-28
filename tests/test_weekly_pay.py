@@ -633,3 +633,13 @@ def test_week_says_hours_without_rate_but_not_for_managers(client, world):
     hours(world, "bob", today, 2, rate=0)
     assert _week(client, world)["zero_rate"]
     assert not _week(client, world, today - timedelta(days=7))["zero_rate"]
+
+
+def test_week_says_hours_of_a_person_with_no_rate_at_all(client, world):
+    today = api_today()
+    db = SessionLocal()
+    db.get(User, world["bob"]).hourly_rate = D(0)  # ставки не было никогда
+    db.commit()
+    db.close()
+    hours(world, "bob", today, 8, rate=0)
+    assert _week(client, world)["zero_rate"]

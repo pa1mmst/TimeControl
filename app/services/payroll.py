@@ -1069,6 +1069,16 @@ def clamp_week(db: Session, day: date | None) -> tuple[date, date, int]:
     return min(start, cur), cur, ws
 
 
+def _week_has_zero_rate(db: Session, first: date, last: date) -> bool:
+    """Есть ли в эти дни часы по 0 €, в том числе у людей вовсе без ставки (их нет в
+    entries у zero_rate_hours). Руководителю ставка не нужна."""
+    floor = ledger_floor(db)
+    return db.query(WorkEntry.id).join(User, User.id == WorkEntry.user_id).filter(
+        WorkEntry.rate_snapshot == 0, WorkEntry.hours > 0, User.is_manager.is_(False),
+        WorkEntry.work_date.between(max(first, floor) if floor else first, last),
+    ).first() is not None
+
+
 def weekly_overview(db: Session, day: date | None) -> dict:
     """Экран «Деньги» руководителя за неделю: по человеку неделя, долг и «выплатить»."""
     today = today_local()
@@ -1076,7 +1086,6 @@ def weekly_overview(db: Session, day: date | None) -> dict:
     data = weekly_by_user(db, today, ws)
     zero = zero_rate_hours(db)
     end = start + timedelta(days=6)
-    zero_rate = False  # есть часы этой недели по 0 € (доска #62); руководителю ставка не нужна
     rows = []
     for u in db.query(User).order_by(User.name):
         d = data.get(u.id)
@@ -1092,8 +1101,6 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         if not u.is_active and not (
                 p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"] or zero_hours):
             continue
-        if u.id in zero and not u.is_manager:
-            zero_rate = zero_rate or any(start <= e.work_date <= end for e, _ in zero[u.id]["entries"])
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
             "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p, "due": due,
@@ -1107,7 +1114,8 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         "week_start": start, "week_end": end,
         "is_current": start == cur, "today": today, "start_day": ws,
         # Отметка «всем выплачено» говорит рядом, если посчитано не всё (доска #62).
-        "hours_missing": bool(without_hours(db, start, min(end, today))), "zero_rate": zero_rate,
+        "hours_missing": bool(without_hours(db, start, min(end, today))),
+        "zero_rate": _week_has_zero_rate(db, start, min(end, today)),
         "first_week": min(firsts) if firsts else cur,
         "rows": rows, "totals": totals, "unpaid": unpaid_payouts(db),
     }

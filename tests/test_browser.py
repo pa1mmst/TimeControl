@@ -1478,6 +1478,24 @@ def test_m62_not_given(app):
     app.run("m62_not_given")
 
 
+def test_m62_old_calc_not_given(app):
+    """За прошлую неделю 40,00 €: половина отдана, половина посчитана и не отмечена отданной."""
+    s = app.seed
+    day = date.fromisoformat(s["today"]) - timedelta(days=7)
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '4.00', '10.00', 'hourly', ?)",
+        s["worker2"]["id"], s["task_harvest"], day.isoformat(), s["manager"]["id"])
+    for status, paid_at, for_week in (
+            ("accrued", None, None),
+            ("paid", f"{s['today']} 12:00:00", (day - timedelta(days=day.weekday())).isoformat())):
+        app.execute(
+            "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net, status,"
+            " paid_at, for_week) VALUES (?, date(?, '-30 day'), ?, '20.00', '0', '20.00', ?, ?, ?)",
+            s["worker2"]["id"], day.isoformat(), day.isoformat(), status, paid_at, for_week)
+    app.run("m62_old_calc_not_given")
+
+
 def test_m62_sheets_money(app):
     app.run("m62_sheets_money")
     assert app.query("SELECT COUNT(*) FROM payouts") == [(0,)]

@@ -123,6 +123,15 @@ module.exports = (SEED) => {
       expect(!(await count(page, DONE)), 'неотданные деньги названы выплаченными');
     },
 
+    // pytest: прошлая неделя по статусу «выплачена», но часть посчитана и не отдана.
+    async m62_old_calc_not_given(data) {
+      const { page } = await openMoney(SEED.manager.tg_id);
+      await week(page, 'prev');
+      data.body = await flat(page, '#payTable');
+      expect(data.body.includes('выплачено') && !data.body.includes('рассчитано'), 'неделя: ' + data.body);
+      expect(!(await count(page, ALL)) && !(await count(page, DONE)), 'неотданные деньги названы выплаченными');
+    },
+
     async m62_sheets_money() {
       const { page } = await openMoney(SEED.manager.tg_id);
       await page.click(MONEY + ' [data-action="pay-advance-open"]');

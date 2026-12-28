@@ -274,8 +274,8 @@
     }
 
     // Вверху «Денег» (доска #62): кнопка «всем выплачено» или, когда за неделю отдавать
-    // уже нечего, отметка. Отметки нет, если никто не заработал или неделя только
-    // «рассчитана» (деньги не отмечены отданными).
+    // уже нечего, отметка. Отметки нет, если никто не заработал, неделя только
+    // «рассчитана» или есть расчёт с этой недели и позже, деньги по которому не отданы.
     function payAllHtml(w) {
         const range = fmtWeekRange(w.week_start, w.week_end);
         const rows = payableRows();
@@ -285,7 +285,9 @@
                 escapeHtml(t('payWeekAll', { r: range, sum: fmtMoney(sumOf(rows, 'week_pay')) })) +
                 '</button></div>';
         }
-        if (!(num(w.totals.gross) > 0) || (w.rows || []).some((r) => r.status === 'settled')) return '';
+        const notGiven = (w.rows || []).some((r) => r.status === 'settled') ||
+            (w.unpaid || []).some((u) => u.date >= w.week_start);
+        if (!(num(w.totals.gross) > 0) || notGiven) return '';
         const notes = [];
         if (w.hours_missing) notes.push(t('weekPaidNoHours'));
         if (w.zero_rate) notes.push(t('weekPaidNoRate'));
