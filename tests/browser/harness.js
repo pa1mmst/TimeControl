@@ -134,6 +134,36 @@ async function workerTab(page, name) {
   await page.waitForSelector(screen + ':not([hidden])', { timeout: 6000 });
 }
 
+// «Деньги»: нажать на человека — открывается его неделя с кнопками выплат.
+async function openPerson(page, userId) {
+  await page.click('#screenMoney [data-testid="pay-row"][data-user="' + userId + '"]');
+  await page.waitForSelector('[data-testid="week-person"]', { timeout: 6000 });
+}
+
+// Из «Денег» в карточку человека: его неделя → «Открыть карточку человека».
+async function openCard(page, userId) {
+  await openPerson(page, userId);
+  await page.click('.sheet [data-action="pay-person"]');
+  await page.waitForSelector('#screenUserSummary:not([hidden]) [data-testid="calendar"]', { timeout: 6000 });
+}
+
+// Календарь в root: нажать на неделю на weeks раньше выбранной (минус — позже).
+async function pickWeek(page, root, weeks) {
+  const on = root + ' [data-testid="cal-week"][aria-current="true"]';
+  const current = await page.getAttribute(on, 'data-week');
+  const day = new Date(current + 'T00:00:00Z');
+  day.setUTCDate(day.getUTCDate() - weeks * 7);
+  const week = day.toISOString().slice(0, 10);
+  const row = root + ' [data-testid="cal-week"][data-week="' + week + '"]';
+  for (let i = 0; i < 3 && !(await page.locator(row).count()); i++) {
+    await page.click(root + ' [data-testid="cal-' + (weeks > 0 ? 'prev' : 'next') + '"]');
+  }
+  await page.click(row);
+  await page.waitForSelector(row + '[aria-current="true"]', { timeout: 6000 });
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"], #payTable .skeleton'),
+    null, { timeout: 6000 });
+}
+
 // Первый и последний день текущего месяца (локальное время), YYYY-MM-DD.
 function monthBounds() {
   const d = new Date();
@@ -169,4 +199,7 @@ async function run(fn) {
   process.exit(out.ok ? 0 : 1);
 }
 
-module.exports = { BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, expect, run, Fail };
+module.exports = {
+  BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, openPerson, openCard, pickWeek,
+  expect, run, Fail,
+};

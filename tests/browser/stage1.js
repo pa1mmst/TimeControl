@@ -179,10 +179,11 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await workerTab(page, 'my-money');
     await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
     const rows = {
-      earned: ['Заработано', '50,00 €'], advances: ['Авансы', '20,00 €'], topay: ['К выплате', '30,00 €'],
+      earned: ['Заработали', '50 €'], advances: ['Взяли авансом', '20 €'],
+      topay: ['Вам должны за эту неделю', '30 €'],
     };
     for (const [k, [label, sum]] of Object.entries(rows)) {
-      const tx = await text(page, '#screenMyMoney [data-testid="pay-' + k + '"]');
+      const tx = norm(await text(page, '#screenMyMoney [data-testid="pay-' + k + '"]'));
       data[k] = tx;
       expect(tx.includes(label) && tx.includes(sum), 'pay-' + k + ': ждём «' + label + '» и «' + sum + '», есть: ' + tx);
     }
@@ -197,7 +198,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
     const note = await text(page, '#screenMyMoney [data-testid="pay-ahead"]');
     data.note = note;
-    expect(note.includes('выдано вперёд 70,00 €'), 'нет пояснения про минус: ' + note);
+    expect(norm(note).includes('выдано вперёд 70 €'), 'нет пояснения про минус: ' + note);
     const color = await page.$eval('#screenMyMoney [data-testid="pay-topay"]', (e) => getComputedStyle(e).color);
     data.color = color;
     expect(!isRed(color), 'строка «К выплате» красная: ' + color);

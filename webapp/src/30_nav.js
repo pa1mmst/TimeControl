@@ -67,7 +67,7 @@
             case 'team': return loadTeam(state.teamTab || 'people');
             case 'reports': return loadReports();
             case 'matrix': return openMatrix(state.matrixTaskId);
-            case 'user-summary': return openUserSummary(state.summaryUserId);
+            case 'user-summary': return openUserSummary(state.summaryUserId, state.cardWeek);
             default: showScreen(name); return null;
         }
     }

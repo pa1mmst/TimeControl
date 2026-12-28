@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, workerTab, visibleScreens, text, norm, expect, run } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect, run, openPerson, openCard } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -56,7 +56,7 @@ const scenarios = {
         tab + ': вкладка не подсвечена');
       const body = await text(page, screen);
       expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
-      expect(await page.locator(screen + ' button:not([data-lang]):not(.week-nav__btn):visible').count() === 0,
+      expect(await page.locator(screen + ' button:not([data-lang]):not(.cal__row):not(.cal__nav):visible').count() === 0,
         tab + ': есть кнопки, кроме языка');
       expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
         tab + ': горизонтальная прокрутка');
@@ -99,7 +99,7 @@ const scenarios = {
     await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
     const last = await text(worker, '[data-testid="pay-last"]');
     data.last = last;
-    expect(/выплачено \d\d\.\d\d ✓/.test(last), 'у работника: ' + last);
+    expect(/выплачено \d{1,2} [а-я]+/.test(last), 'у работника: ' + last);
   },
 
   // Руководитель расставил день без этого человека, часов за сегодня нет.
@@ -157,7 +157,7 @@ const scenarios = {
     await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
     const body = await text(page, '#screenMyMoney');
     data.body = body.slice(0, 600);
-    expect(body.includes('30,00 €'), 'в «Моих деньгах» нет «30,00 €»');
+    expect(norm(body).includes('30 €'), 'в «Моих деньгах» нет «30 €»');
     expect(!/\d\.\d\d(?!\d)/.test(body), 'в «Моих деньгах» есть число вида 0.00');
   },
 
@@ -209,27 +209,28 @@ const scenarios = {
     const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     const period = await text(page, '#screenMoney [data-testid="pay-period"]');
     Object.assign(data, { p, o, total, period });
-    for (const s of ['Пётр Сидоров', '4 ч', '50,00 €', '20,00 €', '30,00 €']) {
-      expect(p.includes(s), 'строка Петра без «' + s + '»: ' + p);
-    }
-    for (const s of ['Олег Иванов', '6 ч', '60,00 €']) {
-      expect(o.includes(s), 'строка Олега без «' + s + '»: ' + o);
-    }
-    expect(total.includes('К выплате всем') && total.includes('90,00 €'), 'итог: ' + total);
-    expect(total.includes('10 ч') && total.includes('110,00 €') && total.includes('20,00 €'),
-      'под итогом нет часов, заработка и авансов: ' + total);
-    expect(/^Неделя \d{1,2}[–\s]/.test(period), 'экран открылся не на неделе: ' + period);
-    expect(await page.locator('#screenMoney [data-testid="week-next"]').isDisabled(),
-      'дальше текущей недели листать можно');
-    expect(await page.locator('#screenMoney [data-testid="week-prev"]').count() === 1, 'нет стрелки назад');
+    // В списке — только имя и сумма за эту неделю; подробности по нажатию.
+    expect(norm(p).replace(/\s+/g, ' ') === 'Пётр Сидоров 30 € ›', 'строка Петра: ' + p);
+    expect(norm(o).replace(/\s+/g, ' ') === 'Олег Иванов 60 € ›', 'строка Олега: ' + o);
+    expect(total.includes('Отдать за эту неделю') && total.includes('90 €'), 'итог: ' + total);
+    expect(period.startsWith('Эта неделя: '), 'экран открылся не на этой неделе: ' + period);
+    expect(await page.locator('#screenMoney [data-testid="cal-next"]').count() === 0,
+      'в будущий месяц листать можно');
+    // Раньше этой недели записей нет — нажимается только она.
+    expect(await page.locator('#screenMoney [data-testid="cal-week"]').count() === 1, 'не только эта неделя');
     // Без часов и долга (Иван, сама Анна) — свёрнуты в «Остальные».
     const rest = norm(await text(page, '#screenMoney .pay-rest summary'));
     data.rest = rest;
     expect(rest === 'Остальные: 2', 'свёрнутый список: ' + rest);
     const allBtn = norm(await text(page, '#screenMoney [data-action="pay-all"]'));
-    expect(allBtn.includes('90,00 €'), '«Отметить всем» без суммы: ' + allBtn);
-    expect(await page.locator('#screenMoney [data-action="pay-one"]').count() === 2,
-      'не у каждого, кому должны, есть «Выплатить»');
+    expect(allBtn === 'Отметить: всем выплачено', 'кнопка «всем»: ' + allBtn);
+    await openPerson(page, SEED.worker.id);
+    const week = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
+    for (const s of ['Отработано часов 4', 'Заработано 50 €', 'Взято авансом 20 €', 'ещё не выплачено',
+      'Выплатить эту неделю']) {
+      expect(week.includes(s), 'неделя Петра без «' + s + '»: ' + week);
+    }
+    await page.click('.sheet [data-action="close-sheet"]');
     // Ширина телефона: ни имя, ни суммы не вылезают за экран.
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -247,10 +248,10 @@ const scenarios = {
     await page.click('.bottom-nav__item[data-nav-target="money"]');
     const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]';
     await page.waitForSelector(row, { timeout: 5000 });
-    await page.click(row);
+    await openCard(page, SEED.worker.id);
     await page.waitForFunction(() => {
       const el = document.querySelector('#userSummaryBody [data-testid="summary-owed"]');
-      return el && /30,00/.test(el.textContent);
+      return el && /30\s€/.test(el.textContent);
     }, null, { timeout: 5000 });
     const card = norm(await text(page, '#userSummaryBody'));
     data.card = card;
@@ -266,17 +267,18 @@ const scenarios = {
     // карточка сразу показывает новый долг, в «Деньгах» после «назад» — то же
     await page.waitForFunction(() => {
       const el = document.querySelector('#userSummaryBody [data-testid="summary-owed"]');
-      return el && /15,00/.test(el.textContent);
+      return el && /15\s€/.test(el.textContent);
     }, null, { timeout: 5000 });
     await page.evaluate(() => window.__tgPress('BackButton'));
     await page.waitForFunction((sel) => {
       const el = document.querySelector(sel);
-      return el && /35,00/.test(el.textContent);
+      return el && /15\s€/.test(el.textContent);
     }, row, { timeout: 5000 });
-    const p = await text(page, row);
+    await openPerson(page, SEED.worker.id);
+    const p = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
     data.p = p;
-    expect(p.includes('35,00 €'), 'после аванса у Петра авансы не 35,00 €: ' + p);
-    expect(p.includes('15,00 €'), 'после аванса Петру должны не 15,00 €: ' + p);
+    expect(p.includes('Взято авансом 35 €'), 'после аванса у Петра авансы не 35 €: ' + p);
+    expect(p.includes('Отдать за эту неделю 15 €'), 'после аванса Петру должны не 15 €: ' + p);
   },
 
   // «Отметить всем: 90,00 €»: подтверждение с числом людей и суммой; после него
@@ -286,26 +288,27 @@ const scenarios = {
     await page.click('.bottom-nav__item[data-nav-target="money"]');
     await page.waitForSelector('#screenMoney [data-action="pay-all"]', { timeout: 5000 });
     await page.click('[data-action="pay-all"]');
-    await page.waitForFunction(() => {
-      const b = document.querySelector('#screenMoney .pay-summary__big');
-      return b && b.textContent.trim().startsWith('0,00');
-    }, null, { timeout: 5000 });
+    await page.waitForSelector('#screenMoney [data-testid="pay-all-done"]', { timeout: 5000 });
     const calls = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm'));
     data.calls = calls;
     expect(calls.length === 1, 'не было ровно одного showConfirm: ' + JSON.stringify(calls));
     const msg = norm(calls[0].args[0]);
-    expect(msg.includes('90,00 €'), 'в подтверждении нет суммы 90,00 €: ' + msg);
+    expect(msg.includes('90 €') && msg.includes('Эта неделя: '), 'в подтверждении нет суммы и недели: ' + msg);
     expect(/\b2\b/.test(msg), 'в подтверждении нет числа людей 2: ' + msg);
     const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     data.total = total;
-    const big = norm(await text(page, '#screenMoney .pay-summary__big'));
-    expect(big === '0,00 €', 'итог после выплаты: ' + big);
-    expect(await page.locator('#screenMoney [data-action="pay-all"], #screenMoney [data-action="pay-one"]').count() === 0,
-      'после выплаты остались кнопки');
+    const big = norm(await text(page, '#screenMoney .week-head__big'));
+    expect(total.includes('Выплачено за эту неделю') && big === '90 €', 'итог после выплаты: ' + total);
+    expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
+      'после выплаты осталась кнопка');
     expect(await page.locator('#screenMoney [data-testid="pay-unpaid"]').count() === 0,
       'выплаченное показано как «не отдано»');
-    const body = norm(await text(page, '#payTable'));
-    expect(/выплачено \d\d\.\d\d/.test(body), 'у людей нет статуса «выплачено»: ' + body);
+    const body = norm(await text(page, '[data-testid="pay-list"]'));
+    expect((body.match(/✓ отдано/g) || []).length === 2, 'у людей нет статуса «отдано»: ' + body);
+    await openPerson(page, SEED.worker.id);
+    expect(/выплачено \d{1,2} [а-я]+/.test(await text(page, '.sheet [data-testid="pay-last"]')), 'нет даты выплаты');
+    expect(await page.locator('.sheet [data-action="pay-one"], .sheet [data-action="pay-everything"]').count() === 0,
+      'после выплаты остались кнопки');
   },
 
   // «Выплатить» одному часть суммы: остаток остаётся долгом, работник видит
@@ -313,30 +316,31 @@ const scenarios = {
   async manager_pay_part(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="money"]');
-    const btn = '#screenMoney [data-action="pay-one"][data-user="' + SEED.worker.id + '"]';
-    await page.waitForSelector(btn, { timeout: 5000 });
-    await page.click(btn);
+    await page.waitForSelector('#screenMoney [data-testid="pay-row"]', { timeout: 5000 });
+    await openPerson(page, SEED.worker.id);
+    await page.click('.sheet [data-action="pay-one"]');
     expect((await page.inputValue('#payAmount')) === '30.00', 'сумма не вписана');
     await page.fill('#payAmount', '40');
     await page.click('[data-testid="pay-give"]');
-    expect((await text(page, '#payError')).includes('не больше 30,00 €'), 'нет отказа на лишнее');
+    expect(norm(await text(page, '#payError')).includes('не больше 30 €'), 'нет отказа на лишнее');
     await page.fill('#payAmount', '10');
-    expect((await text(page, '[data-testid="pay-give"]')) === 'Отдано 10,00 €', 'кнопка без суммы');
+    expect(norm(await text(page, '[data-testid="pay-give"]')) === 'Отдано 10 €', 'кнопка без суммы');
     expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
       'горизонтальная прокрутка');
     await page.click('[data-testid="pay-give"]');
     const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker.id + '"]';
     await page.waitForFunction((s) => {
       const el = document.querySelector(s);
-      return el && /20,00/.test(el.textContent);
+      return el && /20\s€/.test(el.textContent);
     }, row, { timeout: 6000 });
     const worker = (await openApp(SEED.worker.tg_id)).page;
     await workerTab(worker, 'my-money');
     await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
-    const card = norm(await text(worker, '#todayPayCard'));
+    const card = norm(await text(worker, '#todayPayCard')).replace(/\s+/g, ' ');
     data.card = card;
-    expect(card.includes('К выплате') && card.includes('20,00 €'), 'остаток у работника: ' + card);
-    expect(/^Неделя /.test(norm(await text(worker, '#todayPayCard [data-testid="pay-period"]'))),
+    expect(card.includes('Вам должны за эту неделю 20 €') && card.includes('Уже получили 10 €'),
+      'остаток у работника: ' + card);
+    expect((await text(worker, '#todayPayCard [data-testid="pay-period"]')).startsWith('Эта неделя: '),
       'нет подписи недели: ' + card);
   },
 

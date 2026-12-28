@@ -830,7 +830,6 @@ def recalc_zero_hours(
 # ---------- Расчёт по неделям (доска #29) ----------
 
 WEEK_START_KEY = "week_start"
-HISTORY_WEEKS = 8  # сколько прошлых недель показывает работник
 
 
 def get_week_start(db: Session) -> int:
@@ -882,13 +881,61 @@ def _new_week(start: date) -> dict:
     }
 
 
-def _cover(need: dict, used: dict, start: date, seg: list) -> None:
-    """Зачитывает отрезок денег seg в долг недели start, сколько влезает."""
+def _cover(need: dict, used: dict, start: date, seg: list, cap: Decimal | None = None) -> None:
+    """Зачитывает отрезок денег seg в долг недели start, сколько влезает (не больше cap)."""
     take = min(need[start], seg[1])
+    if cap is not None:
+        take = min(take, cap)
     if take > 0:
         need[start] -= take
         seg[1] -= take
         used.setdefault(start, []).append(seg)
+
+
+def _week_start_changes(db: Session) -> list[tuple[int, date]]:
+    """Смены первого дня недели по порядку: (каким он был до смены, когда сменили)."""
+    rows = (db.query(AuditLog.old_value, AuditLog.created_at)
+            .filter(AuditLog.entity == "settings", AuditLog.field == WEEK_START_KEY)
+            .order_by(AuditLog.id))
+    return [(int(old), when.date()) for old, when in rows]
+
+
+def _split_by_week(
+    first: date, week_start: int, gross: dict[date, Decimal], advances: dict[date, Decimal]
+) -> tuple[dict[date, Decimal], dict[date, Decimal]]:
+    """Заработок и авансы семи дней с first, разложенные по нынешним неделям."""
+    g: dict[date, Decimal] = {}
+    a: dict[date, Decimal] = {}
+    for day in (first + timedelta(days=i) for i in range(7)):
+        start = week_start_of(day, week_start)
+        g[start] = g.get(start, ZERO) + _q(gross.get(day))
+        a[start] = a.get(start, ZERO) + _q(advances.get(day))
+    return g, a
+
+
+def _keep_advances_in_old_weeks(
+    weeks: dict[date, dict], week_start: int, changes: list[tuple[int, date]],
+    gross: dict[date, Decimal], advances: dict[date, Decimal],
+) -> None:
+    """После смены первого дня недели (доска #60) аванс вычитается из заработка той недели,
+    в которой был, когда его выдавали: иначе он уезжает в соседнюю, и уже выплаченная неделя
+    открывается снова. Долг в сумме не меняется: аванс переходит из недели в неделю."""
+    old_weeks: dict[date, dict[date, Decimal]] = {}
+    for day, amount in advances.items():
+        # Первый день недели, действовавший в день аванса.
+        was = next((old for old, changed in changes if day <= changed), week_start)
+        if was != week_start:
+            old_weeks.setdefault(week_start_of(day, was), {})[day] = amount
+    for first, inside in sorted(old_weeks.items()):
+        g, a = _split_by_week(first, week_start, gross, inside)
+        one, two = sorted(g)  # семь дней чужой недели всегда лежат на двух нынешних
+        for src, dst in ((one, two), (two, one)):
+            move = min(a[src] - g[src], g[dst] - a[dst])
+            if move > 0:
+                weeks[src]["advances"] -= move
+                weeks[dst]["advances"] += move
+                a[src] -= move
+                a[dst] += move
 
 
 def weekly_by_user(
@@ -907,6 +954,7 @@ def weekly_by_user(
     лишнее от недельных — по порядку.
     ahead — что выдано сверх всех недель; сумма remaining − ahead = owed.net счёта.
     Записи берутся в тех же границах, что в owed_by_user: ≤ today и ≥ ledger_floor.
+    Если первый день недели меняли, см. _keep_advances_in_old_weeks.
     """
     floor = ledger_floor(db)
     cur = week_start_of(today, week_start)
@@ -946,13 +994,18 @@ def weekly_by_user(
     # Сумма «часы × ставка» может иметь больше двух знаков: округляем нарастающим итогом
     # по неделям (см. ниже), чтобы сумма недель сошлась с тем, что считает счёт.
     raw_gross: dict[tuple[int, date], Decimal] = {}
+    gross_days: dict[int, dict[date, Decimal]] = {}
+    adv_days: dict[int, dict[date, Decimal]] = {}
     for uid, day, hours, gross in work:
         w = week_of(uid, day)
         w["hours"] += _q(hours)
         key = (uid, w["start"])
-        raw_gross[key] = raw_gross.get(key, Decimal(0)) + Decimal(str(gross or 0))
+        gross_days.setdefault(uid, {})[day] = Decimal(str(gross or 0))
+        raw_gross[key] = raw_gross.get(key, Decimal(0)) + gross_days[uid][day]
     for uid, day, amount in advs:
         week_of(uid, day)["advances"] += _q(amount)
+        adv_days.setdefault(uid, {})[day] = _q(amount)
+    changes = _week_start_changes(db)
 
     gross_total = dict(scoped(db.query(
         WorkEntry.user_id, func.sum(WorkEntry.hours * WorkEntry.rate_snapshot)),
@@ -976,6 +1029,8 @@ def weekly_by_user(
         if paid_weeks:
             diff = _q(gross_total.get(uid)) - sum((w["gross"] for w in ordered), ZERO)
             paid_weeks[-1]["gross"] = _q(paid_weeks[-1]["gross"] + diff)
+        _keep_advances_in_old_weeks(
+            weeks, week_start, changes, gross_days.get(uid, {}), adv_days.get(uid, {}))
         for w in ordered:
             w["net"] = _q(w["gross"] - w["advances"])
         credit = sum((-w["net"] for w in ordered if w["net"] < 0), ZERO)
@@ -1002,9 +1057,19 @@ def weekly_by_user(
 
         for for_week, seg in targeted:
             # После смены начала недели старая неделя лежит на двух новых.
-            for w in ordered:
-                if w["start"] <= for_week + timedelta(days=6) and w["end"] >= for_week:
-                    _cover(need, used, w["start"], seg)
+            over = [w["start"] for w in ordered
+                    if w["start"] <= for_week + timedelta(days=6) and w["end"] >= for_week]
+            if len(over) > 1:
+                # Сначала — свои дни старой недели, а не соседние дни тех же новых недель.
+                g, a = _split_by_week(
+                    for_week, week_start, gross_days.get(uid, {}), adv_days.get(uid, {}))
+                own = {start: g[start] - a[start] for start in over if start in g}
+                for start, net in own.items():
+                    # Аванс сверх заработка одной половины вычитается из другой.
+                    other = sum((v for k, v in own.items() if k != start), ZERO)
+                    _cover(need, used, start, seg, max(net + min(other, ZERO), ZERO))
+            for start in over:
+                _cover(need, used, start, seg)
             if seg[1] > 0:  # часы убавили или аванс выдали позже — лишнее идёт дальше
                 queue.append(seg)
         queue.sort(key=lambda seg: seg[3])
@@ -1043,6 +1108,49 @@ def _empty_weekly(start: date) -> dict:
     return {"weeks": [_new_week(start)], "ahead": ZERO, "owed": ZERO}
 
 
+# Если у людей за одну неделю разное, неделя называется по первому из списка.
+CALENDAR_STATES = ("due", "settled", "paid", "advance")
+
+
+def _week_money(w: dict, limit: Decimal) -> tuple[str, Decimal]:
+    """Что писать у недели человека (доска #60): (состояние, сумма именно за неё).
+
+    due — ещё отдать (сумма — остаток, но не больше долга по счёту); paid, settled,
+    advance — отдавать нечего, сумма — сколько пришлось на неделю за вычетом аванса
+    (а когда аванс больше — заработанное или сам аванс); none — писать нечего.
+    """
+    status = w["status"]
+    if status == "none":
+        return "none", ZERO
+    if status == "waiting":
+        pay = min(w["remaining"], limit)
+        if pay > 0:
+            return "due", pay
+        status = "advance"  # по счёту уже переплата
+    return status, w["net"] if w["net"] > 0 else (w["gross"] or w["advances"])
+
+
+def calendar_of(people: list[dict]) -> list[dict]:
+    """Недели календаря по возрастанию: {week_start, state, sum} по всем people.
+
+    Пока хоть кому-то за неделю не отдано, сумма — только то, что ещё отдать.
+    """
+    by_week: dict[date, list[tuple[str, Decimal]]] = {}
+    for data in people:
+        limit = max(data["owed"], ZERO)
+        for w in data["weeks"]:
+            state, amount = _week_money(w, limit)
+            if state != "none":
+                by_week.setdefault(w["start"], []).append((state, amount))
+    result = []
+    for start in sorted(by_week):
+        parts = by_week[start]
+        state = min((s for s, _ in parts), key=CALENDAR_STATES.index)
+        total = sum((a for s, a in parts if (s == "due") == (state == "due")), ZERO)
+        result.append({"week_start": start, "state": state, "sum": _q(total)})
+    return result
+
+
 def person_week(data: dict, start: date) -> dict:
     """Строка человека за неделю start: сама неделя, долг до неё и сколько платить."""
     shown = next((w for w in data["weeks"] if w["start"] == start), None) or _new_week(start)
@@ -1051,7 +1159,9 @@ def person_week(data: dict, start: date) -> dict:
     # вперёд вместе могут показать долг там, где по счёту уже переплата.
     limit = max(data["owed"], ZERO)
     to_pay = min(_q(shown["remaining"] + debt), limit)
+    state, amount = _week_money(shown, limit)
     return {
+        "state": state, "amount": amount,
         "hours": shown["hours"], "gross": shown["gross"], "advances": shown["advances"],
         "net": shown["net"], "remaining": shown["remaining"], "debt_before": debt,
         "to_pay": to_pay,
@@ -1117,25 +1227,20 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         "hours_missing": bool(without_hours(db, start, min(end, today))),
         "zero_rate": _week_has_zero_rate(db, start, min(end, today)),
         "first_week": min(firsts) if firsts else cur,
+        "calendar": calendar_of(list(data.values())),
         "rows": rows, "totals": totals, "unpaid": unpaid_payouts(db),
     }
 
 
 def worker_weeks(db: Session, user_id: int, day: date | None) -> dict:
-    """«Мои деньги» работника: показанная неделя и список прошлых со статусом."""
+    """«Мои деньги» работника и карточка человека: показанная неделя и календарь."""
     today = today_local()
     start, cur, ws = clamp_week(db, day)
     data = weekly_by_user(db, today, ws, [user_id]).get(user_id) or _empty_weekly(cur)
-    history = [
-        {k: w[k] for k in ("start", "end", "hours", "gross", "advances", "net",
-                            "remaining", "status", "paid_on")}
-        for w in reversed(data["weeks"])
-        if w["start"] < start and w["status"] != "none"
-    ][:HISTORY_WEEKS]
     return {
         "week_start": start, "week_end": start + timedelta(days=6),
         "is_current": start == cur, "first_week": data["weeks"][0]["start"],
-        "start_day": ws, **person_week(data, start), "history": history,
+        "start_day": ws, **person_week(data, start), "calendar": calendar_of([data]),
     }
 
 

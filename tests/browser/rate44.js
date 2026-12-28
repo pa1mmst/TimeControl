@@ -3,7 +3,7 @@
 // SHOTS=<папка> — снимки экранов для проверки глазами.
 'use strict';
 const path = require('path');
-const { openApp, text, expect } = require('./harness');
+const { openApp, text, expect, openCard } = require('./harness');
 
 module.exports = (SEED) => {
   const shot = async (page, name) => {
@@ -31,7 +31,7 @@ module.exports = (SEED) => {
       expect((await text(page, '[data-testid="pay-norate"]')).includes('по 0 €: 8 ч'),
         'в «Деньгах»: ' + await text(page, '[data-testid="pay-norate"]'));
       await shot(page, '2-money');
-      await page.click('[data-testid="pay-row"][data-user="' + SEED.worker3.id + '"]');
+      await openCard(page, SEED.worker3.id);
       await page.waitForSelector(notice, { timeout: 6000 });
       expect((await text(page, notice)).includes('Ставка не указана'), await text(page, notice));
       await shot(page, '3-card-norate');

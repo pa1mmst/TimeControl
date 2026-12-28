@@ -88,8 +88,8 @@
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'changes-more') loadChanges();
                 else if (action === 'mx-earlier') showEarlierDays();
-                else if (action === 'pay-week') stepPayWeek(parseInt(btn.getAttribute('data-dir'), 10));
-                else if (action === 'wk-week') stepMyWeek(parseInt(btn.getAttribute('data-dir'), 10));
+                else if (action === 'cal-week' || action === 'cal-month') onCalendar(action, btn);
+                else if (action === 'pay-week-person') openWeekPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'pay-one') openPayOne(parseInt(btn.getAttribute('data-user'), 10), btn.getAttribute('data-week'));
                 else if (action === 'pay-everything') openPayOne(parseInt(btn.getAttribute('data-user'), 10), null);
                 else if (action === 'pay-all') payAll(btn);
@@ -97,7 +97,8 @@
                 else if (action === 'pay-advance') createAdvance();
                 else if (action === 'pay-person') {
                     savePayPlace();
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10));
+                    closeSheet();
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek);
                 }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();
