@@ -489,6 +489,7 @@
             "fieldAdd": "＋ Добавить поле",
             "locRename": "Изменить название",
             "locNameSave": "Сохранить название",
+            "locNameTaken": "У этого заказчика уже есть поле с таким названием.",
             "locationDeleteJob": "Оно стоит в активной работе {jobs} и пропадёт из неё.",
             "locationDeleteJobs": "Оно стоит в активных работах {jobs} и пропадёт из них.",
             "locationDeleteMore": "и ещё {n}",
@@ -1088,6 +1089,7 @@
             "fieldAdd": "＋ Додати поле",
             "locRename": "Змінити назву",
             "locNameSave": "Зберегти назву",
+            "locNameTaken": "У цього замовника вже є поле з такою назвою.",
             "locationDeleteJob": "Воно стоїть в активній роботі {jobs} і зникне з неї.",
             "locationDeleteJobs": "Воно стоїть в активних роботах {jobs} і зникне з них.",
             "locationDeleteMore": "та ще {n}",
@@ -1687,6 +1689,7 @@
             "fieldAdd": "＋ Añadir campo",
             "locRename": "Cambiar el nombre",
             "locNameSave": "Guardar el nombre",
+            "locNameTaken": "El cliente ya tiene un campo con ese nombre.",
             "locationDeleteJob": "Está en el trabajo activo {jobs} y desaparecerá de él.",
             "locationDeleteJobs": "Está en los trabajos activos {jobs} y desaparecerá de ellos.",
             "locationDeleteMore": "y {n} más",
@@ -5646,8 +5649,11 @@
             el.hidden = false;
             el.scrollIntoView({ block: 'nearest' });
         };
-        // Открыто одно поле; идущая или неотправленная запись раскрывает своё.
-        let openId = voiceRec && fieldOf(voiceRec.locId) ? voiceRec.locId : o.openId || null;
+        // Открыто одно поле; идущая или неотправленная запись раскрывает своё. Возвращаясь из
+        // шторки нового поля, неотправленная не заслоняет то, что показать просили.
+        const rec = voiceRec && fieldOf(voiceRec.locId) &&
+            !(voiceRec.phase === 'held' && 'openId' in o) ? voiceRec.locId : null;
+        let openId = rec || o.openId || null;
         // Открыт один редактор: название или пометка одного поля; набранное переживает
         // перерисовку списка.
         let editing = null; // {id, kind: 'name' | 'note', value, was}
@@ -5753,15 +5759,18 @@
                 return Promise.resolve(true);
             }
             const box = locBox.querySelector(naming ? '#ceFieldName' : '#ceNote');
-            if (naming && !value) {
-                showErr(t('nfNeedName'));
+            const taken = naming && (c.locations || []).some((l) => l.id !== id && sameName(l.name, value));
+            if (naming && (!value || taken)) {
+                showErr(value ? t('locNameTaken') : t('nfNeedName'));
                 if (box) box.focus();
                 return Promise.resolve(false);
             }
             const btn = locBox.querySelector('[data-loc-save]');
             // пока идёт запрос, не печатают: после ответа редактор закроется
+            const cancel = locBox.querySelector('[data-loc-cancel]');
             const lock = (busy) => {
                 if (btn) btn.disabled = busy;
+                if (cancel) cancel.disabled = busy;
                 if (box) box.readOnly = busy;
             };
             lock(true);
@@ -5794,10 +5803,16 @@
             const box = locBox.querySelector(kind === 'name' ? '#ceFieldName' : '#ceNote');
             if (box) box.focus();
         };
-        // Идущую запись не прячем и не бросаем: сначала сохраняется. Неотправленную (held)
-        // сама не отправляем — прежнее голосовое не заменяется без «Сохранить».
-        const finishRecording = () =>
-            (voiceRec && voiceRec.phase !== 'held' ? voiceFinish() : Promise.resolve(true));
+        // Идущую запись не прячем и не бросаем. Первая сохраняется; запись взамен прежней
+        // останавливается и ждёт в открытом поле — прежнее голосовое не заменяется без
+        // «Сохранить» (задели соседнюю строку), и неотправленную сама не отправляем.
+        const finishRecording = () => {
+            const r = voiceRec;
+            if (!r || r.phase === 'held') return Promise.resolve(true);
+            const l = fieldOf(r.locId);
+            if (r.phase === 'recording' && l && l.voice) { voiceHold(r); return Promise.resolve(false); }
+            return voiceFinish();
+        };
 
         let switching = false;
         const toggleField = async (id) => {
@@ -5835,13 +5850,18 @@
         };
         sheet.querySelector('#ceAddLoc').addEventListener('click', addField);
 
+        let deleting = false;
         const removeField = async (id, btn) => {
+            if (deleting) return;
+            deleting = true;
             btn.disabled = true;
             hideErr();
             try {
                 const use = await api.locationUse(c.id, id);
                 const loc = fieldOf(id);
-                if (!sheet.isConnected || !loc || !(await askConfirm(fieldDeleteAsk(loc.name, use)))) return;
+                // пока спрашивали сервер, открыли другое поле — вопрос уже не к месту
+                if (!sheet.isConnected || openId !== id || !loc ||
+                    !(await askConfirm(fieldDeleteAsk(loc.name, use)))) return;
                 await api.deleteLocation(c.id, id, use.seen);
                 if (voiceRec && voiceRec.locId === id) voiceCancel();
                 if (editing && editing.id === id) editing = null;
@@ -5849,8 +5869,11 @@
                 toast(t('locationDeleted'), 'success');
                 await reloadLocs();
             } catch (err) {
-                showErr(err.message);
+                // отказ — у того поля, которое удаляли, а не под соседним
+                if (openId === id) showErr(err.message);
+                else toast(err.message, 'error');
             } finally {
+                deleting = false;
                 btn.disabled = false;
             }
         };
@@ -5861,6 +5884,7 @@
             if (head) { toggleField(num(head, 'data-loc-open')); return; }
             if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
             if (ev.target.closest('[data-loc-cancel]')) {
+                if (saving) return; // название уже уходит на сервер: отменять поздно
                 editing = null;
                 hideErr();
                 renderLocs();

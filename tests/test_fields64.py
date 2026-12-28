@@ -96,6 +96,9 @@ def test_use_skips_finished_job(api, farm, boss, status):
 def test_use_is_for_manager_and_own_client(client, farm, api):
     url = f"/api/clients/{farm['client']}/locations/{farm['field']}/use"
     assert client.get(url).status_code == 401
+    with SessionLocal() as db:
+        tg = db.get(User, farm["people"][0]).tg_id
+    assert client.get(url, headers={"X-Telegram-Init-Data": make_init_data(tg)}).status_code == 403
     wrong = dict(farm, client=farm["client"] + 1000)
     assert api("GET", wrong, "/use").status_code == 404
 

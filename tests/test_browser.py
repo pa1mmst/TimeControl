@@ -1557,6 +1557,12 @@ def test_f64_add(app):
     assert app.query("SELECT note FROM locations WHERE name='Новая низина'") == [("Въезд у колодца",)]
 
 
+def test_f64_voice(app):
+    app.run("f64_voice")
+    # записано один раз: запись взамен без «Сохранить» прежнюю не заменила
+    assert app.query("SELECT COUNT(*) FROM audit_log WHERE field='voice'") == [(1,)]
+
+
 def test_f64_new_client(app):
     app.run("f64_new_client")
     assert app.query("SELECT c.name FROM locations l JOIN clients c ON c.id=l.client_id "

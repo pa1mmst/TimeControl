@@ -39,10 +39,20 @@ module.exports = (SEED) => {
       await page.click('#ceLocations [data-loc-save]');
       await page.waitForSelector('#ceLocError:not([hidden])');
       expect((await text(page, '#ceLocError')).includes('Напишите название поля'), 'пустое название принято');
-      await page.fill('#ceFieldName', 'Поле у реки');
-      await shot(page, 'f64-rename');
+      await page.fill('#ceFieldName', 'поле  2 ');
       await page.click('#ceLocations [data-loc-save]');
+      await page.waitForSelector('#ceLocError:not([hidden])');
+      expect((await text(page, '#ceLocError')).includes('уже есть поле с таким названием'), 'двойник принят');
+      await page.fill('#ceFieldName', 'Поле у реки');
+      expect(!(await page.isVisible('#ceLocError')), 'старая ошибка осталась');
+      await shot(page, 'f64-rename');
+      // пока название уходит на сервер, отменять поздно
+      await page.route('**/locations/*', (r) => (r.request().method() === 'PATCH'
+        ? setTimeout(() => r.continue().catch(() => {}), 1500) : r.continue()));
+      await page.click('#ceLocations [data-loc-save]');
+      expect(await page.isDisabled('#ceLocations [data-loc-cancel]'), '«Отмена» нажимается, пока сохраняется');
       await page.waitForSelector(row('Поле у реки') + ' [data-loc-rename]');
+      await page.unroute('**/locations/*');
       expect(await page.locator('#ceFieldName').count() === 0, 'редактор названия не закрылся');
       expect((await text(page, '#clientsList')).includes('Поле у реки'), 'список заказчиков со старым названием');
       // изменить и передумать — ничего не меняется
@@ -82,9 +92,17 @@ module.exports = (SEED) => {
       await page.waitForFunction(() => !/Поле 1/.test(document.getElementById('ceLocations').innerText), null, { timeout: 6000 });
       // на этом поле есть часы: удалить нельзя, отказ виден у самого поля
       await openField(page, 'Поле 2');
+      // пока читали вопрос, работу на поле изменили: не удаляем молча
+      await page.route('**/use', async (r) => {
+        const real = await (await r.fetch()).json();
+        await r.fulfill({ json: Object.assign(real, { seen: '999' }) });
+      });
       await page.click('#ceLocations [data-loc-del]');
       await page.waitForSelector('#ceLocError:not([hidden])');
-      expect((await text(page, '#ceLocError')).includes('удалить нельзя'), 'нет отказа');
+      expect((await text(page, '#ceLocError')).includes('изменили'), 'нет просьбы нажать ещё раз');
+      await page.unroute('**/use');
+      await page.click('#ceLocations [data-loc-del]');
+      await page.waitForFunction(() => /удалить нельзя/.test(document.getElementById('ceLocError').textContent));
       expect((await names(page)).includes('Поле 2'), 'поле с часами пропало');
     },
 
@@ -148,6 +166,35 @@ module.exports = (SEED) => {
       await openField(page, 'Новая низина');
       expect((await text(page, row('Новая низина'))).includes('Въезд у колодца'), 'нет пометки');
       expect((await text(page, '#clientsList')).includes('Новая низина'), 'список под шторкой старый');
+    },
+
+    // Задели соседнюю строку во время записи взамен: прежнее голосовое не заменяется само.
+    async f64_voice(data) {
+      const mic = { launch: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+        beforeGoto: async (p, ctx) => { await ctx.grantPermissions(['microphone']); } };
+      const { page } = await openApp(SEED.manager.tg_id, mic);
+      await openClient(page);
+      await openField(page, 'Поле 1');
+      const record = async () => {
+        await page.click('#ceLocations [data-action="voice-rec"]');
+        await page.waitForSelector('#ceLocations [data-action="voice-stop"]', { timeout: 6000 });
+        await page.waitForTimeout(1800);
+      };
+      // первую запись переключение сохраняет
+      await record();
+      await page.click(row('Поле 2') + ' [data-loc-open]');
+      await page.waitForSelector(row('Поле 2') + ' [data-loc-del]', { timeout: 8000 });
+      await openField(page, 'Поле 1');
+      await page.waitForSelector(row('Поле 1') + ' [data-action="voice-del"]');
+      // запись взамен — ждёт «Сохранить» в открытом поле
+      await record();
+      await page.click(row('Поле 2') + ' [data-loc-open]');
+      await page.waitForSelector(row('Поле 1') + ' [data-action="voice-retry"]', { timeout: 8000 });
+      expect(await page.locator(row('Поле 2') + ' [data-loc-del]').count() === 0, 'ушли из поля с записью');
+      // второе касание уходит; запись никуда не отправлена и ждёт
+      await openField(page, 'Поле 2');
+      await openField(page, 'Поле 1');
+      await page.waitForSelector(row('Поле 1') + ' [data-action="voice-retry"]');
     },
 
     // Новый заказчик: сразу шторка нового поля, из неё — карточка с этим полем.
