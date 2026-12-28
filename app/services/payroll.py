@@ -907,21 +907,23 @@ def _switch_after(switches, when: datetime | None) -> tuple[int, datetime] | Non
 
 def _late_last(
     days: list[date], changed: dict, since: datetime | None,
-    switched: datetime | None = None, before: date | None = None,
+    switched: datetime | None = None, except_day: date | None = None,
 ) -> list[date]:
-    """Порядок зачёта дней: в конце — дни, где часы появились или менялись после выдачи
-    денег (since; для аванса только прошлые дни, before) или после смены первого дня
-    (switched). Иначе дописанные потом часы перетягивают деньги на себя, и выплаченная
-    неделя открывается снова (доска #60). Без смен порядок внутри недели на суммы не влияет."""
-    def late(day: date) -> bool:
-        at = changed.get(day)
-        if at is None:
-            return False
-        if switched is not None and at > switched:
-            return True
-        return since is not None and at > since and (before is None or day < before)
+    """Порядок зачёта дней: сначала те, что уже были, когда выдали деньги (since), потом
+    добавленные и исправленные позже — в порядке записи. Так новая запись не перетягивает
+    на себя уже выданное, и после смены первого дня недели выплаченная неделя не
+    открывается снова (доска #60). Без смен порядок внутри недели на суммы не влияет.
 
-    return sorted(days, key=late)
+    except_day — день аванса: его часы пишут позже аванса как обычно, и он считается
+    уже бывшим, если записан до смены первого дня (switched)."""
+    def order(day: date) -> tuple[bool, datetime]:
+        at = changed.get(day)
+        late = at is not None and since is not None and at > since
+        if late and day == except_day and (switched is None or at <= switched):
+            late = False
+        return late, at if late else datetime.min
+
+    return sorted(days, key=order)
 
 
 def _hours_changed_at(db: Session, user_ids: list[int] | None) -> dict[tuple, datetime]:
@@ -1069,8 +1071,7 @@ def weekly_by_user(
             # Сначала дата аванса и дни до неё (ближние первыми), потом остальные дни недели.
             window = [first + timedelta(days=i) for i in range(7)]
             nearest = sorted(window, key=lambda d: (d > day, abs((day - d).days)))
-            # Часы дня аванса и следующих пишут позже него как обычно — это не «потом».
-            for d in _late_last(nearest, changed, when, switched, before=day):
+            for d in _late_last(nearest, changed, when, switched, except_day=day):
                 take = min(need.get(d, ZERO), left)
                 if take > 0:
                     need[d] -= take

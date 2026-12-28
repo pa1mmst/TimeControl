@@ -759,6 +759,26 @@ def test_hours_changed_after_the_money_do_not_reopen_paid_week(monday_again, mon
     assert by[date(2026, 12, 13)]["remaining"] == D(40)
 
 
+@pytest.mark.parametrize("late", ["пятницу записали после аванса", "всю неделю в вс"])
+def test_saturday_advance_stays_off_the_following_sunday(monday_again, late):
+    """Аванс в сб 19.12 за пн–сб, часы вписали позже: после смены на воскресенье он не должен
+    уехать на вс 20.12, а пятница — открыться долгом."""
+    world = monday_again
+    for i in range(7):                                       # пн 14 — вс 20.12
+        day = W2 + timedelta(days=i)
+        entered = day
+        if late == "всю неделю в вс":
+            entered = W2 + timedelta(days=6)
+        elif i == 4:
+            entered = W2 + timedelta(days=5)                 # пт — в сб, после аванса
+        hours(world, "ana", day, 8, entered=entered)
+    advance(world, "ana", W2 + timedelta(days=5), 480)
+    switch_week_start(world, SUN)
+    _, by = weeks(world, "ana", ws=SUN)
+    assert by[date(2026, 12, 13)]["remaining"] == D(0)
+    assert by[date(2026, 12, 20)]["remaining"] == D(80)
+
+
 def test_advance_of_the_new_week_reduces_it_not_the_paid_sunday(monday_again):
     world = monday_again
     hours(world, "ana", W2 + timedelta(days=1), 10)          # старый долг 100
