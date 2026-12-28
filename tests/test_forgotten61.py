@@ -308,8 +308,8 @@ def test_reminder_goes_to_active_managers_in_their_language(client, world, eveni
 
 
 def test_reminder_time_setting():
-    assert [notif._evening(v) for v in (None, "", "20.30", "8:00", "19:30")] == [
-        time(20), time(20), time(20), time(20), time(19, 30)]
+    assert [notif._evening(v) for v in (None, "", "20.30", "вечером", "8:00", "19:30")] == [
+        time(20), time(20), time(20), time(20), time(8), time(19, 30)]
 
 
 def test_reminder_fits_one_message(client, world, evening):

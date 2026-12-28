@@ -69,7 +69,7 @@ CENT = Decimal("0.01")
 def _evening(value: str | None) -> time:
     """«ЧЧ:ММ» из настройки. Непонятное или пустое — 20:00: из-за напоминания сервер не падает."""
     try:
-        return time.fromisoformat(value or "20:00")
+        return datetime.strptime(value or "20:00", "%H:%M").time()
     except ValueError:
         log.error("REMIND_AT не «ЧЧ:ММ», напоминаем в 20:00")
         return time(20)
