@@ -7010,7 +7010,7 @@
                   '<div class="week-head__big">' + escapeHtml(fmtMoneyShort(entry.sum)) + '</div>'
                 : '<p class="week-head__label" data-testid="week-nothing">' +
                   // Часы без ставки: денег нет, но сказать «ничего нет» нельзя.
-                  escapeHtml(t(num(wk.hours) || wk.zero_rate ? 'weekPaidNoRate' : 'weekNothing')) + '</p>');
+                  escapeHtml(num(wk.hours) || wk.zero_rate ? t('weekPaidNoRate') : t('weekNothing')) + '</p>');
     }
 
     // Статус недели одного человека словами.

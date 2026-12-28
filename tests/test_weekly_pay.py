@@ -719,6 +719,46 @@ def test_hours_added_after_the_switch_do_not_take_money_from_paid_week(monday_ag
     assert by[date(2026, 12, 20)]["remaining"] == D(100)
 
 
+def edit_hours(w, day, h, on):
+    """Правка часов, как её делает приложение: та же запись и строка в журнале."""
+    db = SessionLocal()
+    entry = db.query(WorkEntry).filter(WorkEntry.work_date == day).one()
+    db.add(AuditLog(actor_id=w["boss"]["id"], entity="work_entries", entity_id=entry.id,
+                    field="hours", old_value=str(entry.hours), new_value=str(h),
+                    created_at=datetime.combine(on, datetime.min.time()) + timedelta(hours=18)))
+    entry.hours = D(h)
+    db.commit()
+    db.close()
+
+
+@pytest.mark.parametrize("money", ["аванс", "выплата"])
+@pytest.mark.parametrize("change", ["забытый день до смены", "исправили после смены"])
+def test_hours_changed_after_the_money_do_not_reopen_paid_week(monday_again, money, change):
+    """Отдали за пн 14, ср 16 и вс 20.12. Потом вторник дописали (до смены) или исправили
+    (после неё): должен открыться он, а не воскресенье в новой неделе с 20.12."""
+    world = monday_again
+    days = [W2, W2 + timedelta(days=2), W2 + timedelta(days=6)]
+    tue = W2 + timedelta(days=1)
+    for day in days:
+        hours(world, "ana", day, 8)
+    if change == "исправили после смены":
+        hours(world, "ana", tue, 4)
+    data, _ = weeks(world, "ana")
+    due = data["owed"]
+    if money == "аванс":
+        advance(world, "ana", W2 + timedelta(days=6), due)
+    else:
+        payout(world, "ana", due, day=MON, for_week=W2)
+    if change == "забытый день до смены":
+        hours(world, "ana", tue, 4, entered=date(2026, 12, 22))
+    switch_week_start(world, SUN)
+    if change == "исправили после смены":
+        edit_hours(world, tue, 8, on=date(2026, 12, 24))
+    _, by = weeks(world, "ana", today=date(2026, 12, 24), ws=SUN)
+    assert by[date(2026, 12, 20)]["remaining"] == D(0)
+    assert by[date(2026, 12, 13)]["remaining"] == D(40)
+
+
 def test_advance_of_the_new_week_reduces_it_not_the_paid_sunday(monday_again):
     world = monday_again
     hours(world, "ana", W2 + timedelta(days=1), 10)          # старый долг 100
@@ -831,14 +871,19 @@ def test_switching_week_start_never_changes_debt_or_given(monday_again):
         switch_week_start(world, 0)
         assert weeks(world, "ana") == (before, old)
 
-        # Часы, дописанные после смены задним числом, выплаченное не открывают.
-        switch_week_start(world, ws)
+        # Часы, дописанные задним числом после выплат (ещё до смены или уже после) и
+        # исправленные, выплаченное не открывают.
+        when = rng.choice(["до смены", "после смены"])
+        if when == "после смены":
+            switch_week_start(world, ws)
         db = SessionLocal()
         taken = {r[0] for r in db.query(WorkEntry.work_date)}
         db.close()
         free = [date(2026, 11, 20) + timedelta(days=i) for i in range(34)]
         for day in rng.sample([d for d in free if d not in taken], 3):
             hours(world, "ana", day, 8, entered=date(2026, 12, 24))
+        if when == "до смены":
+            switch_week_start(world, ws, on=date(2026, 12, 25))
         _, late = weeks(world, "ana", ws=ws)
         db = SessionLocal()
         added = {r[0] for r in db.query(WorkEntry.work_date)} - taken
