@@ -3892,10 +3892,23 @@
         });
     }
 
+    // Завершённую работу «Сегодня» больше не предлагает — сразу, не дожидаясь перечитывания:
+    // за это время успевают нажать «Готово» (доска #61).
+    function dayDropJob(taskId) {
+        const d = state.day;
+        if (!d) return;
+        [[d, 'open_jobs'], [d, 'quiet_jobs'], [d.again, 'jobs']].forEach(([box, key]) => {
+            box[key] = box[key].filter((j) => j.task_id !== taskId);
+        });
+    }
+
     // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».
     async function askAnswer(done, keep) {
         try {
-            for (const id of done) await api.updateTask(id, { status: 'done' });
+            for (const id of done) {
+                await api.updateTask(id, { status: 'done' });
+                dayDropJob(id);
+            }
             if (keep.length) await api.dayKeepOpen(keep);
         } finally { state.tasks = null; }
         if (done.length) toast(t('taskFinished'), 'success');
