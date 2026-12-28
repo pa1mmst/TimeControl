@@ -25,7 +25,7 @@ module.exports = (SEED) => ({
   // pytest: вчера трое расставлены на «Сбор урожая», часов нет.
   async e45_yesterday_all(data) {
     const { page } = await openApp(SEED.manager.tg_id);
-    await page.click(DASH + ' [data-testid="day-hours-y"]');
+    await page.click(DASH + ' [data-testid="day-late-go"]');
     const job = '#screenDayHours [data-testid="day-hours-job"][data-job="' + SEED.task_harvest + '"]';
     await page.waitForSelector(job);
     data.title = norm(await text(page, '#screenDayHours h2'));
@@ -36,7 +36,7 @@ module.exports = (SEED) => ({
     await page.waitForSelector('.sheet', { state: 'detached' });
     await page.click('#screenDayHours [data-testid="day-hours-done"]');
     await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-yesterday"]');
-    expect(await page.locator(DASH + ' [data-testid="day-hours-y"]').count() === 0, 'кнопка «за вчера» осталась');
+    expect(await page.locator(DASH + ' [data-testid="day-late"]').count() === 0, 'напоминание о вчера осталось');
   },
 
   // pytest: «Полив» завершён; «Пустая» — без людей и с началом в будущем.

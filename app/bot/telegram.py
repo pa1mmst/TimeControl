@@ -36,8 +36,9 @@ _executor = ThreadPoolExecutor(
 )
 
 
-def _post_send_message(chat_id: int, text: str, reply_markup: dict | None) -> None:
-    """Фактический POST в воркере. Ошибки только в лог, не наверх."""
+def _post_send_message(chat_id: int, text: str, reply_markup: dict | None) -> bool:
+    """Фактический POST. Ошибки только в лог, не наверх. False — точно не дошло и можно
+    повторить; отказ (бота заблокировали) и «может, и дошло» повторять не надо."""
     payload: dict = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
@@ -45,8 +46,16 @@ def _post_send_message(chat_id: int, text: str, reply_markup: dict | None) -> No
         r = _client.post(f"{_API}/sendMessage", json=payload)
         if r.status_code != 200:
             log.warning("sendMessage %s: %s", r.status_code, r.text[:300])
+        return r.status_code != 429 and r.status_code < 500
     except httpx.HTTPError as e:
         log.warning("sendMessage failed: %s", e)
+        return not isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+
+
+def deliver(chat_id: int, text: str, reply_markup: dict | None = None) -> bool:
+    """Отправить сейчас и дождаться ответа — из фонового потока, не из запроса.
+    False — не дошло, повторить позже."""
+    return _post_send_message(chat_id, text, reply_markup)
 
 
 def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> bool:

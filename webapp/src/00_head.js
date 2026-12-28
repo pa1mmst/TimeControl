@@ -63,6 +63,8 @@
         inviteBusy: false,
         payMarking: false,  // идёт отметка «Выплачено»
         dayAt: null,        // доска #46: какого числа загружен день руководителя
+        dayPast: null,      // доска #61: открытый прошлый день (раньше вчера)
+        dayLateAll: false,  //   показаны все дни без часов, а не только последние
         meTodayAt: null,    //   и «Сегодня» работника
         sessionExpired: false,
         watching: false,    // подписки на возврат в приложение уже стоят

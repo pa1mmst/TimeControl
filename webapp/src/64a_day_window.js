@@ -68,7 +68,7 @@
             '<p class="split__sum" data-testid="split-sum">' +
             escapeHtml(t('splitSum', { h: fmtHoursUnit(daySplitSum(g)) })) + '</p></div>').join('');
         const sheet = openSheet(
-            '<h3 class="sheet__title">' + escapeHtml(which === 'yesterday' ? t('dayHoursTitleY') : t('dayHoursTitle')) + '</h3>' +
+            '<h3 class="sheet__title">' + escapeHtml(dayHoursTitle(which)) + '</h3>' +
             '<p class="muted">' + escapeHtml(fmtDay(day.date, 'long')) + '</p>' +
             '<div id="splitBody" data-testid="day-split">' + html() + '</div>' +
             '<p class="muted day-note">' + escapeHtml(t('splitNote')) + '</p>' +
