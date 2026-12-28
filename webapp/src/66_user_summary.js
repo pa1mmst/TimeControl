@@ -142,13 +142,13 @@
             if (s.is_manager && !zero) return ''; // руководитель без своих часов — не напоминаем
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
-                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursUnit(s.zero_hours) })) + '</p>' : '') +
+                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
                 button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
-                h: fmtHoursUnit(s.zero_hours), sum: fmtMoney(s.zero_amount)
+                h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
             })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
     }
 

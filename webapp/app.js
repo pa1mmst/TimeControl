@@ -175,8 +175,8 @@
             "rateFromAll": "Без даты — на все дни.",
             "rateFromHint": "Уже записанные часы не меняются",
             "rateMoveConfirm": "Ставка {sum} действует с {date}. Для более ранних дней останется прежняя. Так?",
-            "zeroHours": "Записано по 0 €: {h}",
-            "zeroHoursSum": "Записано по 0 €: {h}. По ставке это {sum}",
+            "zeroHours": "Часов по 0 €: {h}",
+            "zeroHoursSum": "Часов по 0 €: {h}. По ставке это {sum}",
             "zeroRecalc": "Пересчитать",
             "zeroConfirm": "{name}: посчитать по ставке {h}? Долг вырастет на {sum}.",
             "zeroDone": "Пересчитано: +{sum}",
@@ -783,8 +783,8 @@
             "rateFromAll": "Без дати — на всі дні.",
             "rateFromHint": "Уже записані години не змінюються",
             "rateMoveConfirm": "Ставка {sum} діє з {date}. Для раніших днів залишиться попередня. Так?",
-            "zeroHours": "Записано по 0 €: {h}",
-            "zeroHoursSum": "Записано по 0 €: {h}. За ставкою це {sum}",
+            "zeroHours": "Годин по 0 €: {h}",
+            "zeroHoursSum": "Годин по 0 €: {h}. За ставкою це {sum}",
             "zeroRecalc": "Перерахувати",
             "zeroConfirm": "{name}: порахувати за ставкою {h}? Борг зросте на {sum}.",
             "zeroDone": "Перераховано: +{sum}",
@@ -1391,8 +1391,8 @@
             "rateFromAll": "Sin fecha: para todos los días.",
             "rateFromHint": "Las horas ya anotadas no cambian",
             "rateMoveConfirm": "La tarifa {sum} vale desde el {date}. Los días anteriores siguen con la anterior. ¿Correcto?",
-            "zeroHours": "Anotado a 0 €: {h}",
-            "zeroHoursSum": "Anotado a 0 €: {h}. Con la tarifa son {sum}",
+            "zeroHours": "Horas a 0 €: {h}",
+            "zeroHoursSum": "Horas a 0 €: {h}. Con la tarifa son {sum}",
             "zeroRecalc": "Recalcular",
             "zeroConfirm": "{name}: ¿calcular {h} con la tarifa? La deuda sube {sum}.",
             "zeroDone": "Recalculado: +{sum}",
@@ -7008,7 +7008,9 @@
             (entry
                 ? '<div class="week-head__label">' + escapeHtml(weekSumLabel(entry.state, mine)) + '</div>' +
                   '<div class="week-head__big">' + escapeHtml(fmtMoneyShort(entry.sum)) + '</div>'
-                : '<p class="week-head__label" data-testid="week-nothing">' + escapeHtml(t('weekNothing')) + '</p>');
+                : '<p class="week-head__label" data-testid="week-nothing">' +
+                  // Часы без ставки: денег нет, но сказать «ничего нет» нельзя.
+                  escapeHtml(t(num(wk.hours) || wk.zero_rate ? 'weekPaidNoRate' : 'weekNothing')) + '</p>');
     }
 
     // Статус недели одного человека словами.
@@ -7495,7 +7497,7 @@
         const other = inRest ? otherDue(r.owed_now, r.week_pay) : 0;
         // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — неделя человека).
         const warn = num(r.zero_hours)
-            ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
+            ? t('zeroHours', { h: fmtHoursNum(r.zero_hours) })
             : (!num(r.rate) && !r.is_manager ? t('rateNoneShort') : '');
         return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
             '<button type="button" class="row-line row-line--btn pay-person" data-testid="pay-row"' +
@@ -9078,13 +9080,13 @@
             if (s.is_manager && !zero) return ''; // руководитель без своих часов — не напоминаем
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
-                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursUnit(s.zero_hours) })) + '</p>' : '') +
+                (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
                 button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
-                h: fmtHoursUnit(s.zero_hours), sum: fmtMoney(s.zero_amount)
+                h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
             })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
     }
 

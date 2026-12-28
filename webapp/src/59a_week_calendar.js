@@ -166,7 +166,9 @@
             (entry
                 ? '<div class="week-head__label">' + escapeHtml(weekSumLabel(entry.state, mine)) + '</div>' +
                   '<div class="week-head__big">' + escapeHtml(fmtMoneyShort(entry.sum)) + '</div>'
-                : '<p class="week-head__label" data-testid="week-nothing">' + escapeHtml(t('weekNothing')) + '</p>');
+                : '<p class="week-head__label" data-testid="week-nothing">' +
+                  // Часы без ставки: денег нет, но сказать «ничего нет» нельзя.
+                  escapeHtml(t(num(wk.hours) || wk.zero_rate ? 'weekPaidNoRate' : 'weekNothing')) + '</p>');
     }
 
     // Статус недели одного человека словами.

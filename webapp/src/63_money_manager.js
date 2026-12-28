@@ -25,7 +25,7 @@
         const other = inRest ? otherDue(r.owed_now, r.week_pay) : 0;
         // Доска #44: часы по 0 € и люди без ставки видны в списке (нажать — неделя человека).
         const warn = num(r.zero_hours)
-            ? t('zeroHours', { h: fmtHoursUnit(r.zero_hours) })
+            ? t('zeroHours', { h: fmtHoursNum(r.zero_hours) })
             : (!num(r.rate) && !r.is_manager ? t('rateNoneShort') : '');
         return '<div class="pay-item" data-name="' + escapeHtml(r.name) + '">' +
             '<button type="button" class="row-line row-line--btn pay-person" data-testid="pay-row"' +
