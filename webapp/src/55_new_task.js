@@ -238,7 +238,7 @@
             '"></textarea></label>' +
             '<p class="form-error" id="nfError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block btn--big" id="nfDone">' +
-            escapeHtml(t('dayDone')) + '</button>' +
+            escapeHtml(t('dayDone')) + '</button>' + sheetExitHtml() +
             '<p class="muted">' + escapeHtml(t('nfReturn')) + '</p></form>',
             () => { if (nf.loc && state.view === 'day-new') { dayNewShowAll(); dayNewField(nf.loc.id); } });
         const el = (id) => sheet.querySelector('#' + id);
@@ -248,6 +248,8 @@
         const chip = (id, name, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-nf-client="' + id + '">' + escapeHtml(name) + '</button>';
         const renderClient = () => {
+            // Поле или новый заказчик уже на сервере: «Отмена» их бы не отменила.
+            sheet.querySelector('.sheet__exit').textContent = t(nf.loc || nf.made ? 'close' : 'cancel');
             // Поле уже сохранено — заказчика у него не меняют.
             el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc
                 ? '<b>' + escapeHtml(nf.client.name) + '</b>'

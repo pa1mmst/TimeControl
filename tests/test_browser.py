@@ -1436,3 +1436,72 @@ def test_f61_ask_fields(app):
 def test_f61_langs(app):
     _forgotten_days(app)
     app.run("f61_langs")
+
+
+# ---------- Доска #62: «всем выплачено» вверху «Денег» и «Отмена» в окнах ----------
+
+def _person(app, name):
+    app.execute("INSERT INTO users (name, hourly_rate, is_manager, is_active, lang, created_at)"
+                " VALUES (?, '10.00', 0, 1, 'ru', datetime('now'))", name)
+
+
+def test_m62_top(app):
+    # больше SEARCH_MIN человек: над списком появляется поиск
+    for i in range(4):
+        _person(app, f"Семён {i}")
+    app.run("m62_top")
+    rows = app.query("SELECT user_id, net FROM payouts ORDER BY user_id")
+    assert [(r[0], float(r[1])) for r in rows] == [
+        (app.seed["worker"]["id"], 30.0), (app.seed["worker2"]["id"], 60.0)], rows
+
+
+def test_m62_mark(app):
+    s = app.seed
+    ivan = s["worker3"]["id"]
+    for who, days, rate in (("worker3", 0, "0.00"), ("worker2", 14, "10.00")):
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, ?), '2.00', ?, 'hourly', ?)",
+            s[who]["id"], s["task_harvest"], s["today"], f"-{days} day", rate, s["manager"]["id"])
+    _place_today(app, "worker3", s["task_water"])
+    app.run("m62_mark")
+    assert app.query("SELECT COUNT(*) FROM payouts WHERE user_id=?", ivan) == [(0,)]
+
+
+def test_m62_not_given(app):
+    s = app.seed
+    _old_week_hours(app)
+    app.execute(
+        "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net, status)"
+        " VALUES (?, date(?, '-30 day'), date(?, '-7 day'), '20.00', '0', '20.00', 'accrued')",
+        s["worker2"]["id"], s["today"], s["today"])
+    app.run("m62_not_given")
+
+
+def test_m62_old_calc_not_given(app):
+    """За прошлую неделю 40,00 €: половина отдана, половина посчитана и не отмечена отданной."""
+    s = app.seed
+    day = date.fromisoformat(s["today"]) - timedelta(days=7)
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '4.00', '10.00', 'hourly', ?)",
+        s["worker2"]["id"], s["task_harvest"], day.isoformat(), s["manager"]["id"])
+    for status, paid_at, for_week in (
+            ("accrued", None, None),
+            ("paid", f"{s['today']} 12:00:00", (day - timedelta(days=day.weekday())).isoformat())):
+        app.execute(
+            "INSERT INTO payouts (user_id, period_start, period_end, gross, advances_total, net, status,"
+            " paid_at, for_week) VALUES (?, date(?, '-30 day'), ?, '20.00', '0', '20.00', ?, ?, ?)",
+            s["worker2"]["id"], day.isoformat(), day.isoformat(), status, paid_at, for_week)
+    app.run("m62_old_calc_not_given")
+
+
+def test_m62_sheets_money(app):
+    app.run("m62_sheets_money")
+    assert app.query("SELECT COUNT(*) FROM payouts") == [(0,)]
+
+
+def test_m62_sheets_day(app):
+    _two_fields(app)
+    _person(app, "Семён")
+    app.run("m62_sheets_day")

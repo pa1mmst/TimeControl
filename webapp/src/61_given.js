@@ -66,7 +66,8 @@
         state.givenSheet = { userId: userId, limit: GIVEN_STEP };
         openSheet('<h3 class="sheet__title">' +
             escapeHtml(t('givenTitle') + (name ? ' · ' + name : '')) + '</h3>' +
-            '<div id="givenList" data-testid="given-list"><div class="skeleton skeleton--card"></div></div>');
+            '<div id="givenList" data-testid="given-list"><div class="skeleton skeleton--card"></div></div>' +
+            sheetExitHtml('close'));
         refreshGivenSheet();
     }
 

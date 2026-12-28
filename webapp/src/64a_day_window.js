@@ -73,7 +73,8 @@
             '<div id="splitBody" data-testid="day-split">' + html() + '</div>' +
             '<p class="muted day-note">' + escapeHtml(t('splitNote')) + '</p>' +
             '<div class="inv-sticky"><button type="button" class="btn btn--primary btn--block btn--big" ' +
-            'id="splitSave" data-testid="split-save">' + escapeHtml(t('splitSave')) + '</button></div>');
+            'id="splitSave" data-testid="split-save">' + escapeHtml(t('splitSave')) + '</button>' +
+            sheetExitHtml() + '</div>');
         const body = sheet.querySelector('#splitBody');
         body.addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-split]');

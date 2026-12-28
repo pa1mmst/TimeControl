@@ -160,6 +160,10 @@
         if (rest && q) rest.open = true;
         const none = box.querySelector('[data-testid="pay-none"]');
         if (none) none.hidden = !q || found > 0;
+        // Ищут одного — кнопки «всем» не видно (доска #62). Место остаётся: поле поиска
+        // не прыгает, пока в него печатают.
+        const all = box.querySelector('.pay-all');
+        if (all) all.classList.toggle('pay-all--off', !!q);
     }
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
@@ -214,7 +218,7 @@
             escapeHtml(week ? t('payRestWeekNote') : t('payRestNote')) + '</p>' +
             '<p class="form-error" id="payError" hidden></p>' +
             '<button type="button" class="btn btn--primary btn--block btn--big" data-testid="pay-give">' +
-            escapeHtml(t('payGive', { sum: fmtMoney(limit) })) + '</button>' +
+            escapeHtml(t('payGive', { sum: fmtMoney(limit) })) + '</button>' + sheetExitHtml() +
             '</div>');
         const input = sheet.querySelector('#payAmount');
         const btn = sheet.querySelector('[data-testid="pay-give"]');
@@ -244,10 +248,10 @@
         });
     }
 
-    // «Отметить всем»: каждому — только показанная неделя, долг других недель остаётся.
+    // «Всем выплачено»: каждому — только показанная неделя, долг других недель остаётся.
     async function payAll(btn) {
         const rows = payableRows();
-        if (!rows.length || state.payMarking) return;
+        if (!rows.length || state.payMarking || String(state.payQuery || '').trim()) return;
         const shown = state.payWeekData;
         state.payMarking = true;
         btn.disabled = true;
@@ -267,6 +271,29 @@
 
     function sumOf(rows, key) {
         return rows.reduce((sum, r) => sum + Math.round(num(r[key]) * 100), 0) / 100;
+    }
+
+    // Вверху «Денег» (доска #62): кнопка «всем выплачено» или, когда за неделю отдавать
+    // уже нечего, отметка. Отметки нет, если никто не заработал, неделя только
+    // «рассчитана» или есть расчёт с этой недели и позже, деньги по которому не отданы.
+    function payAllHtml(w) {
+        const range = fmtWeekRange(w.week_start, w.week_end);
+        const rows = payableRows();
+        if (rows.length) {
+            return '<div class="pay-all"><button type="button" class="btn btn--primary btn--block btn--big" ' +
+                'data-action="pay-all">' +
+                escapeHtml(t('payWeekAll', { r: range, sum: fmtMoney(sumOf(rows, 'week_pay')) })) +
+                '</button></div>';
+        }
+        const notGiven = (w.rows || []).some((r) => r.status === 'settled') ||
+            (w.unpaid || []).some((u) => u.date >= w.week_start);
+        if (!(num(w.totals.gross) > 0) || notGiven) return '';
+        const notes = [];
+        if (w.hours_missing) notes.push(t('weekPaidNoHours'));
+        if (w.zero_rate) notes.push(t('weekPaidNoRate'));
+        return '<div class="pay-done" data-testid="pay-all-done"><p class="pay-done__title">' +
+            escapeHtml(w.is_current ? t('weekAllPaidThis') : t('weekAllPaid', { r: range })) + '</p>' +
+            notes.map((n) => '<p class="warn-text">' + escapeHtml(n) + '</p>').join('') + '</div>';
     }
 
     function unpaidHtml(unpaid) {
@@ -366,7 +393,7 @@
                 (w.is_current && num(totals.debt_before) > 0
                     ? '<div class="pay-summary__sub muted" data-testid="pay-debt-total">' +
                       escapeHtml(t('weekDebtTotal', { sum: fmtMoney(totals.debt_before) })) + '</div>'
-                    : '') + '</div>';
+                    : '') + '</div>' + payAllHtml(w);
             // Старые расчёты без отметки «выплачено» (до доски #27) — отметить, кому отдали.
             if (w.is_current) html += unpaidHtml(w.unpaid || []);
             html += '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
@@ -385,13 +412,8 @@
                     escapeHtml(t('moneyRest', { n: rest.length })) + '</summary>' +
                     '<div class="list pay-list">' + rest.map(payRowHtml).join('') + '</div></details>';
             }
-            html += '<div class="money-actions">';
-            if (payableRows().length) {
-                html += '<button class="btn btn--primary btn--block" data-action="pay-all">' +
-                    escapeHtml(t('payWeekAll', { sum: fmtMoney(sumOf(payableRows(), 'week_pay')) })) +
-                    '</button>';
-            }
-            html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
+            html += '<div class="money-actions">' +
+                '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
                 escapeHtml(t('moneyGiveAdvance')) + '</button>' +
                 '<button class="btn btn--ghost btn--block" data-action="given-open">' +
                 escapeHtml(t('givenTitle')) + ' ›</button></div>' + weekStartHtml(w.start_day);
@@ -430,7 +452,7 @@
             '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
-            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+            escapeHtml(t('moneyGiveAdvance')) + '</button>' + sheetExitHtml() +
             '</div>');
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
@@ -474,6 +496,7 @@
             '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
+            sheetExitHtml() +
             '</div>');
         return sheet;
     }

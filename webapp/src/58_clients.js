@@ -270,7 +270,7 @@
             '<textarea id="clNotes" rows="2"></textarea></label>' +
             '<p class="form-error" id="clError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block" id="clSubmit">' +
-            escapeHtml(t('clientAddNext')) + '</button>' +
+            escapeHtml(t('clientAddNext')) + '</button>' + sheetExitHtml() +
             '</form>');
         sheet.querySelector('#clientAddForm').addEventListener('submit', submitClientAdd);
         const draft = draftOf('form:client');

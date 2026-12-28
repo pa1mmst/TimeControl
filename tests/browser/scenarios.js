@@ -446,6 +446,9 @@ Object.assign(scenarios, require('./field57')(SEED));
 // Доска #61: забытые часы.
 Object.assign(scenarios, require('./forgot61')(SEED));
 
+// Доска #62: «всем выплачено» вверху «Денег» и «Отмена» в окнах.
+Object.assign(scenarios, require('./money62')(SEED));
+
 const name = process.argv[2];
 if (!scenarios[name]) {
   console.log(JSON.stringify({ ok: false, error: 'нет сценария ' + name + '; есть: ' + Object.keys(scenarios).join(', ') }));

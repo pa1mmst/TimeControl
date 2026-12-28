@@ -172,7 +172,7 @@
             '<p class="form-error" id="twError" hidden></p>' +
             '<div class="form" id="twLeft" data-testid="person-left" hidden></div>' +
             '<button type="submit" class="btn btn--primary btn--block" id="twSubmit">' +
-            escapeHtml(t('save')) + '</button>' +
+            escapeHtml(t('save')) + '</button>' + sheetExitHtml() +
             '</form>');
         sheet.querySelector('#teamAddForm').addEventListener('submit', submitTeamAdd);
         const draft = draftOf('form:person');
@@ -207,6 +207,7 @@
     // Доска #48: номер как у отключённого — вернуть старую карточку или добавить нового.
     function offerOldCard(person, rate) {
         const box = $('#twLeft');
+        if (!box) return; // окно закрыли, пока ждали ответ
         const newRate = rate && num(rate) !== num(person.hourly_rate) ? rate : '';
         const line = (text) => '<p>' + escapeHtml(text) + '</p>';
         box.innerHTML =

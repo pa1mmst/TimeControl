@@ -236,13 +236,13 @@
 
     // «Выдать предмет» из карточки: касание по предмету со склада — одна штука этому человеку.
     async function openGiveToPerson(s) {
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' + sheetExitHtml());
         let items;
         try {
             items = await api.getInventory();
         } catch (err) {
             sheet.innerHTML = '<div class="sheet__handle"></div><p class="screen-message">' +
-                escapeHtml(err.message) + '</p>';
+                escapeHtml(err.message) + '</p>' + sheetExitHtml('close');
             return;
         }
         state.inventory = items;
