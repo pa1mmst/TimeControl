@@ -313,10 +313,10 @@
         };
         sheet.querySelector('#ceAddLoc').addEventListener('click', addField);
 
-        let deleting = false;
+        let deletingId = null; // двойное касание; удаление другого поля не держит
         const removeField = async (id, btn) => {
-            if (deleting) return;
-            deleting = true;
+            if (deletingId === id) return;
+            deletingId = id;
             btn.disabled = true;
             hideErr();
             try {
@@ -336,7 +336,7 @@
                 if (openId === id) showErr(err.message);
                 else toast(err.message, 'error');
             } finally {
-                deleting = false;
+                if (deletingId === id) deletingId = null;
                 btn.disabled = false;
             }
         };

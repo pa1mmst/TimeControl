@@ -191,9 +191,11 @@ module.exports = (SEED) => {
       await page.click(row('Поле 2') + ' [data-loc-open]');
       await page.waitForSelector(row('Поле 1') + ' [data-action="voice-retry"]', { timeout: 8000 });
       expect(await page.locator(row('Поле 2') + ' [data-loc-del]').count() === 0, 'ушли из поля с записью');
-      // второе касание уходит; запись никуда не отправлена и ждёт
+      // второе касание уходит; «Сохранить» внизу запись свёрнутого поля не отправляет
       await openField(page, 'Поле 2');
-      await openField(page, 'Поле 1');
+      await page.click('#clientEditForm button[type="submit"]');
+      await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
+      await page.click('#clientsList [data-client-id]');
       await page.waitForSelector(row('Поле 1') + ' [data-action="voice-retry"]');
     },
 

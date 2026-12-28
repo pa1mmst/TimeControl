@@ -261,6 +261,10 @@
         if (!r) return Promise.resolve(true);
         // отправляемое и неотправленное из другой карточки эту не держат
         if ((r.phase === 'saving' || r.phase === 'held') && !voiceLoc(r.locId)) return Promise.resolve(true);
+        // неотправленную у свёрнутого поля кнопки других полей сами не отправляют (доска #64)
+        if (r.phase === 'held' && !voiceCard.box.querySelector('[data-voice="' + r.locId + '"]')) {
+            return Promise.resolve(true);
+        }
         if (r.phase === 'saving') return r.saving;
         if (r.phase === 'asking') { voiceCancel(); return Promise.resolve(true); }
         r.phase = 'saving';
