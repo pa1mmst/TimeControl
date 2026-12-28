@@ -124,6 +124,7 @@ def create_task(
         raise AppError(404, "err_author_not_found")
     _check_dates(data.date_start, data.date_end)
     if task := once.sent_before(db, data, Task):
+        live_task(db, task.id)  # созданную тогда с тех пор могли удалить (доска #65)
         return TaskOut.model_validate(task).model_copy(update={"repeated": True})
 
     task = Task(

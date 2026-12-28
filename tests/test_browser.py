@@ -1603,9 +1603,9 @@ def test_j65_delete(app):
     assert app.query("SELECT COUNT(*) FROM day_assignments WHERE task_id=?", task) == [(0,)]
 
 
-@pytest.mark.parametrize("scenario", ["j65_unsent", "j65_gone"])
+@pytest.mark.parametrize("scenario", ["j65_unsent", "j65_gone", "j65_sheet"])
 def test_j65_refusals(app, scenario):
     app.run(scenario)
     deleted = app.query("SELECT deleted_at IS NOT NULL FROM tasks WHERE id=?",
                         app.seed["task_harvest"])
-    assert deleted == [(int(scenario == "j65_gone"),)]
+    assert deleted == [(int(scenario != "j65_unsent"),)]

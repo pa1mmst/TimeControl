@@ -3253,13 +3253,18 @@
     }
 
     // Ответ, пришедший после нового набора в поиске или смены сегмента, отбрасывается.
-    async function loadDone() {
+    // typing — позвал поиск: до ответа на экране остаётся то, что было (иначе поле поиска
+    // пропадало бы из-под пальцев, пока в нём стирают).
+    async function loadDone(typing) {
         const token = state.doneToken = (state.doneToken || 0) + 1;
         const current = () => state.doneToken === token && state.tasksSeg === 'done';
         const query = state.doneQuery || '';
-        // Под «Завершёнными» не остаются активные работы, пока идёт ответ.
-        if (!state.done) setList('tasksList', '<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
-        else renderDone();
+        // Под «Завершёнными» не остаются активные работы, пока идёт ответ; уже прочитанное
+        // показываем сразу, только если оно про тот же поиск.
+        if (!typing) {
+            if (state.done && state.done.query === query) renderDone();
+            else setList('tasksList', '<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        }
         try {
             const done = await api.finishedTasks(query, state.doneLimit || DONE_PAGE);
             if (!current()) return;
@@ -3282,7 +3287,7 @@
         state.doneToken = (state.doneToken || 0) + 1; // идущий ответ уже не про это
         clearTimeout(doneTimer);
         doneTimer = setTimeout(() => {
-            if (state.view === 'tasks' && state.tasksSeg === 'done') loadDone();
+            if (state.view === 'tasks' && state.tasksSeg === 'done') loadDone(true);
         }, 300);
     }
 

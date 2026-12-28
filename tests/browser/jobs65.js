@@ -64,6 +64,16 @@ module.exports = (SEED) => {
       await page.fill('[data-testid="tasks-search"]', 'такого нет');
       await page.waitForFunction(() => document.querySelector('#tasksList').innerText.includes('Ничего не найдено'));
       expect(await page.isVisible('[data-testid="tasks-search"]'), 'поиск пропал вместе с результатами');
+      // стирают набранное: поле не пропадает из-под пальцев, пока идёт ответ
+      await page.fill('[data-testid="tasks-search"]', 'участок 17');
+      await page.waitForFunction(() => document.querySelectorAll('#tasksList .card').length === 1);
+      await page.route('**/api/tasks/finished*', (r) => setTimeout(() => r.continue().catch(() => {}), 1500));
+      await page.fill('[data-testid="tasks-search"]', '');
+      await page.waitForTimeout(600);
+      expect(await page.isVisible('[data-testid="tasks-search"]'), 'поле поиска пропало, пока стирали');
+      expect(!(await text(page, '#tasksList')).includes('Заданий нет'), 'пока идёт ответ, сказано «нет»');
+      await page.waitForFunction(() => document.querySelectorAll('#tasksList .card').length === 30);
+      await page.unroute('**/api/tasks/finished*');
       await page.fill('[data-testid="tasks-search"]', 'солнечная виноград');
       await page.waitForFunction(() => document.querySelectorAll('#tasksList .card').length === 30);
 
@@ -98,6 +108,19 @@ module.exports = (SEED) => {
       await page.waitForSelector('#screenTasks:not([hidden]) [data-task-id="' + SEED.task_water + '"]');
       await page.waitForFunction((id) => !document.querySelector('#tasksList [data-task-id="' + id + '"]'),
         SEED.task_harvest);
+    },
+
+    // Из окна работы (после «Записать часы» и «назад») тоже удаляется.
+    async j65_sheet() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openTasks(page);
+      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await page.waitForSelector('#screenHoursEntry:not([hidden]) #hePeople .he-row');
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.click('#sheetRoot ' + DELETE);
+      await toast(page, 'Работа удалена');
+      await page.waitForFunction((id) => !document.querySelector('#sheetRoot .sheet') &&
+        !document.querySelector('#tasksList [data-task-id="' + id + '"]'), SEED.task_harvest);
     },
 
     // Часы на эту работу ждут отправки в этом телефоне — удалить нельзя.

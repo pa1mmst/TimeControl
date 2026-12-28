@@ -130,6 +130,25 @@ def test_delete_tells_todays_people_not_to_go_and_is_journaled(call, boss, fake_
     assert any("удален" in r["what"].lower() and job["title"] in r["what"] for r in rows), rows
 
 
+def test_tomorrows_people_are_told_too(call, boss, fake_telegram):
+    job = _job(boss, placed=[TODAY + timedelta(days=1)])
+    send_notices()
+    fake_telegram.sent.clear()
+    assert _delete(call, job).status_code == 200
+    send_notices()
+    assert {chat for chat, _, _ in fake_telegram.sent} == set(job["tg"])
+
+
+def test_repeated_create_of_a_deleted_job_is_not_reported_as_created(call, boss):
+    base = _job(boss)
+    body = {"title": "Повтор-65", "client_id": base["client_id"], "created_by": boss["id"],
+            "status": "active", "request_id": "r65-repeat"}
+    task = call("POST", "/api/tasks", json=body).json()["id"]
+    assert call("DELETE", f"/api/tasks/{task}").status_code == 200
+    r = call("POST", "/api/tasks", json=body)
+    assert r.status_code == 404 and "удалили" in r.json()["detail"], r.text
+
+
 def test_past_placement_is_removed_silently(call, boss, fake_telegram):
     job = _job(boss, placed=[TODAY - timedelta(days=3)])
     send_notices()
@@ -192,7 +211,7 @@ def test_deleted_job_id_is_not_given_to_the_next_job(call, boss):
 
 
 @pytest.mark.parametrize("send", ["person", "job", "entry", "assign", "add", "group",
-                                  "edit", "summary"])
+                                  "edit", "summary", "copy"])
 def test_hours_and_changes_for_a_deleted_job_are_refused(call, boss, send):
     job = _job(boss, placed=[TODAY])
     who, task = job["people"][0], job["task"]
@@ -211,6 +230,7 @@ def test_hours_and_changes_for_a_deleted_job_are_refused(call, boss, send):
         "group": ("POST", f"/api/tasks/{task}/groups", {"reporter_id": who, "member_ids": []}),
         "edit": ("PATCH", f"/api/tasks/{task}", {"status": "active"}),
         "summary": ("GET", f"/work-entries/task/{task}/summary", None),
+        "copy": ("POST", "/api/day/copy", {"task_id": task, "work_date": day}),
     }[send]
     r = call(method, url, json=body)
     assert r.status_code == 404, r.text
