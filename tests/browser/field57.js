@@ -160,6 +160,32 @@ module.exports = (SEED) => {
       expect(data.summary === '2 из 3 на работе 48 ч часы записаны', 'плитки: ' + data.summary);
     },
 
+    // pytest: у Петра и Олега уже 8 ч на первом поле, на второе их поставили потом. Нетронутое
+    // окошко никого со второго поля не снимает; 0 ч, поставленный кнопкой, — снимает.
+    async f57_window_zero(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      const [a, b] = [SEED.task_harvest, SEED.task_water];
+      await openSplit(page);
+      data.shown = [await hoursOf(page, 1, a), await hoursOf(page, 1, b)];
+      expect(data.shown.join() === '8 ч,—', 'предложено: ' + data.shown);
+      await page.click('.sheet [data-testid="split-save"]');
+      await page.waitForSelector('.sheet [data-testid="day-split"]', { state: 'detached' });
+      await page.waitForFunction((s) => document.querySelector(s).innerText.includes('24'), DASH + ' [data-testid="day-hours-total"]');
+      const water = () => page.locator(DASH + ' [data-testid="day-job"][data-job="' + b + '"] [data-testid="day-row"]').count();
+      expect(await water() === 3, 'людей сняли с поля без спроса: ' + await water());
+      const main = await text(page, DASH + ' [data-testid="day-hours"]');
+      expect(main === 'Записать часы за сегодня', 'о втором поле больше не напоминает: ' + main);
+      await page.waitForTimeout(700);
+      if (await page.locator('.sheet').count()) await page.click('.sheet [data-testid="ask-no"]');
+      await page.waitForSelector('.sheet', { state: 'detached' });
+      await openSplit(page);
+      await page.click(splitRow(1, b) + ' [data-delta="-0.5"]');
+      expect(await hoursOf(page, 1, b) === '0 ч', 'ноль: ' + await hoursOf(page, 1, b));
+      await page.click('.sheet [data-testid="split-save"]');
+      await page.waitForFunction((s) => document.querySelectorAll(s).length === 1,
+        DASH + ' [data-testid="day-job"][data-job="' + b + '"] [data-testid="day-row"]');
+    },
+
     // Одно поле сервер не принял, другое ждёт связи: сказано и о том, и о другом.
     async f57_window_mixed(data) {
       const { page } = await openApp(SEED.manager.tg_id);

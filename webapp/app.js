@@ -8262,8 +8262,8 @@
      * 19d-2. Окошко «Часы по полям» (доска #57): за день было несколько полей — у каждого
      *        своё число часов, сохраняется всё сразу. Люди с одинаковым днём (те же поля и
      *        те же часы) — одной группой: видно, чьи это часы, и сумма за день верна
-     *        каждому. Записанное отдельно окошко показывает, но не меняет; 0 ч — на этом
-     *        поле не были.
+     *        каждому. Записанное отдельно окошко показывает, но не меняет. 0 ч,
+     *        поставленный кнопкой, — на этом поле не были; «—» — часов ещё нет, не пишем.
      * ======================================================== */
     const DAY_NORM = 8; // сколько часов делим между полями, где ещё пусто
 
@@ -8306,16 +8306,18 @@
             const step = (delta, sign, off) => '<button type="button" data-split="' + gi + '" data-field="' + fi +
                 '" data-delta="' + delta + '" aria-label="' + sign + '1/2 ' + escapeHtml(dayPlace(f.job)) + '"' +
                 (off ? ' disabled' : '') + '>' + sign + '</button>';
-            // Записанные часы здесь не обнуляют: «не был(а)» — нажать на человека.
+            // Записанные часы здесь не обнуляют: «не был(а)» — нажать на человека. Пустое можно.
             const least = f.was ? 0.5 : 0;
+            // Предложенный 0 (день уже полон на других полях) никто не выбирал.
+            const blank = !f.h && !f.set;
             return '<div class="split__field" data-testid="split-field" data-job="' + f.job.task_id + '">' +
                 '<div class="split__name"><b>' + escapeHtml(dayPlace(f.job)) + '</b>' +
                 (dayPlace(f.job) !== f.job.title ? '<span>' + escapeHtml(f.job.title) + '</span>' : '') + '</div>' +
                 (f.fixed
                     ? '<div class="split__fixed"><b>' + escapeHtml(fmtHoursUnit(f.h)) + '</b><span>' +
                       escapeHtml(t('splitOwn')) + '</span></div>'
-                    : '<div class="day-stepper">' + step(-0.5, '−', f.h - 0.5 < least) +
-                      '<output>' + escapeHtml(fmtHoursUnit(f.h)) + '</output>' +
+                    : '<div class="day-stepper">' + step(-0.5, '−', !blank && f.h - 0.5 < least) +
+                      '<output>' + escapeHtml(blank ? '—' : fmtHoursUnit(f.h)) + '</output>' +
                       step(0.5, '+', daySplitSum(g) > 23.5) + '</div>') + '</div>';
         };
         const html = () => groups.map((g, gi) =>
@@ -8337,7 +8339,8 @@
             const b = ev.target.closest('[data-split]');
             if (!b) return;
             const f = groups[b.getAttribute('data-split')].fields[b.getAttribute('data-field')];
-            f.h += parseFloat(b.getAttribute('data-delta'));
+            f.h = Math.max(0, f.h + parseFloat(b.getAttribute('data-delta')));
+            f.set = true;
             body.innerHTML = html();
         });
         sheet.querySelector('#splitSave').addEventListener('click', () => daySplitSave(sheet, which, day, groups));
@@ -8346,7 +8349,7 @@
     function daySplitSave(sheet, which, day, groups) {
         const from = state.view;
         const changed = groups.flatMap((g) => g.fields.map((f) => ({ g: g, f: f })))
-            .filter((x) => !x.f.fixed && (!x.f.h || x.f.h !== x.f.was))
+            .filter((x) => !x.f.fixed && (x.f.h ? x.f.h !== x.f.was : x.f.set))
             // сначала убавить: иначе день на мгновение вышел бы больше 24 ч
             .sort((a, b) => (a.f.h - a.f.was) - (b.f.h - b.f.was));
         return dayRun(async () => {

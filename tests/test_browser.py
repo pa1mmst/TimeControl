@@ -1297,6 +1297,18 @@ def test_f57_window_edit(app):
     assert s["worker3"]["id"] not in [u for u, _ in _placed_pairs(app)]
 
 
+def test_f57_window_zero(app):
+    _two_fields(app)
+    s = app.seed
+    for who in ("worker", "worker2"):
+        _entry(app, who, "task_harvest", s["today"], 8, "10.00")
+        app.execute("UPDATE day_assignments SET all_hours=8 WHERE user_id=? AND task_id=?",
+                    s[who]["id"], s["task_harvest"])
+    app.run("f57_window_zero")
+    assert _hours_sum(app) == {s["task_harvest"]: 16, s["task_water"]: 8}
+    assert [u for u, t in _placed_pairs(app) if t == s["task_water"]] == [s["worker3"]["id"]]
+
+
 def test_f57_window_mixed(app):
     _two_fields(app)
     app.run("f57_window_mixed")
