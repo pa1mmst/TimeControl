@@ -64,8 +64,19 @@ SEND_EVERY = 20      # как часто смотреть в очередь, с�
 STOP_WAIT = 15       # сколько при остановке ждать начатую отправку (у запроса 10 с)
 TEXT_LIMIT = 4000    # у Telegram 4096 на сообщение
 CENT = Decimal("0.01")
+
+
+def _evening(value: str | None) -> time:
+    """«ЧЧ:ММ» из настройки. Непонятное или пустое — 20:00: из-за напоминания сервер не падает."""
+    try:
+        return time.fromisoformat(value or "20:00")
+    except ValueError:
+        log.error("REMIND_AT не «ЧЧ:ММ», напоминаем в 20:00")
+        return time(20)
+
+
 # Когда вечером напоминать руководителю о часах, время хозяйства.
-REMIND_AT = time.fromisoformat(os.getenv("REMIND_AT", "20:00"))
+REMIND_AT = _evening(os.getenv("REMIND_AT"))
 
 
 def _now() -> datetime:

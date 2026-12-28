@@ -1412,6 +1412,22 @@ def test_f61_ask(app, scenario):
     assert set(_statuses(app).values()) == {"active"}
 
 
+def test_f61_ask_older(app):
+    s = app.seed
+    _day_setup(app)
+    for who in ("worker", "worker2"):
+        _place_today(app, who, s["task_harvest"])
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    _forgotten(app, 4, "worker3", "task_harvest")
+    ivan = s["worker3"]["id"]
+    app.execute("UPDATE users SET is_active=0, hourly_rate=0 WHERE id=?", ivan)
+    app.execute("INSERT INTO audit_log (actor_id, entity, entity_id, field, old_value, new_value, created_at)"
+                " VALUES (?, 'users', ?, 'is_active', 'True', 'False', datetime('now', '-2 day'))",
+                s["manager"]["id"], ivan)
+    app.run("f61_ask_older")
+    assert app.query("SELECT COUNT(*) FROM work_entries WHERE user_id=?", ivan) == [(1,)]
+
+
 def test_f61_ask_fields(app):
     _two_fields(app)
     app.run("f61_ask_fields")

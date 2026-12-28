@@ -442,7 +442,7 @@ def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
     Не спрашиваем: часы не за сегодня и не за вчера; работа уже не активна; на ней
     расставлены люди на более поздний день; часов за этот день на ней нет («не работал(а)»);
     сегодня уже ответили «Нет». missing — у кого из назначенных часов нет (доска #61): за
-    последний из записанных дней, где такие есть; None — часы у всех.
+    последний день работы, где такие есть, пусть и давний; None — часы у всех.
     """
     today = today_local()
     kept = _kept_open(db, [task_id for task_id, _ in written])
@@ -460,13 +460,11 @@ def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
         if later is None and worked is not None:
             jobs[task_id] = task
     missing: dict[int, dict] = {}
-    for d in sorted({d for task_id, d in written if task_id in jobs}):
-        rows = without_hours(db, d, d)
-        for task_id in {task_id for task_id, day in written if day == d and task_id in jobs}:
-            people = [{"user_id": r.user_id, "name": r.user.name}
-                      for r in rows if r.task_id == task_id]
-            if people:
-                missing[task_id] = {"date": d, "people": people}
+    first = today - timedelta(days=MAX_BACKDATE_DAYS)
+    for r in without_hours(db, first, today) if jobs else ():  # свежие дни первыми
+        day = missing.setdefault(r.task_id, {"date": r.work_date, "people": []})
+        if day["date"] == r.work_date:
+            day["people"].append({"user_id": r.user_id, "name": r.user.name})
     return {"jobs": [{**_job_card(t), "missing": missing.get(t.id)} for t in
                      sorted(jobs.values(), key=lambda t: (t.title.lower(), t.id))]}
 

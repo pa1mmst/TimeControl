@@ -80,6 +80,21 @@ def test_zero_hours_is_an_answer_and_today_is_not_late(client, world):
     assert _late(client, world, job) == {2: [bea]}
 
 
+def test_placed_again_after_zero_needs_hours(client, world):
+    job, (ana,) = _crew(world, "again", 2, n=1)
+    _write(client, world, job, ana, 2, "8")
+    _write(client, world, job, ana, 2, "0")  # «не был(а)» снимает расстановку
+    assert _late(client, world, job) == {}
+    _place(world, job, ana, 2)
+    with SessionLocal() as db:  # поставили снова минутой позже
+        rec = db.query(notif.DayAssignment).filter_by(task_id=job, user_id=ana).one()
+        rec.created_at += timedelta(minutes=1)
+        db.commit()
+    assert _late(client, world, job) == {2: [ana]}
+    _write(client, world, job, ana, 2, "0")
+    assert _late(client, world, job) == {}
+
+
 def test_every_field_of_the_day_counts(client, world):
     one, (ana,) = _crew(world, "field one", 4, n=1)
     two = _task(world, "field two", people=[ana])
@@ -150,7 +165,14 @@ def test_ask_is_per_field_and_per_day(client, world):
     # на первом поле часов нет только за вчера; второе записано всем
     assert _asked(client, world, (one, 0), (one, 1), (two, 0)) == {
         one: (ago(1).isoformat(), [bea]), two: None}
-    assert _asked(client, world, (one, 0)) == {one: None}
+
+
+def test_ask_tells_about_older_days_too(client, world):
+    """Сегодня записано всем, а закрыть предлагаем работу, где забыт давний день."""
+    job, who = _crew(world, "ask older", 0, 3, 7)
+    for uid in who:
+        _entry(world, job, uid, 0)
+    assert _asked(client, world, (job, 0)) == {job: (ago(3).isoformat(), who)}
 
 
 # ---------- Е. Вечернее напоминание ----------
@@ -283,6 +305,11 @@ def test_reminder_goes_to_active_managers_in_their_language(client, world, eveni
     assert set(sent) == {world["boss"]["id"], es, uk}
     assert sent[es].startswith("🕒 Faltan horas de hoy") and "Lang: 1 pers." in sent[es]
     assert sent[uk].startswith("🕒 Години за сьогодні") and "Lang: 1 чол." in sent[uk]
+
+
+def test_reminder_time_setting():
+    assert [notif._evening(v) for v in (None, "", "20.30", "8:00", "19:30")] == [
+        time(20), time(20), time(20), time(20), time(19, 30)]
 
 
 def test_reminder_fits_one_message(client, world, evening):

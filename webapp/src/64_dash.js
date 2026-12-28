@@ -88,7 +88,7 @@
     function dayNoRate(userId) {
         const d = state.day;
         if (!d) return false;
-        const jobs = [d.today, d.yesterday].flatMap((day) => (day && day.jobs) || []);
+        const jobs = [d.today, d.yesterday, state.dayPast].flatMap((day) => (day && day.jobs) || []);
         return (d.crew || []).concat(...jobs.map((j) => j.people))
             .some((p) => p.user_id === userId && p.no_rate);
     }
@@ -240,7 +240,7 @@
         return state.day.late.map((day) => {
             const jobs = dayShown(day.date === y.date ? y : day).jobs;
             const empty = (taskId, userId) => jobs.some((j) => j.task_id === taskId && j.people.some((p) =>
-                p.user_id === userId && !p.off && dayWas(p) === null));
+                p.user_id === userId && !p.off && !num(p.hours)));
             return { date: day.date, jobs: day.jobs.map((j) => Object.assign({}, j, {
                 people: j.people.filter((p) => empty(j.task_id, p.user_id)) })).filter((j) => j.people.length) };
         }).filter((day) => day.jobs.length);

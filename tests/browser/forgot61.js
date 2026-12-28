@@ -124,6 +124,26 @@ module.exports = (SEED) => {
         await page.locator(ASK + ' [data-testid="ask-write"]').count() === 0, 'всем записано: ' + data.second);
     },
 
+    // pytest: сегодня Пётр и Олег; четыре дня назад там был Иван: часов нет, ставки нет, уже отключён.
+    // Сегодня записали всем, но закрыть работу, не сказав об Иване, не предлагаем.
+    async f61_ask_older(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.click(DASH + ' [data-testid="day-hours"]');
+      await page.click(HOURS + ' [data-testid="day-all-hours"]');
+      await page.waitForSelector(ASK);
+      data.sheet = await flat(page, ASK);
+      expect(data.sheet.includes('Часы записаны не всем.') && /Нет часов за \d+ \S+: Иван Петров/.test(data.sheet) &&
+        !data.sheet.includes('Олег'), 'вопрос: ' + data.sheet);
+      await page.click(ASK + ' [data-testid="ask-write"]');
+      await page.waitForFunction((s) => document.querySelector(s).innerText === 'Часы за прошлый день', HOURS + ' h2');
+      data.row = await flat(page, row(SEED.task_harvest, 'worker3'));
+      expect(data.row.includes('нет ставки'), 'не сказано, что ставки нет: ' + data.row);
+      await page.click(HOURS + ' [data-testid="day-all-hours"]');
+      await filled(page);
+      await done(page);
+      expect(await page.locator(LATE).count() === 0, 'записанный день остался');
+    },
+
     // pytest: на двух полях; Петру записали на обоих, Олегу — ни на одном.
     async f61_ask_fields(data) {
       const { page } = await openApp(SEED.manager.tg_id);
