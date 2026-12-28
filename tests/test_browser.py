@@ -1306,6 +1306,13 @@ def test_f57_field_retry(app):
                      app.seed["today"]) == [(1, 3)]
 
 
+def test_f57_after_day_off(app):
+    _day_setup(app, yesterday=True)
+    app.execute("UPDATE work_entries SET work_date=date(?, '-2 day')", app.seed["today"])
+    app.run("f57_after_day_off")
+    assert len(_placed_pairs(app)) == 3
+
+
 def test_f57_task_people(app):
     _day_setup(app, yesterday=True)
     app.run("f57_task_people")

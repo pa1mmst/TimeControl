@@ -346,12 +346,18 @@ def _recent(db: Session, d: date) -> tuple[list[str], list[int]]:
     return list(titles.values())[:RECENT_TITLES], list(fields)
 
 
-def _last_crew(db: Session, d: date) -> dict:
-    """Кто был на работе в последний рабочий день до d: их и отмечаем утром."""
+def _last_work_day(db: Session, d: date, task_id: int | None = None) -> date | None:
+    """Последний день до d, когда кто-то работал (на этой работе): вчера был выходной —
+    берём день до него."""
     days = [db.execute(select(func.max(model.work_date)).where(
-        model.work_date.between(d - RECENT, d - timedelta(days=1)), live)).scalar_one()
+        model.work_date.between(d - RECENT, d - timedelta(days=1)), live,
+        model.task_id == task_id if task_id is not None else True)).scalar_one()
         for model, live in ((DayAssignment, True), (WorkEntry, WorkEntry.hours > 0))]
-    day = max((x for x in days if x is not None), default=None)
+    return max((x for x in days if x is not None), default=None)
+
+
+def _last_crew(db: Session, day: date | None) -> dict:
+    """Кто был на работе в последний рабочий день: их и отмечаем утром."""
     if day is None:
         return {"date": None, "user_ids": []}
     ids = set(db.execute(
@@ -381,13 +387,21 @@ def day_view(db: Session, d: date | None = None) -> dict:
         select(User).where(User.is_active.is_(True))
     ).scalars().all()
     titles, fields = _recent(db, d)
+    last = _last_work_day(db, d)
+    if last is None:
+        last_jobs = []
+    else:
+        last_jobs = (yesterday if last == prev else _day(db, last))["jobs"]
+    open_ids = {t.id for t in open_jobs} - {j["task_id"] for j in today["jobs"]}
 
     return {
         "date": d,
         "prev_date": prev,
         "recent_titles": titles,
         "recent_fields": fields,
-        "last_crew": _last_crew(db, d),
+        "last_crew": _last_crew(db, last),
+        # «Сегодня туда же»: поля последнего рабочего дня, на которых сегодня никого
+        "again": {"date": last, "jobs": [j for j in last_jobs if j["task_id"] in open_ids]},
         "crew": [
             {"user_id": u.id, "name": u.name, "is_manager": bool(u.is_manager),
              "no_rate": not u.hourly_rate}
@@ -557,18 +571,18 @@ def send_crew(db: Session, *, actor: User, d: date, data: CrewIn) -> dict:
 
 
 def copy_job(db: Session, *, actor: User, d: date, task_id: int) -> dict:
-    """«Сегодня туда же»: кто был на этой работе вчера — снова на неё, задание то же.
+    """«Сегодня туда же»: кто был на этой работе в её последний день — снова на неё, задание то же.
 
     Отключённых с тех пор не ставим и называем (skipped).
     """
     lock_writes(db)
     _job(db, task_id, d)
-    src = d - timedelta(days=1)
+    src = _last_work_day(db, d, task_id)
+    if src is None:
+        raise AppError(409, "err_nothing_to_copy")
     ids = {uid for uid, tid in _placements(db, src) if tid == task_id}
     ids |= set(db.execute(select(WorkEntry.user_id).where(
         WorkEntry.work_date == src, WorkEntry.task_id == task_id, WorkEntry.hours > 0)).scalars())
-    if not ids:
-        raise AppError(409, "err_nothing_to_copy")
     people = sorted(_people(db, sorted(ids), active=False), key=lambda u: u.name.lower())
     current = _placements(db, d)
     pending = Pending(actor.id)

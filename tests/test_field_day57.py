@@ -176,10 +176,23 @@ def test_screen_offers_recent_work_fields_and_people(call, day, farm):
     # не вчера, а в последний рабочий день: после выходных люди тоже отмечены
     assert view["last_crew"] == {"date": (TODAY - timedelta(days=3)).isoformat(),
                                  "user_ids": sorted(farm["people"][:2])}
+    assert view["again"]["date"] == (TODAY - timedelta(days=3)).isoformat()
+    assert [j["task_id"] for j in view["again"]["jobs"]] == [task]
     with SessionLocal() as db:
         db.get(Task, task).status = TaskStatus.done  # поле закончили — название осталось
         db.commit()
-    assert day(TODAY - timedelta(days=1))["recent_titles"][0] == farm["title"]
+    view = day(TODAY - timedelta(days=1))
+    assert view["recent_titles"][0] == farm["title"] and view["again"]["jobs"] == []
+
+
+def test_same_field_again_after_a_day_off(call, day, farm):
+    """Понедельник после пустого воскресенья: «Сегодня туда же» берёт последний рабочий день."""
+    past = {"work_date": (TODAY - timedelta(days=5)).isoformat()}
+    task = call("job", _body(farm, 0, (0, 1), **past))["task_id"]
+    monday = TODAY - timedelta(days=3)
+    assert call("copy", {"task_id": task, "work_date": monday.isoformat()}) == {"placed": 2, "skipped": []}
+    view = day(monday)
+    assert len(_job(view, task)["people"]) == 2 and view["again"]["jobs"] == []
 
 
 # ---------- часы: окошко со всеми полями ----------

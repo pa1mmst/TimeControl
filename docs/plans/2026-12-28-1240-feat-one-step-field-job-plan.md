@@ -26,7 +26,7 @@ execution: code
 - R3. The job is created by the server. An active job with the same name on the same single field is reused.
 - R4. A person can be on several fields in one day. Sending them to another field adds it. «Изменить людей» on the field card removes them.
 - R5. Hours are written per field. When the day has several fields, «Записать часы» opens one window with all of them, a number for each, the day's sum, and one button that saves everything. 8 hours are split between the fields in half hours, the remainder to the first ones. People with the same day share a block; other days get their own. With one field nothing changes.
-- R6. Yesterday's open fields have «Сегодня туда же» (one tap, same people, same job). It replaces «Как вчера».
+- R6. The open fields of the last working day (yesterday, or earlier after a day off) have «Сегодня туда же» (one tap, same people, same job). It replaces «Как вчера».
 - R7. The worker sees every field of today with its map point; the Telegram message lists all of them.
 - R8. The question after saving hours says «Поле закончили?» when the job has a field. Its rules (#52) do not change.
 - R9. ru, uk, es. Recorded data is kept as it is.

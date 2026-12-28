@@ -252,6 +252,21 @@ module.exports = (SEED) => {
       await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-job"]');
     },
 
+    // pytest: вчера выходной, позавчера трое на «Сборе урожая». Поле предлагают, люди отмечены.
+    async f57_after_day_off(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      data.again = await flat(page, DASH + ' [data-testid="day-again"]');
+      expect(!data.again.startsWith('Вчера') && data.again.includes(': Сбор урожая — томаты Поле 1 (север)') &&
+        data.again.includes('Иван Петров, Олег Иванов, Пётр Сидоров'), 'карточка: ' + data.again);
+      await openNew(page);
+      data.form = await flat(page, NEW);
+      expect(/отмечены те, кто был \d/.test(data.form) && await on(page, NEW + ' [data-testid="day-all"]'),
+        'люди не отмечены: ' + data.form);
+      await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
+      await page.click(DASH + ' [data-testid="day-copy"]');
+      await page.waitForSelector(DASH + ' [data-testid="day-job"]');
+    },
+
     // Экран задания (Задания): второй день на поле — «Кто едет сегодня»; снять всех.
     async f57_task_people(data) {
       const { page } = await openApp(SEED.manager.tg_id);

@@ -165,7 +165,7 @@
                 '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div>' +
                 '<button type="button" class="btn btn--primary btn--block btn--big" data-action="day-assign" ' +
                 'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button></div>' +
-                dayAgainHtml(d, td);
+                dayAgainHtml(d);
         } else {
             const workers = dayWorkers(d);
             const jobsOf = dayJobsOf(td);
@@ -205,7 +205,7 @@
                 escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>' +
                 '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-assign" ' +
                 'data-testid="day-assign">' + escapeHtml(t('dayAssignMore')) + '</button>' +
-                (allHours ? '' : dayAgainHtml(d, td));
+                (allHours ? '' : dayAgainHtml(d));
         }
         h += askCardsHtml(d);
         h += dayYesterdayHtml(d);
@@ -213,13 +213,13 @@
         if (state.view !== 'manager-dash') showScreen('manager-dash');
     }
 
-    // Вчерашние поля, которые ещё не закончили и на которых сегодня никого: одно касание —
-    // те же люди снова там, то же задание (доска #57).
-    function dayAgainHtml(d, td) {
-        const now = new Set(td.jobs.map((j) => j.task_id));
-        return d.yesterday.jobs.filter((j) => !now.has(j.task_id) && dayFindJob(j.task_id)).map((j) =>
+    // Поля последнего рабочего дня, которые ещё не закончили и на которых сегодня никого:
+    // одно касание — те же люди снова там, то же задание (доска #57).
+    function dayAgainHtml(d) {
+        const when = d.again.date === d.prev_date ? t('dayYesterday') : fmtDay(d.again.date);
+        return d.again.jobs.map((j) =>
             '<div class="card day-again" data-testid="day-again" data-job="' + j.task_id + '">' +
-            '<div class="card-title">' + escapeHtml(t('dayYesterdayJob', { job: j.title })) + '</div>' +
+            '<div class="card-title">' + escapeHtml(when + ': ' + j.title) + '</div>' +
             (dayWhere(j) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(j)) + '</span></div>' : '') +
             '<p class="muted">' + escapeHtml(j.people.map((p) => p.name).join(', ')) + '</p>' +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
@@ -268,7 +268,7 @@
         else if (state.view === 'manager-dash') renderManagerDash();
     }
 
-    // «Сегодня туда же»: все, кто был на этой работе вчера.
+    // «Сегодня туда же»: все, кто был на этой работе в прошлый раз.
     function dayCopy(taskId) {
         return dayRun(async () => {
             const job = dayFindJob(taskId);
@@ -288,7 +288,7 @@
     }
 
     /* --- «Кто едет?» у работы, которая уже есть --- */
-    // Отмечены те, кто сегодня уже на этой работе; если никого — кто был здесь вчера.
+    // Отмечены те, кто сегодня уже на этой работе; если никого — кто был здесь в прошлый раз.
     function openDayPeople(taskId) {
         const d = state.day;
         if (!d) return;
@@ -296,7 +296,7 @@
         // Отключённых в галочках нет: в счёт «Назначить: N» они не входят.
         const inCrew = (id) => (d.crew || []).some((c) => c.user_id === id);
         const here = peopleOf(d.today).filter((p) => p.placed).map((p) => p.user_id).filter(inCrew);
-        const was = peopleOf(d.yesterday).map((p) => p.user_id).filter(inCrew);
+        const was = peopleOf(d.again).map((p) => p.user_id).filter(inCrew);
         state.dayPick = { taskId: taskId, here: here.length, picked: new Set(here.length ? here : was) };
         renderDayPeople();
         showScreen('day-people');

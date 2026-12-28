@@ -576,8 +576,7 @@
     "splitNote": "0 ч не записываем. Если у одного человека иначе, закройте окошко и нажмите на него.",
     "splitSave": "Записать всё",
     "splitSaved": "Записано: {n}",
-    "taskPeopleToday": "Кто едет сегодня",
-    "dayYesterdayJob": "Вчера: {job}"
+    "taskPeopleToday": "Кто едет сегодня"
   },
   "uk": {
     "otherJobHours": "За цей день уже є {n} год на іншій роботі. Перевірте й запишіть знову.",
@@ -1156,8 +1155,7 @@
     "splitNote": "0 год не записуємо. Якщо в однієї людини інакше, закрийте віконце й натисніть на неї.",
     "splitSave": "Записати все",
     "splitSaved": "Записано: {n}",
-    "taskPeopleToday": "Хто їде сьогодні",
-    "dayYesterdayJob": "Учора: {job}"
+    "taskPeopleToday": "Хто їде сьогодні"
   },
   "es": {
     "otherJobHours": "Ese día ya hay {n} h en otro trabajo. Revise y vuelva a anotar.",
@@ -1736,7 +1734,6 @@
     "splitNote": "0 h no se registra. Si una persona tiene otras horas, cierre la ventana y tóquela.",
     "splitSave": "Registrar todo",
     "splitSaved": "Registrado: {n}",
-    "taskPeopleToday": "Quién va hoy",
-    "dayYesterdayJob": "Ayer: {job}"
+    "taskPeopleToday": "Quién va hoy"
   }
 }
