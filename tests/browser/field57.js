@@ -214,7 +214,15 @@ module.exports = (SEED) => {
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       await page.waitForSelector('#outboxBar', { state: 'hidden', timeout: 10000 });
       await page.waitForFunction((s) => !document.querySelector(s + ' [data-testid="day-pending"]'), DASH);
-      data.sent = await flat(page, DASH + ' [data-testid="day-summary"]');
+      // После отправки экран перерисовывается: у уже заменённого элемента innerText без пробелов.
+      // Поэтому ищем и читаем одним шагом внутри страницы, пока не появится нужное.
+      const summary = DASH + ' [data-testid="day-summary"]';
+      const seen = await page.waitForFunction((s) => {
+        const el = document.querySelector(s);
+        const now = el ? el.innerText.replace(/\s+/g, ' ') : '';
+        return now.includes('24 ч часы записаны') && now;
+      }, summary, { timeout: 10000 }).catch(() => null);
+      data.sent = seen ? await seen.jsonValue() : await flat(page, summary);
       expect(data.sent.includes('24 ч часы записаны'), 'после связи: ' + data.sent);
     },
 
