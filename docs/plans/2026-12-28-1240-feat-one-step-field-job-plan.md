@@ -30,10 +30,12 @@ execution: code
 - R7. The worker sees every field of today with its map point; the Telegram message lists all of them.
 - R8. The question after saving hours says «Поле закончили?» when the job has a field. Its rules (#52) do not change.
 - R9. ru, uk, es. Recorded data is kept as it is.
+- R10. «+ Новое поле» creates the field without leaving the screen, with everything the client card offers for a field (place on the map, «Я сейчас здесь», plot number, «как проехать» as voice and text). A new customer (name, notes) is created in the same place. Only the field name and the customer are required. What was already picked stays, and the new field comes back selected. Both show in «Заказчики» as usual. (Owner's addition of 2026-12-28.)
+- R11. A typed field or customer name that already exists offers the existing one.
 
 ### Out of scope
 
-- Creating a job for a future date. Description and dates stay editable in the job card.
+- Creating a job for a future date (the plan question says so; the owner may ask for «завтра»). Description and dates stay editable in the job card.
 - Splitting one daily total between fields automatically.
 
 ## Planning Contract
@@ -44,6 +46,8 @@ execution: code
 - KTD2. Migration: the unique key of `day_assignments` goes from (`work_date`, `user_id`) to (`work_date`, `user_id`, `task_id`). No row changes. `all_hours` is already per row.
 - KTD3. New endpoint `POST /api/day/job` (title, field or customer, people, `request_id`): find or create the job and place the people in one transaction, so a lost connection cannot leave a job without people.
 - KTD4. Everything that reads one placement per person becomes a list: `app/services/day.py` (`_placements`, `_copy_source`, `job_hours`, `person_hours`), `app/routers/aggregates.py` (`today_tasks`), `app/bot/notifications.py` (`place` messages), `64_dash.js` (`dayJobOf`).
+
+- KTD5. «+ Новое поле» is a sheet over the screen and reuses the #55 map and voice code (`57_map.js`, `58a_voice.js`); no second copies. Tapping the map or voice button saves the customer and field first, since both need a field id.
 
 ## Implementation Units
 
@@ -63,15 +67,16 @@ execution: code
 
 ### U2. Screens
 
-- **Goal:** R1, R2, R4, R5, R6, R8.
+- **Goal:** R1, R2, R4, R5, R6, R8, R10, R11.
 - **Dependencies:** U1.
-- **Files:** `webapp/src/64_dash.js`, `webapp/src/55_new_task.js`, `webapp/src/50_tasks.js`, `webapp/src/53_ask.js`, `webapp/src/80_events.js`, `webapp/src/15_outbox.js`, `webapp/src/20_api.js`, `webapp/index.html`, `webapp/i18n.json`, `webapp/styles.css`, built `webapp/app.js`, `tests/browser/`.
+- **Files:** `webapp/src/64_dash.js`, `webapp/src/55_new_task.js`, `webapp/src/50_tasks.js`, `webapp/src/53_ask.js`, `webapp/src/57_map.js`, `webapp/src/58_clients.js`, `webapp/src/58a_voice.js`, `webapp/src/80_events.js`, `webapp/src/15_outbox.js`, `webapp/src/20_api.js`, `webapp/index.html`, `webapp/i18n.json`, `webapp/styles.css`, built `webapp/app.js`, `tests/browser/`.
 - **Test scenarios:**
   - Morning: one button, one screen, one tap on «Назначить».
   - Second field the same day: name and people preselected.
   - «Сегодня туда же» places yesterday's people, no new job.
   - Evening with two fields: suggested 4 h on each; a row shows the person's total for the day.
   - Offline hours for two fields are both sent and neither is held back.
+  - New customer and field from the screen: picks stay, the field is selected, both appear in «Заказчики», a double tap creates one of each.
 
 ## Verification Contract
 
@@ -79,4 +84,4 @@ execution: code
 
 ## Definition of Done
 
-R1–R9 hold with tests, `STATUS.md` updated, no second way to create a job left in the screens.
+R1–R11 hold with tests, `STATUS.md` updated, no second way to create a job left in the screens.
