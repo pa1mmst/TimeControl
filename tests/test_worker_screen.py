@@ -134,8 +134,9 @@ def test_4a_no_worker_answer_names_the_customer_or_the_field_data(client, world)
             db.commit()
 
 
-def test_5_no_placement_yet_shows_assigned_jobs(client, world):
-    assert [t["id"] for t in _jobs(client, TG_BOB)] == [world["job"], world["other"]]
+def test_5_no_placement_yet_shows_no_assigned_jobs(client, world):
+    """Числится на двух работах, но на сегодня никого не назначали (доска #63)."""
+    assert _jobs(client, TG_BOB) == []
 
 
 def test_6_day_placed_without_the_worker_means_no_work(client, world):

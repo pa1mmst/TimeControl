@@ -116,6 +116,24 @@ const scenarios = {
     expect((await text(page, '#myItems')).includes('Инвентаря на руках нет'), 'нет строки про инвентарь');
   },
 
+  // Доска #63: на сегодня никого не назначали — старых работ под «Сегодня» нет; назначили —
+  // поле появляется, когда приложение открывают снова, без перезапуска.
+  async worker_not_placed(data) {
+    const { page } = await openApp(SEED.worker3.tg_id);
+    data.none = await text(page, '#screenToday [data-testid="no-work"]');
+    expect(data.none === 'На сегодня вас ещё не назначили', 'ждали «ещё не назначили»: ' + data.none);
+    const manager = (await openApp(SEED.manager.tg_id)).page;
+    const status = await manager.evaluate(async (body) => (await fetch('/api/day/assign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': window.Telegram.WebApp.initData },
+      body: JSON.stringify(body),
+    })).status, { work_date: SEED.today, task_id: SEED.task_harvest, user_ids: [SEED.worker3.id] });
+    expect(status === 200, 'назначить не вышло: ' + status);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => document.querySelector('#todayBody').innerText.includes('Поле 1 (север)'),
+      null, { timeout: 6000 });
+  },
+
   // Доска #30: руководитель записал 8 ч на «Сборе урожая» (pytest) — на «Сегодня» у работы
   // строка «Записано сегодня: 8 ч», у «Полива» (4 ч из сида) — своя; на «Часы» строки за сегодня.
   async worker_today_hours(data) {

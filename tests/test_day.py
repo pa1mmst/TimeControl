@@ -349,8 +349,9 @@ def test_16_fix_hours_on_finished_job(client, world):
     db.close()
 
 
-def test_17_worker_today_not_empty_when_placed_job_is_not_listed(client, world):
-    """Поставлен на работу, которой нет в его списке на сегодня, — видит свои задания, а не пусто."""
+def test_17_worker_today_no_old_jobs_when_placed_job_is_not_listed(client, world):
+    """Поставлен на работу, которая сегодня не идёт, — прочие свои задания «сегодняшними»
+    не видит (доска #63)."""
     b = world["ids"][1]
     db = SessionLocal()
     db.query(DayAssignment).filter_by(work_date=TODAY, user_id=b).delete()
@@ -362,7 +363,8 @@ def test_17_worker_today_not_empty_when_placed_job_is_not_listed(client, world):
     db.close()
     r = client.get("/api/me/today", headers={"X-Telegram-Init-Data": make_init_data(100051)})
     assert r.status_code == 200, r.text
-    assert world["kiwi"] in [t["id"] for t in r.json()["tasks"]]
+    assert world["kiwi"] not in [t["id"] for t in r.json()["tasks"]]
+    assert world["ended"] not in [t["id"] for t in r.json()["tasks"]]
 
 
 def test_18_hours_for_everyone_keeps_only_the_tapped_one(client, world):

@@ -319,6 +319,7 @@
             "navMoney": "Деньги",
             "todayTitle": "Сегодня",
             "todayNoTasks": "Сегодня работы нет",
+            "todayNotPlaced": "На сегодня вас ещё не назначили",
             "todayHoursLabel": "Записано сегодня",
             "hint.dismiss": "Понятно",
             "hint.m1": "Утром нажмите «Назначить работу», вечером — «Записать часы за сегодня».",
@@ -911,6 +912,7 @@
             "navMoney": "Гроші",
             "todayTitle": "Сьогодні",
             "todayNoTasks": "Сьогодні роботи немає",
+            "todayNotPlaced": "На сьогодні вас ще не призначили",
             "todayHoursLabel": "Записано сьогодні",
             "hint.dismiss": "Зрозуміло",
             "hint.m1": "Зранку натисніть «Призначити роботу», увечері — «Записати години за сьогодні».",
@@ -1503,6 +1505,7 @@
             "navMoney": "Dinero",
             "todayTitle": "Hoy",
             "todayNoTasks": "Hoy no hay trabajo",
+            "todayNotPlaced": "Todavía no le han asignado trabajo para hoy",
             "todayHoursLabel": "Registrado hoy",
             "hint.dismiss": "Entendido",
             "hint.m1": "Por la mañana pulse «Asignar trabajo»; por la tarde, «Registrar las horas de hoy».",
@@ -6925,8 +6928,10 @@
     function todayJobsHtml() {
         const tasks = (state.meToday && state.meToday.tasks) || [];
         if (!tasks.length) {
+            // «Ещё никого не расставили» и «расставили без вас» — разные вещи (доска #63).
+            const planned = state.meToday && state.meToday.day_planned;
             return wkCard('<div class="wk-job" data-testid="no-work">' +
-                escapeHtml(t('todayNoTasks')) + '</div>');
+                escapeHtml(planned ? t('todayNoTasks') : t('todayNotPlaced')) + '</div>');
         }
         const fact = (label, valueHtml) =>
             '<div class="wk-fact"><span class="wk-label">' + escapeHtml(label) + '</span>' +
