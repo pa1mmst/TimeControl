@@ -127,8 +127,10 @@
     function todayJobsHtml() {
         const tasks = (state.meToday && state.meToday.tasks) || [];
         if (!tasks.length) {
+            // «Ещё никого не расставили» и «расставили без вас» — разные вещи (доска #63).
+            const planned = state.meToday && state.meToday.day_planned;
             return wkCard('<div class="wk-job" data-testid="no-work">' +
-                escapeHtml(t('todayNoTasks')) + '</div>');
+                escapeHtml(planned ? t('todayNoTasks') : t('todayNotPlaced')) + '</div>');
         }
         const fact = (label, valueHtml) =>
             '<div class="wk-fact"><span class="wk-label">' + escapeHtml(label) + '</span>' +
