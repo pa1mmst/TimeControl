@@ -127,8 +127,24 @@ def test_6_placed_on_a_job_closed_since_shows_no_old_one(client, world):
     assert _voice(client, world["old_field"]) == 404
 
 
+def test_7_only_assigned_person_did_not_come_day_stays_planned(client, world):
+    with SessionLocal() as db:
+        db.query(DayAssignment).filter(DayAssignment.work_date == TODAY).delete()
+        db.get(Task, world["new"]).status = TaskStatus.active
+        db.commit()
+    assert _shown(client) == ([], False)
+    _day(client, world, "person-hours", task_id=world["new"], user_id=world["bob"], hours="0")
+    assert _shown(client) == ([], False)  # ничего не записано: дня ещё нет
+    _day(client, world, "assign", task_id=world["new"], user_ids=[world["bob"]])
+    _day(client, world, "person-hours", task_id=world["new"], user_id=world["bob"], hours="8")
+    _day(client, world, "person-hours", task_id=world["new"], user_id=world["bob"], hours="0")
+    with SessionLocal() as db:
+        assert not db.query(DayAssignment).filter(DayAssignment.work_date == TODAY).count()
+    assert _shown(client) == ([], True)
+
+
 @pytest.mark.parametrize("text", ["/start", "/today", "Сегодня", "8"])
-def test_7_bot_reply_to_a_worker_names_no_field(client, world, monkeypatch, text):
+def test_8_bot_reply_to_a_worker_names_no_field(client, world, monkeypatch, text):
     sent = []
     monkeypatch.setattr(bot_router, "WEBHOOK_SECRET", "s63")
     monkeypatch.setattr(bot_router, "send_message",

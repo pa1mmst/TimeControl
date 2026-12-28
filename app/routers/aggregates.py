@@ -203,14 +203,16 @@ def me_today(
             "my_hours_today": hours_map.get((t.id, me.id), Decimal(0)),
             "is_reporter": me.id in reporters.get(t.id, set()),
         })
+    # День уже расставлен: хоть кого-то поставили или записали часы (отметка «не был(а)»
+    # снимает расстановку, а часы 0 остаются). Пустой экран тогда значит «Сегодня работы
+    # нет», а не «вас ещё не назначили» (доска #63).
+    day_planned = any(
+        db.query(m.id).filter(m.work_date == today).first() for m in (DayAssignment, WorkEntry))
     return {
         "date": today,
         "tasks": out,
         "hours_today": sum((o["my_hours_today"] for o in out), Decimal(0)),
-        # День уже расставлен (хоть кого-то поставили): пустой экран тогда значит
-        # «Сегодня работы нет», а не «вас ещё не назначили» (доска #63).
-        "day_planned": db.query(DayAssignment.id)
-        .filter(DayAssignment.work_date == today).first() is not None,
+        "day_planned": day_planned,
     }
 
 
