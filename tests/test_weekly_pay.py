@@ -9,10 +9,12 @@ from app.models import (
     Advance,
     AuditLog,
     Client,
+    DayAssignment,
     Payout,
     PayoutStatus,
     Setting,
     Task,
+    TaskStatus,
     User,
     WorkEntry,
 )
@@ -33,7 +35,7 @@ def D(x) -> Decimal:
 @pytest.fixture()
 def world(client, fresh_db):
     db = SessionLocal()
-    for model in (Setting, AuditLog, Payout, Advance, WorkEntry, Task, Client, User):
+    for model in (Setting, AuditLog, Payout, Advance, WorkEntry, DayAssignment, Task, Client, User):
         db.query(model).delete()
     db.commit()
     db.close()
@@ -585,3 +587,49 @@ def test_pay_one_week_api(client, world):
     # «Выплатить всё» без недели — по-прежнему весь долг
     assert pay_api(client, boss, {a: "100"}, {a: "100"}).status_code == 200
     assert ana_row()["due"] == []
+
+
+# ---------- Отметка «всем выплачено» (доска #62) ----------
+
+def _week(client, world, day=None):
+    q = f"?week={day}" if day else ""
+    r = client.get(f"/api/payroll/weeks{q}", headers=init_for(world["boss"]))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _place(world, who, day):
+    db = SessionLocal()
+    db.get(Task, world["task"]).status = TaskStatus.active  # расставляют на идущую работу
+    db.add(DayAssignment(work_date=day, user_id=world[who], task_id=world["task"],
+                         created_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+
+
+def test_week_says_hours_missing_only_for_its_own_days(client, world):
+    today = api_today()
+    cur = svc.week_start_of(today)
+    prev = cur - timedelta(days=7)
+    hours(world, "ana", today, 4)
+    _place(world, "ana", today)
+    assert not _week(client, world)["hours_missing"]
+    _place(world, "bob", prev + timedelta(days=6))  # последний день прошлой недели
+    assert not _week(client, world)["hours_missing"]
+    assert _week(client, world, prev)["hours_missing"]
+    _place(world, "bob", today)
+    assert _week(client, world)["hours_missing"]
+
+
+def test_week_says_hours_without_rate_but_not_for_managers(client, world):
+    today = api_today()
+    hours(world, "ana", today, 4)
+    db = SessionLocal()
+    db.add(WorkEntry(user_id=world["boss"]["id"], task_id=world["task"], work_date=today,
+                     hours=D(3), rate_snapshot=D(0), entered_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+    assert not _week(client, world)["zero_rate"]
+    hours(world, "bob", today, 2, rate=0)
+    assert _week(client, world)["zero_rate"]
+    assert not _week(client, world, today - timedelta(days=7))["zero_rate"]

@@ -8,7 +8,8 @@
     }
 
     async function openTaskSheet(taskId) {
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' +
+            sheetExitHtml('close'));
         try {
             const [task, summary] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
@@ -138,6 +139,7 @@
             '<input type="date" id="teEnd" value="' + escapeHtml(task.date_end || '') + '"></label>' +
             '<p class="form-error" id="teError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
+            sheetExitHtml() +
             '</form>');
         const errEl = sheet.querySelector('#teError');
         const select = sheet.querySelector('#teClient');

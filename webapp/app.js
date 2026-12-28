@@ -576,7 +576,11 @@
             "payRestWeekNote": "Если отдали только часть, остальное останется долгом за эту неделю.",
             "payGive": "Отдано {sum}",
             "payAmountError": "Впишите сумму числом, например 20 или 12,50: больше нуля и не больше {sum}",
-            "payWeekAll": "Отметить всем за эту неделю: {sum}",
+            "payWeekAll": "Отметить: всем выплачено за {r} ({sum})",
+            "weekAllPaidThis": "За эту неделю всем выплачено",
+            "weekAllPaid": "За {r} всем выплачено",
+            "weekPaidNoHours": "Часы за эту неделю записаны не всем.",
+            "weekPaidNoRate": "Есть часы без ставки: деньги за них не посчитаны.",
             "payWeekAllConfirm": "{r}. Отдали деньги за эту неделю всем: {n} чел., {sum}?",
             "payMarked": "Отмечено: выплачено",
             "weekLabel": "Неделя {r}",
@@ -1164,7 +1168,11 @@
             "payRestWeekNote": "Якщо віддали лише частину, решта залишиться боргом за цей тиждень.",
             "payGive": "Віддано {sum}",
             "payAmountError": "Впишіть суму числом, наприклад 20 або 12,50: більше нуля і не більше {sum}",
-            "payWeekAll": "Позначити всім за цей тиждень: {sum}",
+            "payWeekAll": "Позначити: всім виплачено за {r} ({sum})",
+            "weekAllPaidThis": "За цей тиждень всім виплачено",
+            "weekAllPaid": "За {r} всім виплачено",
+            "weekPaidNoHours": "Години за цей тиждень записані не всім.",
+            "weekPaidNoRate": "Є години без ставки: гроші за них не пораховані.",
             "payWeekAllConfirm": "{r}. Віддали гроші за цей тиждень всім: {n} осіб, {sum}?",
             "payMarked": "Позначено: виплачено",
             "weekLabel": "Тиждень {r}",
@@ -1752,7 +1760,11 @@
             "payRestWeekNote": "Si solo se paga una parte, el resto de esta semana queda pendiente.",
             "payGive": "Pagado {sum}",
             "payAmountError": "Escriba la cantidad como número, por ejemplo 20 o 12,50: mayor que cero y no mayor que {sum}",
-            "payWeekAll": "Pagado a todos esta semana: {sum}",
+            "payWeekAll": "Marcar pagado a todos: {r} ({sum})",
+            "weekAllPaidThis": "Esta semana está pagado a todos",
+            "weekAllPaid": "{r}: pagado a todos",
+            "weekPaidNoHours": "Faltan horas de algunas personas en esta semana.",
+            "weekPaidNoRate": "Hay horas sin tarifa: ese dinero no está calculado.",
             "payWeekAllConfirm": "{r}. ¿Se ha pagado esta semana a todos: {n} pers., {sum}?",
             "payMarked": "Marcado como pagado",
             "weekLabel": "Semana {r}",
@@ -2618,6 +2630,13 @@
         if (cb) cb();
     }
 
+    // Выход из окна кнопкой, а не только касанием мимо него (доска #62): «Отмена» там,
+    // где что-то заполняют или выбирают, «Закрыть» — где только смотрят.
+    function sheetExitHtml(key) {
+        return '<button type="button" class="btn btn--ghost btn--block sheet__exit" data-action="close-sheet">' +
+            escapeHtml(t(key || 'cancel')) + '</button>';
+    }
+
     // Да/нет перед необратимым шагом: окно Telegram (в старом клиенте — window.confirm).
     function askConfirm(msg) {
         return new Promise((resolve) => {
@@ -3160,7 +3179,8 @@
     }
 
     async function openTaskSheet(taskId) {
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' +
+            sheetExitHtml('close'));
         try {
             const [task, summary] = await Promise.all([
                 api.request('/tasks/' + entry_id(taskId)),
@@ -3290,6 +3310,7 @@
             '<input type="date" id="teEnd" value="' + escapeHtml(task.date_end || '') + '"></label>' +
             '<p class="form-error" id="teError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
+            sheetExitHtml() +
             '</form>');
         const errEl = sheet.querySelector('#teError');
         const select = sheet.querySelector('#teClient');
@@ -4206,7 +4227,7 @@
             '"></textarea></label>' +
             '<p class="form-error" id="nfError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block btn--big" id="nfDone">' +
-            escapeHtml(t('dayDone')) + '</button>' +
+            escapeHtml(t('dayDone')) + '</button>' + sheetExitHtml() +
             '<p class="muted">' + escapeHtml(t('nfReturn')) + '</p></form>',
             () => { if (nf.loc && state.view === 'day-new') { dayNewShowAll(); dayNewField(nf.loc.id); } });
         const el = (id) => sheet.querySelector('#' + id);
@@ -4225,6 +4246,8 @@
             el('nfClientName').readOnly = !!nf.made;
         };
         const renderPlace = () => {
+            // Поле уже на сервере: «Отмена» его бы не отменила.
+            sheet.querySelector('.sheet__exit').textContent = t(nf.loc ? 'close' : 'cancel');
             placeBox.innerHTML = (nf.loc ? fieldWhereHtml(nf.loc) : '') +
                 '<button type="button" class="btn btn--outline btn--block" data-nf="map">' + PIN_ICON +
                 escapeHtml(t('locSetPlace')) + '</button>' +
@@ -4476,7 +4499,7 @@
         const end = $('#repEnd').value;
         const close = '<div class="sheet__actions"><button type="button" class="btn btn--ghost btn--block"' +
             ' data-action="close-sheet">' + escapeHtml(t('close')) + '</button></div>';
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' + close);
         try {
             const r = await api.repUser(userId, start, end);
             const days = r.days.filter((d) => num(d.hours) > 0).reverse();
@@ -5246,7 +5269,7 @@
             '<p class="form-error" id="twError" hidden></p>' +
             '<div class="form" id="twLeft" data-testid="person-left" hidden></div>' +
             '<button type="submit" class="btn btn--primary btn--block" id="twSubmit">' +
-            escapeHtml(t('save')) + '</button>' +
+            escapeHtml(t('save')) + '</button>' + sheetExitHtml() +
             '</form>');
         sheet.querySelector('#teamAddForm').addEventListener('submit', submitTeamAdd);
         const draft = draftOf('form:person');
@@ -5281,6 +5304,7 @@
     // Доска #48: номер как у отключённого — вернуть старую карточку или добавить нового.
     function offerOldCard(person, rate) {
         const box = $('#twLeft');
+        if (!box) return; // окно закрыли, пока ждали ответ
         const newRate = rate && num(rate) !== num(person.hourly_rate) ? rate : '';
         const line = (text) => '<p>' + escapeHtml(text) + '</p>';
         box.innerHTML =
@@ -5736,7 +5760,7 @@
             '<textarea id="clNotes" rows="2"></textarea></label>' +
             '<p class="form-error" id="clError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block" id="clSubmit">' +
-            escapeHtml(t('clientAddNext')) + '</button>' +
+            escapeHtml(t('clientAddNext')) + '</button>' + sheetExitHtml() +
             '</form>');
         sheet.querySelector('#clientAddForm').addEventListener('submit', submitClientAdd);
         const draft = draftOf('form:client');
@@ -6724,7 +6748,7 @@
             '<p class="form-hint">' + escapeHtml(t('invAddHint')) + '</p>' +
             '<p class="form-error" id="invError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block btn--big" id="invSubmit">' +
-            escapeHtml(t('save')) + '</button>' +
+            escapeHtml(t('save')) + '</button>' + sheetExitHtml() +
             '</form>');
         bindQtySteps(sheet);
         sheet.querySelector('#invAddForm').addEventListener('submit', submitItemAdd);
@@ -7102,7 +7126,8 @@
         state.givenSheet = { userId: userId, limit: GIVEN_STEP };
         openSheet('<h3 class="sheet__title">' +
             escapeHtml(t('givenTitle') + (name ? ' · ' + name : '')) + '</h3>' +
-            '<div id="givenList" data-testid="given-list"><div class="skeleton skeleton--card"></div></div>');
+            '<div id="givenList" data-testid="given-list"><div class="skeleton skeleton--card"></div></div>' +
+            sheetExitHtml('close'));
         refreshGivenSheet();
     }
 
@@ -7342,6 +7367,10 @@
         if (rest && q) rest.open = true;
         const none = box.querySelector('[data-testid="pay-none"]');
         if (none) none.hidden = !q || found > 0;
+        // Ищут одного — кнопки «всем» не видно (доска #62). Место остаётся: поле поиска
+        // не прыгает, пока в него печатают.
+        const all = box.querySelector('.pay-all');
+        if (all) all.classList.toggle('pay-all--off', !!q);
     }
 
     // Отдали деньги: amounts — сколько каждому, expected — «должны сейчас», что было на экране.
@@ -7396,7 +7425,7 @@
             escapeHtml(week ? t('payRestWeekNote') : t('payRestNote')) + '</p>' +
             '<p class="form-error" id="payError" hidden></p>' +
             '<button type="button" class="btn btn--primary btn--block btn--big" data-testid="pay-give">' +
-            escapeHtml(t('payGive', { sum: fmtMoney(limit) })) + '</button>' +
+            escapeHtml(t('payGive', { sum: fmtMoney(limit) })) + '</button>' + sheetExitHtml() +
             '</div>');
         const input = sheet.querySelector('#payAmount');
         const btn = sheet.querySelector('[data-testid="pay-give"]');
@@ -7426,10 +7455,10 @@
         });
     }
 
-    // «Отметить всем»: каждому — только показанная неделя, долг других недель остаётся.
+    // «Всем выплачено»: каждому — только показанная неделя, долг других недель остаётся.
     async function payAll(btn) {
         const rows = payableRows();
-        if (!rows.length || state.payMarking) return;
+        if (!rows.length || state.payMarking || String(state.payQuery || '').trim()) return;
         const shown = state.payWeekData;
         state.payMarking = true;
         btn.disabled = true;
@@ -7449,6 +7478,27 @@
 
     function sumOf(rows, key) {
         return rows.reduce((sum, r) => sum + Math.round(num(r[key]) * 100), 0) / 100;
+    }
+
+    // Вверху «Денег» (доска #62): кнопка «всем выплачено» или, когда за неделю отдавать
+    // уже нечего, отметка. Отметки нет, если никто не заработал или неделя только
+    // «рассчитана» (деньги не отмечены отданными).
+    function payAllHtml(w) {
+        const range = fmtWeekRange(w.week_start, w.week_end);
+        const rows = payableRows();
+        if (rows.length) {
+            return '<div class="pay-all"><button type="button" class="btn btn--primary btn--block btn--big" ' +
+                'data-action="pay-all">' +
+                escapeHtml(t('payWeekAll', { r: range, sum: fmtMoney(sumOf(rows, 'week_pay')) })) +
+                '</button></div>';
+        }
+        if (!(num(w.totals.gross) > 0) || (w.rows || []).some((r) => r.status === 'settled')) return '';
+        const notes = [];
+        if (w.hours_missing) notes.push(t('weekPaidNoHours'));
+        if (w.zero_rate) notes.push(t('weekPaidNoRate'));
+        return '<div class="pay-done" data-testid="pay-all-done"><p class="pay-done__title">' +
+            escapeHtml(w.is_current ? t('weekAllPaidThis') : t('weekAllPaid', { r: range })) + '</p>' +
+            notes.map((n) => '<p class="warn-text">' + escapeHtml(n) + '</p>').join('') + '</div>';
     }
 
     function unpaidHtml(unpaid) {
@@ -7548,7 +7598,7 @@
                 (w.is_current && num(totals.debt_before) > 0
                     ? '<div class="pay-summary__sub muted" data-testid="pay-debt-total">' +
                       escapeHtml(t('weekDebtTotal', { sum: fmtMoney(totals.debt_before) })) + '</div>'
-                    : '') + '</div>';
+                    : '') + '</div>' + payAllHtml(w);
             // Старые расчёты без отметки «выплачено» (до доски #27) — отметить, кому отдали.
             if (w.is_current) html += unpaidHtml(w.unpaid || []);
             html += '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
@@ -7567,13 +7617,8 @@
                     escapeHtml(t('moneyRest', { n: rest.length })) + '</summary>' +
                     '<div class="list pay-list">' + rest.map(payRowHtml).join('') + '</div></details>';
             }
-            html += '<div class="money-actions">';
-            if (payableRows().length) {
-                html += '<button class="btn btn--primary btn--block" data-action="pay-all">' +
-                    escapeHtml(t('payWeekAll', { sum: fmtMoney(sumOf(payableRows(), 'week_pay')) })) +
-                    '</button>';
-            }
-            html += '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
+            html += '<div class="money-actions">' +
+                '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
                 escapeHtml(t('moneyGiveAdvance')) + '</button>' +
                 '<button class="btn btn--ghost btn--block" data-action="given-open">' +
                 escapeHtml(t('givenTitle')) + ' ›</button></div>' + weekStartHtml(w.start_day);
@@ -7612,7 +7657,7 @@
             '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' +
-            escapeHtml(t('moneyGiveAdvance')) + '</button>' +
+            escapeHtml(t('moneyGiveAdvance')) + '</button>' + sheetExitHtml() +
             '</div>');
         const amount = sheet.querySelector('#advAmount');
         const btn = sheet.querySelector('[data-action="pay-advance"]');
@@ -7656,6 +7701,7 @@
             '<input type="date" id="advDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
             '<p class="form-error" id="advError" hidden></p>' +
             '<button class="btn btn--primary btn--block" data-action="pay-advance">' + escapeHtml(t('save')) + '</button>' +
+            sheetExitHtml() +
             '</div>');
         return sheet;
     }
@@ -8192,7 +8238,7 @@
             '<p class="muted">' + escapeHtml(t('dayPickJobFor')) + '</p>' +
             d.today.jobs.filter((j) => dayFindJob(j.task_id)).map(card).join('') +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-dj="">' +
-            escapeHtml(t('dayOtherJob')) + '</button>');
+            escapeHtml(t('dayOtherJob')) + '</button>' + sheetExitHtml());
         sheet.addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-dj]');
             if (!b) return;
@@ -8361,7 +8407,7 @@
             '<button type="button" class="btn btn--ghost btn--block btn--big" id="dhNotWorked" data-testid="day-not-worked">' +
             escapeHtml(several ? t('dayNotHere')
                 : which === 'today' ? t('dayNotWorkedToday') : t('dayNotWorked')) + '</button>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
+            '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>' + sheetExitHtml());
         const errEl = sheet.querySelector('#dhError');
         const from = state.view;
         const save = (hours) => dayRun(async () => {
@@ -8480,7 +8526,8 @@
             '<div id="splitBody" data-testid="day-split">' + html() + '</div>' +
             '<p class="muted day-note">' + escapeHtml(t('splitNote')) + '</p>' +
             '<div class="inv-sticky"><button type="button" class="btn btn--primary btn--block btn--big" ' +
-            'id="splitSave" data-testid="split-save">' + escapeHtml(t('splitSave')) + '</button></div>');
+            'id="splitSave" data-testid="split-save">' + escapeHtml(t('splitSave')) + '</button>' +
+            sheetExitHtml() + '</div>');
         const body = sheet.querySelector('#splitBody');
         body.addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-split]');
@@ -8915,13 +8962,13 @@
 
     // «Выдать предмет» из карточки: касание по предмету со склада — одна штука этому человеку.
     async function openGiveToPerson(s) {
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' + sheetExitHtml());
         let items;
         try {
             items = await api.getInventory();
         } catch (err) {
             sheet.innerHTML = '<div class="sheet__handle"></div><p class="screen-message">' +
-                escapeHtml(err.message) + '</p>';
+                escapeHtml(err.message) + '</p>' + sheetExitHtml('close');
             return;
         }
         state.inventory = items;

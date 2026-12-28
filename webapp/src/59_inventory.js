@@ -580,7 +580,7 @@
             '<p class="form-hint">' + escapeHtml(t('invAddHint')) + '</p>' +
             '<p class="form-error" id="invError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block btn--big" id="invSubmit">' +
-            escapeHtml(t('save')) + '</button>' +
+            escapeHtml(t('save')) + '</button>' + sheetExitHtml() +
             '</form>');
         bindQtySteps(sheet);
         sheet.querySelector('#invAddForm').addEventListener('submit', submitItemAdd);

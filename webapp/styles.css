@@ -1171,6 +1171,12 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-summary__sub { font-size: 14px; margin-top: 2px; }
 .pay-summary__closed { font-size: 14px; margin-top: 8px; font-weight: 600; color: var(--text); }
 .pay-list { margin-bottom: 12px; }
+/* Доска #62: «всем выплачено» вверху — кнопка или отметка; при поиске кнопки не видно */
+.pay-all, .pay-done { margin-bottom: 12px; }
+.pay-all--off { visibility: hidden; }
+.pay-done { text-align: center; }
+.pay-done__title { font-weight: 700; color: var(--accent); }
+.sheet__exit { margin-top: 8px; }
 .pay-person { text-align: left; }
 .pay-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pay-row__sum { font-weight: 800; font-size: 20px; white-space: nowrap; }

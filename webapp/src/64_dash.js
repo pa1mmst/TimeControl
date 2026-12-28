@@ -450,7 +450,7 @@
             '<p class="muted">' + escapeHtml(t('dayPickJobFor')) + '</p>' +
             d.today.jobs.filter((j) => dayFindJob(j.task_id)).map(card).join('') +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-dj="">' +
-            escapeHtml(t('dayOtherJob')) + '</button>');
+            escapeHtml(t('dayOtherJob')) + '</button>' + sheetExitHtml());
         sheet.addEventListener('click', (ev) => {
             const b = ev.target.closest('[data-dj]');
             if (!b) return;
@@ -619,7 +619,7 @@
             '<button type="button" class="btn btn--ghost btn--block btn--big" id="dhNotWorked" data-testid="day-not-worked">' +
             escapeHtml(several ? t('dayNotHere')
                 : which === 'today' ? t('dayNotWorkedToday') : t('dayNotWorked')) + '</button>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>');
+            '<p class="muted day-note">' + escapeHtml(t('dayHistoryNote')) + '</p>' + sheetExitHtml());
         const errEl = sheet.querySelector('#dhError');
         const from = state.view;
         const save = (hours) => dayRun(async () => {

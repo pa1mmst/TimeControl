@@ -106,7 +106,7 @@
         const end = $('#repEnd').value;
         const close = '<div class="sheet__actions"><button type="button" class="btn btn--ghost btn--block"' +
             ' data-action="close-sheet">' + escapeHtml(t('close')) + '</button></div>';
-        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
+        const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>' + close);
         try {
             const r = await api.repUser(userId, start, end);
             const days = r.days.filter((d) => num(d.hours) > 0).reverse();

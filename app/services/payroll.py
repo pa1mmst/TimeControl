@@ -42,6 +42,7 @@ from app.models import (
 )
 from app.services import rates
 from app.services.audit import log_change
+from app.services.forgotten import without_hours
 from app.tz import TZ, today_local
 
 CENT = Decimal("0.01")
@@ -1074,6 +1075,8 @@ def weekly_overview(db: Session, day: date | None) -> dict:
     start, cur, ws = clamp_week(db, day)
     data = weekly_by_user(db, today, ws)
     zero = zero_rate_hours(db)
+    end = start + timedelta(days=6)
+    zero_rate = False  # есть часы этой недели по 0 € (доска #62); руководителю ставка не нужна
     rows = []
     for u in db.query(User).order_by(User.name):
         d = data.get(u.id)
@@ -1089,6 +1092,8 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         if not u.is_active and not (
                 p["gross"] or p["advances"] or p["to_pay"] or p["owed_now"] or zero_hours):
             continue
+        if u.id in zero and not u.is_manager:
+            zero_rate = zero_rate or any(start <= e.work_date <= end for e, _ in zero[u.id]["entries"])
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
             "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p, "due": due,
@@ -1099,8 +1104,10 @@ def weekly_overview(db: Session, day: date | None) -> dict:
     totals = {k: _q(sum((r[k] for r in rows), ZERO)) for k in keys}
     firsts = [d["weeks"][0]["start"] for d in data.values()]
     return {
-        "week_start": start, "week_end": start + timedelta(days=6),
+        "week_start": start, "week_end": end,
         "is_current": start == cur, "today": today, "start_day": ws,
+        # Отметка «всем выплачено» говорит рядом, если посчитано не всё (доска #62).
+        "hours_missing": bool(without_hours(db, start, min(end, today))), "zero_rate": zero_rate,
         "first_week": min(firsts) if firsts else cur,
         "rows": rows, "totals": totals, "unpaid": unpaid_payouts(db),
     }

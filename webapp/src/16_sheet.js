@@ -23,6 +23,13 @@
         if (cb) cb();
     }
 
+    // Выход из окна кнопкой, а не только касанием мимо него (доска #62): «Отмена» там,
+    // где что-то заполняют или выбирают, «Закрыть» — где только смотрят.
+    function sheetExitHtml(key) {
+        return '<button type="button" class="btn btn--ghost btn--block sheet__exit" data-action="close-sheet">' +
+            escapeHtml(t(key || 'cancel')) + '</button>';
+    }
+
     // Да/нет перед необратимым шагом: окно Telegram (в старом клиенте — window.confirm).
     function askConfirm(msg) {
         return new Promise((resolve) => {
