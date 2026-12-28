@@ -116,7 +116,15 @@ def app(tmp_path):
             server.kill()
 
 
+def _send_worker_to_harvest(app):
+    """Доска #63: работу без часов работник видит, только если его туда назначили на сегодня."""
+    s = app.seed
+    app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                s["today"], s["worker"]["id"], s["task_harvest"], s["manager"]["id"])
+
+
 def test_smoke_worker(app):
+    _send_worker_to_harvest(app)
     app.run("smoke_worker")
 
 
@@ -140,6 +148,7 @@ def test_worker_tabs(app):
 
 
 def test_worker_map(app):
+    _send_worker_to_harvest(app)
     app.execute("UPDATE locations SET address=?, map_url=? WHERE name=?",
                 "Camino del Río, 12", "https://maps.app.goo.gl/x1", "Поле 1 (север)")
     app.run("worker_map")
@@ -177,6 +186,7 @@ def test_field_map_location(app):
 def test_field_voice(app):
     """Доска #55: голосовое записано в приложении, работник его слышит, микрофон отпускается."""
     app.execute("INSERT INTO clients (name, is_active) VALUES ('Ясный хутор', 1)")
+    _send_worker_to_harvest(app)
     app.run("field_voice")
     assert app.query("SELECT COUNT(*) FROM field_voices") == [(0,)]
     logged = app.query("SELECT new_value FROM audit_log WHERE field='voice' ORDER BY id")
@@ -187,6 +197,7 @@ def test_field_voice(app):
 
 
 def test_field_note(app):
+    _send_worker_to_harvest(app)
     app.execute("UPDATE locations SET address=?, map_url=?, lat=?, lon=?, crop='citrus'"
                 " WHERE name=?", "Camino del Río, 12", "https://maps.app.goo.gl/x1",
                 39.162178, -0.387316, "Поле 1 (север)")
@@ -210,6 +221,11 @@ def test_worker_no_work(app):
     app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
                 s["today"], s["worker"]["id"], s["task_harvest"], s["manager"]["id"])
     app.run("worker_no_work")
+
+
+def test_worker_not_placed(app):
+    """Доска #63: пока никого не назначили, старых работ под «Сегодня» нет."""
+    app.run("worker_not_placed")
 
 
 def test_worker_today_hours(app):

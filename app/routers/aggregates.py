@@ -144,57 +144,34 @@ def _hours_per_user_day(
 # ---------- 1. Мои задания на сегодня ----------
 
 def today_tasks(db: Session, me: User, today: date) -> list[Task]:
-    """Работы на экране «Сегодня» у этого человека (и по ним же — чьё голосовое он слышит)."""
-    tasks = _active_today_filter(
-        db.query(Task)
-        .options(
-            selectinload(Task.locations),
-            selectinload(Task.client),
-        )
-        .join(TaskAssignment, TaskAssignment.task_id == Task.id)
-        .filter(TaskAssignment.user_id == me.id)
-        .order_by(Task.id),
+    """Работы на экране «Сегодня» у этого человека (и по ним же — чьё голосовое он слышит):
+    куда его поставили на сегодня (по порядку назначения, доска #57) и где у него уже есть
+    часы за сегодня. Прочие работы, где он числится, не «сегодня»: поле почти каждый день
+    новое, и по старому можно уехать не туда (доска #63)."""
+    placed = _active_today_filter(
+        db.query(Task.id)
+        .join(DayAssignment, DayAssignment.task_id == Task.id)
+        # Сняли с задания — туда не едет, даже если расстановка на день осталась.
+        .join(TaskAssignment, (TaskAssignment.task_id == Task.id)
+              & (TaskAssignment.user_id == DayAssignment.user_id))
+        .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
+        .order_by(DayAssignment.id),
         today,
     ).all()
-
     # Часы за сегодня видны всегда, даже если работа уже не «идёт сегодня»
     # (закрыта, срок вышел) — иначе записанное руководителем пропадает с экрана (доска #30).
-    my_task_ids = [
-        tid for (tid,) in db.query(WorkEntry.task_id)
+    worked = (
+        db.query(WorkEntry.task_id)
         .filter(WorkEntry.user_id == me.id, WorkEntry.work_date == today, WorkEntry.hours > 0)
+        .order_by(WorkEntry.task_id)
         .all()
-    ]
-    shown = {t.id for t in tasks}
-    extra_ids = [tid for tid in my_task_ids if tid not in shown]
-    if extra_ids:
-        tasks = sorted(
-            tasks + db.query(Task)
-            .options(selectinload(Task.locations))
-            .filter(Task.id.in_(extra_ids))
-            .all(),
-            key=lambda t: t.id,
-        )
-    task_ids = [t.id for t in tasks]
-    hours_map = _hours_per_user_day(db, task_ids, today)
-    # Руководитель поставил человека на работу сегодня (доска #16): показываем
-    # её (и работы, где у него уже есть часы), а не все задания, где он числится.
-    # Полей за день бывает несколько (доска #57) — по порядку назначения.
-    placed = [
-        tid for (tid,) in db.query(DayAssignment.task_id)
-        .filter(DayAssignment.work_date == today, DayAssignment.user_id == me.id)
-        .order_by(DayAssignment.id)
-    ]
-    # Работы нет в списке (не идёт сегодня, сняли с задания) — показываем всё, как раньше,
-    # чтобы экран не остался пустым.
-    if placed:
-        if any(t.id in placed for t in tasks):
-            tasks = [t for t in tasks if t.id in placed or hours_map.get((t.id, me.id))]
-            tasks.sort(key=lambda t: placed.index(t.id) if t.id in placed else len(placed))
-    elif db.query(DayAssignment.id).filter(DayAssignment.work_date == today).first():
-        # День уже расставлен, а этого человека не ставили (доска #27):
-        # «Сегодня работы нет» (кроме работ, где часы за сегодня уже есть).
-        tasks = [t for t in tasks if hours_map.get((t.id, me.id))]
-    return tasks
+    )
+    ids = list(dict.fromkeys(tid for (tid,) in placed + worked))
+    by_id = {
+        t.id: t
+        for t in db.query(Task).options(selectinload(Task.locations)).filter(Task.id.in_(ids))
+    }
+    return [by_id[tid] for tid in ids]
 
 
 @router.get("/api/me/today")
@@ -230,6 +207,10 @@ def me_today(
         "date": today,
         "tasks": out,
         "hours_today": sum((o["my_hours_today"] for o in out), Decimal(0)),
+        # День уже расставлен (хоть кого-то поставили): пустой экран тогда значит
+        # «Сегодня работы нет», а не «вас ещё не назначили» (доска #63).
+        "day_planned": db.query(DayAssignment.id)
+        .filter(DayAssignment.work_date == today).first() is not None,
     }
 
 
