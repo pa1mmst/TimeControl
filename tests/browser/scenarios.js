@@ -470,6 +470,8 @@ Object.assign(scenarios, require('./forgot61')(SEED));
 
 // Доска #62: «всем выплачено» вверху «Денег» и «Отмена» в окнах.
 Object.assign(scenarios, require('./money62')(SEED));
+// Доска #64: поля в карточке заказчика
+Object.assign(scenarios, require('./fields64')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

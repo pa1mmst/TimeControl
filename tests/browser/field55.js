@@ -43,15 +43,27 @@ module.exports = (SEED) => {
     return a && a.readyState >= 1 && a.duration >= 1 && !a.error;
   }, selector, { timeout: 8000 });
 
+  const field = (page, name) => page.locator('.sheet .loc', { hasText: name });
+
+  // Строки полей свёрнуты (доска #64): раскрыть, если ещё не раскрыто
+  async function expand(page, name) {
+    const head = field(page, name).locator('[data-loc-open]');
+    if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
+  }
+
+  async function reopenClient(page) {
+    await page.click('#clientsList [data-client-id]');
+    await expand(page, 'Поле 1');
+  }
+
   async function openClient(page) {
     await page.click('.bottom-nav__item[data-nav-target="team"]');
     await page.click('#teamSegment [data-team-tab="clients"]');
-    await page.click('#clientsList [data-client-id]');
+    await reopenClient(page);
   }
 
-  const field = (page, name) => page.locator('.sheet .loc', { hasText: name });
-
   async function openMap(page, name) {
+    await expand(page, name);
     await field(page, name).locator('[data-loc-map]').click();
     await page.waitForSelector('#fmapMap.leaflet-container', { timeout: 6000 });
   }
@@ -89,7 +101,7 @@ module.exports = (SEED) => {
       expect(asked.length === 1, 'запросы: ' + asked.join(' '));
       await page.click('#fmapSave');
       await page.waitForFunction(() => !document.querySelector('.fmap'), null, { timeout: 6000 });
-      await page.waitForFunction(() => /цитрусовые/.test(document.querySelector('.sheet .loc').innerText));
+      await field(page, 'Поле 1').filter({ hasText: 'цитрусовые' }).waitFor();
       // набранное в шторке под картой не пропало
       expect(await page.inputValue('#ceName') === 'Ферма Солнечная (набрано)', 'пропало набранное');
 
@@ -155,7 +167,7 @@ module.exports = (SEED) => {
       await page.fill('#fmapText', 'Сад за мостом');
       await page.click('#fmapSave');
       await page.waitForFunction(() => !document.querySelector('.fmap'), null, { timeout: 6000 });
-      await page.waitForFunction(() => /Сад за мостом/.test(document.querySelector('.sheet .loc').innerText));
+      await field(page, 'Поле 1').filter({ hasText: 'Сад за мостом' }).waitFor();
     },
 
     // Telegram LocationManager: отказ, настройки, неизвестная точность; поздний ответ не
@@ -296,12 +308,12 @@ module.exports = (SEED) => {
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
 
       // закрыли шторку во время записи — микрофон отпущен, запись не пропала и прежнюю не заменила
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       await record(1500);
       await page.click('.sheet [data-action="close-sheet"]');
       await page.waitForFunction(() => window.__tracks.every((x) => x.readyState === 'ended'), null, { timeout: 4000 });
       await page.waitForTimeout(800);
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       expect((await card().innerText()).includes('Запись не сохранена'), 'нет несохранённой записи');
       await card().locator('[data-action="voice-cancel"]').click();
       await card().locator('[data-action="voice-del"]').waitFor();
@@ -314,7 +326,7 @@ module.exports = (SEED) => {
       await playable(worker, '#screenToday audio');
 
       // телефон не дал микрофон
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       await page.evaluate(() => {
         navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('нет', 'NotAllowedError'));
       });
@@ -341,14 +353,14 @@ module.exports = (SEED) => {
       await card().locator('[data-action="voice-retry"]').waitFor({ timeout: 8000 });
       // закрыли и открыли — запись на месте
       await page.click('.sheet [data-action="close-sheet"]');
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       await card().locator('[data-action="voice-retry"]').waitFor();
       // связь вернулась, но медленная: карточку закрыли и открыли, пока шла отправка
       await page.unroute('**/api/voice/**');
       await page.route('**/api/voice/**', (r) => setTimeout(() => r.continue().catch(() => {}), 1500));
       await card().locator('[data-action="voice-retry"]').click();
       await page.click('.sheet [data-action="close-sheet"]');
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       await card().locator('[data-action="voice-del"]').waitFor({ timeout: 8000 });
 
       // «Сохранить» и сразу закрыли: всё дошло, и открытая потом карточка это показывает
@@ -359,7 +371,7 @@ module.exports = (SEED) => {
       await page.click('#clientEditForm button[type="submit"]');
       await page.click('.sheet [data-action="close-sheet"]');
       await page.waitForTimeout(3500);
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       expect(await page.inputValue('#ceNotes') === 'новая заметка', 'старая заметка заказчика');
       await card().locator('[data-action="voice-del"]').waitFor({ timeout: 3000 });
       // другая карточка открыта, пока идёт запись: запись не продолжается без кнопок
@@ -372,7 +384,7 @@ module.exports = (SEED) => {
       });
       await page.waitForFunction(() => window.__tracks.every((x) => x.readyState === 'ended'), null, { timeout: 4000 });
       await page.click('.sheet [data-action="close-sheet"]');
-      await page.click('#clientsList [data-client-id]');
+      await reopenClient(page);
       await card().locator('[data-action="voice-cancel"]').click();
 
       // удалить

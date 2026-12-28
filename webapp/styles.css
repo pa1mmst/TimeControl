@@ -1271,6 +1271,14 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .loc { padding-bottom: 10px; overflow-wrap: anywhere; }
 .loc + .loc { border-top: 1px solid var(--border); }
 .row-line.loc__row { padding-bottom: 0; font-weight: 600; }
+/* строка поля свёрнута: название и где это; касание открывает остальное (доска #64) */
+.loc__head {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 0 0;
+    background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.loc__main { display: block; flex: 1; min-width: 0; }
+.loc__main .row-line.loc__row { display: block; }
+.loc--open .loc__head .chev { transform: rotate(90deg); }
 .loc__where { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-top: 2px; }
 /* значок «место» (вместо эмодзи): размер по тексту, цвет как у текста */
 .icon-pin { width: 1.2em; height: 1.2em; flex: none; }

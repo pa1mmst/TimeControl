@@ -149,9 +149,13 @@
             return this.request('/clients/' + entry_id(clientId) +
                 '/locations/' + entry_id(locationId), { method: 'PATCH', body: body });
         },
-        deleteLocation(clientId, locationId) {
+        locationUse(clientId, locationId) {
             return this.request('/clients/' + entry_id(clientId) +
-                '/locations/' + entry_id(locationId), { method: 'DELETE' });
+                '/locations/' + entry_id(locationId) + '/use');
+        },
+        deleteLocation(clientId, locationId, seen) {
+            return this.request('/clients/' + entry_id(clientId) +
+                '/locations/' + entry_id(locationId) + '?seen=' + encodeURIComponent(seen), { method: 'DELETE' });
         },
         // Место поля (доска #55): ошибки показывает сама карта, без всплывающих сообщений.
         geoPoint(lat, lon) { return this.request('/geo/point?lat=' + lat + '&lon=' + lon, { quiet: true }); },
