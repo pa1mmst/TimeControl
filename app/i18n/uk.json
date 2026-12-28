@@ -206,6 +206,8 @@
   "notif_advance": "💶 Аванс {amount} ({date})",
   "notif_advance_cancelled": "❌ Аванс {amount} скасовано",
   "notif_advance_changed": "✏️ Аванс: {amount} (було {old})",
+  "remind_hours": "🕒 Години за сьогодні записано не всім. Немає годин: {n} чол.",
+  "remind_hours_job": "• {job}: {n} чол.",
   "err_auth_required": "Відкрийте застосунок через меню бота в Telegram.",
   "err_auth_config": "Сервер не налаштований. Напишіть керівнику.",
   "err_auth_invalid": "Не вдалося увійти. Закрийте застосунок і відкрийте його знову з меню бота.",

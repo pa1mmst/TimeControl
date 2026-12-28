@@ -43,8 +43,13 @@ module.exports = (SEED) => {
 
   return {
     // pytest: все трое на «Сборе урожая», часов нет. Одна работа — один вопрос, «Да» в одно касание.
+    // Связь медленная: «Готово» нажимают раньше, чем «Сегодня» перечиталось.
     async a52_one_yes(data) {
       const { page } = await openApp(SEED.manager.tg_id);
+      await page.route('**/api/users/me', async (r) => {
+        await new Promise((k) => setTimeout(k, 400));
+        await r.continue();
+      });
       await openHours(page);
       await writeAll(page, SEED.task_harvest);
       await asked(page);

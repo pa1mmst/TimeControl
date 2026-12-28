@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.bot.notifications import Pending
 from app.errors import AppError
-from app.limits import MAX_DAY_HOURS, check_hours_date, check_not_too_old
+from app.limits import MAX_BACKDATE_DAYS, MAX_DAY_HOURS, check_hours_date, check_not_too_old
 from app.models import (
     Client,
     DayAssignment,
@@ -45,6 +45,7 @@ from app.services.ended import (
     local_date,
     worked_on,
 )
+from app.services.forgotten import without_hours
 from app.services.rates import rate_on
 from app.services.work_entries import check_day_limit
 from app.tz import today_local
@@ -246,6 +247,18 @@ def _job_card(t: Task) -> dict:
     }
 
 
+def _late_days(db: Session, d: date) -> list[dict]:
+    """Прошлые дни, за которые часы записаны не всем (доска #61): день, работы и у кого
+    часов нет; свежие первыми. Смотрим, пока часы за день ещё принимаются."""
+    first = today_local() - timedelta(days=MAX_BACKDATE_DAYS)
+    days: dict[date, dict[int, dict]] = {}
+    for r in without_hours(db, first, d - timedelta(days=1)):
+        job = days.setdefault(r.work_date, {}).setdefault(
+            r.task_id, {**_job_card(r.task), "people": []})
+        job["people"].append({"user_id": r.user_id, "name": r.user.name, "hours": None})
+    return [{"date": day, "jobs": list(jobs.values())} for day, jobs in days.items()]
+
+
 def _day(db: Session, d: date) -> dict:
     task_opts = (selectinload(Task.client), selectinload(Task.locations))
     placements = db.execute(
@@ -393,6 +406,8 @@ def day_view(db: Session, d: date | None = None) -> dict:
     else:
         last_jobs = (yesterday if last == prev else _day(db, last))["jobs"]
     open_ids = {t.id for t in open_jobs} - {j["task_id"] for j in today["jobs"]}
+    late = _late_days(db, d)
+    late_ids = {j["task_id"] for day in late for j in day["jobs"]}
 
     return {
         "date": d,
@@ -409,9 +424,11 @@ def day_view(db: Session, d: date | None = None) -> dict:
         ],
         "open_jobs": [{**_job_card(t), "yesterday_count": y_count.get(t.id, 0)}
                       for t in open_jobs],
-        # и с прошедшим концом: активная, а в утреннем списке её уже нет
+        "late": late,
+        # и с прошедшим концом: активная, а в утреннем списке её уже нет. Где были люди без
+        # часов, «никого не было» — неправда: сначала часы (доска #61).
         "quiet_jobs": [{**_job_card(t), "quiet_days": days}
-                       for t, days in _quiet_jobs(db, active, d)],
+                       for t, days in _quiet_jobs(db, active, d) if t.id not in late_ids],
         "today": today,
         "yesterday": yesterday,
     }
@@ -424,7 +441,8 @@ def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
 
     Не спрашиваем: часы не за сегодня и не за вчера; работа уже не активна; на ней
     расставлены люди на более поздний день; часов за этот день на ней нет («не работал(а)»);
-    сегодня уже ответили «Нет».
+    сегодня уже ответили «Нет». missing — у кого из назначенных часов нет (доска #61): за
+    последний день работы, где такие есть, пусть и давний; None — часы у всех.
     """
     today = today_local()
     kept = _kept_open(db, [task_id for task_id, _ in written])
@@ -441,7 +459,13 @@ def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
             WorkEntry.task_id == task_id, WorkEntry.work_date == d, WorkEntry.hours > 0)).first()
         if later is None and worked is not None:
             jobs[task_id] = task
-    return {"jobs": [_job_card(t) for t in
+    missing: dict[int, dict] = {}
+    first = today - timedelta(days=MAX_BACKDATE_DAYS)
+    for r in without_hours(db, first, today) if jobs else ():  # свежие дни первыми
+        day = missing.setdefault(r.task_id, {"date": r.work_date, "people": []})
+        if day["date"] == r.work_date:
+            day["people"].append({"user_id": r.user_id, "name": r.user.name})
+    return {"jobs": [{**_job_card(t), "missing": missing.get(t.id)} for t in
                      sorted(jobs.values(), key=lambda t: (t.title.lower(), t.id))]}
 
 

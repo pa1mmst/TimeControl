@@ -443,6 +443,8 @@ Object.assign(scenarios, require('./ask52')(SEED));
 Object.assign(scenarios, require('./field55')(SEED));
 // Доска #57: назначить одним экраном, несколько полей за день.
 Object.assign(scenarios, require('./field57')(SEED));
+// Доска #61: забытые часы.
+Object.assign(scenarios, require('./forgot61')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

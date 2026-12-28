@@ -1360,3 +1360,79 @@ def test_f57_worker(app):
     _two_fields(app)
     app.execute("UPDATE locations SET lat=39.16, lon=-0.38")
     app.run("f57_worker")
+
+
+# ---------- Доска #61: забытые часы (tests/browser/forgot61.js) ----------
+
+def _forgotten(app, days, who, task):
+    """who назначен на работу days дней назад, часов нет."""
+    s = app.seed
+    app.execute(
+        "INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+        " VALUES (date(?, ?), ?, ?, ?)",
+        s["today"], f"-{days} day", s[who]["id"], s[task], s["manager"]["id"])
+
+
+def _forgotten_days(app):
+    """Пять забытых дней, последний — позавчера: на нём два поля."""
+    s = app.seed
+    _day_setup(app)
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    for days in (2, 3, 4, 5, 10):
+        _forgotten(app, days, "worker", "task_harvest")
+    _forgotten(app, 2, "worker2", "task_harvest")
+    _forgotten(app, 2, "worker3", "task_water")
+    today = date.fromisoformat(s["today"])
+    s["late"] = [(today - timedelta(days=n)).isoformat() for n in (2, 3, 4, 5, 10)]
+
+
+def test_f61_late(app):
+    _forgotten_days(app)
+    app.run("f61_late")
+    s = app.seed
+    rows = app.query("SELECT work_date, user_id, task_id, hours FROM work_entries ORDER BY 1, 2")
+    assert [(d, u, t, float(h)) for d, u, t, h in rows] == [
+        (s["late"][1], s["worker"]["id"], s["task_harvest"], 8.0),
+        (s["late"][0], s["worker"]["id"], s["task_harvest"], 8.0),
+        (s["late"][0], s["worker3"]["id"], s["task_water"], 8.0)], rows
+
+
+def test_f61_late_offline(app):
+    _placed_yesterday(app)
+    s = app.seed
+    s["yesterday"] = (date.fromisoformat(s["today"]) - timedelta(days=1)).isoformat()
+    app.run("f61_late_offline")
+    assert app.query("SELECT COUNT(*) FROM work_entries WHERE work_date=?", s["yesterday"]) == [(3,)]
+
+
+@pytest.mark.parametrize("scenario", ["f61_ask", "f61_ask_task"])
+def test_f61_ask(app, scenario):
+    _day_setup(app, placed=True)
+    app.run(scenario)
+    assert set(_statuses(app).values()) == {"active"}
+
+
+def test_f61_ask_older(app):
+    s = app.seed
+    _day_setup(app)
+    for who in ("worker", "worker2"):
+        _place_today(app, who, s["task_harvest"])
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    _forgotten(app, 4, "worker3", "task_harvest")
+    ivan = s["worker3"]["id"]
+    app.execute("UPDATE users SET is_active=0, hourly_rate=0 WHERE id=?", ivan)
+    app.execute("INSERT INTO audit_log (actor_id, entity, entity_id, field, old_value, new_value, created_at)"
+                " VALUES (?, 'users', ?, 'is_active', 'True', 'False', datetime('now', '-2 day'))",
+                s["manager"]["id"], ivan)
+    app.run("f61_ask_older")
+    assert app.query("SELECT COUNT(*) FROM work_entries WHERE user_id=?", ivan) == [(1,)]
+
+
+def test_f61_ask_fields(app):
+    _two_fields(app)
+    app.run("f61_ask_fields")
+
+
+def test_f61_langs(app):
+    _forgotten_days(app)
+    app.run("f61_langs")

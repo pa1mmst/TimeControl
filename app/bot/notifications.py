@@ -15,13 +15,16 @@
 
 Здесь ничего не поднимает исключений наружу после commit: сбой очереди или
 Telegram не мешает записи часов и денег.
+
+Руководителю вечером — напоминание, если часы за сегодня записаны не всем (доска #61):
+remind_managers, в том же фоновом потоке.
 """
 import html
 import json
 import logging
 import os
 import threading
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, func, select, update
@@ -29,7 +32,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import fmt_money, t
-from app.bot.telegram import mini_app_url, send_message
+from app.bot.telegram import deliver, mini_app_url, send_message
 from app.db import SessionLocal
 from app.models import (
     Advance,
@@ -37,6 +40,7 @@ from app.models import (
     Location,
     Payout,
     PayoutStatus,
+    Setting,
     Task,
     TaskAssignment,
     TaskLocation,
@@ -46,7 +50,8 @@ from app.models import (
     WorkerNotice,
 )
 from app.services.fields import map_link
-from app.tz import today_local
+from app.services.forgotten import without_hours
+from app.tz import TZ, today_local
 
 log = logging.getLogger("bot")
 
@@ -56,8 +61,22 @@ LONGEST = max(QUIET, timedelta(minutes=10))
 # И после предела ждём чуть-чуть: «Выплачено» по двум расчётам — два запроса подряд.
 GRACE = min(QUIET, timedelta(seconds=15))
 SEND_EVERY = 20      # как часто смотреть в очередь, секунды
+STOP_WAIT = 15       # сколько при остановке ждать начатую отправку (у запроса 10 с)
 TEXT_LIMIT = 4000    # у Telegram 4096 на сообщение
 CENT = Decimal("0.01")
+
+
+def _evening(value: str | None) -> time:
+    """«ЧЧ:ММ» из настройки. Непонятное или пустое — 20:00: из-за напоминания сервер не падает."""
+    try:
+        return datetime.strptime(value or "20:00", "%H:%M").time()
+    except ValueError:
+        log.error("REMIND_AT не «ЧЧ:ММ», напоминаем в 20:00")
+        return time(20)
+
+
+# Когда вечером напоминать руководителю о часах, время хозяйства.
+REMIND_AT = _evening(os.getenv("REMIND_AT"))
 
 
 def _now() -> datetime:
@@ -356,16 +375,97 @@ def flush_due(now: datetime | None = None) -> None:
             log.exception("сообщение работнику %s не отправлено", user_id)
 
 
-def start_sender() -> threading.Event:
-    """Фоновый поток, который разбирает очередь. Возвращает «стоп»."""
-    stop = threading.Event()
+# ---------- вечером: часы записаны не всем (доска #61) ----------
 
-    def loop():
-        while not stop.wait(SEND_EVERY):
-            try:
-                flush_due()
-            except Exception:
-                log.exception("очередь сообщений не прочитана")
+# (руководитель, день) — отправлено в этом процессе: если отметка в базу не записалась,
+# сообщение всё равно не повторяем.
+_reminded: set[tuple[int, date]] = set()
 
-    threading.Thread(target=loop, daemon=True, name="notices").start()
-    return stop
+
+REMINDER_KEY = "hours_reminder:"  # + id руководителя; значение — день последнего напоминания
+
+
+def _mark_reminded(user_id: int, day: date) -> None:
+    with SessionLocal() as db:
+        row = insert(Setting).values(key=f"{REMINDER_KEY}{user_id}", value=day.isoformat())
+        db.execute(row.on_conflict_do_update(
+            index_elements=["key"], set_={"value": row.excluded.value}))
+        db.commit()
+
+
+def _reminder_text(lang, rows: list[DayAssignment]) -> str:
+    """Какие поля и у скольких нет часов; пусто — часы у всех."""
+    if not rows:
+        return ""
+    text = t(lang, "remind_hours", n=len({r.user_id for r in rows}))
+    jobs: dict[int, list[DayAssignment]] = {}
+    for r in rows:
+        jobs.setdefault(r.task_id, []).append(r)
+    for people in jobs.values():
+        task = people[0].task
+        fields = ", ".join(loc.name for loc in task.locations)
+        place = f"{fields} ({task.title})" if fields else task.title
+        line = "\n" + t(lang, "remind_hours_job", job=place, n=len(people))
+        if len(text) + len(line) > TEXT_LIMIT - 2:
+            return text + "\n…"
+        text += line
+    return text
+
+
+def remind_managers(now: datetime | None = None) -> None:
+    """Раз за вечер на руководителя. Отметка пишется после отправки: сервер перезапустили
+    или Telegram не ответил — напомним, как только сможем, пока не кончился день. Всё
+    записано — тоже отметка: назначенное позже в этот вечер не дёргает."""
+    now = now or datetime.now(TZ)
+    day = now.date()
+    if now.time() < REMIND_AT:
+        return
+    with SessionLocal() as db:
+        done = set(db.execute(select(Setting.key).where(
+            Setting.key.startswith(REMINDER_KEY, autoescape=True),
+            Setting.value == day.isoformat())).scalars())
+        managers = [u for u in db.execute(select(User).where(
+            User.is_manager.is_(True), User.is_active.is_(True), User.tg_id.is_not(None),
+        ).order_by(User.id)).scalars() if f"{REMINDER_KEY}{u.id}" not in done]
+        if not managers:
+            return
+        rows = without_hours(db, day, day)
+        todo = [(u.id, u.tg_id, u.lang, _reminder_text(u.lang, rows)) for u in managers]
+    for user_id, chat_id, lang, text in todo:
+        try:
+            if text and (user_id, day) not in _reminded:
+                if not deliver(chat_id, text, open_app_keyboard(lang, mini_app_url())):
+                    continue
+                _reminded.add((user_id, day))
+            _mark_reminded(user_id, day)
+        except Exception:
+            log.exception("вечернее напоминание руководителю %s не отправлено", user_id)
+
+
+class Sender(threading.Thread):
+    """Фоновый поток: очередь сообщений и вечернее напоминание."""
+
+    def __init__(self):
+        super().__init__(daemon=True, name="notices")
+        self._stopping = threading.Event()
+
+    def run(self) -> None:
+        while not self._stopping.wait(SEND_EVERY):
+            for job in (flush_due, remind_managers):
+                try:
+                    job()
+                except Exception:
+                    log.exception("сообщения не отправлены: %s", job.__name__)
+
+    def set(self) -> None:
+        """Остановить. То, что отправляется сейчас, дожидаемся: иначе после перезапуска
+        сообщение, которое дошло, ушло бы второй раз."""
+        self._stopping.set()
+        self.join(timeout=STOP_WAIT)
+
+
+def start_sender() -> Sender:
+    """Запустить фоновый поток; .set() его останавливает."""
+    sender = Sender()
+    sender.start()
+    return sender

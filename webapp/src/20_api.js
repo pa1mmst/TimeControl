@@ -214,7 +214,9 @@
         },
         meMoney(week) { return this.request('/me/money' + (week ? '?week=' + week : '')); },
         // День руководителя (доска #16)
-        day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
+        day(date) {
+            return this.request('/day' + (date ? '?work_date=' + date : ''), { timeout: SEND_TIMEOUT_MS });
+        },
         // Работа находится или создаётся вместе с расстановкой; повтор ничего не удваивает.
         dayJob(body) { return this.request('/day/job', { method: 'POST', body: body }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },

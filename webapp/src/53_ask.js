@@ -52,6 +52,14 @@
         return { taken: taken, jobs: jobs };
     }
 
+    // У кого часов нет, кроме тех, чьи ещё ждут отправки из телефона (доска #61).
+    function askMissing(j) {
+        if (!j.missing) return [];
+        const sent = pendingFor(j.missing.date, j.task_id);
+        return j.missing.people.filter((p) => !sent.some((op) =>
+            (op.kind === 'job' ? p.user_id in op.body.seen : op.body.user_id === p.user_id)));
+    }
+
     // Показать вопрос там, где спросили (view), или на вкладке. Открыта другая шторка или
     // экран — не перебиваем: записанное ждёт следующей вкладки.
     function askShow(ask, view, under) {
@@ -95,21 +103,37 @@
             : (many ? t('askTitleMany') : t('askTitle'));
         const picked = new Set();
         const ids = jobs.map((j) => j.task_id);
+        // «Часы уже записаны» — только когда они есть у всех назначенных (доска #61).
+        const late = jobs.filter((j) => askMissing(j).length);
+        const lateDay = late.map((j) => j.missing.date).sort().pop();
+        const noHours = (j) => {
+            const names = askMissing(j).map((p) => p.name).join(', ');
+            if (!names) return '';
+            return '<span class="warn-text" data-testid="ask-missing">' + escapeHtml(j.missing.date === todayIso()
+                ? t('askNoHours', { names: names })
+                : t('askNoHoursDay', { names: names, d: fmtDateHuman(j.missing.date) })) + '</span>';
+        };
+        const saved = late.length ? (many ? t('askNotAllMany') : t('askNotAll'))
+            : many ? t('askSavedMany') : t('askSaved');
         const yesText = () => (many && picked.size ? t('askYesN', { n: picked.size }) : t('askYes'));
         const row = (j) => '<button type="button" class="day-check" role="checkbox" aria-checked="false" ' +
             'data-testid="ask-tick" data-ask-tick="' + j.task_id + '">' +
             '<span class="day-box" aria-hidden="true"></span>' +
             '<span class="day-row__who"><b>' + name(j) + '</b>' +
-            (sub(j) ? '<span>' + sub(j) + '</span>' : '') + '</span></button>';
+            (sub(j) ? '<span>' + sub(j) + '</span>' : '') + noHours(j) + '</span></button>';
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +
             '<h3 class="sheet__title">' + escapeHtml(title) + '</h3>' +
             (many ? '' : '<p><b>' + name(jobs[0]) + '</b>' +
                 (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</p>') +
-            '<p class="muted">' + escapeHtml(many ? t('askSavedMany') : t('askSaved')) + '</p>' +
+            '<p class="muted">' + escapeHtml(saved) + '</p>' +
+            (many || !late.length ? '' : '<p>' + noHours(jobs[0]) + '</p>') +
             (many ? '<div class="day-checks">' + jobs.map(row).join('') + '</div>' : '') +
             '<div class="sheet__actions">' +
-            '<button type="button" class="btn btn--primary btn--block btn--big" data-ask="yes" ' +
+            (late.length ? '<button type="button" class="btn btn--primary btn--block btn--big" data-ask-write ' +
+                'data-testid="ask-write">' + escapeHtml(t('enterHours')) + '</button>' : '') +
+            '<button type="button" class="btn ' + (late.length ? 'btn--outline' : 'btn--primary') +
+            ' btn--block btn--big" data-ask="yes" ' +
             'data-testid="ask-yes"' + (many ? ' disabled' : '') + '>' + escapeHtml(yesText()) + '</button>' +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-ask="no" ' +
             'data-testid="ask-no">' + escapeHtml(many ? t('askNoAll') : t('askNo')) + '</button>' +
@@ -126,6 +150,17 @@
                 const yes = sheet.querySelector('[data-ask="yes"]');
                 yes.disabled = !picked.size;
                 yes.textContent = yesText();
+                return;
+            }
+            if (ev.target.closest('[data-ask-write]')) {
+                dayRun(async () => {
+                    // С экрана задания «Сегодня» могло быть не загружено или устареть.
+                    try { await dayRefresh(); } catch (err) { if (!state.day || isOld(state.dayAt)) throw err; }
+                    if (!sheet.isConnected) return;
+                    finished = true; // шторка задания под вопросом не нужна: идём записывать
+                    closeSheet();
+                    await openDayOn(lateDay);
+                });
                 return;
             }
             const b = ev.target.closest('[data-ask]');
@@ -152,10 +187,23 @@
         });
     }
 
+    // Завершённую работу «Сегодня» больше не предлагает — сразу, не дожидаясь перечитывания:
+    // за это время успевают нажать «Готово» (доска #61).
+    function dayDropJob(taskId) {
+        const d = state.day;
+        if (!d) return;
+        [[d, 'open_jobs'], [d, 'quiet_jobs'], [d.again, 'jobs']].forEach(([box, key]) => {
+            box[key] = box[key].filter((j) => j.task_id !== taskId);
+        });
+    }
+
     // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».
     async function askAnswer(done, keep) {
         try {
-            for (const id of done) await api.updateTask(id, { status: 'done' });
+            for (const id of done) {
+                await api.updateTask(id, { status: 'done' });
+                dayDropJob(id);
+            }
             if (keep.length) await api.dayKeepOpen(keep);
         } finally { state.tasks = null; }
         if (done.length) toast(t('taskFinished'), 'success');

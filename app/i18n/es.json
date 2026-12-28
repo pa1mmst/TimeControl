@@ -206,6 +206,8 @@
   "notif_advance": "💶 Anticipo de {amount} ({date})",
   "notif_advance_cancelled": "❌ Anticipo de {amount} anulado",
   "notif_advance_changed": "✏️ Anticipo: {amount} (antes {old})",
+  "remind_hours": "🕒 Faltan horas de hoy. Sin horas: {n} pers.",
+  "remind_hours_job": "• {job}: {n} pers.",
   "err_auth_required": "Abra la aplicación desde el menú del bot en Telegram.",
   "err_auth_config": "El servidor no está configurado. Avise al responsable.",
   "err_auth_invalid": "No se pudo entrar. Cierre la aplicación y ábrala de nuevo desde el menú del bot.",
