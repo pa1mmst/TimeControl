@@ -1609,3 +1609,20 @@ def test_j65_refusals(app, scenario):
     deleted = app.query("SELECT deleted_at IS NOT NULL FROM tasks WHERE id=?",
                         app.seed["task_harvest"])
     assert deleted == [(int(scenario != "j65_unsent"),)]
+
+
+# ---------- Доска #66: у каждой неотданной недели своя кнопка (tests/browser/weeks66.js) ----------
+
+@pytest.mark.parametrize("scenario", ["m66_window", "m66_card"])
+def test_pay_every_unpaid_week(app, scenario):
+    s = app.seed
+    for days, hours in ((14, "3.00"), (7, "2.00")):
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, ?), ?, '10.00', 'hourly', ?)",
+            s["worker2"]["id"], s["task_harvest"], s["today"], f"-{days} day", hours,
+            s["manager"]["id"])
+    app.run(scenario)
+    paid = app.query("SELECT net, status FROM payouts ORDER BY id")
+    expected = {"m66_window": [10, 20, 60, 20], "m66_card": [20, 30]}[scenario]
+    assert [(float(n), st) for n, st in paid] == [(float(n), "paid") for n in expected], paid
