@@ -397,12 +397,6 @@ const scenarios = {
     await page.click('.sheet [data-testid="ask-no"]');
     await page.click('.sheet [data-action="close-sheet"]');
 
-    await tab('tasks');
-    await page.click('[data-action="new-task"]');
-    await page.waitForSelector('#newTaskForm', { state: 'visible', timeout: 6000 });
-    expect(await page.inputValue('#ntDateStart') === SEED.today,
-      'начало нового задания: ' + await page.inputValue('#ntDateStart'));
-
     await tab('money');
     await page.click('[data-action="pay-advance-open"]');
     await page.waitForSelector('#advDate', { state: 'visible', timeout: 6000 });
@@ -447,6 +441,8 @@ Object.assign(scenarios, require('./reports50')(SEED));
 // Доска #52: «Работу закончили?».
 Object.assign(scenarios, require('./ask52')(SEED));
 Object.assign(scenarios, require('./field55')(SEED));
+// Доска #57: назначить одним экраном, несколько полей за день.
+Object.assign(scenarios, require('./field57')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

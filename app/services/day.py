@@ -35,7 +35,6 @@ from app.models import (
     WorkEntry,
 )
 from app.schemas import CrewIn
-from app.services import once
 from app.services.access import lock_writes
 from app.services.audit import log_change
 from app.services.ended import (
@@ -535,8 +534,6 @@ def send_crew(db: Session, *, actor: User, d: date, data: CrewIn) -> dict:
         loc = db.get(Location, data.location_id)
         if loc is None or loc.client_id != data.client_id:
             raise AppError(404, "err_location_not_found")
-    if task := once.sent_before(db, data, Task):
-        return {"task_id": task.id, "created": False, "repeated": True}
     people = _people(db, data.user_ids)
     task = _field_job(db, data, d)
     created = task is None
@@ -554,10 +551,9 @@ def send_crew(db: Session, *, actor: User, d: date, data: CrewIn) -> dict:
     for u in people:
         pending.watch(db, "place", u.id, d)
         _place(db, actor, d, task.id, u.id, current)
-    once.remember(db, data, Task, task.id)
     _commit(db)
     _queue_places(pending, d)
-    return {"task_id": task.id, "created": created, "repeated": False}
+    return {"task_id": task.id, "created": created}
 
 
 def copy_job(db: Session, *, actor: User, d: date, task_id: int) -> dict:

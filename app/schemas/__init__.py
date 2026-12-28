@@ -268,8 +268,9 @@ class TaskCreate(Sendable):
     user_ids: list[int] = Field(default=[], max_length=500)
 
 
-class CrewIn(Sendable):
-    """«Назначить работу» (доска #57): что делаем, где и кто едет."""
+class CrewIn(BaseModel):
+    """«Назначить работу» (доска #57): что делаем, где и кто едет. Ключа отправки нет:
+    повтор находит ту же работу и ставит на неё тех же людей."""
     work_date: date | None = None
     title: Name
     client_id: int

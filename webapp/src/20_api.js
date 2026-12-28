@@ -95,7 +95,6 @@
             return res;
         },
         moveSame(path, body) { return this.askRepeat(path + JSON.stringify(body), path, body); },
-        createTask(body) { return this.once('form:task', '/tasks', body); },
         createEntry(body) { return this.request('/work-entries', { method: 'POST', body: body }); },
         updateEntry(entryId, body) {
             return this.request('/work-entries/' + entry_id(entryId), { method: 'PATCH', body: body });
@@ -216,6 +215,8 @@
         meMoney(week) { return this.request('/me/money' + (week ? '?week=' + week : '')); },
         // День руководителя (доска #16)
         day() { return this.request('/day', { timeout: SEND_TIMEOUT_MS }); },
+        // Работа находится или создаётся вместе с расстановкой; повтор ничего не удваивает.
+        dayJob(body) { return this.request('/day/job', { method: 'POST', body: body }); },
         dayAssign(body) { return this.request('/day/assign', { method: 'POST', body: body }); },
         dayCopy(body) { return this.request('/day/copy', { method: 'POST', body: body }); },
         // Доска #52: о каких из записанных работ спросить «Закончили?»; тихо — без связи не спрашиваем.

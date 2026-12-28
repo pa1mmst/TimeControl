@@ -14,7 +14,7 @@ execution: code
 - **Objective:** the manager says what, where and who in one pass; a crew can work on two or three fields in a day.
 - **Ticket:** board #57. No code before the owner's «да».
 - **Mockup:** `docs/plans/57-mockup.png`.
-- **Open until the owner answers:** how hours are written when a day had several fields (R5). The plan assumes "per field".
+- **Owner's answer (2026-12-28):** yes, with one change to R5: with several fields, one window with a number per field, saved together; with one field, everything as before.
 - **Stop if:** a change would rewrite recorded hours or money.
 
 ## Product Contract
@@ -25,7 +25,7 @@ execution: code
 - R2. One screen: **what** (recent work names, the last one preselected, «Другое…»), **which field** (recent first, search, the customer comes from the field, «+ Новое поле», «Без поля» asks for the customer), **who** (preselected: the people of today's latest field, else yesterday's).
 - R3. The job is created by the server. An active job with the same name on the same single field is reused.
 - R4. A person can be on several fields in one day. Sending them to another field adds it. «Изменить людей» on the field card removes them.
-- R5. Hours are written per field. The suggested number is 8 divided by the person's fields that day, rounded down to a half hour. «Всем по» writes for a person whose other hours today are on a field they were also sent to.
+- R5. Hours are written per field. When the day has several fields, «Записать часы» opens one window with all of them, a number for each, the day's sum, and one button that saves everything. 8 hours are split between the fields in half hours, the remainder to the first ones. People with the same day share a block; other days get their own. With one field nothing changes.
 - R6. Yesterday's open fields have «Сегодня туда же» (one tap, same people, same job). It replaces «Как вчера».
 - R7. The worker sees every field of today with its map point; the Telegram message lists all of them.
 - R8. The question after saving hours says «Поле закончили?» when the job has a field. Its rules (#52) do not change.
@@ -44,7 +44,7 @@ execution: code
 
 - KTD1. One field visit is an ordinary job (`tasks`) with one field. Reports by field and customer and payroll already follow the job's fields (`services/fields.py`), so money code does not change. The alternative, one long job with a field per day, would change the unique key of `work_entries`.
 - KTD2. Migration: the unique key of `day_assignments` goes from (`work_date`, `user_id`) to (`work_date`, `user_id`, `task_id`). No row changes. `all_hours` is already per row.
-- KTD3. New endpoint `POST /api/day/job` (title, field or customer, people, `request_id`): find or create the job and place the people in one transaction, so a lost connection cannot leave a job without people.
+- KTD3. New endpoint `POST /api/day/job` (title, field or customer, people): find or create the job and place the people in one transaction, so a lost connection cannot leave a job without people. No send key: a repeat finds the same job and places the same people.
 - KTD4. Everything that reads one placement per person becomes a list: `app/services/day.py` (`_placements`, `_copy_source`, `job_hours`, `person_hours`), `app/routers/aggregates.py` (`today_tasks`), `app/bot/notifications.py` (`place` messages), `64_dash.js` (`dayJobOf`).
 
 - KTD5. «+ Новое поле» is a sheet over the screen and reuses the #55 map and voice code (`57_map.js`, `58a_voice.js`); no second copies. Tapping the map or voice button saves the customer and field first, since both need a field id.
@@ -58,7 +58,7 @@ execution: code
 - **Test scenarios:**
   - New name and field: one job with the field's customer, people placed today.
   - Same name and field next day: no new job. Finished job: a new one.
-  - Repeated `request_id`: one job.
+  - Repeated request: one job.
   - Two fields, same crew: both on «Сегодня», both in the worker's screen and in one Telegram message.
   - «Всем по 4» on field A, then on field B: both written, 8 h for the day, two rows in the field and customer reports.
   - Hours entered apart, or on a job the person was not sent to, are not overwritten or doubled.

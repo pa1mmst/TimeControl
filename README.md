@@ -11,7 +11,8 @@ Telegram-бот и Telegram Mini App.
   `services/` (бизнес-логика: часы, выплаты, журнал), `bot/` (Telegram-бот), `i18n/` (ru/uk/es).
 - `app/routers/aggregates.py` — сводные запросы для экранов Mini App v4.
 - `app/routers/day.py` + `app/services/day.py` — день руководителя (`/api/day`): расстановка
-  людей по работам на день (`day_assignments`), часы всем / одному, «как вчера».
+  людей по работам на день (`day_assignments`, полей у человека за день бывает несколько),
+  «Назначить работу» одним запросом, «Сегодня туда же», часы всем / одному / по полям.
 - `app/routers/geo.py` + `app/services/geo.py` — место поля (доска #55): точка или номер участка →
   место и культура из Catastro и SIGPAC (ответы кэшируются в `geo_cache`). На карте
   (`webapp/src/57_map.js`, Leaflet лежит в `webapp/vendor/`) снимки IGN PNOA.

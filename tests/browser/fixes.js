@@ -164,24 +164,6 @@ module.exports = (SEED) => {
     expect(row.includes('12,50 €/ч'), 'ставка в списке «Люди»: ' + row);
   },
 
-  // П. 7: новое задание — «Выберите заказчика» вместо «Пока пусто»; поле локаций с подсказкой.
-  async fix_new_task_client(data) {
-    const { page } = await openApp(SEED.manager.tg_id);
-    await gotoTab(page, 'tasks', '#screenTasks');
-    await page.click('[data-action="new-task"]');
-    await waitVisible(page, '#newTaskForm');
-    await page.waitForFunction(() => document.querySelectorAll('#ntClient option').length > 1);
-    const sel = await page.$eval('#ntClient', (e) => e.options[e.selectedIndex].textContent);
-    data.sel = sel;
-    expect(sel === 'Выберите заказчика', 'первый вариант заказчика: ' + sel);
-    await waitVisible(page, '#ntLocationsField');
-    const loc = norm(await text(page, '#ntLocations'));
-    data.loc = loc;
-    expect(loc === 'Сначала выберите заказчика', 'поле локаций: ' + loc);
-    await page.selectOption('#ntClient', { label: 'Ферма Солнечная' });
-    await waitVisible(page, '#ntLocations [data-chip="location"]');
-  },
-
   // П. 6: отказ проверки initData — понятный текст, без «initData».
   async fix_auth_error(data) {
     const { page } = await openApp(SEED.worker.tg_id, {

@@ -30,11 +30,15 @@ module.exports = (SEED) => {
       return rows.length && Array.from(rows).every((r) => !r.querySelector('.pill--empty'));
     }, job(id), { timeout: 6000 });
   }
-  async function morningJobs(page) {
-    await page.click(DASH + ' [data-testid="day-assign"]');
-    await page.waitForSelector('#screenDayJob:not([hidden]) [data-testid="day-new-job"]');
-    return page.$$eval('#screenDayJob [data-testid="day-pick-job"]', (els) =>
-      els.map((e) => Number(e.getAttribute('data-task'))));
+  // Несколько работ за день — окошко; hours: работа -> часы (0 — не писать).
+  async function writeSplit(page, hours) {
+    await page.click(DASH + ' [data-testid="day-hours"]');
+    await page.waitForSelector('.sheet [data-testid="day-split"]');
+    for (const id of Object.keys(hours)) {
+      const row = '.sheet [data-testid="split-field"][data-job="' + id + '"]';
+      for (let i = 0; i < 2 * (8 - hours[id]); i++) await page.click(row + ' [data-delta="-0.5"]');
+    }
+    await page.click('.sheet [data-testid="split-save"]');
   }
 
   return {
@@ -45,26 +49,21 @@ module.exports = (SEED) => {
       await writeAll(page, SEED.task_harvest);
       await asked(page);
       data.sheet = norm(await text(page, SHEET));
-      expect(data.sheet.startsWith('Работу закончили?') && data.sheet.includes('Сбор урожая') &&
+      expect(data.sheet.startsWith('Поле закончили?') && data.sheet.includes('Сбор урожая') &&
         data.sheet.includes('Часы уже записаны.'), 'вопрос: ' + data.sheet);
       await page.click(SHEET + ' [data-testid="ask-yes"]');
       await gone(page);
       await page.click(HOURS + ' [data-testid="day-hours-done"]');
       await page.waitForSelector(DASH + ':not([hidden])');
       await quiet(page, 'после «Да» и «Готово»');
-      const jobs = await morningJobs(page);
-      expect(jobs.indexOf(SEED.task_harvest) === -1, 'законченная работа в утреннем списке');
+      expect(await page.locator(DASH + ' [data-testid="day-people"]').count() === 0,
+        'на законченную работу ещё ставят людей');
     },
 
-    // pytest: трое на трёх работах. Вопрос один, после последней, с галочками.
+    // pytest: трое на трёх работах, все часы — одним окошком. Вопрос один, с галочками.
     async a52_three(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      await openHours(page);
-      await writeAll(page, SEED.task_harvest);
-      await quiet(page, 'после первой работы');
-      await writeAll(page, SEED.task_water);
-      await quiet(page, 'после второй работы');
-      await writeAll(page, SEED.task_third);
+      await writeSplit(page, {});
       await asked(page);
       const ticks = await page.$$eval(SHEET + ' [data-testid="ask-tick"]', (els) => els.map((e) => e.innerText));
       data.ticks = ticks;
@@ -81,10 +80,9 @@ module.exports = (SEED) => {
     // спрашиваем при уходе; закрыли без ответа — ничего не меняется.
     async a52_leave(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      await openHours(page);
-      await writeAll(page, SEED.task_harvest);
+      await writeSplit(page, { [SEED.task_water]: 0, [SEED.task_third]: 0 });
       await quiet(page, 'есть незаполненная работа');
-      await page.click(HOURS + ' [data-testid="day-hours-done"]');
+      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
       await asked(page);
       data.sheet = norm(await text(page, SHEET));
       expect(data.sheet.includes('Сбор урожая') && !data.sheet.includes('Обрезка'), 'вопрос: ' + data.sheet);
@@ -92,11 +90,15 @@ module.exports = (SEED) => {
       await gone(page);
     },
 
-    // То же, но уходят кнопкой «назад» Telegram и отвечают «Нет».
+    // pytest: все трое на «Сборе урожая». Часы записали одному, ушли кнопкой «назад»
+    // Telegram и ответили «Нет».
     async a52_back_no(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await openHours(page);
-      await writeAll(page, SEED.task_harvest);
+      await page.click(job(SEED.task_harvest) + ' [data-testid="day-row"][data-user="' + SEED.worker.id + '"]');
+      await page.click('.sheet [data-dh="8"]');
+      await page.waitForSelector('.sheet', { state: 'detached' });
+      await quiet(page, 'часы не у всех');
       await page.evaluate(() => window.__tgPress('BackButton'));
       await asked(page);
       await page.click(SHEET + ' [data-testid="ask-no"]');
@@ -246,10 +248,13 @@ module.exports = (SEED) => {
       data.card = norm(await text(page, card(SEED.task_water)));
       expect(data.card.startsWith('Полив, Поле 2 · Ферма Солнечная: никого не было 9 дней. Закрыть?'),
         'карточка: ' + data.card);
-      // Ничего не спрятано: пока не ответили, работа в утреннем списке.
-      const jobs = await morningJobs(page);
+      // Ничего не спрятано: пока не ответили, работа в активных заданиях.
+      await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+      await page.waitForSelector('#tasksList [data-task-id]');
+      const jobs = await page.$$eval('#tasksList [data-task-id]', (els) =>
+        els.map((e) => Number(e.getAttribute('data-task-id'))));
       expect(jobs.indexOf(SEED.task_water) !== -1 && jobs.indexOf(SEED.task_third) !== -1,
-        'утренний список: ' + jobs);
+        'активные задания: ' + jobs);
       await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
       await page.click(card(SEED.task_water) + ' [data-testid="day-close-no"]');
       await page.waitForSelector(card(SEED.task_water), { state: 'detached' });

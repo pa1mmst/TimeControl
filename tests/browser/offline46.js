@@ -268,40 +268,40 @@ module.exports = (SEED) => {
       expect(data.asked === 1, 'вопроса нет: ' + data.asked);
     },
 
-    // Новая работа: ответ потерян → набранное на месте даже после переоткрытия,
-    // повтор не создаёт вторую, после создания форма пустая.
+    // Новая работа: ответ потерян → выбранное на месте даже после переоткрытия,
+    // повтор не создаёт вторую, после назначения экран снова обычный.
     async off_new_task(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      const openForm = async () => {
+      const NEW = '#screenDayNew';
+      const open = async () => {
         await tab(page, 'tasks');
-        await page.click('#screenTasks [data-action="new-task"]');
-        await page.waitForSelector('#ntClient option:nth-child(2)', { state: 'attached' });
+        await page.click('#screenTasks [data-action="day-assign"]');
+        await page.waitForSelector(NEW + ':not([hidden]) [data-testid="day-field"]');
       };
-      const chip = '#ntWorkers [data-chip="worker"][data-id="' + SEED.worker.id + '"]';
-      await openForm();
-      await page.fill('#ntTitle', 'Обрезка винограда');
-      await page.selectOption('#ntClient', { label: 'Ферма Солнечная' });
-      await page.click(chip);
-      await page.route('**/tasks', async (r) => {
-        if (r.request().method() !== 'POST') return r.continue();
-        await r.fetch();
-        return r.abort('failed');
-      });
-      await page.click('#ntSubmit');
-      await page.waitForSelector('#ntError', { state: 'visible', timeout: 8000 });
-      expect(await page.inputValue('#ntTitle') === 'Обрезка винограда', 'набранное пропало');
-      await page.unroute('**/tasks');
+      const petr = NEW + ' [data-testid="day-check"][data-user="' + SEED.worker.id + '"]';
+      const on = (sel) => page.getAttribute(sel, 'aria-checked');
+      const field = NEW + ' [data-testid="day-field"]:has-text("Поле 2")';
+      await open();
+      await page.click(NEW + ' [data-testid="day-title"][data-title=""]');
+      await page.fill('#dnTitle', 'Обрезка винограда');
+      await page.click(field);
+      for (const el of await page.$$(NEW + ' [data-testid="day-check"].is-on')) await el.click();
+      if (await on(petr) !== 'true') await page.click(petr);
+      await page.route('**/day/job', async (r) => { await r.fetch(); return r.abort('failed'); });
+      await page.click(NEW + ' [data-testid="day-new-ok"]');
+      await page.waitForFunction(() => document.getElementById('toastRoot').innerText.trim());
+      expect(await page.inputValue('#dnTitle') === 'Обрезка винограда', 'набранное пропало');
+      await page.unroute('**/day/job');
       await page.reload({ waitUntil: 'load' });
       await loaded(page);
-      await openForm();
-      await page.waitForFunction((s) => document.querySelector(s).classList.contains('chip--on'), chip);
-      expect(await page.inputValue('#ntTitle') === 'Обрезка винограда', 'после переоткрытия форма пустая');
-      await page.click('#ntSubmit');
-      await page.waitForSelector('#screenNewTask', { state: 'hidden', timeout: 8000 });
-      await openForm();
-      data.title = await page.inputValue('#ntTitle');
-      expect(data.title === '', 'форма не пустая: ' + data.title);
-      expect(await page.locator('#screenNewTask .chip--on').count() === 0, 'люди остались отмечены');
+      await open();
+      data.again = [await page.inputValue('#dnTitle'), await on(field), await on(petr)];
+      expect(data.again.join() === 'Обрезка винограда,true,true', 'после переоткрытия: ' + data.again);
+      await page.click(NEW + ' [data-testid="day-new-ok"]');
+      await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-job"]', { timeout: 8000 });
+      await open();
+      expect(await page.locator('#dnTitle').count() === 0, 'набранное осталось');
+      expect(await on(field) === 'false', 'поле осталось выбранным');
     },
 
     // Открыто со вчера: вернулись без связи — вчерашнее не под «Сегодня»; со связью — свежее.

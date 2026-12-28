@@ -83,7 +83,7 @@ def _hours(user_id, d=TODAY) -> dict[int, Decimal]:
 
 def test_one_request_makes_the_job_and_places_people(call, day, farm):
     res = call("job", _body(farm))
-    assert res["created"] and not res["repeated"]
+    assert res["created"]
     job = _job(day(), res["task_id"])
     assert [p["user_id"] for p in job["people"]] == farm["people"][:2]
     assert job["title"] == farm["title"] and job["client_name"] and len(job["location_names"]) == 1
@@ -119,11 +119,12 @@ def test_people_are_added_not_moved(call, day, farm):
     assert [j["task_id"] for j in view["today"]["jobs"]][-2:] == [a, b]
 
 
-def test_repeat_after_lost_answer(call, farm):
-    body = _body(farm, request_id="job-" + farm["title"])
-    first = call("job", body)
-    assert call("job", body) == {"task_id": first["task_id"], "created": False, "repeated": True}
-    call("job", {**body, "user_ids": farm["people"]}, status=409)  # в форме уже другое
+def test_repeat_after_lost_answer(call, day, farm):
+    first = call("job", _body(farm))
+    # тех же людей второй раз не ставит, а изменённых в форме — прибавляет
+    for people in ((0, 1), (0, 1, 2)):
+        assert call("job", _body(farm, 0, people)) == {"task_id": first["task_id"], "created": False}
+    assert len(_job(day(), first["task_id"])["people"]) == 3
 
 
 def test_two_phones_make_one_job(client, boss, farm):

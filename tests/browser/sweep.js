@@ -146,15 +146,24 @@ module.exports = (SEED) => {
     await page.waitForSelector('#screenManagerDash:not([hidden]) [data-testid="day-summary"]', { timeout: 6000 });
     await checkLang(page, lang, 'Сегодня руководителя (с подсказками)', data);
     await dismissHints(page);
-    // Часы человека (шторка), «Какая работа?», «Кто едет?», «Часы за сегодня»
+    // Часы человека (шторка), «Работа на сегодня» с новым полем, «Кто едет?», «Часы за сегодня»
     await page.click('[data-testid="day-row"][data-user="' + SEED.worker.id + '"]');
     await waitVisible(page, '.sheet [data-testid="day-chips"]');
     await checkLang(page, lang, 'Часы человека', data);
     await closeAnySheet(page);
     await page.click('#screenManagerDash [data-testid="day-assign"]');
-    await waitVisible(page, '#screenDayJob [data-testid="day-pick-job"]');
-    await checkLang(page, lang, 'Какая работа', data);
-    await page.click('#screenDayJob [data-testid="day-pick-job"][data-task="' + SEED.task_harvest + '"]');
+    await waitVisible(page, '#screenDayNew [data-testid="day-field"]');
+    await page.click('#screenDayNew [data-testid="day-no-field"]');
+    await checkLang(page, lang, 'Работа на сегодня', data);
+    await page.click('#screenDayNew [data-testid="day-field-new"]');
+    await page.click('.sheet [data-nf-client=""]');
+    await checkLang(page, lang, 'Новое поле и заказчик', data);
+    await page.click('#nfDone');
+    await waitVisible(page, '#nfError');
+    await checkLang(page, lang, 'Новое поле: чего не хватает', data);
+    await closeAnySheet(page);
+    await managerTab(page, 'dash');
+    await page.click('#screenManagerDash [data-testid="day-people"]');
     await waitVisible(page, '#screenDayPeople [data-testid="day-all"]');
     await checkLang(page, lang, 'Кто едет', data);
     await managerTab(page, 'dash');
@@ -184,11 +193,6 @@ module.exports = (SEED) => {
     await page.dispatchEvent(inp, 'input');
     await waitVisible(page, '#heReasonField');
     await checkLang(page, lang, 'Ввод часов руководителем', data);
-    await managerTab(page, 'tasks');
-    // новое задание
-    await page.click('[data-action="new-task"]');
-    await waitVisible(page, '#newTaskForm');
-    await checkLang(page, lang, 'Новое задание', data);
     await managerTab(page, 'tasks');
     // Деньги
     await managerTab(page, 'money');

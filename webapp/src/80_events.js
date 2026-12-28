@@ -61,7 +61,6 @@
                     markHintsSeen(hintRole());
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
-                else if (action === 'new-task') openNewTask(false);
                 else if (action === 'nav-back') navBack();
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
@@ -79,6 +78,7 @@
                     openHoursEntry(parseInt(id, 10), { date: btn.getAttribute('data-date') });
                 }
                 else if (action === 'reopen-task') reopenTask(parseInt(id, 10), btn);
+                else if (action === 'mx-people') openTaskPeople(parseInt(id, 10));
                 else if (action === 'mx-finish') finishTaskFromScreen(parseInt(id, 10));
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
@@ -158,7 +158,7 @@
         const backSummary = $('#btnBackSummary');
         if (backSummary) backSummary.addEventListener('click', navBack);
 
-        // Чипы формы нового задания
+        // Чипы полей в «Изменить задание»
         document.addEventListener('click', (ev) => {
             const chip = ev.target.closest('[data-chip]');
             if (!chip) return;
@@ -230,16 +230,6 @@
         const backHe = $('#btnBackHoursEntry');
         if (backHe) backHe.addEventListener('click', navBack);
 
-        // Форма нового задания
-        const form = $('#newTaskForm');
-        if (form) form.addEventListener('submit', submitNewTask);
-        const clientSel = $('#ntClient');
-        if (clientSel) clientSel.addEventListener('change', onClientChange);
-        const multi = $('#ntMultiDay');
-        if (multi) multi.addEventListener('change', () => {
-            $('#ntDateEndField').hidden = !$('#ntMultiDay').checked;
-        });
-
         // Вкладки отчётов
         document.querySelectorAll('#reportsSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => {
@@ -264,8 +254,6 @@
         });
 
         // Кнопки шапок экранов
-        const backNew = $('#btnBackNewTask');
-        if (backNew) backNew.addEventListener('click', navBack);
         // «Добавить …» на вкладке «Люди» — шторка с формой
         const addWorkerBtn = $('#btnAddWorker');
         if (addWorkerBtn) addWorkerBtn.addEventListener('click', openTeamAdd);
@@ -290,12 +278,20 @@
     function onDayAction(action, btn) {
         const task = parseInt(btn.getAttribute('data-task'), 10);
         const user = parseInt(btn.getAttribute('data-user'), 10);
-        if (action === 'day-assign') openDayJob();
-        else if (action === 'day-copy') dayCopy();
+        const id = parseInt(btn.getAttribute('data-id'), 10);
+        if (action === 'day-assign') openDayNew();
+        else if (action === 'day-title') dayNewTitle(btn.getAttribute('data-title'));
+        else if (action === 'day-field') dayNewField(id);
+        else if (action === 'day-no-field') dayNewPlace({ noField: true });
+        else if (action === 'day-client') dayNewPlace({ noField: true, clientId: id });
+        else if (action === 'day-fields-all') { state.dayNew.all = true; renderDayNewFields(); }
+        else if (action === 'day-fields-retry') loadDayNewFields();
+        else if (action === 'day-field-new') openFieldNew();
+        else if (action === 'day-new-ok') dayNewOk();
+        else if (action === 'day-copy') dayCopy(task);
         else if (action === 'day-close-yes') askClose(task, true);
         else if (action === 'day-close-no') askClose(task, false);
-        else if (action === 'day-job') openDayPeople(task);
-        else if (action === 'day-new-job') openNewTask(true);
+        else if (action === 'day-people') openDayPeople(task);
         else if (action === 'day-all') dayToggleAll();
         else if (action === 'day-tick') dayTick(user);
         else if (action === 'day-assign-ok') dayAssignOk();
