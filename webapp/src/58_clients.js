@@ -1,8 +1,8 @@
     /* ========================================================
      * 16. ЗАКАЗЧИКИ (руководитель): сегмент вкладки «Люди»;
      *     строка тапается -> шторка: имя, заметка, участки (добавить / удалить).
-     *     Доска #19: участки добавляются полем в шторке (без prompt()),
-     *     удаление — с вопросом; новый заказчик сразу открывается, чтобы добавить участки.
+     *     Доска #64: «Добавить поле» — сверху, та же шторка, что в «Назначить работу»;
+     *     поля свёрнуты, новые первыми, остальное открывается нажатием на поле.
      * ======================================================== */
     async function loadClients() {
         showScreen('team');
@@ -55,108 +55,177 @@
                 '<span>' + escapeHtml(status) + '</span></div>' : '');
     }
 
-    function openClientSheet(clientId) {
+    // Что спросить перед удалением поля: из какой работы оно пропадёт и кто туда сегодня едет.
+    // Окно Telegram принимает не больше 256 знаков, поэтому длинные названия обрезаются.
+    function fieldDeleteAsk(name, use) {
+        const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+        const lines = [t('locationDeleteConfirm', { name: cut(name, 40) })];
+        const titles = Array.from(new Set(use.jobs));
+        if (titles.length) {
+            let jobs = titles.slice(0, 2).map((x) => '«' + cut(x, 32) + '»').join(', ');
+            if (titles.length > 2) jobs += ' ' + t('locationDeleteMore', { n: titles.length - 2 });
+            lines.push(titles.length > 1 ? t('locationDeleteJobs', { jobs: jobs })
+                : t('locationDeleteJob', { jobs: jobs }));
+        }
+        if (use.people_today) lines.push(t('locationDeletePeople', { n: peopleCount(use.people_today) }));
+        return lines.join('\n').slice(0, 256);
+    }
+
+    // opts: openId — какое поле раскрыть; typed — набранное в карточке, пока была открыта
+    // шторка нового поля; addNow — сразу открыть эту шторку (новый заказчик).
+    function openClientSheet(clientId, opts) {
         const c = (state.clients || []).find((x) => x.id === clientId);
         if (!c) return;
+        const o = opts || {};
+        const typed = o.typed || {};
         const sheet = openSheet(
             '<form id="clientEditForm" class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientName')) + '</span>' +
-            '<input type="text" id="ceName" value="' + escapeHtml(c.name) + '" required></label>' +
+            '<input type="text" id="ceName" value="' + escapeHtml('name' in typed ? typed.name : c.name) +
+            '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
-            '<textarea id="ceNotes" rows="2">' + escapeHtml(c.notes || '') + '</textarea></label>' +
+            '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
+            '</textarea></label>' +
             '<h3 class="sheet__h3">' + escapeHtml(t('taskLocations')) + '</h3>' +
+            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
+            escapeHtml(t('fieldAdd')) + '</button>' +
+            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
+            escapeHtml(t('searchPh')) + '">' +
             '<div id="ceLocations"></div>' +
-            '<div class="inline-add">' +
-            '<input type="text" id="ceNewLoc" autocomplete="off" placeholder="' +
-            escapeHtml(t('locationName')) + '">' +
-            '<button type="button" class="btn btn--ghost" id="ceAddLoc">' + escapeHtml(t('add')) + '</button>' +
-            '</div>' +
+            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p>' +
             '<p class="form-error" id="ceError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button>' +
             '</form>');
         const locBox = sheet.querySelector('#ceLocations');
+        const search = sheet.querySelector('#ceSearch');
         const errEl = sheet.querySelector('#ceError');
-        const showErr = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
-        // Место поля (доска #55): точка на карте и пометка, которую видит работник.
-        // Открыт редактор только одной пометки; набранное переживает перерисовку списка.
-        let editing = null; // {id, note, was}
-        const editorHtml = () =>
-            '<label class="form-field"><span class="form-label">' + escapeHtml(t('locNoteLabel')) + '</span>' +
-            '<textarea id="ceNote" rows="3" maxlength="1000" placeholder="' + escapeHtml(t('locNotePh')) + '">' +
-            escapeHtml(editing.note) + '</textarea></label>' +
-            '<button type="button" class="btn btn--outline btn--block" data-loc-save>' +
-            escapeHtml(t('locNoteSave')) + '</button>';
-        const renderLocs = (locs) => {
-            locBox.innerHTML = (locs || []).length
-                ? locs.map((l) => {
-                    const open = editing && editing.id === l.id;
-                    return '<div class="loc">' +
-                        '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
-                        fieldWhereHtml(l) +
-                        (l.note && !open ? '<div class="loc__note"><span class="form-label">' +
-                            escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
-                        '<button type="button" class="btn btn--primary btn--block" data-loc-map="' + l.id + '">' +
-                        PIN_ICON + escapeHtml(t('locSetPlace')) + '</button>' +
-                        voiceHtml(l) +
-                        (open ? editorHtml() : '<button type="button" class="btn btn--outline btn--block" data-loc-edit="' +
-                            l.id + '">' + escapeHtml(l.note ? t('locNoteEdit') : t('locNoteAdd')) + '</button>') +
-                        '<div class="loc__actions">' +
-                        '<button type="button" class="btn btn-small" data-loc-del="' + l.id + '">' +
-                        escapeHtml(t('locationDelete')) + '</button></div></div>';
-                }).join('')
-                : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
+        const fieldOf = (id) => (c.locations || []).find((l) => l.id === id);
+        const hideErr = () => {
+            sheet.querySelectorAll('#ceError, #ceLocError').forEach((el) => { el.hidden = true; });
         };
+        // Ошибка открытого поля — у самого поля: низ длинной карточки не виден.
+        const showErr = (msg) => {
+            const el = locBox.querySelector('#ceLocError') || errEl;
+            el.textContent = msg;
+            el.hidden = false;
+            el.scrollIntoView({ block: 'nearest' });
+        };
+        // Открыто одно поле; идущая или неотправленная запись раскрывает своё.
+        let openId = voiceRec && fieldOf(voiceRec.locId) ? voiceRec.locId : o.openId || null;
+        // Открыт один редактор: название или пометка одного поля; набранное переживает
+        // перерисовку списка.
+        let editing = null; // {id, kind: 'name' | 'note', value, was}
+        const editingIs = (id, kind) => !!editing && editing.id === id && editing.kind === kind;
+        const button = (cls, attr, label) =>
+            '<button type="button" class="btn ' + cls + '" ' + attr + '>' + label + '</button>';
+        // Место поля (доска #55): точка на карте и пометка, которую видит работник.
+        const bodyHtml = (l) => {
+            const naming = editingIs(l.id, 'name');
+            const noting = editingIs(l.id, 'note');
+            return (naming
+                ? '<label class="form-field"><span class="form-label">' + escapeHtml(t('nfName')) + '</span>' +
+                  '<input type="text" id="ceFieldName" autocomplete="off" value="' + escapeHtml(editing.value) +
+                  '"></label>' +
+                  button('btn--outline btn--block', 'data-loc-save', escapeHtml(t('locNameSave'))) +
+                  button('btn--ghost btn--block', 'data-loc-cancel', escapeHtml(t('cancel')))
+                : '') +
+                (l.note && !noting ? '<div class="loc__note"><span class="form-label">' +
+                    escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
+                button('btn--primary btn--block', 'data-loc-map="' + l.id + '"',
+                    PIN_ICON + escapeHtml(t('locSetPlace'))) +
+                voiceHtml(l) +
+                (noting
+                    ? '<label class="form-field"><span class="form-label">' + escapeHtml(t('locNoteLabel')) +
+                      '</span><textarea id="ceNote" rows="3" maxlength="1000" placeholder="' +
+                      escapeHtml(t('locNotePh')) + '">' + escapeHtml(editing.value) + '</textarea></label>' +
+                      button('btn--outline btn--block', 'data-loc-save', escapeHtml(t('locNoteSave')))
+                    : button('btn--outline btn--block', 'data-loc-edit="' + l.id + '"',
+                        escapeHtml(l.note ? t('locNoteEdit') : t('locNoteAdd')))) +
+                '<div class="loc__actions">' +
+                (naming ? '' : button('btn-small', 'data-loc-rename="' + l.id + '"', escapeHtml(t('locRename')))) +
+                button('btn-small', 'data-loc-del="' + l.id + '"', escapeHtml(t('locationDelete'))) +
+                '</div><p class="form-error" id="ceLocError" hidden></p>';
+        };
+        const rowHtml = (l) => {
+            const open = openId === l.id;
+            return '<div class="loc' + (open ? ' loc--open' : '') + '" data-loc="' + l.id + '">' +
+                '<button type="button" class="loc__head" data-loc-open="' + l.id + '" aria-expanded="' + open + '">' +
+                '<span class="loc__main"><span class="row-line loc__row">' + escapeHtml(l.name) + '</span>' +
+                fieldWhereHtml(l) + '</span><span class="chev" aria-hidden="true">›</span></button>' +
+                (open ? bodyHtml(l) : '') + '</div>';
+        };
+        // Поиск только прячет строки: перерисовка сбила бы плеер и набранное в открытом поле.
+        const filterLocs = () => {
+            const q = search.value;
+            let found = 0;
+            search.hidden = (c.locations || []).length <= SEARCH_MIN && !q;
+            locBox.querySelectorAll('.loc').forEach((el) => {
+                const id = parseInt(el.getAttribute('data-loc'), 10);
+                const l = fieldOf(id);
+                const match = !!l && matchesQuery(l.name, q);
+                if (match) found += 1;
+                el.hidden = !match && id !== openId;
+            });
+            sheet.querySelector('#ceNothing').hidden = !q.trim() || found > 0;
+        };
+        // Новые сверху: id растёт с каждым полем.
+        const renderLocs = () => {
+            const locs = (c.locations || []).slice().sort((a, b) => b.id - a.id);
+            locBox.innerHTML = locs.length
+                ? locs.map(rowHtml).join('')
+                : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
+            filterLocs();
+        };
+        const showOpen = () => {
+            const row = locBox.querySelector('.loc--open');
+            if (!row) return;
+            const at = row.getBoundingClientRect();
+            if (at.top < 0 || at.bottom > window.innerHeight) row.scrollIntoView({ block: 'start' });
+        };
+        search.addEventListener('input', filterLocs);
+        search.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); search.blur(); }
+        });
         locBox.addEventListener('input', (ev) => {
-            if (editing && ev.target.id === 'ceNote') editing.note = ev.target.value;
+            if (editing && (ev.target.id === 'ceNote' || ev.target.id === 'ceFieldName')) {
+                editing.value = ev.target.value;
+                hideErr(); // старая ошибка к набранному не относится
+            }
         });
         const reloadLocs = async () => {
-            const locs = await api.request('/clients/' + c.id + '/locations');
-            c.locations = locs;
-            renderLocs(locs);
+            c.locations = await api.request('/clients/' + c.id + '/locations');
+            renderLocs();
             renderClients(); // c — объект из state.clients, список под шторкой обновится
         };
         voiceBind({ client: c, box: locBox, reload: reloadLocs });
-        renderLocs(c.locations);
+        renderLocs();
+        showOpen();
 
-        const newLoc = sheet.querySelector('#ceNewLoc');
-        let adding = null; // идущее добавление участка: второе касание ждёт его, а не дублирует
-        // true — участок добавлен (или добавлять нечего), false — ошибка
-        const addLoc = () => {
-            if (adding) return adding;
-            const name = newLoc.value.trim();
-            errEl.hidden = true;
-            if (!name) return Promise.resolve(true);
-            const run = (async () => {
-                try {
-                    await api.createLocation(c.id, { name: name });
-                    newLoc.value = '';
-                    toast(t('locationAdded'), 'success');
-                    await reloadLocs();
-                    return true;
-                } catch (err) {
-                    showErr(err.message);
-                    return false;
-                }
-            })();
-            adding = run;
-            run.then(() => { if (adding === run) adding = null; });
-            return run;
-        };
-        let saving = null; // идущее сохранение пометки: второе касание ждёт его
+        let saving = null; // идущее сохранение названия или пометки: второе касание ждёт его
         // true — сохранено (или сохранять нечего), false — ошибка
         const saveLoc = () => {
             if (saving) return saving;
             if (!editing) return Promise.resolve(true);
-            errEl.hidden = true;
+            hideErr();
             const id = editing.id;
-            // не меняли — не отправляем: чужую новую пометку прежней не затираем
-            if (editing.note === editing.was) { editing = null; renderLocs(c.locations); return Promise.resolve(true); }
-            const body = { note: editing.note.trim() || null };
+            const naming = editing.kind === 'name';
+            const value = editing.value.trim();
+            // не меняли — не отправляем: чужую новую правку прежним не затираем
+            if (editing.value === editing.was || (naming && value === editing.was)) {
+                editing = null;
+                renderLocs();
+                return Promise.resolve(true);
+            }
+            const box = locBox.querySelector(naming ? '#ceFieldName' : '#ceNote');
+            if (naming && !value) {
+                showErr(t('nfNeedName'));
+                if (box) box.focus();
+                return Promise.resolve(false);
+            }
             const btn = locBox.querySelector('[data-loc-save]');
             // пока идёт запрос, не печатают: после ответа редактор закроется
-            const box = locBox.querySelector('#ceNote');
             const lock = (busy) => {
                 if (btn) btn.disabled = busy;
                 if (box) box.readOnly = busy;
@@ -164,7 +233,7 @@
             lock(true);
             const run = (async () => {
                 try {
-                    await api.updateLocation(c.id, id, body);
+                    await api.updateLocation(c.id, id, naming ? { name: value } : { note: value || null });
                     if (editing && editing.id === id) editing = null;
                     toast(t('clientSaved'), 'success');
                     await reloadLocs();
@@ -179,22 +248,94 @@
             run.then(() => { if (saving === run) saving = null; });
             return run;
         };
+        const startEdit = async (id, kind) => {
+            // набранное в другом редакторе сначала сохраняется
+            if (!(await saveLoc())) return;
+            const l = fieldOf(id);
+            if (!l) return;
+            const was = (kind === 'name' ? l.name : l.note) || '';
+            editing = { id: l.id, kind: kind, value: was, was: was };
+            hideErr();
+            renderLocs();
+            const box = locBox.querySelector(kind === 'name' ? '#ceFieldName' : '#ceNote');
+            if (box) box.focus();
+        };
+        // Идущую запись не прячем и не бросаем: сначала сохраняется. Неотправленную (held)
+        // сама не отправляем — прежнее голосовое не заменяется без «Сохранить».
+        const finishRecording = () =>
+            (voiceRec && voiceRec.phase !== 'held' ? voiceFinish() : Promise.resolve(true));
 
-        sheet.querySelector('#ceAddLoc').addEventListener('click', () => {
-            if (!newLoc.value.trim()) newLoc.focus();
-            else addLoc();
-        });
-        // Enter в поле участка добавляет участок, а не сохраняет всю форму
-        newLoc.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter') { ev.preventDefault(); addLoc(); }
-        });
+        let switching = false;
+        const toggleField = async (id) => {
+            if (switching) return;
+            switching = true;
+            try {
+                if (!(await saveLoc()) || !(await finishRecording())) return;
+                openId = openId === id ? null : id;
+                hideErr();
+                renderLocs();
+                showOpen();
+            } finally {
+                switching = false;
+            }
+        };
+
+        const addField = async () => {
+            hideErr();
+            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
+            const keep = {}; // набранное в карточке и не сохранённое
+            const name = sheet.querySelector('#ceName').value;
+            const notes = sheet.querySelector('#ceNotes').value;
+            if (name !== c.name) keep.name = name;
+            if (notes !== (c.notes || '')) keep.notes = notes;
+            const was = openId;
+            openFieldNew({
+                client: c,
+                // шторку нового поля закрыли: назад в эту карточку
+                done: (made, taken) => {
+                    if (state.view !== 'team' || state.teamTab !== 'clients') return;
+                    renderClients();
+                    openClientSheet(c.id, { typed: keep, openId: taken || (made ? null : was) });
+                },
+            });
+        };
+        sheet.querySelector('#ceAddLoc').addEventListener('click', addField);
+
+        const removeField = async (id, btn) => {
+            btn.disabled = true;
+            hideErr();
+            try {
+                const use = await api.locationUse(c.id, id);
+                const loc = fieldOf(id);
+                if (!sheet.isConnected || !loc || !(await askConfirm(fieldDeleteAsk(loc.name, use)))) return;
+                await api.deleteLocation(c.id, id, use.seen);
+                if (voiceRec && voiceRec.locId === id) voiceCancel();
+                if (editing && editing.id === id) editing = null;
+                if (openId === id) openId = null;
+                toast(t('locationDeleted'), 'success');
+                await reloadLocs();
+            } catch (err) {
+                showErr(err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        };
 
         locBox.addEventListener('click', async (ev) => {
+            const num = (el, attr) => parseInt(el.getAttribute(attr), 10);
+            const head = ev.target.closest('[data-loc-open]');
+            if (head) { toggleField(num(head, 'data-loc-open')); return; }
             if (ev.target.closest('[data-loc-save]')) { saveLoc(); return; }
+            if (ev.target.closest('[data-loc-cancel]')) {
+                editing = null;
+                hideErr();
+                renderLocs();
+                return;
+            }
             const place = ev.target.closest('[data-loc-map]');
             if (place) {
                 if (!(await saveLoc()) || !(await voiceFinish())) return;
-                const l = (c.locations || []).find((x) => x.id === parseInt(place.getAttribute('data-loc-map'), 10));
+                const l = fieldOf(num(place, 'data-loc-map'));
                 // после сохранения на карте список под шторкой перечитывается
                 if (l && sheet.isConnected) {
                     openFieldMap(c, l, () => { reloadLocs().catch((err) => showErr(err.message)); });
@@ -202,42 +343,23 @@
                 return;
             }
             const edit = ev.target.closest('[data-loc-edit]');
-            if (edit) {
-                // набранное в другом поле сначала сохраняется
-                if (!(await saveLoc())) return;
-                const l = (c.locations || []).find((x) => x.id === parseInt(edit.getAttribute('data-loc-edit'), 10));
-                if (!l) return;
-                editing = { id: l.id, note: l.note || '', was: l.note || '' };
-                renderLocs(c.locations);
-                const box = locBox.querySelector('#ceNote');
-                if (box) box.focus();
-                return;
-            }
-            const btn = ev.target.closest('[data-loc-del]');
-            if (!btn) return;
-            const id = parseInt(btn.getAttribute('data-loc-del'), 10);
-            const loc = (c.locations || []).find((l) => l.id === id);
-            if (!(await askConfirm(t('locationDeleteConfirm', { name: loc ? loc.name : '' })))) return;
-            errEl.hidden = true;
-            try {
-                await api.deleteLocation(c.id, id);
-                if (voiceRec && voiceRec.locId === id) voiceCancel();
-                if (editing && editing.id === id) editing = null;
-                toast(t('locationDeleted'), 'success');
-                await reloadLocs();
-            } catch (err) {
-                showErr(err.message);
-            }
+            if (edit) { startEdit(num(edit, 'data-loc-edit'), 'note'); return; }
+            const rename = ev.target.closest('[data-loc-rename]');
+            if (rename) { startEdit(num(rename, 'data-loc-rename'), 'name'); return; }
+            const del = ev.target.closest('[data-loc-del]');
+            if (del) removeField(num(del, 'data-loc-del'), del);
+        });
+        // Enter в названии поля сохраняет название, а не всю форму
+        locBox.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' && ev.target.id === 'ceFieldName') { ev.preventDefault(); saveLoc(); }
         });
 
         sheet.querySelector('#clientEditForm').addEventListener('submit', async (ev) => {
             ev.preventDefault();
-            errEl.hidden = true;
+            hideErr();
             const name = sheet.querySelector('#ceName').value.trim();
             if (!name) { sheet.querySelector('#ceName').focus(); return; }
-            // вписали участок, но нажали «Сохранить», а не «Добавить» — не теряем его
-            if (!(await addLoc())) return;
-            // то же с пометкой: «Сохранить» внизу не теряет набранное
+            // набранное название поля или пометка: «Сохранить» внизу их не теряет
             if (!(await saveLoc())) return;
             // и с голосовым: идущая запись сначала сохраняется
             if (!(await voiceFinish())) return;
@@ -254,12 +376,14 @@
                 closeSheet();
                 loadClients();
             } catch (err) {
-                showErr(err.message);
+                errEl.textContent = err.message;
+                errEl.hidden = false;
             }
         });
+        if (o.addNow) addField();
     }
 
-    // «Добавить заказчика»: имя и заметка; потом сразу его шторка — добавить участки.
+    // «Добавить заказчика»: имя и заметка; потом сразу новое поле (под ним — карточка заказчика).
     function openClientAdd() {
         const sheet = openSheet(
             '<div class="card-title sheet__title">' + escapeHtml(t('clientsAdd')) + '</div>' +
@@ -300,9 +424,7 @@
             toast(t('clientAdded'), 'success');
             state.clientsQuery = ''; // новый заказчик не спрятан старым поиском
             await loadClients();
-            openClientSheet(created.id);
-            const loc = $('#ceNewLoc');
-            if (loc) loc.focus();
+            openClientSheet(created.id, { addNow: true });
         } catch (e) {
             draftKeep('form:client', draft);
             btn.disabled = false;

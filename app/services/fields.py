@@ -14,7 +14,8 @@ from urllib.parse import quote
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import Location, Task, TaskLocation, WorkEntry
+from app.models import DayAssignment, Location, Task, TaskLocation, TaskStatus, WorkEntry
+from app.tz import today_local
 
 
 def _parse(text: str) -> list[int]:
@@ -107,3 +108,24 @@ def release_field(db: Session, location_id: int) -> bool:
     for entry in remembered:
         entry.job_fields = _join(i for i in _parse(entry.job_fields) if i != location_id)
     return True
+
+
+def field_use(db: Session, location_id: int) -> dict:
+    """Что затронет удаление поля: активные работы на нём и сколько людей туда назначено
+    сегодня. seen — отпечаток этого: с ним клиент удаляет то, о чём спросил человека."""
+    jobs = db.execute(
+        select(Task.id, Task.title).join(TaskLocation, TaskLocation.task_id == Task.id)
+        .where(TaskLocation.location_id == location_id, Task.status == TaskStatus.active)
+        .order_by(Task.title, Task.id)
+    ).all()
+    placed = db.execute(
+        select(DayAssignment.task_id, DayAssignment.user_id).where(
+            DayAssignment.work_date == today_local(),
+            DayAssignment.task_id.in_([j.id for j in jobs]))
+        .order_by(DayAssignment.task_id, DayAssignment.user_id)
+    ).all()
+    return {
+        "jobs": [j.title for j in jobs],
+        "people_today": len({p.user_id for p in placed}),
+        "seen": ",".join([str(j.id) for j in jobs] + [f"{p.task_id}:{p.user_id}" for p in placed]),
+    }

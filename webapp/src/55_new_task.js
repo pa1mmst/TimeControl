@@ -217,9 +217,16 @@
     /* --- «＋ Новое поле»: поле и, если надо, заказчик — не уходя с экрана --- */
     // Обязательны название поля и заказчик. Карте и голосовому нужно поле на сервере,
     // поэтому нажатие на них сначала сохраняет набранное.
-    function openFieldNew() {
+    // card — открыта из карточки заказчика (доска #64): заказчик известен, а после закрытия
+    // card.done(созданное поле, выбранное из похожих) возвращает в карточку.
+    function openFieldNew(card) {
         if (!state.clients) return;
-        const nf = { client: null, isNew: !state.clients.length, loc: null, notes: '' };
+        const nf = { client: card ? card.client : null, isNew: !card && !state.clients.length,
+            loc: null, notes: '' };
+        const fields = () => (card
+            ? (card.client.locations || []).map((l) => ({ client: card.client, loc: l }))
+            : dayNewFields());
+        let taken = null; // взяли похожее поле вместо нового
         const optional = ' <span class="muted">— ' + escapeHtml(t('nfOptional')) + '</span>';
         const label = (text, extra) => '<span class="form-label">' + escapeHtml(text) + (extra || '') + '</span>';
         const sheet = openSheet(
@@ -239,8 +246,11 @@
             '<p class="form-error" id="nfError" hidden></p>' +
             '<button type="submit" class="btn btn--primary btn--block btn--big" id="nfDone">' +
             escapeHtml(t('dayDone')) + '</button>' + sheetExitHtml() +
-            '<p class="muted">' + escapeHtml(t('nfReturn')) + '</p></form>',
-            () => { if (nf.loc && state.view === 'day-new') { dayNewShowAll(); dayNewField(nf.loc.id); } });
+            (card ? '' : '<p class="muted">' + escapeHtml(t('nfReturn')) + '</p>') + '</form>',
+            () => {
+                if (card) card.done(nf.loc, taken);
+                else if (nf.loc && state.view === 'day-new') { dayNewShowAll(); dayNewField(nf.loc.id); }
+            });
         const el = (id) => sheet.querySelector('#' + id);
         const placeBox = el('nfPlace');
         const showErr = (text) => { el('nfError').textContent = text || ''; el('nfError').hidden = !text; };
@@ -251,7 +261,7 @@
             // Поле или новый заказчик уже на сервере: «Отмена» их бы не отменила.
             sheet.querySelector('.sheet__exit').textContent = t(nf.loc || nf.made ? 'close' : 'cancel');
             // Поле уже сохранено — заказчика у него не меняют.
-            el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc
+            el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc || card
                 ? '<b>' + escapeHtml(nf.client.name) + '</b>'
                 : '<div class="chip-row">' + state.clients.map((c) => chip(c.id, c.name, nf.client === c)).join('') +
                   chip('', t('nfClientAdd'), nf.isNew) + '</div>') + '</div>';
@@ -277,7 +287,7 @@
         const showSame = () => {
             const name = el('nfName').value.trim();
             const who = el('nfClientName').value.trim();
-            same('nfNameSame', nf.loc || name.length < 2 ? [] : dayNewFields()
+            same('nfNameSame', nf.loc || name.length < 2 ? [] : fields()
                 .filter((f) => matchesQuery(f.loc.name, name))
                 .map((f) => ({ attrs: 'data-nf-take="' + f.loc.id + '"', exact: sameName(f.loc.name, name),
                     text: f.loc.name + ' · ' + f.client.name })));
@@ -318,7 +328,8 @@
                 const loc = await api.createLocation(nf.client.id, { name: name });
                 nf.client.locations.push(loc);
                 nf.loc = loc;
-                voiceBind({ client: nf.client, box: placeBox, reload: reload });
+                // закрыли, не дождавшись: голосовое уже принадлежит открытой карточке
+                if (sheet.isConnected) voiceBind({ client: nf.client, box: placeBox, reload: reload });
                 renderClient();
                 renderPlace();
                 showSame();
@@ -358,6 +369,10 @@
                 el('nfDone').disabled = false;
                 // Шторку закрыли, не дождавшись: поле уже есть в списке, выбор не трогаем.
                 if (!sheet.isConnected && state.view === 'day-new') renderDayNewFields();
+                // то же в карточке заказчика, открытой заново
+                if (!sheet.isConnected && card && voiceShown() && voiceCard.client.id === card.client.id) {
+                    voiceCard.reload().catch(() => {});
+                }
                 return ok;
             });
         };
@@ -368,9 +383,13 @@
         sheet.addEventListener('click', async (ev) => {
             const take = ev.target.closest('[data-nf-take]');
             if (take) {
+                const id = parseInt(take.getAttribute('data-nf-take'), 10);
+                if (card) taken = id;
                 closeSheet();
-                dayNewShowAll();
-                dayNewField(parseInt(take.getAttribute('data-nf-take'), 10));
+                if (!card) {
+                    dayNewShowAll();
+                    dayNewField(id);
+                }
                 return;
             }
             const who = ev.target.closest('[data-nf-client]');
