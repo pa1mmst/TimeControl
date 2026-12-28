@@ -6,12 +6,14 @@
 import os
 
 # --- Изолированная тестовая база: ДО любого импорта app ---
-os.environ["DATABASE_URL"] = "sqlite:///./_pytest_run.db"
+# PYTEST_DB — своё имя файла, если несколько pytest запущены рядом.
+_DB_NAME = os.environ.get("PYTEST_DB", "_pytest_run.db")
+os.environ["DATABASE_URL"] = f"sqlite:///./{_DB_NAME}"
 os.environ["BOT_TOKEN"] = "12345:test-e2e-token"
 os.environ["BOT_WEBHOOK_SECRET"] = "test"
 
 _DB_FILE = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_pytest_run.db"
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), _DB_NAME
 )
 try:
     os.remove(_DB_FILE)

@@ -87,19 +87,25 @@
             }, 0);
         };
         const many = jobs.length > 1;
+        const field = (j) => dayPlace(j) !== j.title;
+        // Поле — главное, что отличает работы дня (доска #57); без поля — название.
+        const name = (j) => escapeHtml(dayPlace(j));
+        const sub = (j) => escapeHtml(field(j) ? [j.title, j.client_name].filter(Boolean).join(' · ') : dayWhere(j));
+        const title = jobs.every(field) ? (many ? t('askTitleFields') : t('askTitleField'))
+            : (many ? t('askTitleMany') : t('askTitle'));
         const picked = new Set();
         const ids = jobs.map((j) => j.task_id);
         const yesText = () => (many && picked.size ? t('askYesN', { n: picked.size }) : t('askYes'));
         const row = (j) => '<button type="button" class="day-check" role="checkbox" aria-checked="false" ' +
             'data-testid="ask-tick" data-ask-tick="' + j.task_id + '">' +
             '<span class="day-box" aria-hidden="true"></span>' +
-            '<span class="day-row__who"><b>' + escapeHtml(j.title) + '</b>' +
-            (dayWhere(j) ? '<span>' + escapeHtml(dayWhere(j)) + '</span>' : '') + '</span></button>';
+            '<span class="day-row__who"><b>' + name(j) + '</b>' +
+            (sub(j) ? '<span>' + sub(j) + '</span>' : '') + '</span></button>';
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +
-            '<h3 class="sheet__title">' + escapeHtml(many ? t('askTitleMany') : t('askTitle')) + '</h3>' +
-            (many ? '' : '<p><b>' + escapeHtml(jobs[0].title) + '</b>' +
-                (dayWhere(jobs[0]) ? ' · ' + escapeHtml(dayWhere(jobs[0])) : '') + '</p>') +
+            '<h3 class="sheet__title">' + escapeHtml(title) + '</h3>' +
+            (many ? '' : '<p><b>' + name(jobs[0]) + '</b>' +
+                (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</p>') +
             '<p class="muted">' + escapeHtml(many ? t('askSavedMany') : t('askSaved')) + '</p>' +
             (many ? '<div class="day-checks">' + jobs.map(row).join('') + '</div>' : '') +
             '<div class="sheet__actions">' +

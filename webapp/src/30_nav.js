@@ -59,7 +59,7 @@
             case 'my-money':
             case 'my-items': return openWorkerTab(name);
             case 'manager-dash': return loadManagerDash();
-            case 'day-job': renderDayJob(); showScreen(name); return null;
+            case 'day-new': renderDayNew(); showScreen(name); return null;
             case 'day-people': renderDayPeople(); showScreen(name); return null;
             case 'day-hours': renderDayHours(); showScreen(name); return null;
             case 'tasks': return loadTasks();

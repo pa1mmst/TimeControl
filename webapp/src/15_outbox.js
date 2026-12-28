@@ -189,8 +189,9 @@
         if (op.kind === 'job') {
             if (!(p.user_id in b.seen) || p.own || p.off) return p;
             if (num(p.hours) !== num(b.seen[p.user_id]) && num(p.hours) !== num(b.hours)) return p;
-            // часы на другой работе и больше 24 ч за день «Всем по» не пишет
-            if (!num(p.hours) && other > 0) return p;
+            // часы на другой работе «Всем по» не пишет (окошко со всеми полями — пишет, доска #57)
+            if (!b.whole_day && !num(p.hours) && other > 0) return p;
+            // больше 24 ч за день не пишет никто
             if (num(b.hours) > num(p.hours) && other + num(b.hours) > 24) return p;
             return Object.assign({}, p, { hours: b.hours, pending: true });
         }
@@ -212,12 +213,15 @@
         const ops = outboxWaiting().filter((x) => x.body.work_date === day.date);
         if (!ops.length) return day;
         const jobs = ops.reduce(applyToJobs, day.jobs || []);
-        const withHours = new Set();
+        // «Часы записаны» — на всех полях человека, а не на одном из них.
+        const filled = {};
         let total = 0;
-        jobs.forEach((j) => j.people.forEach((p) => {
-            if (num(p.hours) > 0) { withHours.add(p.user_id); total += num(p.hours); }
+        jobs.forEach((j) => j.people.filter((p) => !p.off).forEach((p) => {
+            total += num(p.hours);
+            filled[p.user_id] = filled[p.user_id] !== false && num(p.hours) > 0;
         }));
-        return Object.assign({}, day, { jobs: jobs, with_hours: withHours.size, hours_total: total });
+        return Object.assign({}, day, { jobs: jobs, hours_total: total,
+            with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 
     function dayOf(which) {
@@ -358,6 +362,12 @@
         }
     }
 
+    // То же для отправки без ключа: повтор ей не страшен, а набранное терять нельзя.
+    function draftSet(scope, values) {
+        const all = keysLoad();
+        all[keyScope(scope)] = { at: Date.now(), draft: values };
+        keysSave(all);
+    }
     // Набранное в форме, которая не дошла до сервера; отказ по данным его не хранит.
     function draftKeep(scope, values) {
         const all = keysLoad();
@@ -401,7 +411,7 @@
     // Показанное загружено не сегодня — под «Сегодня» его не оставляем.
     function isOld(loadedOn) { return !!loadedOn && loadedOn !== todayIso(); }
 
-    const DAY_VIEWS = ['manager-dash', 'day-hours', 'day-job', 'day-people'];
+    const DAY_VIEWS = ['manager-dash', 'day-hours', 'day-new', 'day-people'];
 
     // Не обновилось — то, что осталось со вчера, убираем из «Сегодня».
     function dropOldDay() {
@@ -431,7 +441,7 @@
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-job') renderDayJob();
+                else if (view === 'day-new') renderDayNew();
                 else renderDayPeople();
                 return;
             }

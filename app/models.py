@@ -242,13 +242,14 @@ class TaskAssignment(Base):
 class DayAssignment(Base):
     """
     Кто на какой работе в этот день (доска #16): утром руководитель расставляет
-    людей по работам, вечером пишет им часы. Один человек — одна работа в день.
+    людей по работам, вечером пишет им часы. За день у человека может быть несколько
+    работ: два-три поля (доска #57).
     Часы здесь не хранятся: они в work_entries. Расстановка — не деньги, её
     можно снимать (DELETE), но каждое изменение пишется в audit_log.
     """
     __tablename__ = "day_assignments"
     __table_args__ = (
-        UniqueConstraint("work_date", "user_id", name="uq_day_user"),
+        UniqueConstraint("work_date", "user_id", "task_id", name="uq_day_user_task"),
         Index("ix_day_task_date", "task_id", "work_date"),
     )
 

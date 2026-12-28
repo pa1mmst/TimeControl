@@ -145,7 +145,7 @@
   "err_worker_left": "{name} ya no trabaja desde el {date}: no se pueden anotar horas de días posteriores",
   "err_job_done_before": "El trabajo se terminó el {date}. No se pueden anotar horas de días posteriores: primero vuelva a activarlo",
   "err_hours_future": "No se pueden registrar horas de un día futuro",
-  "err_nothing_to_copy": "Ayer no trabajó nadie: no hay nada que repetir",
+  "err_nothing_to_copy": "Antes no hubo nadie en este trabajo: no hay nada que repetir",
   "err_job_nobody": "Hoy no hay nadie en este trabajo",
   "err_day_conflict": "Este día acaba de cambiar. Actualice la pantalla y repita.",
   "err_already_created": "El envío anterior sí llegó y ya está en la lista. Lo que hay ahora en el formulario no se ha guardado: revise la lista y, si hace falta, pulse otra vez.",

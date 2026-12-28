@@ -93,12 +93,11 @@ def _job(db: Session, task: Task) -> dict:
 def _state(db: Session, user_id: int, kind: str, ref: str) -> str | None:
     """Строка, по которой видно, изменилось ли что-то для человека. None — сказать нечего."""
     if kind == "place":
-        task_id = db.execute(select(DayAssignment.task_id).where(
+        tasks = db.execute(select(Task).join(DayAssignment, DayAssignment.task_id == Task.id).where(
             DayAssignment.user_id == user_id,
-            DayAssignment.work_date == date.fromisoformat(ref))).scalar_one_or_none()
-        if task_id is None:
-            return None
-        return json.dumps(_job(db, db.get(Task, task_id)), ensure_ascii=False)
+            DayAssignment.work_date == date.fromisoformat(ref)).order_by(DayAssignment.id)
+        ).scalars().all()
+        return json.dumps([_job(db, t) for t in tasks], ensure_ascii=False) if tasks else None
     if kind == "task":
         task = db.get(Task, int(ref))
         assigned = db.execute(select(TaskAssignment.id).where(
@@ -191,15 +190,19 @@ def _queue(db: Session, items: dict, now: datetime) -> None:
 
 # ---------- тексты ----------
 
-def _worth_going(db: Session, user_id: int, day: date, was: str | None, now: str) -> bool:
+def _day_jobs(state: str | None) -> list[dict]:
+    """Работы человека на день. Одна работа без списка — строка, поставленная в очередь
+    до доски #57."""
+    jobs = json.loads(state) if state else []
+    return jobs if isinstance(jobs, list) else [jobs]
+
+
+def _worth_going(db: Session, user_id: int, day: date, known: bool, job: dict) -> bool:
     """Звать ли: не на уже закрытую работу и не повторно тому, у кого часы там уже записаны."""
-    task_id = json.loads(now)["task"]
-    if was is None:
-        return db.get(Task, task_id).status == TaskStatus.active
-    if json.loads(was)["task"] != task_id:
-        return True
-    return not db.execute(select(WorkEntry.id).where(
-        WorkEntry.user_id == user_id, WorkEntry.task_id == task_id,
+    if db.get(Task, job["task"]).status != TaskStatus.active:
+        return False
+    return not known or not db.execute(select(WorkEntry.id).where(
+        WorkEntry.user_id == user_id, WorkEntry.task_id == job["task"],
         WorkEntry.work_date == day, WorkEntry.hours > 0)).first()
 
 
@@ -217,10 +220,25 @@ def _job_text(lang, key: str, job: dict, **params) -> str:
     return "\n".join([t(lang, key, job=job["title"], **params), *_places(lang, job)])
 
 
-def _place_text(lang, day: date, was: str | None, now: str | None) -> str:
-    if now is None:
-        return t(lang, "notif_place_off", date=day, job=json.loads(was)["title"])
-    return _job_text(lang, "notif_place", json.loads(now), date=day)
+def _place_blocks(db: Session, user: User, day: date, was: list[dict],
+                  now: list[dict]) -> tuple[list[str], set[int]]:
+    """Куда ехать в этот день: все его поля сразу (доска #57), и куда уже не нужно: новое
+    поле прибавляется к прежним, поэтому о снятом говорим отдельно. Рядом — работы, о
+    которых сказали."""
+    old = {job["task"]: job for job in was}
+    going = [job for job in now if _worth_going(db, user.id, day, job["task"] in old, job)]
+    if all(old.get(job["task"]) == job for job in going):
+        going = []  # об этих полях уже сказано
+    blocks = [_job_text(user.lang, "notif_place", job, date=day) for job in going]
+    left = {job["title"] for job in now}
+    for job in was:
+        if any(job["task"] == other["task"] for other in now):
+            continue
+        # Такая же работа на другом поле осталась — называем поле, а не только работу.
+        fields = ", ".join(place[0] for place in job["places"]) if job["title"] in left else ""
+        name = f"{job['title']}, {fields}" if fields else job["title"]
+        blocks.append(t(user.lang, "notif_place_off", date=day, job=name))
+    return blocks, {job["task"] for job in going}
 
 
 def _hours_text(lang, day: date, was: str | None, now: str | None, note: str | None) -> str:
@@ -273,11 +291,11 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
         if row.kind != "place":
             continue
         day = date.fromisoformat(row.ref)
-        if day < today or (now and not _worth_going(db, user.id, day, row.was, now)):
+        if day < today:
             continue  # ехать уже незачем
-        blocks.append(_place_text(lang, day, row.was, now))
-        if now:
-            placed_jobs.add(json.loads(now)["task"])
+        texts, told = _place_blocks(db, user, day, _day_jobs(row.was), _day_jobs(now))
+        blocks += texts
+        placed_jobs |= told
     for row, now in changed:
         if row.kind == "task" and row.was is None:
             job = json.loads(now)

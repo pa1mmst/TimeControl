@@ -230,8 +230,8 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     Object.assign(data, { atWork, hours });
     expect(atWork === '2 из 3', 'плитка «на работе»: ' + atWork);
     expect(hours === '10 ч', 'плитка часов: ' + hours);
-    expect(await page.locator('#screenManagerDash .fab, #screenManagerDash [data-action="new-task"]').count() === 0,
-      'кнопка нового задания всё ещё на «Сегодня»');
+    expect(await page.locator('#screenManagerDash .fab, [data-action="new-task"]').count() === 0,
+      'осталась отдельная кнопка нового задания');
     const water = '#screenManagerDash [data-testid="day-job"][data-job="' + SEED.task_water + '"]';
     const rows = await page.$$eval(water + ' [data-testid="day-row"]', (els) =>
       els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
@@ -271,12 +271,12 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const mt = await text(page, '#screenMatrix');
     expect(mt.includes('Часы по дням'), 'экран задания без заголовка «Часы по дням»');
     await gotoTab(page, 'tasks');
-    const nb = page.locator('#screenTasks [data-action="new-task"]:visible');
-    expect(await nb.count() >= 1, 'на «Заданиях» нет кнопки нового задания');
-    expect(/Новое задание/.test(await nb.first().innerText()), 'текст кнопки: ' + (await nb.first().innerText()));
+    const nb = page.locator('#screenTasks .btn--primary.tasks-new:visible');
+    expect(await nb.count() === 1, 'на «Заданиях» нет кнопки «Назначить работу»');
+    expect(/^Назначить работу$/.test(await nb.first().innerText()), 'текст кнопки: ' + (await nb.first().innerText()));
     await nb.first().click();
     await page.waitForTimeout(600);
-    expect((await visibleScreens(page)).includes('screenNewTask'), 'кнопка не открыла форму задания');
+    expect((await visibleScreens(page)).includes('screenDayNew'), 'кнопка не открыла «Работу на сегодня»');
   },
 
   async manager_tasks_empty(data) {
@@ -287,29 +287,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const list = await text(page, '#tasksList');
     data.list = list;
     expect(/Заданий нет/.test(list), 'пустой список без «Заданий нет»: ' + list);
-    expect(await page.locator('#tasksList [data-action="new-task"]').count() === 1, 'в пустом списке нет «Создать задание»');
-  },
-
-  // Решение владельца 15.11: роли учётчика в интерфейсе нет. Новое задание создаётся без выбора учётчика.
-  async manager_new_task_no_reporter(data) {
-    const { page } = await openApp(SEED.manager.tg_id);
-    await gotoTab(page, 'tasks');
-    await page.locator('#screenTasks [data-action="new-task"]:visible').first().click();
-    await page.waitForTimeout(500);
-    await page.fill('#ntTitle', 'Обрезка винограда');
-    await page.selectOption('#ntClient', { index: 1 });
-    await page.waitForTimeout(400);
-    await page.locator('#ntLocations [data-chip]').first().click();
-    await page.locator('#ntWorkers [data-chip][data-id="' + SEED.worker.id + '"]').click();
-    await page.waitForTimeout(300);
-    const formText = await text(page, '#screenNewTask');
-    data.form = formText;
-    expect(!/учётчик|Старш/i.test(formText), 'в форме есть учётчик/старший');
-    expect(!(await page.isVisible('#ntReporterField')), 'поле учётчика видно');
-    await page.click('#ntSubmit');
-    await page.waitForTimeout(1500);
-    const err = await text(page, '#ntError');
-    expect(!err || !(await page.isVisible('#ntError')), 'ошибка формы: ' + err);
+    expect(await page.locator('#tasksList [data-action="day-assign"]').count() === 1, 'в пустом списке нет «Назначить работу»');
   },
 
   /* ---------- 4.2 Навигация и вход ---------- */

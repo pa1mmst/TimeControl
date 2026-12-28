@@ -44,6 +44,17 @@
         ).join(''));
     }
 
+    // Где поле: свой текст или «место · культура», а без точки — что откроется у работника
+    function fieldWhereHtml(l) {
+        const text = l.address || autoPlace(l);
+        const status = hasPoint(l) ? (text ? '' : t('locHasPoint'))
+            : (l.map_url ? t('locHasLink') : t('locNoPoint'));
+        return (text ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
+                '<span>' + escapeHtml(text) + '</span></div>' : '') +
+            (status ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
+                '<span>' + escapeHtml(status) + '</span></div>' : '');
+    }
+
     function openClientSheet(clientId) {
         const c = (state.clients || []).find((x) => x.id === clientId);
         if (!c) return;
@@ -77,23 +88,13 @@
             escapeHtml(editing.note) + '</textarea></label>' +
             '<button type="button" class="btn btn--outline btn--block" data-loc-save>' +
             escapeHtml(t('locNoteSave')) + '</button>';
-        // Где поле: свой текст или «место · культура», а без точки — что откроется у работника
-        const whereHtml = (l) => {
-            const text = l.address || autoPlace(l);
-            const status = hasPoint(l) ? (text ? '' : t('locHasPoint'))
-                : (l.map_url ? t('locHasLink') : t('locNoPoint'));
-            return (text ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
-                    '<span>' + escapeHtml(text) + '</span></div>' : '') +
-                (status ? '<div class="loc__where">' + (hasPoint(l) ? PIN_ICON : '') +
-                    '<span>' + escapeHtml(status) + '</span></div>' : '');
-        };
         const renderLocs = (locs) => {
             locBox.innerHTML = (locs || []).length
                 ? locs.map((l) => {
                     const open = editing && editing.id === l.id;
                     return '<div class="loc">' +
                         '<div class="row-line loc__row">' + escapeHtml(l.name) + '</div>' +
-                        whereHtml(l) +
+                        fieldWhereHtml(l) +
                         (l.note && !open ? '<div class="loc__note"><span class="form-label">' +
                             escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
                         '<button type="button" class="btn btn--primary btn--block" data-loc-map="' + l.id + '">' +

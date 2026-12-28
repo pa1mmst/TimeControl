@@ -2,6 +2,11 @@
      * 11. Лист задания (bottom sheet, руководитель: открывается после
      *     ввода часов из списка заданий, см. navBack)
      * ======================================================== */
+    function chipHtml(kind, id, name, on) {
+        return '<button type="button" class="chip' + (on ? ' chip--on' : '') +
+            '" data-chip="' + kind + '" data-id="' + id + '">' + escapeHtml(name) + '</button>';
+    }
+
     async function openTaskSheet(taskId) {
         const sheet = openSheet('<p class="screen-message">' + escapeHtml(t('loading')) + '</p>');
         try {

@@ -1483,3 +1483,42 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .week-nav__sub { font-size: 13px; }
 .pay-person__notes { color: var(--text); }
 .week-start { margin-top: 16px; }
+
+/* Доска #57: «Работа на сегодня», новое поле в шторке, окошко «Часы по полям» */
+.dn-title { margin: 22px 0 10px; font-size: 18px; }
+.dn-title .muted { font-size: 15px; font-weight: 400; }
+#dnWhat .form-field, #dnFields .chip-row { margin-top: 10px; }
+#dnWhat .chip, #dnFields .chip, #fieldNewForm .chip { min-height: 48px; font-size: 16px; text-align: left; }
+#dnWhat input {
+    width: 100%;
+    height: 52px;
+    padding: 0 14px;
+    background: var(--surface-2);
+    border: 2px solid transparent;
+    border-radius: var(--r-sm);
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    outline: none;
+}
+#dnWhat input:focus { border-color: var(--accent); }
+.day-box--round { border-radius: 50%; }
+.day-check.is-on .day-box--round { background: var(--bg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 20px var(--accent); }
+.day-check:first-child { border-top: none; }
+.day-link--go { margin-top: 4px; padding-left: 0; color: var(--accent); font-weight: 600; text-decoration: none; }
+.day-again p { margin: 6px 0 0; }
+.day-again { margin-top: 12px; }
+#fieldNewForm .btn--outline { margin-top: 8px; }
+.nf-same { margin-top: 4px; }
+.nf-same .day-link { display: block; width: 100%; margin-top: 0; text-align: left; color: var(--accent); }
+#nfClientNew:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+.split { padding: 12px 0; border-top: 1px solid var(--border); }
+.split__who { margin: 0 0 4px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.split__field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }
+.split__name { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; }
+.split__name b { font-size: 17px; overflow-wrap: anywhere; }
+.split__name span, .split__fixed span { font-size: 14px; color: var(--muted); }
+.split__field .day-stepper { margin: 0; gap: 6px; }
+.split__field .day-stepper button:disabled { opacity: .35; }
+.split__fixed { display: flex; flex-direction: column; align-items: flex-end; font-size: 18px; }
+.split__sum { margin: 4px 0 0; font-weight: 700; text-align: right; }

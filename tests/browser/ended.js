@@ -1,5 +1,5 @@
 // Доска #45: забытый вчерашний вечер одной кнопкой, экран задания
-// (изменить, вернуть в активные), кого не поставило «Как вчера». Данные перед
+// (изменить, вернуть в активные), кого не поставило «Сегодня туда же». Данные перед
 // сценарием готовит pytest (tests/test_browser.py, раздел «Доска #45»).
 'use strict';
 const { openApp, text, norm, expect } = require('./harness');
@@ -68,9 +68,8 @@ module.exports = (SEED) => ({
   async e45_copy_skipped(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click(DASH + ' [data-testid="day-copy"]');
-    await page.waitForSelector('.sheet [data-testid="day-skipped"]');
-    data.sheet = norm(await text(page, '.sheet'));
-    expect(data.sheet.includes('Иван Петров') && data.sheet.includes('отключён(а)') &&
-      data.sheet.includes('Остальные на местах: 2 человека'), 'шторка: ' + data.sheet);
+    await toastHas(page, 'Не поставлены');
+    data.toast = norm(await text(page, '#toast'));
+    expect(data.toast === '2 человека на «Поле 1 (север)». Не поставлены, отключены: Иван Петров', 'тост: ' + data.toast);
   },
 });

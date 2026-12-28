@@ -27,13 +27,13 @@
             tasks = tasks.filter((tk) => tk.status === 'done');
         }
         tasks = sortTasksByTitle(tasks);
-        const newBtn = '<button type="button" class="btn btn--primary btn--block tasks-new" data-action="new-task">' +
-            escapeHtml(t('tasksNewPlus')) + '</button>';
+        const newBtn = '<button type="button" class="btn btn--primary btn--block tasks-new" data-action="day-assign">' +
+            escapeHtml(t('dayAssign')) + '</button>';
         if (!tasks.length) {
             setList('tasksList', '<div class="empty"><div class="empty__text">' +
                 escapeHtml(t('tasksNone')) + '</div>' +
-                '<button type="button" class="btn btn--primary" data-action="new-task">' +
-                escapeHtml(t('tasksCreate')) + '</button></div>');
+                '<button type="button" class="btn btn--primary" data-action="day-assign">' +
+                escapeHtml(t('dayAssign')) + '</button></div>');
             return;
         }
         setList('tasksList', newBtn + tasks.map((tk) =>

@@ -305,14 +305,6 @@ def test_worker_today_negative(app):
     app.run("worker_today_negative")
 
 
-def test_manager_new_task_no_reporter(app):
-    app.run("manager_new_task_no_reporter")
-    task = app.query("SELECT id FROM tasks WHERE title=?", "Обрезка винограда")
-    assert len(task) == 1, task
-    users = app.query("SELECT user_id FROM task_assignments WHERE task_id=?", task[0][0])
-    assert [r[0] for r in users] == [app.seed["worker"]["id"]], users
-
-
 def test_worker_lang_persist(app):
     app.run("worker_lang_persist")
     rows = app.query("SELECT lang FROM users WHERE id=?", app.seed["worker"]["id"])
@@ -419,7 +411,7 @@ def test_manager_edit_hours_sheet(app):
 
 @pytest.mark.parametrize("scenario", [
     "fix_sheet_contrast", "fix_same_for_all_done",
-    "fix_worker_pay_label", "fix_people_labels", "fix_new_task_client", "fix_auth_error",
+    "fix_worker_pay_label", "fix_people_labels", "fix_auth_error",
 ])
 def test_fix(app, scenario):
     app.run(scenario)
@@ -577,14 +569,6 @@ def _placed_today(app):
         app.seed["today"])
 
 
-def test_day_morning_assign(app):
-    _day_setup(app, yesterday=True)
-    app.run("day_morning_assign")
-    s = app.seed
-    assert _placed_today(app) == [(w["id"], s["task_harvest"])
-                                  for w in (s["worker"], s["worker2"], s["worker3"])]
-
-
 def test_day_like_yesterday(app):
     _day_setup(app, yesterday=True)
     app.run("day_like_yesterday")
@@ -619,7 +603,7 @@ def test_day_fix_yesterday(app):
         ("8.00", "7.50")]
 
 
-@pytest.mark.parametrize("scenario", ["day_not_worked", "day_new_job", "day_lang_es"])
+@pytest.mark.parametrize("scenario", ["day_not_worked", "day_lang_es"])
 def test_day(app, scenario):
     _day_setup(app, yesterday=True, placed=scenario == "day_not_worked")
     app.run(scenario)
@@ -1188,7 +1172,7 @@ def test_a52_leave(app):
 
 
 def test_a52_back_no(app):
-    _three_jobs(app)
+    _day_setup(app, placed=True)
     app.run("a52_back_no")
     assert set(_statuses(app).values()) == {"active"}
     assert _kept(app) == [app.seed["task_harvest"]]
@@ -1250,3 +1234,129 @@ def test_a52_cards(app):
     statuses = _statuses(app)
     assert (statuses[s["task_water"]], statuses[60]) == ("active", "done")
     assert _kept(app) == [s["task_water"]]
+
+
+# ---------- Доска #57: назначить одним экраном, несколько полей (tests/browser/field57.js) ----------
+
+def _placed_pairs(app):
+    return sorted(app.query("SELECT user_id, task_id FROM day_assignments WHERE work_date=?",
+                            app.seed["today"]))
+
+
+def _hours_pairs(app):
+    return {(u, t): float(h) for u, t, h in app.query(
+        "SELECT user_id, task_id, hours FROM work_entries WHERE work_date=?", app.seed["today"])}
+
+
+def test_f57_morning(app):
+    _day_setup(app, yesterday=True)
+    app.run("f57_morning")
+    s = app.seed
+    # Поле 1 — вчерашнее задание, для Поля 2 завелось одно новое с тем же названием
+    new = app.query("SELECT id FROM tasks WHERE title='Сбор урожая — томаты' AND id<>?", s["task_harvest"])
+    assert len(new) == 1, new
+    ids = [s[k]["id"] for k in ("worker", "worker2", "worker3")]
+    assert _placed_pairs(app) == sorted(
+        [(u, s["task_harvest"]) for u in ids] + [(u, new[0][0]) for u in ids[:2]])
+
+
+def _two_fields(app):
+    _day_setup(app)
+    s = app.seed
+    for who, task in (("worker", "task_harvest"), ("worker", "task_water"), ("worker2", "task_harvest"),
+                      ("worker2", "task_water"), ("worker3", "task_water")):
+        _place_today(app, who, s[task])
+
+
+def test_f57_window(app):
+    _two_fields(app)
+    app.run("f57_window")
+    s = app.seed
+    petr, oleg, ivan = (s[k]["id"] for k in ("worker", "worker2", "worker3"))
+    a, b = s["task_harvest"], s["task_water"]
+    assert _hours_pairs(app) == {(petr, a): 2, (petr, b): 3, (oleg, a): 5.5, (oleg, b): 3, (ivan, b): 8}
+
+
+def _hours_sum(app):
+    return {t: float(h) for t, h in app.query(
+        "SELECT task_id, SUM(hours) FROM work_entries WHERE work_date=? GROUP BY task_id", app.seed["today"])}
+
+
+def test_f57_window_edit(app):
+    _two_fields(app)
+    s = app.seed
+    for who in ("worker", "worker2"):
+        _entry(app, who, "task_harvest", s["today"], 20, "10.00")
+        _entry(app, who, "task_water", s["today"], 4, "10.00")
+    app.execute("UPDATE work_entries SET entered_by=?", s["manager"]["id"])
+    app.execute("UPDATE day_assignments SET all_hours=(SELECT hours FROM work_entries w WHERE"
+                " w.user_id=day_assignments.user_id AND w.task_id=day_assignments.task_id"
+                " AND w.work_date=day_assignments.work_date)")
+    app.run("f57_window_edit")
+    assert _hours_sum(app) == {s["task_harvest"]: 36, s["task_water"]: 12}
+    assert s["worker3"]["id"] not in [u for u, _ in _placed_pairs(app)]
+
+
+def test_f57_window_zero(app):
+    _two_fields(app)
+    s = app.seed
+    for who in ("worker", "worker2"):
+        _entry(app, who, "task_harvest", s["today"], 8, "10.00")
+        app.execute("UPDATE day_assignments SET all_hours=8 WHERE user_id=? AND task_id=?",
+                    s[who]["id"], s["task_harvest"])
+    app.run("f57_window_zero")
+    assert _hours_sum(app) == {s["task_harvest"]: 16, s["task_water"]: 8}
+    assert [u for u, t in _placed_pairs(app) if t == s["task_water"]] == [s["worker3"]["id"]]
+
+
+def test_f57_window_mixed(app):
+    _two_fields(app)
+    app.run("f57_window_mixed")
+
+
+def test_f57_window_offline(app):
+    _two_fields(app)
+    app.run("f57_window_offline")
+    s = app.seed
+    a, b = s["task_harvest"], s["task_water"]
+    assert _hours_pairs(app) == {
+        (s["worker"]["id"], a): 4, (s["worker"]["id"], b): 4, (s["worker2"]["id"], a): 4,
+        (s["worker2"]["id"], b): 4, (s["worker3"]["id"], b): 8}
+
+
+def test_f57_new_field(app):
+    _day_setup(app, yesterday=True)
+    app.run("f57_new_field")
+    rows = app.query("SELECT c.name, c.notes, l.name, l.note, l.lat IS NOT NULL FROM locations l"
+                     " JOIN clients c ON c.id = l.client_id WHERE c.name <> 'Ферма Солнечная'")
+    assert rows == [("Хосе Мартинес", "платит в пятницу", "Участок за мостом", "ворота справа", 1)], rows
+    assert app.query("SELECT COUNT(*) FROM locations") == [(3,)]
+    assert len(_placed_pairs(app)) == 2
+
+
+def test_f57_field_retry(app):
+    _day_setup(app, yesterday=True)
+    app.run("f57_field_retry")
+    assert app.query("SELECT COUNT(*) FROM locations WHERE name='Нижний сад'") == [(1,)]
+    assert app.query("SELECT COUNT(*) FROM clients WHERE name='Клиент Б'") == [(1,)]
+    assert app.query("SELECT COUNT(DISTINCT task_id), COUNT(*) FROM day_assignments WHERE work_date=?",
+                     app.seed["today"]) == [(1, 3)]
+
+
+def test_f57_after_day_off(app):
+    _day_setup(app, yesterday=True)
+    app.execute("UPDATE work_entries SET work_date=date(?, '-2 day')", app.seed["today"])
+    app.run("f57_after_day_off")
+    assert len(_placed_pairs(app)) == 3
+
+
+def test_f57_task_people(app):
+    _day_setup(app, yesterday=True)
+    app.run("f57_task_people")
+    assert _placed_pairs(app) == []
+
+
+def test_f57_worker(app):
+    _two_fields(app)
+    app.execute("UPDATE locations SET lat=39.16, lon=-0.38")
+    app.run("f57_worker")

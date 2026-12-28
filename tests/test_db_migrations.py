@@ -103,3 +103,48 @@ def test_payout_for_week_up_and_down(migrated_db):
     con = sqlite3.connect(migrated_db)
     assert con.execute("SELECT net, for_week FROM payouts").fetchall() == [(10, None)]
     con.close()
+
+
+def test_several_fields_a_day_keeps_placements(migrated_db):
+    """Доска #57: уникальность расстановки — с работой; прежние строки остаются как были."""
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{migrated_db}", "DB_PATH": migrated_db}
+
+    def alembic(*args):
+        r = subprocess.run([PY, "-m", "alembic", *args], cwd=ROOT, capture_output=True,
+                           text=True, env=env, check=False)
+        assert r.returncode == 0, f"{r.stdout}\n{r.stderr}"
+
+    row = ("INSERT INTO day_assignments (work_date, user_id, task_id, created_by, all_hours)"
+           " VALUES ('2026-12-01', 1, ?, 1, 8)")
+    select = "SELECT id, work_date, user_id, task_id, created_by, all_hours, created_at FROM day_assignments"
+    alembic("downgrade", "a7d3e9b1c5f2")
+    con = sqlite3.connect(migrated_db)
+    con.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active)"
+                " VALUES ('a', 'ru', 0, 0, 1)")
+    con.execute("INSERT INTO clients (name, is_active) VALUES ('c', 1)")
+    for title in ("один", "два"):
+        con.execute("INSERT INTO tasks (title, client_id, status, created_by)"
+                    " VALUES (?, 1, 'active', 1)", (title,))
+    con.execute(row, (1,))
+    con.commit()
+    before = con.execute(select).fetchall()
+    con.close()
+    alembic("upgrade", "head")
+    con = sqlite3.connect(migrated_db)
+    assert con.execute(select).fetchall() == before and len(before) == 1
+    con.execute(row, (2,))  # второе поле в тот же день
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute(row, (2,))
+    con.commit()
+    # Откат с двумя полями в день останавливается и ничего не теряет; лишнее убрали — проходит.
+    r = subprocess.run([PY, "-m", "alembic", "downgrade", "a7d3e9b1c5f2"], cwd=ROOT,
+                       capture_output=True, text=True, env=env, check=False)
+    assert r.returncode != 0
+    assert con.execute("SELECT COUNT(*) FROM day_assignments").fetchone() == (2,)
+    con.execute("DELETE FROM day_assignments WHERE task_id=2")
+    con.commit()
+    alembic("downgrade", "a7d3e9b1c5f2")
+    alembic("upgrade", "head")
+    names = {r[1] for r in con.execute("PRAGMA index_list('day_assignments')")}
+    assert {"ix_day_task_date", "ix_day_assignments_work_date"} <= names
+    con.close()

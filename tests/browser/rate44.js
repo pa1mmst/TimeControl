@@ -147,14 +147,15 @@ module.exports = (SEED) => {
       await page.waitForSelector('#managerDashBody ' + row, { timeout: 6000 });
       expect((await text(page, '#managerDashBody ' + row)).includes('нет ставки'), 'на «Сегодня»');
       await page.click('[data-testid="day-hours"]');
-      await page.waitForSelector('#dayHoursBody ' + row, { timeout: 6000 });
-      expect((await text(page, '#dayHoursBody ' + row)).includes('нет ставки'), 'в «Часы за сегодня»');
+      // работ сегодня две — часы пишутся окошком (доска #57)
+      await page.waitForSelector('.sheet [data-testid="day-split"]', { timeout: 6000 });
+      expect((await text(page, '.sheet')).includes('Без ставки, часы по 0 €: Иван Петров'), 'в окошке часов');
       await shot(page, '6-day-hours');
-      await page.click('#dayHoursBody [data-testid="day-all-hours"][data-task="' + SEED.task_harvest + '"]');
-      await toast(page, 'Без ставки, часы по 0 €: Иван Петров');
+      await page.click('.sheet [data-testid="split-save"]');
+      await toast(page, 'Записано: 1 человек. Без ставки, часы по 0 €: Иван Петров');
       // доска #52: сегодняшние часы — спрашивает, закончили ли
       await page.click('.sheet [data-testid="ask-no"]');
-      await page.click('#dayHoursBody ' + row);
+      await page.click('#managerDashBody ' + row);
       await page.waitForSelector('[data-testid="day-norate"]', { timeout: 3000 });
       await shot(page, '7-day-person');
     },
