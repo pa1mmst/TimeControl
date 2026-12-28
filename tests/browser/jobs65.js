@@ -39,9 +39,11 @@ module.exports = (SEED) => {
       expect(await count(page) === 30, 'сразу не 30 карточек: ' + await count(page));
       const first = norm(await page.locator(CARD).first().innerText());
       expect(first.startsWith('Участок 1\nСбор винограда'), 'поле и название: ' + first);
-      expect(/Часов нет · создана \d/.test(first), 'нет даты без часов: ' + first);
+      const year = SEED.today.slice(0, 4);
+      expect(new RegExp('Часов нет · создана \\d+ [а-я]+ ' + year).test(first), 'нет даты без часов: ' + first);
       const second = norm(await page.locator(CARD).nth(1).innerText());
-      expect(/\d+ \S+\.? — \d+ \S+/.test(second) && !second.includes('Часов нет'), 'даты работы: ' + second);
+      expect(/\d+( [а-я]+( \d{4})?)? – \d+ [а-я]+ \d{4}/.test(second) && !second.includes('Часов нет'),
+        'даты работы: месяц словом и год: ' + second);
       expect(second.includes('Пётр Сидоров'), 'нет людей: ' + second);
       await shot(page, 'j65-finished');
 

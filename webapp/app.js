@@ -3233,16 +3233,18 @@
             '</div>';
     }
 
-    // «3 дек», а не в этом году — «3 дек 2025 г.»: за год набирается много работ.
-    function fmtJobDate(iso) {
-        if (iso.slice(0, 4) === todayIso().slice(0, 4)) return fmtDateHuman(iso);
-        return new Date(iso + 'T00:00:00').toLocaleDateString(localeTag(),
-            { day: 'numeric', month: 'short', year: 'numeric' });
+    // «3 декабря 2026», «3 – 5 декабря 2026»: месяц словом и год всегда — просьба владельца
+    // (доска #65), за год набираются сотни работ и даты разных лет нельзя путать.
+    function fmtJobDays(a, b) {
+        const full = (iso) => dateOf(iso).toLocaleDateString(localeTag(),
+            { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\s*г\.$|\s*р\.$/, '');
+        if (a === b) return full(a);
+        if (a.slice(0, 7) === b.slice(0, 7)) return dateOf(a).getDate() + ' – ' + full(b);
+        return (a.slice(0, 4) === b.slice(0, 4) ? fmtDayMonth(a, true) : full(a)) + ' – ' + full(b);
     }
 
     function jobWhen(task) {
-        const range = task.date_from === task.date_to ? fmtJobDate(task.date_from)
-            : fmtJobDate(task.date_from) + ' — ' + fmtJobDate(task.date_to);
+        const range = fmtJobDays(task.date_from, task.date_to);
         if (task.date_kind === 'worked') return range;
         return task.date_kind === 'placed' ? t('jobNoHoursPlaced', { d: range })
             : t('jobNoHoursCreated', { d: range });
