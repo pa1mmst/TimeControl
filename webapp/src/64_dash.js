@@ -1,6 +1,7 @@
     /* ========================================================
      * 19d. «СЕГОДНЯ» РУКОВОДИТЕЛЯ (доска #16): день целиком.
-     * Утром — «Назначить работу» (55_new_task.js) или «Сегодня туда же» у вчерашней.
+     * Первой весь день — «Назначить работу» (55_new_task.js, доска #67); вчерашнюю работу
+     * продолжают «Сегодня туда же».
      * Полей за день бывает несколько (доска #57). Вечером — «Записать часы»: на одном
      * поле всем по N ч одной кнопкой, на нескольких — окошком (64a_day_window.js);
      * у кого иначе — нажать на человека. Ниже — вчера, у кого сколько.
@@ -162,13 +163,14 @@
         }
         state.dayPast = null;
         const td = dayOf('today');
-        let h = hintsHtml();
+        // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Контурная,
+        // чтобы не спутать с залитой «Записать часы».
+        let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
+            'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
         if (!td.jobs.length) {
-            // Утро: одна главная кнопка; вчерашние поля — карточками под ней.
+            // Утро: вчерашние поля — карточками.
             h += '<div class="card day-empty" data-testid="day-empty">' +
-                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div>' +
-                '<button type="button" class="btn btn--primary btn--block btn--big" data-action="day-assign" ' +
-                'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button></div>' +
+                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>' +
                 dayAgainHtml(d);
         } else {
             const workers = dayWorkers(d);
@@ -207,8 +209,6 @@
             h += '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
                 '" data-action="day-hours" data-testid="day-hours">' +
                 escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>' +
-                '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-assign" ' +
-                'data-testid="day-assign">' + escapeHtml(t('dayAssignMore')) + '</button>' +
                 (allHours ? '' : dayAgainHtml(d));
         }
         h += dayLateHtml(); // сначала всё сегодняшнее
