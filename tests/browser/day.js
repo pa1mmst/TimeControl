@@ -23,9 +23,10 @@ async function assignOnTop(page) {
   const b = await page.$$eval(DASH + ' [data-action="day-assign"]', (els) => els.map((e) => ({
     first: e === document.querySelector('#managerDashBody').firstElementChild,
     cls: e.className, text: e.innerText.trim(), bottom: e.getBoundingClientRect().bottom + scrollY,
-    top: e.getBoundingClientRect().top + scrollY, height: e.getBoundingClientRect().height })));
+    top: e.getBoundingClientRect().top + scrollY, height: e.getBoundingClientRect().height,
+    gap: e.nextElementSibling.getBoundingClientRect().top - e.getBoundingClientRect().bottom })));
   expect(b.length === 1 && b[0].first, '«Назначить работу» не одна или не первая: ' + JSON.stringify(b));
-  expect(b[0].text === 'Назначить работу' && b[0].height >= 56 && b[0].bottom <= 780,
+  expect(b[0].text === 'Назначить работу' && b[0].height >= 56 && b[0].bottom <= 780 && b[0].gap >= 12,
     'кнопка сверху: ' + JSON.stringify(b[0]));
   return b[0].cls + ' @ ' + b[0].top;
 }
