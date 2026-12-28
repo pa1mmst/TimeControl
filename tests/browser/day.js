@@ -18,6 +18,18 @@ async function waitText(page, sel, part, timeout) {
   }, [sel, part], { timeout: timeout || 6000 });
 }
 
+// Доска #67: «Назначить работу» — одна, первой на «Сегодня», и весь день выглядит одинаково.
+async function assignOnTop(page) {
+  const b = await page.$$eval(DASH + ' [data-action="day-assign"]', (els) => els.map((e) => ({
+    first: e === document.querySelector('#managerDashBody').firstElementChild,
+    cls: e.className, text: e.innerText.trim(), bottom: e.getBoundingClientRect().bottom + scrollY,
+    top: e.getBoundingClientRect().top + scrollY, height: e.getBoundingClientRect().height })));
+  expect(b.length === 1 && b[0].first, '«Назначить работу» не одна или не первая: ' + JSON.stringify(b));
+  expect(b[0].text === 'Назначить работу' && b[0].height >= 56 && b[0].bottom <= 780,
+    'кнопка сверху: ' + JSON.stringify(b[0]));
+  return b[0].cls + ' @ ' + b[0].top;
+}
+
 module.exports = (SEED) => ({
   // Утро: работа не назначена. Большая кнопка «Назначить работу», под ней вчерашнее поле
   // с «Сегодня туда же»; ниже вчера у кого сколько.
@@ -27,8 +39,7 @@ module.exports = (SEED) => ({
     const empty = norm(await text(page, DASH + ' [data-testid="day-empty"]'));
     data.empty = empty;
     expect(empty.includes('На сегодня работа ещё не назначена'), 'нет пустого утра: ' + empty);
-    const big = await page.$eval(DASH + ' [data-testid="day-assign"]', (e) => e.getBoundingClientRect().height);
-    expect(big >= 56, 'главная кнопка ниже 56 px: ' + big);
+    const morning = await assignOnTop(page);
     const yest = await rows(page, DASH + ' [data-testid="day-yesterday"]');
     data.yest = yest;
     expect(JSON.stringify(yest) === JSON.stringify([
@@ -55,6 +66,11 @@ module.exports = (SEED) => ({
     expect(await page.locator(DASH + ' [data-testid="day-again"]').count() === 0, 'вчерашнее поле осталось');
     const main = norm(await text(page, DASH + ' [data-testid="day-hours"]'));
     expect(main === 'Записать часы за сегодня', 'следующий шаг: ' + main);
+    const day = await assignOnTop(page);
+    expect(day === morning, 'кнопка сменила вид или место: ' + morning + ' → ' + day);
+    // Залита только «Записать часы»: две кнопки не спутать.
+    const primary = await page.$$eval(DASH + ' .btn--primary', (els) => els.map((e) => e.dataset.testid).join());
+    expect(primary === 'day-hours', 'залитые кнопки: ' + primary);
   },
 
   // Вечер: «Записать всем по 8 ч» одной кнопкой, Ивану 6 ч одним нажатием.
@@ -95,6 +111,7 @@ module.exports = (SEED) => ({
     Object.assign(data, { total, again });
     expect(total === '22 ч', 'итог: ' + total);
     expect(again === 'Изменить часы за сегодня', 'кнопка после записи: ' + again);
+    await assignOnTop(page);
     r = await rows(page, DASH + ' [data-testid="day-job"]');
     data.rows = r;
     expect(r.includes('Иван Петров 6 ч'), 'на «Сегодня»: ' + JSON.stringify(r));
