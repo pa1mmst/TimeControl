@@ -66,7 +66,16 @@
             return this.request('/me/lang', { method: 'PATCH', body: { lang: lang } });
         },
         getTasks() { return this.request('/tasks?status=active'); },
-        getAllTasks() { return this.request('/tasks'); },
+        finishedTasks(query, limit) {
+            return this.request('/tasks/finished?q=' + encodeURIComponent(query) + '&limit=' + limit);
+        },
+        readTask(taskId) {
+            return this.request('/tasks/' + entry_id(taskId), { quiet: true });
+        },
+        deleteTask(taskId, seen) {
+            return this.request('/tasks/' + entry_id(taskId) + '?seen=' + encodeURIComponent(seen),
+                { method: 'DELETE', quiet: true });
+        },
         getEntries(params) {
             return this.request('/work-entries' + (params ? '?' + params : ''));
         },

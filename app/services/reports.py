@@ -145,7 +145,7 @@ def user_report(
 def task_report(db: Session, task_id: int) -> dict | None:
     """Кто назначен, группы/учётчики, часы по людям и всего (SPEC п.11)."""
     task = db.get(Task, task_id)
-    if not task:
+    if not task or task.deleted_at is not None:
         return None
 
     per_user = (
@@ -237,7 +237,8 @@ def client_report(
         "locations": [loc.name for loc in client.locations],
         "tasks": [
             {"id": t.id, "title": t.title, "status": t.status}
-            for t in db.query(Task).filter(Task.client_id == client_id).all()
+            for t in db.query(Task).filter(
+                Task.client_id == client_id, Task.deleted_at.is_(None)).all()
         ],
         "workers": _hours_by_person(entries),
         "hours_by_location": sorted(places.values(), key=lambda r: r["name"].lower()),

@@ -3,10 +3,13 @@
 Числом часы присылает только руководитель (доска #48); работнику бот отказывает —
 это проверяет tests/test_access48.py.
 """
+import sqlite3
+
 import pytest
 
+import app.bot.router as bot_router_mod
 from app.bot.telegram import WEBHOOK_SECRET
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.models import (
     Client,
     Task,
@@ -101,3 +104,22 @@ def test_typed_t_form_still_works(client, fake_telegram, world):
     client.post("/bot/webhook", json=_msg(f"7,5 /t{world['t2']}"), headers=H)
     assert _count(world["uid"], world["t2"]) == 1
     assert "✅" in fake_telegram.sent[-1][1]
+
+
+def test_refused_button_releases_the_database_before_telegram(client, fake_telegram, world,
+                                                              monkeypatch):
+    """Доска #65: create_entry занимает запись до чтения. Отказ не должен держать её, пока
+    бот ждёт ответа Telegram: часы с другого телефона получили бы «попробуйте ещё»."""
+    data = f"h:{world['t2']}:8"
+    client.post("/bot/webhook", json=_cb(data), headers=H)
+    free = []
+
+    def answer(cbq, text):
+        with sqlite3.connect(engine.url.database, timeout=0.2) as con:
+            con.execute("BEGIN IMMEDIATE")  # «database is locked», если запись занята
+            con.rollback()
+        free.append(True)
+
+    monkeypatch.setattr(bot_router_mod, "_answer_callback", answer)
+    client.post("/bot/webhook", json=_cb(data), headers=H)
+    assert free == [True]

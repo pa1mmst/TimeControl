@@ -35,7 +35,7 @@ from app.services import inventory as inventory_svc
 from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
 from app.services import rates
-from app.services.ended import done_day, left_days
+from app.services.ended import done_day, left_days, live_task
 from app.services.fields import field_names, map_link, place
 from app.tz import today_local
 
@@ -395,9 +395,7 @@ def task_matrix(
     db: Session = Depends(get_db),
     manager: User = Depends(require_manager_dep),
 ):
-    task = db.get(Task, task_id)
-    if not task:
-        raise AppError(404, "err_task_not_found")
+    task = live_task(db, task_id)
 
     today = today_local()
     # До какого дня принимаются новые часы; None — по этой работе не принимаются.

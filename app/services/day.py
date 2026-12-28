@@ -42,6 +42,7 @@ from app.services.ended import (
     check_takes_hours,
     check_worked_on,
     last_changes,
+    live_task,
     local_date,
     worked_on,
 )
@@ -73,9 +74,7 @@ def _runs_on(task: Task, d: date) -> bool:
 
 
 def _job(db: Session, task_id: int, d: date) -> Task:
-    task = db.get(Task, task_id)
-    if task is None:
-        raise AppError(404, "err_task_not_found")
+    task = live_task(db, task_id)
     if not _runs_on(task, d):
         raise AppError(409, "err_job_not_on_date")
     return task
@@ -150,6 +149,11 @@ def _unplace(db: Session, actor: User, rec: DayAssignment, current: Placements) 
     _log_place(db, actor, rec, rec.task_id, None)
     current.pop((rec.user_id, rec.task_id), None)
     db.delete(rec)
+
+
+def unplace(db: Session, actor: User, rec: DayAssignment) -> None:
+    """Снять расстановку с записью в журнал. Без commit."""
+    _unplace(db, actor, rec, {})
 
 
 def unplace_idle(db: Session, actor: User, entry: WorkEntry) -> None:
@@ -504,6 +508,7 @@ def assign(db: Session, *, actor: User, d: date, task_id: int,
     mode="add": добавить к тем, кто уже есть.
     Другие работы этих людей в этот день остаются: полей бывает несколько (доска #57).
     """
+    lock_writes(db)  # работу тем временем могли удалить (доска #65)
     _job(db, task_id, d)
     current = _placements(db, d)
     # Отключённого, уже стоящего на этой работе, не трогаем: экран его не показывает
@@ -672,9 +677,7 @@ def job_hours(db: Session, *, actor: User, d: date, task_id: int, hours: Decimal
     """
     check_hours_date(d)
     lock_writes(db)
-    task = db.get(Task, task_id)
-    if task is None:
-        raise AppError(404, "err_task_not_found")
+    task = live_task(db, task_id)
     check_takes_hours(db, task, d)
     placed = {uid: rec for (uid, tid), rec in _placements(db, d).items() if tid == task_id}
     ids = set(placed)
@@ -743,9 +746,7 @@ def person_hours(db: Session, *, actor: User, d: date, task_id: int,
     """
     _no_future_hours(d)
     lock_writes(db)
-    task = db.get(Task, task_id)
-    if task is None:
-        raise AppError(404, "err_task_not_found")
+    task = live_task(db, task_id)
     (user,) = _people(db, [user_id], active=False)
     entry_hours = db.execute(
         select(WorkEntry.hours).where(

@@ -69,6 +69,7 @@
                     : '') +
                 '<button class="btn btn--ghost btn--block" data-action="edit-task" data-id="' + task.id + '">' +
                 escapeHtml(t('editTask')) + '</button>' +
+                deleteTaskButtonHtml(task) +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
                 '</div>';
             sheet.innerHTML = html;
@@ -76,6 +77,80 @@
             sheet.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>';
         }
+    }
+
+    // Доска #65: удалить можно работу, в которой нет ни одной записи часов (решает сервер).
+    function deleteTaskButtonHtml(task) {
+        return task.has_hours === false
+            ? '<button type="button" class="btn btn--danger btn--block" data-action="delete-task" data-id="' +
+              task.id + '" data-testid="task-delete">' + escapeHtml(t('taskDelete')) + '</button>'
+            : '';
+    }
+
+    // Часы по этой работе, ещё не отправленные из этого телефона (кем бы ни записаны).
+    function hoursWaitingFor(taskId) {
+        return outboxAll().some((x) => !x.error && !x.note && x.body.task_id === taskId);
+    }
+
+    // Окно Telegram принимает не больше 256 знаков, поэтому длинные названия обрезаются.
+    function taskDeleteAsk(task) {
+        const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+        const fields = (task.locations || []).map((l) => l.name).join(', ');
+        const people = (task.assignments || []).length;
+        return [t('taskDeleteConfirm', { job: cut(task.title, 60) }),
+            fields ? t('taskDeleteField', { field: cut(fields, 80) }) : '',
+            people ? t('taskDeletePeople', { n: peopleCount(people) }) : t('taskDeleteNobody')
+        ].filter(Boolean).join('\n').slice(0, 256);
+    }
+
+    async function deleteTask(taskId, btn) {
+        if (hoursWaitingFor(taskId)) {
+            toast(t('taskDeleteUnsent'), 'error');
+            return;
+        }
+        const view = state.view;
+        const inSheet = !!btn.closest('#sheetRoot');
+        // Ушли с этой работы, пока ждали ответа, — экран под руками не меняем.
+        const here = () => state.view === view && btn.isConnected;
+        btn.disabled = true;
+        try {
+            const task = await api.readTask(taskId); // вопрос — о том, что в работе сейчас
+            if (!here()) return;
+            if (task.has_hours) {
+                toast(t('taskDeleteHasHours'), 'error');
+                await showTaskAgain(taskId, inSheet);
+                return;
+            }
+            if (!(await askConfirm(taskDeleteAsk(task))) || !here()) return;
+            if (hoursWaitingFor(taskId)) {
+                toast(t('taskDeleteUnsent'), 'error');
+                return;
+            }
+            await api.deleteTask(taskId, task.delete_seen);
+            toast(t('taskDeleted'), 'success');
+            state.tasks = null;
+            if (here()) await leaveDeletedTask();
+        } catch (err) {
+            toast(err.message, 'error');
+            if (!here()) return;
+            if (err.status === 404) await leaveDeletedTask();       // удалили с другого телефона
+            else if (err.status === 409) await showTaskAgain(taskId, inSheet);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function showTaskAgain(taskId, inSheet) {
+        if (inSheet) await openTaskSheet(taskId);
+        else await openMatrix(taskId);
+    }
+
+    async function leaveDeletedTask() {
+        if (state.view === 'matrix') return navBack();
+        closeSheet();
+        if (state.view === 'tasks') return loadTasks();
+        if (state.view === 'manager-dash') return loadManagerDash();
+        return goBackHome();
     }
 
     function finishTask(taskId) {

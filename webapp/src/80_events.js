@@ -14,7 +14,13 @@
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.getAttribute('data-nav-target');
-                if (target === 'tasks') loadTasks();
+                if (target === 'tasks') {
+                    state.doneQuery = '';
+                    state.doneLimit = 0;
+                    state.donePlace = null;
+                    state.done = null;
+                    loadTasks();
+                }
                 else if (target === 'money') { state.payQuery = ''; state.payPlace = null; state.payMonth = null; loadMoney(); }
                 else if (target === 'manager-dash') loadManagerDash();
                 else if (target === 'team') loadTeam();
@@ -81,6 +87,8 @@
                 else if (action === 'mx-people') openTaskPeople(parseInt(id, 10));
                 else if (action === 'mx-finish') finishTaskFromScreen(parseInt(id, 10));
                 else if (action === 'finish-task') finishTask(parseInt(id, 10));
+                else if (action === 'delete-task') deleteTask(parseInt(id, 10), btn);
+                else if (action === 'tasks-more') showMoreDone(btn);
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
                 else if (action === 'close-sheet') closeSheet();
@@ -131,6 +139,7 @@
             const taskCard = ev.target.closest('[data-task-id]');
             if (taskCard && !ev.target.closest('[data-action]')) {
                 state.matrixView = null; // открыли из списка — снова с последних дней
+                if (state.view === 'tasks' && state.tasksSeg === 'done') state.donePlace = window.scrollY;
                 openMatrix(parseInt(taskCard.getAttribute('data-task-id'), 10));
                 return;
             }
@@ -170,9 +179,13 @@
         document.querySelectorAll('#tasksSegment .segment__btn').forEach((b) => {
             b.addEventListener('click', () => {
                 state.tasksSeg = b.getAttribute('data-tasks-seg');
+                state.donePlace = null;
                 loadTasks();
             });
         });
+
+        // «Найти…» над завершёнными: ищет сервер — по всем, а не только по показанным
+        $('#tasksSearch').addEventListener('input', (ev) => searchDone(ev.target.value));
 
         // Экран ввода часов
         $('#heSame').addEventListener('change', () => {

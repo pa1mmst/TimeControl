@@ -94,6 +94,7 @@
             (done ? button('btn--ghost', 'reopen-task', 'reopenTask') : '') +
             button('btn--ghost', 'edit-task', 'editTask') +
             (task.status === 'active' ? button('btn--ghost', 'mx-finish', 'finishTask') : '') +
+            deleteTaskButtonHtml(task) +
             '</div>';
         const wrap = body.querySelector('.matrix-wrap');
         if (wrap) wrap.scrollLeft = wrap.scrollWidth - view.fromEnd;

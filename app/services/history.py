@@ -153,6 +153,8 @@ def _jobs(r: _Reader, row: AuditLog):
     field, old, new = row.field, row.old_value, row.new_value
     if field == "created":
         return r.t("log_job_new", job=new or job), ""
+    if field == "deleted":
+        return r.t("log_job_deleted", job=old or job), ""
     if field == "status":
         key = {"done": "log_job_done", "cancelled": "log_job_cancelled"}.get(new)
         if key is None:

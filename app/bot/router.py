@@ -167,6 +167,7 @@ def _handle_hours(db: Session, user: User, text: str) -> str | dict:
                            id=tk.id, task=tk.title))
         return "\n".join(lines)
     except AppError as e:
+        db.rollback()  # запись занята до чтения (доска #65): отпускаем до ответа в Telegram
         return t(user.lang, "entry_error", detail=e.render(user.lang))
 
 
@@ -398,6 +399,7 @@ def _handle_pick_callback(db: Session, cbq: dict, data: str) -> None:
                              work_date=today_local(), hours=hours)
             text = t(user.lang, "saved_pick", hours=hours, task=task.title)
         except AppError as e:
+            db.rollback()  # не держим запись, пока ждём ответа Telegram (доска #65)
             text = t(user.lang, "entry_error", detail=e.render(user.lang))
     _answer_callback(cbq, html.unescape(text)[:200])
     send_message(chat_id, text)
