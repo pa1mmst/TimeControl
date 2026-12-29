@@ -206,13 +206,14 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
     if rate := _rate(p, i, c.rate):
         if c.rate_from:
             check_rate_date(c.rate_from)
-            body["rate_from"] = c.rate_from.isoformat()
         s.row(p.t("cmd_rate"), _per_hour(p, rate),
               was=_per_hour(p, user.hourly_rate) if user.hourly_rate else "", big=True)
         since = c.rate_from or rates.entered_today_from(p.db, user.id) or p.today
-        s.notes.append(p.t("cmd_note_rate_all") if not user.hourly_rate
-                       or since == rates.RATE_EPOCH
-                       else p.t("cmd_note_rate_from", day=p.day_name(since)))
+        if not user.hourly_rate or since == rates.RATE_EPOCH:
+            s.notes.append(p.t("cmd_note_rate_all"))
+        else:  # день — как на экране: «Да» могут нажать и после полуночи
+            s.notes.append(p.t("cmd_note_rate_from", day=p.day_name(since)))
+            body["rate_from"] = since.isoformat()
         if any(e.rate_snapshot == 0 and e.hours for e in p.db.scalars(
                 select(WorkEntry).where(WorkEntry.user_id == user.id))):
             s.notes.append(p.t("cmd_note_zero_hours"))

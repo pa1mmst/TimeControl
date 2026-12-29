@@ -3,6 +3,7 @@
 Haiku зовётся через вход Claude Code (без ключа API). База — временная, данные выдуманные.
     python docs/plans/78/trial2/run.py hear <clean|noisy> <папка>   # <папка>/audio → <папка>/clean.json
     python docs/plans/78/trial2/run.py <что> [папка с расшифровками]
+    ... <что> <папка> again   # пересчитать прежние ответы модели
 <что>: truth — точный текст; clean или noisy — расшифровка из <папка>/<что>.json {id: текст}.
 """
 import json
@@ -160,7 +161,7 @@ def effects(db, got):
                 if c["method"] == "DELETE":
                     out.append(f"off {who}")
                 if "hourly_rate" in b:
-                    out.append(f"rate {who} {num(b['hourly_rate'])} {b.get('rate_from') or '-'}")
+                    out.append(f"rate {who} {num(b['hourly_rate'])} {DAYS.get(b.get('rate_from'), '-')}")
                 if "phone" in b:
                     out.append(f"phone {who} {b['phone']}")
                 if "is_manager" in b:
@@ -212,7 +213,7 @@ def same(want, got):
             a, b = (" ".join(v.split()[2:]) for v in (a, b))
         heard = names.words(b)
         known = names.words(a)[1:]
-        near = [w for w in known if names._alike(w, heard) > 0]
+        near = [w for w in known if any(names._alike(w, h) for h in heard)]
         # «Сбор хурмы» и «Хурма» — одна работа; имя и пометка должны совпасть почти целиком
         if not any(len(w) > 4 for w in near) if x[0] == "assign" else len(near) < 0.6 * len(known):
             return "no"
@@ -243,7 +244,7 @@ def hear(cond, folder):
         json.dumps(heard, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def main(what, folder=None):
+def main(what, folder=None, again=None):
     Base.metadata.create_all(engine)
     db = SessionLocal()
     boss = seed(db)
@@ -251,8 +252,14 @@ def main(what, folder=None):
         (Path(folder) / f"{what}.json").read_text(encoding="utf-8"))
     system = WORK / "system.txt"
     system.write_text(prompt.system(db, TODAY, 0), encoding="utf-8")
-    with ThreadPoolExecutor(6) as pool:
-        answers = dict(zip(text, pool.map(lambda t: ask_model(system, t), text.values()), strict=True))
+    out = Path(folder or WORK) / f"result.{what}.json"
+    if again:  # разобрать прежние ответы модели новым кодом, не спрашивая её снова
+        answers = {r["id"]: {"result": r["raw"], "duration_api_ms": r["ms"], "usage": r["usage"]}
+                   for r in json.loads(out.read_text(encoding="utf-8"))}
+    else:
+        with ThreadPoolExecutor(6) as pool:
+            answers = dict(zip(text, pool.map(lambda t: ask_model(system, t), text.values()),
+                               strict=True))
     rows = []
     for cid, lang, _, want in CASES:
         actor = db.get(User, boss)
@@ -274,7 +281,6 @@ def main(what, folder=None):
                          s["stop"] or [r["note"] for r in s["rows"]] for s in got["steps"] if not eff],
                      "raw": a["result"], "ms": a["duration_api_ms"], "usage": a["usage"]})
     db.rollback()
-    out = Path(folder or WORK) / f"result.{what}.json"
     out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     count = lambda v, lang=None: sum(
         r["verdict"] == v and lang in (None, r["lang"]) for r in rows)

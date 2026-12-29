@@ -57,7 +57,7 @@ class Thing:
 
 @dataclass
 class Step:
-    cmd: int
+    cmd: int | str  # что убирает кнопка «Убрать»: команду или одну из её работ («0.7»)
     type: str
     title: str
     sub: str = ""
@@ -100,7 +100,7 @@ def handles(kind: str):
 
 class Planner:
     def __init__(self, db: Session, actor: User, draft: d.Draft, *, text: str, key: str,
-                 answers: dict[str, Any], skip: Iterable[int] = ()):
+                 answers: dict[str, Any], skip: Iterable[int | str] = ()):
         self.db, self.actor, self.lang = db, actor, actor.lang
         self.draft, self.answers, self.skip = draft, answers, set(skip)
         self.key = key                      # ключ фразы: из него ключи отправки
@@ -289,13 +289,18 @@ class Planner:
         """Во фразе есть место, где слышно именно ref, а не other: other, если и слышен, то отдельно.
 
         «Четыре часа на обрезке и четыре на поливе» — это не сомнение между двумя работами,
-        а «Мельнику аванс сто» с двумя Мельниками от модели — сомнение.
+        а «Мельнику аванс сто» с двумя Мельниками от модели — сомнение. Там, где ref слышно
+        лучше всего, other должен быть слышен хуже — везде, а не где-нибудь: «Ахмеду Бенали и
+        Кариму» — это «Бенали» Ахмеда, а не Карима.
         """
-        def where(x: Thing) -> list[float]:
-            said = [x.name, *(self._places(x) if kind == "job" else [])]
-            return [max(s) for s in zip(*(names.places(n, self.heard) for n in said), strict=True)]
-        mine, theirs = where(self.all(kind)[ref]), where(self.all(kind)[other])
-        return any(a > b + names.MARGIN for a, b in zip(mine, theirs, strict=True))
+        def better(mine: str, theirs: str) -> bool:
+            a, b = names.places(mine, self.heard), names.places(theirs, self.heard)
+            top = max(a, default=0.0)
+            return top > 0 and all(x > y + names.MARGIN for x, y in zip(a, b, strict=True)
+                                   if x >= top - names.MARGIN)
+        one, two = self.all(kind)[ref], self.all(kind)[other]
+        return better(one.name, two.name) or kind == "job" and any(
+            all(better(m, t) for t in self._places(two)) for m in self._places(one))
 
     def _mentioned(self, kind: str) -> set[int]:
         out: set[int] = set()
@@ -342,15 +347,15 @@ class Planner:
         scores = self._scores(kind)
         heard = scores[ref] > 0
         others = names.rivals(ref, scores) or []
-        if heard:
-            others = [o for o in others if not self._told_apart(kind, ref, o)]
-        else:  # других, кого назвали в этой же фразе, вместо неуслышанного не предлагаем
-            others = [o for o in others if o not in self._mentioned(kind)]
+        named = self._mentioned(kind)  # их слышно по праву, если слышно отдельно
+        others = [o for o in others
+                  if o not in named or heard and not self._told_apart(kind, ref, o)]
         if heard and not others:
             return self.all(kind)[ref]
         if kind == "job":  # законченная работа не соперник идущей
             going = [o for o in others if self.all("job")[o].row.status == TaskStatus.active]
-            if self.all("job")[ref].row.status == TaskStatus.active and others and not going:
+            if heard and self.all("job")[ref].row.status == TaskStatus.active and others \
+                    and not going:
                 return self.all("job")[ref]
             others = going or others
         if narrow and (heard or unheard) and len(only := narrow([ref, *others])) == 1:

@@ -461,7 +461,7 @@ class OwedOut(BaseModel):
 Money = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
 
 
-class PayrollPay(BaseModel):
+class PayrollPay(Sendable):
     """«Выплатить»: сколько отдали каждому и сколько ему должны были на экране."""
     amounts: dict[int, Money]
     expected: dict[int, Money]

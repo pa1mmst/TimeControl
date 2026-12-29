@@ -873,3 +873,80 @@ def test_new_phone_without_a_number_asks_for_the_phone(client, w):
     (q,) = check(client, w, "поменяй Ахмеду телефон", [
         {"type": "person_edit", "person": w["p"]["Ahmed Benali"]}])["questions"]
     assert q["kind"] == "phone"
+
+
+def _person(*full_names):
+    db = SessionLocal()
+    users = [User(name=n, hourly_rate=Decimal(10)) for n in full_names]
+    db.add_all(users)
+    db.commit()
+    ids = [u.id for u in users]
+    db.close()
+    return ids
+
+
+@pytest.mark.parametrize("people,text", [
+    # длинное имя «слышно» словом раньше короткого — это не отличие
+    (["José Luis Fernández", "José Martínez"], "Дай аванс Хосе сто евро"),
+    (["Juan Carlos Pérez", "Juan Pinto"], "Запиши сегодня аванс Хуану сто евро"),
+    (["María del Carmen", "Maria"], "Anticipo para Maria cien"),
+    # фамилия сказана про другого
+    (["Karim Benali", "Karim Sulimani"], "Аванс Ахмеду Бенали и Кариму по сто"),
+])
+def test_shared_name_is_always_asked(client, w, people, text):
+    picked = _person(*people)[0]
+    who = [w["p"]["Ahmed Benali"], picked] if "Ахмеду" in text else [picked]
+    plan = check(client, w, text, [{"type": "advance", "people": who, "amount": 100}])
+    assert plan["status"] == "ask" and picked in [o["id"] for o in plan["questions"][0]["options"]]
+
+
+def test_unheard_job_is_asked_even_if_a_finished_one_was_heard(client, w):
+    place(w, "Прополка", "Juan García", day=YESTERDAY)
+    db = SessionLocal()
+    old = db.get(Task, w["j"]["Полив"])
+    old.status = TaskStatus.done
+    old.date_end = TODAY
+    db.commit()
+    db.close()
+    plan = check(client, w, "запиши Ахмеду вчера полив восемь часов", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "job": w["j"]["Прополка"],
+         "day": YESTERDAY.isoformat(), "hours": 8}])
+    assert plan["status"] == "ask"
+
+
+def test_late_repeat_of_a_payout_does_not_pay_twice(client, w):
+    """Ответ потерялся, а долг к повтору снова такой же: ещё один такой же рабочий день."""
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    plan = check(client, w, "Ахмеду отдай всё", [
+        {"type": "pay", "people": [w["p"]["Ahmed Benali"]], "all": True}])
+    run(client, w, plan)
+    worked(w, "Полив", 8, "Ahmed Benali", day=YESTERDAY)
+    run(client, w, plan)
+    db = SessionLocal()
+    assert [p.net for p in db.query(Payout)] == [80]
+    db.close()
+
+
+def test_rate_starts_on_the_shown_day(client, w):
+    plan = check(client, w, "Ахмеду ставка двенадцать", [
+        {"type": "person_edit", "person": w["p"]["Ahmed Benali"], "rate": 12}])
+    assert plan["steps"][0]["calls"][0]["body"]["rate_from"] == TODAY.isoformat()
+
+
+def test_one_job_of_everyone_can_be_dropped(client, w):
+    place(w, "Полив", "Ahmed Benali")
+    place(w, "Обрезка", "Juan García")
+    cmd = [{"type": "hours", "everyone": True, "hours": 8}]
+    plan = check(client, w, "всем по восемь", cmd)
+    assert len(plan["steps"]) == 2
+    left = check(client, w, "всем по восемь", cmd, skip=[plan["steps"][0]["cmd"]])
+    assert [s["job"] for s in left["steps"]] == [plan["steps"][1]["job"]]
+
+
+def test_everyone_hours_survive_a_person_who_cannot_be_added(client, w):
+    place(w, "Полив", "Ahmed Benali")
+    plan = check(client, w, "всем на поливе по восемь, новому Ивану пять", [
+        {"type": "person_new", "ref": -1, "name": "Иван", "phone": "699888777", "rate": 9},
+        {"type": "hours", "everyone": True, "job": w["j"]["Полив"], "hours": 8},
+        {"type": "hours", "people": [-1], "job": w["j"]["Полив"], "hours": 5}])
+    assert [bool(s["stop"]) for s in plan["steps"]] == [True, False, True]

@@ -62,9 +62,13 @@ def hours(p: Planner, c: d.Hours, i: int) -> None:
     jobs = {j.ref: j for _, j in pairs}
     for w, j in pairs:
         by_job.setdefault(j.ref, []).append(w)
+    before = len(p.steps)
     for ref, people in by_job.items():
-        _write(p, i, jobs[ref], people, day, value, everyone=c.everyone)
-    if notes:
+        if f"{i}.{ref}" not in p.skip:
+            _write(p, i, jobs[ref], people, day, value, everyone=c.everyone)
+            if len(by_job) > 1:
+                p.steps[-1].cmd = f"{i}.{ref}"
+    if notes and len(p.steps) > before:
         p.steps[-1].notes += notes
 
 
@@ -89,7 +93,7 @@ def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
         if k != i and k not in p.skip and isinstance(other, d.Hours) and not other.everyone \
                 and (other.day or p.today) == day \
                 and (None in (c.job, other.job) or c.job == other.job):
-            apart |= {p.one("person", r, k).ref for r in other.people}
+            apart |= {p.one("person", r, k).ref for r in other.people if r not in p.lost}
     board = p.board(day)
     new = {ref for when, ref, _ in p.placed if when == day}
     here = [p.all("person").get(uid) or Thing(uid, row["name"], row=row)
@@ -276,12 +280,16 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
     if not jobs:
         raise p.stop("cmd_no_repeat")
     for job in jobs:
+        if f"{i}.{job.ref}" in p.skip:
+            continue
         if not day_service.runs_on(job.row, day):
             raise p.stop("err_job_not_on_date")
         people = day_service.last_people(p.db, day, job.ref)
         if not people:
             raise p.stop("err_nothing_to_copy")
         s = p.step(i, job=job)
+        if len(jobs) > 1:
+            s.cmd = f"{i}.{job.ref}"
         s.notes.append(p.day_name(day))
         for u in people:
             there = job.ref in {j.ref for j in p.jobs_of(u.id, day)}

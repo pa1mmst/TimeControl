@@ -40,7 +40,8 @@ from app.models import (
     User,
     WorkEntry,
 )
-from app.services import rates
+from app.schemas import PayrollPay
+from app.services import once, rates
 from app.services.audit import log_change
 from app.services.forgotten import without_hours
 from app.tz import TZ, today_local
@@ -439,7 +440,7 @@ def _close_period_locked(
 
 def pay(
     db: Session, amounts: dict[int, Decimal], expected: dict[int, Decimal], actor_id: int,
-    week: date | None = None,
+    week: date | None = None, sent: PayrollPay | None = None,
 ) -> list[Payout]:
     """Отдали деньги: каждому из amounts записывается выплата, остаток остаётся долгом.
 
@@ -450,8 +451,14 @@ def pay(
     week — первый день недели, за которую платят (доска #32): тогда не больше остатка
     этой недели. Если это уже не первый день недели (сменили начало недели) — 409.
     None — весь долг, деньги закрывают недели от старых к новым.
+
+    sent — отправка с ключом: повтор отдаёт записанное. Одного expected мало: к позднему
+    повтору долг мог снова стать таким же (ещё один такой же рабочий день, доска #78).
     """
     with _CLOSE_LOCK:
+        if sent and (first := once.sent_before(db, sent, Payout)):
+            return db.query(Payout).filter(
+                Payout.paid_at == first.paid_at, Payout.user_id.in_(amounts)).all()
         today = today_local()
         if not amounts or set(amounts) != set(expected):
             raise AppError(400, "err_nothing_to_close")
@@ -499,6 +506,8 @@ def pay(
                 old_value=str(owed[p.user_id]["net"]), new_value=str(p.net),
                 reason=f"week {week.isoformat()}" if week else None,
             ))
+        if sent:
+            once.remember(db, sent, Payout, payouts[0].id)
         pending = Pending(actor_id)
         for p in payouts:
             pending.created("payout", p.user_id, p.id)

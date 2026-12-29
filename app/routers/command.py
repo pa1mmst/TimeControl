@@ -32,7 +32,7 @@ class CheckIn(BaseModel):
     key: str = Field(pattern=r"^[0-9a-f]{16}$")
     draft: d.Draft
     answers: dict[str, int | str | list[int | str]] = Field(default={}, max_length=200)
-    skip: list[int] = Field(default=[], max_length=20)
+    skip: list[int | str] = Field(default=[], max_length=200)
 
 
 def _ready() -> None:
@@ -41,7 +41,7 @@ def _ready() -> None:
 
 
 def _plan(db: Session, actor: User, draft: d.Draft, *, text: str, key: str,
-          answers: dict[str, Any], skip: list[int]) -> dict:
+          answers: dict[str, Any], skip: list[int | str]) -> dict:
     out = plan.Planner(db, actor, draft, text=text, key=key, answers=answers, skip=skip).run()
     return {"text": text, "key": key, "draft": draft.model_dump(mode="json", by_alias=True), **out}
 

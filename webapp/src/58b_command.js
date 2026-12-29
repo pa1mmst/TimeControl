@@ -14,16 +14,31 @@
     let cmd = null;
     // Незаконченная запись: ключи отправки переживают закрытое окно и приложение, иначе
     // повторённая фраза записала бы деньги второй раз.
-    const CMD_KEY = 'tc_cmd';
-    let cmdSending = false;  // запись идёт (окно могли закрыть)
+    const CMD_KEY = 'tc_cmd';  // {ключ фразы: {uid, at, plan, made}} — у каждой фразы своя запись
+    let cmdMem = null;         // localStorage недоступен — помним, пока открыто приложение
+    let cmdSending = false;    // запись идёт (окно могли закрыть)
 
+    function cmdStored() { return cmdMem || storeLoad(CMD_KEY, {}); }
+    function cmdStore(all) { cmdMem = storeSave(CMD_KEY, all) ? null : all; }
     function cmdKeep(c) {
-        storeSave(CMD_KEY, { uid: state.user.id, plan: c.plan, made: c.made });
+        const all = cmdStored();
+        c.at = c.at || Date.now();
+        all[c.plan.key] = { uid: state.user.id, at: c.at, plan: c.plan, made: c.made };
+        cmdStore(all);
     }
-    function cmdForget() { storeSave(CMD_KEY, null); }
+    function cmdForget(c) {
+        const all = cmdStored();
+        delete all[c.plan.key];
+        cmdStore(all);
+    }
+    // Самая старая незаконченная запись этого руководителя.
     function cmdLeft() {
-        const left = storeLoad(CMD_KEY, null);
-        return left && state.user && left.uid === state.user.id && left.plan ? left : null;
+        const all = cmdStored();
+        return Object.keys(all).map((k) => all[k]).filter((x) => x && x.plan && state.user && x.uid === state.user.id)
+            .sort((a, b) => a.at - b.at)[0] || null;
+    }
+    function cmdUnsent(plan) {
+        return plan.steps.some((s) => s.calls.some((x) => x.state !== 'done' && x.state !== 'failed'));
     }
 
     function cmdButtonHtml() {
@@ -63,7 +78,8 @@
         if (cmdSending) { toast(t('cmdWriting')); return; }
         if (cmd) cmdClosed(cmd); // «сказать ещё раз»: прежнюю фразу больше не ждём
         const left = cmdLeft();
-        const c = cmd = left ? { phase: 'written', plan: left.plan, made: left.made, lost: true, past: true }
+        const c = cmd = left ? { phase: 'written', plan: left.plan, made: left.made, at: left.at,
+            lost: cmdUnsent(left.plan), past: true }
             : { phase: 'asking', answers: {}, skip: [] };
         const sheet = openSheet('<div data-testid="cmd-sheet" data-cmd-box></div>', () => cmdClosed(c));
         const box = c.box = sheet.querySelector('[data-cmd-box]');
@@ -80,7 +96,9 @@
             ev.preventDefault();
             if (here()) { if (cmd.phase === 'edit') cmdText(cmd); else cmdAnswer(cmd); }
         });
-        if (left) cmdRender(c); else cmdRecord(c);
+        if (!left) { cmdRecord(c); return; }
+        cmdRender(c);
+        if (!c.lost) cmdForget(c); // отказы показаны, дописывать нечего
     }
 
     // Окно закрыли: микрофон отпускаем, неподтверждённое не пишем. Начатая запись доходит до конца.
@@ -226,12 +244,12 @@
     function cmdStepHtml(c, s) {
         // Убрать можно, пока ничего не записано и осталось что-то ещё.
         const drop = c.phase === 'check' && c.plan.steps.length > 1
-            ? '<button type="button" class="btn btn-small" data-cmd="drop" data-step="' + s.cmd + '" data-testid="cmd-drop">' +
+            ? '<button type="button" class="btn btn-small" data-cmd="drop" data-step="' + escapeHtml(String(s.cmd)) + '" data-testid="cmd-drop">' +
                 escapeHtml(t('cmdDrop')) + '</button>' : '';
         const where = s.job ? '<p class="with-mark">' + jobMark(s.job) + '<span><b>' + escapeHtml(s.job) + '</b>' +
             (s.sub ? '<br>' + escapeHtml(s.sub) : '') + '</span></p>'
             : s.sub ? '<p><b>' + escapeHtml(s.sub) + '</b></p>' : '';
-        return '<div class="cmd-step" data-testid="cmd-step" data-type="' + s.type + '"><div class="cmd-step__head"><h4>' +
+        return '<div class="cmd-step" data-testid="cmd-step" data-type="' + escapeHtml(s.type) + '"><div class="cmd-step__head"><h4>' +
             escapeHtml(s.title) + '</h4>' + drop + '</div>' + where +
             (s.stop ? '<p class="warn-text" data-testid="cmd-wont">' + escapeHtml(t('cmdWontWrite', { why: s.stop })) + '</p>' : '') +
             s.rows.map(cmdRowHtml).join('') +
@@ -250,7 +268,8 @@
         }
         return (c.phase === 'check' || c.phase === 'nothing' ? cmdHeardHtml(c) : '') +
             '<h3 class="sheet__title" data-testid="cmd-title">' + escapeHtml(title) + '</h3>' +
-            (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml(t('cmdLostHint')) + '</p>' : '') +
+            (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml((c.past ? t('cmdPastAt', { when: new Date(c.at).toLocaleString(state.lang,
+                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) + ' ' : '') + t('cmdLostHint')) + '</p>' : '') +
             c.plan.steps.map((s) => cmdStepHtml(c, s)).join('') +
             '<div class="sheet__actions">' + buttons + '</div>' +
             sheetExitHtml(c.phase === 'check' ? 'cancel' : 'close');
@@ -267,9 +286,12 @@
         else if (act === 'retry') c.again();
         else if (act === 'answer') cmdAnswer(c);
         else if (act === 'skip') cmdRecheck(c, null, c.plan.questions[0].cmd);
-        else if (act === 'drop') cmdRecheck(c, null, parseInt(b.getAttribute('data-step'), 10));
+        else if (act === 'drop') {
+            const what = b.getAttribute('data-step'); // «0» — команда, «0.7» — одна из её работ
+            cmdRecheck(c, null, /^\d+$/.test(what) ? parseInt(what, 10) : what);
+        }
         else if (act === 'yes') cmdWrite(c);
-        else if (act === 'forget') { cmdForget(); closeSheet(); }
+        else if (act === 'forget') { cmdForget(c); closeSheet(); }
     }
 
     function cmdPick(c, b) {
@@ -401,12 +423,13 @@
             }
         }
         cmdSending = false;
-        if (!c.lost) cmdForget();
         const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
         // Списки на других экранах перечитаются.
         state.users = null;
         state.clients = null;
         state.tasks = null;
+        // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
+        if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
             if (cmdLive(c)) closeSheet();
             toast(t('cmdWritten'), 'success');
@@ -417,6 +440,7 @@
             toast(t('cmdPartly'), 'error');
         }
         await refreshShown();
+        if (!whole && !c.lost) cmdOffer();
     }
 
     /* --- Запись звука --- */

@@ -69,17 +69,16 @@ def words(text: str) -> list[str]:
     return re.findall(r"[\w'’]+", text.replace("’", "'").lower())
 
 
-def _alike(token: str, heard: list[str]) -> float:
+def _alike(token: str, word: str) -> float:
     number = _digit(token) if token.isdigit() else None
     if number:
-        return 1.0 if any(_digit(w) == number for w in heard) else 0.0
-    sound = _sound(token)
-    best = 0.0
-    for w in map(_sound, heard):
-        # «по» — это не начало слова «поле»: короткое слово сравнивается целиком
-        if min(len(w), len(sound)) > 2 or w == sound:
-            best = max(best, SequenceMatcher(None, sound, w).ratio())
-    return best if best >= HEARD else 0.0
+        return float(_digit(word) == number)
+    one, two = _sound(token), _sound(word)
+    # «по» — это не начало слова «поле»: короткое слово сравнивается целиком
+    if min(len(one), len(two)) <= 2 and one != two:
+        return 0.0
+    like = SequenceMatcher(None, one, two).ratio()
+    return like if like >= HEARD else 0.0
 
 
 def said(name: str, heard: list[str]) -> float:
@@ -88,28 +87,30 @@ def said(name: str, heard: list[str]) -> float:
 
 
 def places(name: str, heard: list[str]) -> list[float]:
-    """То же для каждого слова фразы: насколько имя слышно, если начать с него.
+    """То же по словам фразы: насколько имя слышно, если первым из него услышано это слово.
 
     Слова имени ищутся рядом: «Ахмед Бенали и Карим» — это не «Карим Бенали». Номер в
     названии обязателен: «на поле у Педро» — это не «Поле 3».
     """
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
-    heard = [w for w in heard if w not in _ARTICLES] or heard
-    if not tokens or not heard:
-        return [0.0] * len(heard)
-    n, found = len(tokens), []
-    for i in range(len(heard)):
-        windows = [heard[i:i + n]]
+    found = [0.0] * len(heard)
+    spoken = [(w, i) for i, w in enumerate(heard) if w not in _ARTICLES] or \
+        [(w, i) for i, w in enumerate(heard)]
+    n = len(tokens)
+    for k in range(len(spoken) if tokens else 0):
+        windows = [spoken[k:k + n]]
         # «ах мед»: распознавалка иногда рвёт незнакомое имя на два слова
-        wide = heard[i:i + n + 1]
-        windows += [[*wide[:k], wide[k] + wide[k + 1], *wide[k + 2:]] for k in range(len(wide) - 1)
-                    if not _AND.intersection(wide[k:k + 2])]
-        best = 0.0
-        for x in windows:
-            likes = {tok: _alike(tok, x) for tok in tokens}
-            if all(like for tok, like in likes.items() if tok.isdigit()):
-                best = max(best, sum(likes.values()))
-        found.append(best)
+        wide = spoken[k:k + n + 1]
+        windows += [[*wide[:j], (wide[j][0] + wide[j + 1][0], wide[j][1]), *wide[j + 2:]]
+                    for j in range(len(wide) - 1)
+                    if not _AND.intersection((wide[j][0], wide[j + 1][0]))]
+        for window in windows:
+            best = [max((_alike(tok, w), -i) for w, i in window) for tok in tokens]
+            if any(not like for tok, (like, _) in zip(tokens, best, strict=True) if tok.isdigit()):
+                continue
+            first = min((-i for like, i in best if like), default=None)
+            if first is not None:
+                found[first] = max(found[first], sum(like for like, _ in best))
     return found
 
 

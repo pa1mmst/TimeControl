@@ -140,7 +140,7 @@ module.exports = (SEED) => {
     // Одному из двоих отказ: видно, кому записано, а кому нет. Потерянный ответ о выплате и отказ
     // «суммы изменились» на повтор — «возможно, уже записано», а не «не записано».
     async cmd78_partly(data) {
-      const { page } = await manager({ text: 'Петру и Олегу аванс по десять, Ивану отдай пять',
+      const { page } = await manager({ text: 'Петру и Олегу аванс по десять, неделя с субботы',
         commands: [{ type: 'advance', people: [SEED.worker.id, SEED.worker2.id], amount: 10 },
           { type: 'week_start', weekday: 5 }] }, {}, []);
       let n = 0;

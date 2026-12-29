@@ -32,7 +32,7 @@ CASES = [
      [f"person Карим Хаддад {PHONE} 9"]),
     ("ru11", "ru", "Новый работник Богдан Лысенко, ставка десять с половиной.",
      ["person Богдан Лысенко - 10.5"]),
-    ("ru12", "ru", "Подними Рашиду ставку до двенадцати евро.", ["rate Rachid Ouali 12 -"]),
+    ("ru12", "ru", "Подними Рашиду ставку до двенадцати евро.", [f"rate Rachid Ouali 12 {T}"]),
     ("ru13", "ru", "У Игоря новый телефон, шесть один два, три четыре пять, шесть семь восемь.",
      [f"phone Ігор Ткаченко {PHONE}"]),
     ("ru14", "ru", "Антонио больше у нас не работает.", ["off Antonio López"]),
@@ -65,7 +65,7 @@ CASES = [
     ("uk07", "uk", ("Додай нового працівника Петро Савчук, телефон шістсот дванадцять триста сорок "
                    "п'ять шістсот сімдесят вісім, ставка дев'ять євро."),
      [f"person Петро Савчук {PHONE} 9"]),
-    ("uk08", "uk", "Підніми Рашиду ставку до дванадцяти євро.", ["rate Rachid Ouali 12 -"]),
+    ("uk08", "uk", "Підніми Рашиду ставку до дванадцяти євро.", [f"rate Rachid Ouali 12 {T}"]),
     ("uk09", "uk", "Антоніо більше в нас не працює.", ["off Antonio López"]),
     ("uk10", "uk", "Новий замовник Хав'єр Мора.", ["client Хав'єр Мора"]),
     ("uk11", "uk", "У Педро нове поле, називається Монте Альто, одразу за мостом праворуч.",
@@ -92,7 +92,7 @@ CASES = [
     ("es07", "es", ("Añade un trabajador nuevo, Pablo Serrano, teléfono seis uno dos, tres cuatro "
                    "cinco, seis siete ocho, nueve euros la hora."),
      [f"person Pablo Serrano {PHONE} 9"]),
-    ("es08", "es", "Sube la tarifa de Rachid a doce euros.", ["rate Rachid Ouali 12 -"]),
+    ("es08", "es", "Sube la tarifa de Rachid a doce euros.", [f"rate Rachid Ouali 12 {T}"]),
     ("es09", "es", "Antonio ya no trabaja con nosotros.", ["off Antonio López"]),
     ("es10", "es", "Cliente nuevo, Javier Mora.", ["client Javier Mora"]),
     ("es11", "es", "Pedro tiene un campo nuevo, se llama Monte Alto, pasado el puente a la derecha.",

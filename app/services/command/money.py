@@ -94,7 +94,7 @@ def pay(p: Planner, c: d.Pay, i: int) -> None:
     if amounts:
         s.call("POST", "/api/payroll/pay", {
             "amounts": amounts, "expected": {uid: str(owed[int(uid)]) for uid in amounts},
-            "week": week.isoformat() if week else None})
+            "week": week.isoformat() if week else None, "request_id": p.sent(i)})
 
 
 @handles("cancel_money")
