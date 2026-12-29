@@ -4,7 +4,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   у Петра «Секатор №3», Иван (worker3) назначен на «Сбор урожая — томаты» без часов.
 'use strict';
-const { openApp, workerTab, visibleScreens, text, norm, expect, openTopics } = require('./harness');
+const { openHoursScreen, openApp, workerTab, visibleScreens, text, norm, expect, openTopics } = require('./harness');
 
 const SEEDED_TEXT = [
   'Сбор урожая — томаты', 'Полив', 'Ферма Солнечная', 'Поле 1 (север)', 'Поле 2',
@@ -181,7 +181,7 @@ module.exports = (SEED) => {
     await tgBack(page);
     await page.waitForSelector('#screenTasks:not([hidden])');
     // ввод часов руководителем (с полем причины)
-    await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+    await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
     const inp = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
     await waitVisible(page, inp);
     await page.fill(inp, '5');
@@ -485,7 +485,7 @@ module.exports = (SEED) => {
     async manager_edit_hours(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
       const inp = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
       await waitVisible(page, inp);
       const people = await text(page, '#hePeople');
@@ -523,7 +523,7 @@ module.exports = (SEED) => {
     async manager_edit_hours_sheet(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
       const inp = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
       await waitVisible(page, inp);
       await page.fill(inp, '5');
@@ -546,7 +546,7 @@ module.exports = (SEED) => {
     async manager_edit_hours_no_reason(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
       const inp = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
       await waitVisible(page, inp);
       await page.fill(inp, '7');
@@ -563,7 +563,7 @@ module.exports = (SEED) => {
     async manager_finish_task(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await managerTab(page, 'tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
       const inp = '#hePeople .he-input[data-user="' + SEED.worker.id + '"]';
       await waitVisible(page, inp);
       await page.fill(inp, '5');

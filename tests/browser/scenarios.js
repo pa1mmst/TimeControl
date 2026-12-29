@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, workerTab, visibleScreens, text, norm, expect, run, openPerson, openCard } = require('./harness');
+const { openHoursScreen, openApp, workerTab, visibleScreens, text, norm, expect, run, openPerson, openCard } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -274,7 +274,9 @@ const scenarios = {
     }, null, { timeout: 5000 });
     const card = norm(await text(page, '#userSummaryBody'));
     data.card = card;
-    expect(card.includes('Пётр Сидоров') && card.includes('Должны сейчас'), 'карточка: ' + card);
+    // Доска #75: имя человека — в заголовке карточки.
+    const who = norm(await text(page, '#screenUserSummary h2'));
+    expect(who === 'Пётр Сидоров' && card.includes('Должны сейчас'), 'карточка: ' + who + ' ' + card);
     expect(card.includes('12,50 €/ч'), 'в карточке нет ставки: ' + card);
     await page.click('#userSummaryBody [data-action="person-advance"]');
     await page.fill('#advAmount', '15');
@@ -406,7 +408,7 @@ const scenarios = {
     const tab = (name) => page.click('.bottom-nav__item[data-nav-target="' + name + '"]');
     const openHarvest = async () => {
       await tab('tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', { timeout: 6000 });
     };
     await openHarvest();

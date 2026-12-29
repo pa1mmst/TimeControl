@@ -3,7 +3,7 @@
 // (tests/test_browser.py, раздел «Доска #65»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openHoursScreen, openApp, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => {
   const CARD = '#tasksList .card';
@@ -116,7 +116,7 @@ module.exports = (SEED) => {
     async j65_sheet() {
       const { page } = await openApp(SEED.manager.tg_id);
       await openTasks(page);
-      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await openHoursScreen(page, '#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
       await page.waitForSelector('#screenHoursEntry:not([hidden]) #hePeople .he-row');
       await page.evaluate(() => window.__tgPress('BackButton'));
       await page.click('#sheetRoot ' + DELETE);

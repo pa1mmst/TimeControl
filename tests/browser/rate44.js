@@ -3,7 +3,7 @@
 // SHOTS=<папка> — снимки экранов для проверки глазами.
 'use strict';
 const path = require('path');
-const { openApp, text, expect, openCard, openTopic, openJob } = require('./harness');
+const { openHoursScreen, openApp, text, expect, openCard, openTopic, openJob } = require('./harness');
 
 module.exports = (SEED) => {
   const shot = async (page, name) => {
@@ -171,7 +171,7 @@ module.exports = (SEED) => {
     async rate44_task_hours() {
       const { page } = await openApp(SEED.manager.tg_id);
       await tab(page, 'tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-row', { timeout: 6000 });
       const rows = await page.$$eval('#hePeople .he-row', (els) => els.map((e) => e.innerText));
       expect(rows.filter((r) => r.includes('нет ставки')).length === 1, rows.join(' | '));
