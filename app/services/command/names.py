@@ -65,8 +65,9 @@ def _sound(word: str) -> str:
     return re.sub(r"(?<=..)[aeiou]+$", "", out)
 
 
-def words(text: str) -> list[str]:
-    return re.findall(r"[\w'’]+", text.replace("’", "'").lower())
+def words(text: str, *, lower: bool = True) -> list[str]:
+    found = re.findall(r"[\w'’]+", text.replace("’", "'"))
+    return [w.lower() for w in found] if lower else found
 
 
 def _alike(token: str, word: str) -> float:

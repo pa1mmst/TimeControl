@@ -87,6 +87,7 @@ class UserUpdate(BaseModel):
     lang: Annotated[Lang | None, AfterValidator(_required)] = None
     hourly_rate: Annotated[Decimal | None, AfterValidator(_rate)] = None
     rate_from: date | None = None  # с какого дня новая ставка; не прислали — с сегодняшнего
+    shown_on: date | None = None  # в какой день показали «ставка на все дни» (доска #78)
     is_manager: Annotated[bool | None, AfterValidator(_required)] = None
     is_active: Annotated[bool | None, AfterValidator(_required)] = None
 

@@ -104,6 +104,7 @@ class Planner:
         self.db, self.actor, self.lang = db, actor, actor.lang
         self.draft, self.answers, self.skip = draft, answers, set(skip)
         self.key = key                      # ключ фразы: из него ключи отправки
+        self.said = names.words(text, lower=False)
         self.heard = names.words(text)
         self.today = today_local()
         self.steps: list[Step] = []
@@ -136,7 +137,7 @@ class Planner:
             self.without = []
             try:
                 HANDLERS[c.type](self, c, i)
-                if self.without:
+                if self.without and len(self.steps) > before:
                     self.steps[before].notes.append(
                         self.t("cmd_note_without", names=", ".join(self.without)))
             except Wait:
@@ -302,6 +303,31 @@ class Planner:
         return better(one.name, two.name) or kind == "job" and any(
             all(better(m, t) for t in self._places(two)) for m in self._places(one))
 
+    def _accounted(self, kind: str, ref: int, other: int) -> bool:
+        """Слово, похожее на other, в этой фразе значит другое: другого человека, непонятое имя,
+        заказчика, поле или новое название. «Ахмеду и Мельнику»: Мельник — отдельный вопрос, а
+        не сомнение в Ахмеде.
+        """
+        if kind == "job":
+            return False
+        else_: list[str] = [u.heard for u in self.draft.unknown]
+        for c in self.draft.commands:
+            else_ += [getattr(c, f, None) or "" for f in ("name", "title", "note")]
+        for k in ("person", "job", "item", "client", "field"):
+            for x in (self.all(k).get(r) for r in self._mentioned(k)):
+                if x is not None and (k, x.ref) not in ((kind, ref), (kind, other)):
+                    else_ += [x.name, *([*self._places(x), x.row.client.name]
+                                        if k == "job" and not x.new else [])]
+        known = [names.places(e, self.heard) for e in else_ if e]
+        return all(any(k[at] for k in known)
+                   for at, like in enumerate(names.places(self.all(kind)[other].name, self.heard))
+                   if like)
+
+    def _word_of(self, kind: str, ref: int) -> str:
+        """Слово фразы, в котором услышано это имя."""
+        at = names.places(self.all(kind)[ref].name, self.heard)
+        return self.said[at.index(max(at))] if any(at) else ""
+
     def _mentioned(self, kind: str) -> set[int]:
         out: set[int] = set()
         for c in self.draft.commands:
@@ -348,8 +374,9 @@ class Planner:
         heard = scores[ref] > 0
         others = names.rivals(ref, scores) or []
         named = self._mentioned(kind)  # их слышно по праву, если слышно отдельно
-        others = [o for o in others
-                  if o not in named or heard and not self._told_apart(kind, ref, o)]
+        others = [o for o in others if not (
+            (o in named or heard and self._accounted(kind, ref, o))
+            and (not heard or self._told_apart(kind, ref, o)))]
         if heard and not others:
             return self.all(kind)[ref]
         if kind == "job":  # законченная работа не соперник идущей
@@ -358,9 +385,12 @@ class Planner:
                     and not going:
                 return self.all("job")[ref]
             others = going or others
-        if narrow and (heard or unheard) and len(only := narrow([ref, *others])) == 1:
+        # Слышно другую работу — место человека не довод: пусть ответит сам.
+        if narrow and (heard or unheard and not others) and len(only := narrow([ref, *others])) == 1:
             return self.all(kind)[only[0]]
-        return self.choose(f"s.{kind}.{ref}", i, kind, ask, [ref, *others])
+        word = self._word_of(kind, ref)
+        return self.choose(f"s.{kind}.{ref}", i, kind, self.t(f"cmd_q_{kind}_heard", heard=word)
+                           if word else ask, [ref, *others])
 
     def people(self, c, i: int, pool: Callable[[], Iterable[Thing]] | None = None) -> list[Thing]:
         """Люди команды без повторов; everyone — pool() (по умолчанию все работники)."""

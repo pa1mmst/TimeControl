@@ -203,17 +203,24 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
         if any(w.startswith(PHONE_WORDS) for w in p.heard):
             raise p.ask(f"c{i}.phone", i, "phone", p.t("cmd_q_phone"))
         p.number(i, "rate", None, p.t("cmd_q_rate"), unit="€")
-    if rate := _rate(p, i, c.rate):
-        if c.rate_from:
-            check_rate_date(c.rate_from)
+    rate = _rate(p, i, c.rate)
+    if rate and c.rate_from:
+        check_rate_date(c.rate_from)
+    # Та же ставка без даты — не «с сегодняшнего дня»: иначе вчерашние часы ушли бы по прежней.
+    if rate and rate == user.hourly_rate and not c.rate_from:
+        s.row(p.t("cmd_rate"), _per_hour(p, rate), note=p.t("cmd_note_same"), off=True)
+    elif rate:
         s.row(p.t("cmd_rate"), _per_hour(p, rate),
               was=_per_hour(p, user.hourly_rate) if user.hourly_rate else "", big=True)
         since = c.rate_from or rates.entered_today_from(p.db, user.id) or p.today
         if not user.hourly_rate or since == rates.RATE_EPOCH:
             s.notes.append(p.t("cmd_note_rate_all"))
+            body["shown_on"] = p.today.isoformat()  # после полуночи было бы «с нового дня»
         else:  # день — как на экране: «Да» могут нажать и после полуночи
             s.notes.append(p.t("cmd_note_rate_from", day=p.day_name(since)))
             body["rate_from"] = since.isoformat()
+            if rate == user.hourly_rate:
+                s.notes.append(p.t("cmd_note_rate_moved"))
         if any(e.rate_snapshot == 0 and e.hours for e in p.db.scalars(
                 select(WorkEntry).where(WorkEntry.user_id == user.id))):
             s.notes.append(p.t("cmd_note_zero_hours"))
@@ -228,7 +235,8 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
         if c.manager:
             s.notes.append(p.t("cmd_note_manager"))
         body["is_manager"] = c.manager
-    s.call("PATCH", f"/api/users/{who.ref}", body)
+    if body:
+        s.call("PATCH", f"/api/users/{who.ref}", body)
 
 
 @handles("person_off")

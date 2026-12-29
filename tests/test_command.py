@@ -27,9 +27,10 @@ from app.models import (
     Task,
     TaskStatus,
     User,
+    UserRate,
     WorkEntry,
 )
-from app.services import speech
+from app.services import rates, speech
 from app.services.command import draft as drafts
 from app.services.command import model, names, prompt
 from app.tz import today_local
@@ -950,3 +951,87 @@ def test_everyone_hours_survive_a_person_who_cannot_be_added(client, w):
         {"type": "hours", "everyone": True, "job": w["j"]["Полив"], "hours": 8},
         {"type": "hours", "people": [-1], "job": w["j"]["Полив"], "hours": 5}])
     assert [bool(s["stop"]) for s in plan["steps"]] == [True, False, True]
+
+
+def _rates(w, *steps):
+    """История ставок Ахмеда: (с какого дня, ставка)."""
+    db = SessionLocal()
+    ahmed = w["p"]["Ahmed Benali"]
+    db.get(User, ahmed).hourly_rate = steps[-1][1]
+    db.add_all(UserRate(user_id=ahmed, from_date=d, rate=r, entered_on=d) for d, r in steps)
+    db.commit()
+    db.close()
+    return ahmed
+
+
+def test_same_rate_does_not_move_its_start(client, w):
+    """Ставка 12 действует месяц: «ставка двенадцать» не возвращает прошлым дням прежние 10."""
+    ahmed = _rates(w, (rates.RATE_EPOCH, 10), (TODAY - timedelta(days=28), 12))
+    plan = check(client, w, "Ахмеду ставка двенадцать", [
+        {"type": "person_edit", "person": ahmed, "rate": 12}])
+    assert plan["status"] == "nothing" and rows(plan)["Ставка"]["note"] == "уже так"
+    both = check(client, w, "Ахмеду ставка двенадцать и испанский", [
+        {"type": "person_edit", "person": ahmed, "rate": 12, "lang": "es"}])
+    assert both["steps"][0]["calls"][0]["body"] == {"lang": "es"}
+    moved = check(client, w, "Ахмеду ставка двенадцать со вчера", [
+        {"type": "person_edit", "person": ahmed, "rate": 12, "rate_from": YESTERDAY.isoformat()}])
+    assert any("более ранних дней" in n for n in moved["steps"][0]["notes"])
+
+
+def test_rate_for_all_days_is_refused_after_midnight(client, w):
+    ahmed = _rates(w, (rates.RATE_EPOCH, 10))
+    db = SessionLocal()
+    db.query(UserRate).update({"entered_on": TODAY})
+    db.commit()
+    plan = check(client, w, "Ахмеду ставка двенадцать", [
+        {"type": "person_edit", "person": ahmed, "rate": 12}])
+    call = plan["steps"][0]["calls"][0]
+    assert call["body"] == {"hourly_rate": "12", "shown_on": TODAY.isoformat()}
+    call["body"]["shown_on"] = YESTERDAY.isoformat()
+    run(client, w, plan, status=409)
+    call["body"]["shown_on"] = TODAY.isoformat()
+    run(client, w, plan)
+    assert [(r.from_date, r.rate) for r in db.query(UserRate)] == [(rates.RATE_EPOCH, 12)]
+    db.close()
+
+
+def test_another_name_in_the_phrase_is_not_a_doubt_about_the_first(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    melnyks = [w["p"]["Андрій Мельник"], w["p"]["Сергій Мельник"]]
+    plan = check(client, w, "Ахмеду и Мельнику аванс по пятьдесят", [
+        {"type": "advance", "people": [ahmed, -1], "amount": 50}],
+        unknown=[{"ref": -1, "kind": "person", "heard": "Мельнику", "options": melnyks}])
+    assert [q["id"] for q in plan["questions"]] == ["r-1"]
+    _, sulimani, _ = _person("Karim Haddad", "Karim Sulimani", "Pedro Sánchez")
+    for text, cmd in [
+        ("Ахмеду и Кариму Сулимани аванс по пятьдесят",
+         {"type": "advance", "people": [ahmed, sulimani], "amount": 50}),
+        ("Ахмеду восемь часов на обрезке у Педро",
+         {"type": "hours", "people": [ahmed], "job": w["j"]["Обрезка"], "hours": 8}),
+        ("Ахмеда переименуй в Хуан", {"type": "person_edit", "person": ahmed, "name": "Хуан"}),
+    ]:
+        assert check(client, w, text, [cmd])["status"] == "check", text
+
+
+def test_name_the_model_lost_is_still_asked(client, w):
+    """Хуана во фразе слышно, а в команде его нет: спросить и назвать, о каком слове вопрос."""
+    plan = check(client, w, "Ахмеду и Хуану аванс по пятьдесят", [
+        {"type": "advance", "people": [w["p"]["Ahmed Benali"]], "amount": 50}])
+    assert plan["questions"][0]["text"] == "Услышано «Ахмеду». Кто это?"
+
+
+def test_heard_job_is_not_replaced_by_where_the_person_stands(client, w):
+    place(w, "Прополка", "Ahmed Benali")
+    plan = check(client, w, "Ахмеду восемь часов на поливе", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "job": w["j"]["Прополка"], "hours": 8}])
+    assert plan["status"] == "ask"
+
+
+def test_every_job_dropped_after_a_person_who_cannot_be_added(client, w):
+    place(w, "Полив", "Ahmed Benali")
+    place(w, "Обрезка", "Juan García")
+    cmd = [{"type": "person_new", "ref": -1, "name": "Иван", "phone": "699888777", "rate": 9},
+           {"type": "hours", "people": [-1, w["p"]["Ahmed Benali"], w["p"]["Juan García"]], "hours": 5}]
+    text = "новому Ивану, Ахмеду и Хуану по пять"
+    drop = [s["cmd"] for s in check(client, w, text, cmd)["steps"] if s["calls"]]
+    assert len(drop) == 2 and check(client, w, text, cmd, skip=drop)["status"] == "nothing"

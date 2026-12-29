@@ -7262,7 +7262,7 @@
         h += '<div class="sheet__actions">' +
             (q.kind === 'one' ? '' : cmdBtn('btn--primary', 'answer', t('cmdReady'),
                 q.kind === 'many' && !(c.picked || []).length ? ' disabled' : '')) +
-            (c.plan.draft.commands.length - c.skip.length > 1 ? cmdBtn('btn--outline', 'skip', t('cmdSkip')) : '') +
+            (c.plan.draft.commands.length - c.skip.filter(Number.isInteger).length > 1 ? cmdBtn('btn--outline', 'skip', t('cmdSkip')) : '') +
             cmdBtn('btn--outline', 'speak', t('cmdAgain')) + '</div>';
         return h + sheetExitHtml();
     }
