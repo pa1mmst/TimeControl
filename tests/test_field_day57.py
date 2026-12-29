@@ -183,6 +183,26 @@ def test_screen_offers_recent_work_fields_and_people(call, day, farm):
         db.commit()
     view = day(TODAY - timedelta(days=1))
     assert view["recent_titles"][0] == farm["title"] and view["again"]["jobs"] == []
+    # «туда же» нечего, но в этот день там были — работа остаётся на экране (доска #71)
+    last = view["last_day"]
+    assert last["date"] == (TODAY - timedelta(days=3)).isoformat()
+    [job] = [j for j in last["jobs"] if j["task_id"] == task]
+    assert job["done"] is True and len(job["people"]) == 2
+
+
+def test_last_day_is_every_job_of_yesterday(call, day, farm):
+    """Доска #71: было вчера — значит есть в ответе, закончена работа или нет."""
+    past = {"work_date": (TODAY - timedelta(days=1)).isoformat()}
+    a = call("job", _body(farm, 0, (0, 1), **past))["task_id"]
+    b = call("job", _body(farm, 1, **past))["task_id"]
+    with SessionLocal() as db:
+        db.get(Task, a).status = TaskStatus.done
+        db.commit()
+    view = day()
+    # вчера работали — отдельного «последнего дня» нет, это «вчера»
+    assert view["last_day"] is None
+    done = {j["task_id"]: j["done"] for j in view["yesterday"]["jobs"]}
+    assert done[a] is True and done[b] is False
 
 
 def test_same_field_again_after_a_day_off(call, day, farm):

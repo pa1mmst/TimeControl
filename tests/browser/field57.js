@@ -322,9 +322,18 @@ module.exports = (SEED) => {
     // pytest: вчера выходной, позавчера трое на «Сборе урожая». Поле предлагают, люди отмечены.
     async f57_after_day_off(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      data.again = await flat(page, DASH + ' [data-testid="day-again"]');
-      expect(!data.again.startsWith('Вчера') && data.again.includes(': Сбор урожая — томаты Поле 1 (север)') &&
-        data.again.includes('Иван Петров, Олег Иванов, Пётр Сидоров'), 'карточка: ' + data.again);
+      data.again = await flat(page, DASH + ' [data-testid="day-yesterday"]');
+      const head = await flat(page, DASH + ' .day-yhead');
+      expect(head.startsWith('Последний рабочий день') && (await flat(page, DASH + ' [data-testid="day-y-nobody"]')) === 'Вчера никто не работал.' &&
+        data.again.includes('Сбор урожая — томаты Поле 1 (север)') &&
+        ['Иван Петров', 'Олег Иванов', 'Пётр Сидоров'].every((n) => data.again.includes(n)),
+        'карточка: ' + head + ' / ' + data.again);
+      const row = DASH + ' [data-testid="day-yesterday"] [data-user="' + SEED.worker2.id + '"]';
+      await page.click(row);
+      await page.click('.sheet [data-dh="6"]');
+      await page.waitForFunction((s) => /6\sч/.test(document.querySelector(s).innerText), row, { timeout: 6000 });
+      data.fixed = await flat(page, DASH + ' .day-yhead');
+      expect(data.fixed.includes('21 ч'), 'итог после правки: ' + data.fixed);
       await openNew(page);
       data.form = await flat(page, NEW);
       expect(/отмечены те, кто был \d/.test(data.form) && await on(page, NEW + ' [data-testid="day-all"]'),
@@ -332,6 +341,17 @@ module.exports = (SEED) => {
       await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
       await page.click(DASH + ' [data-testid="day-copy"]');
       await page.waitForSelector(DASH + ' [data-testid="day-job"]');
+      // Без связи: правка на карточке того дня видна сразу — и на ней, и в шапке.
+      await page.context().setOffline(true);
+      await page.click(DASH + ' [data-testid="day-yesterday"] [data-user="' + SEED.worker3.id + '"]');
+      await page.click('.sheet [data-testid="day-not-worked"]');
+      await page.waitForFunction((s) => document.querySelector(s).innerText.includes('2 человека'),
+        DASH + ' .day-yhead', { timeout: 6000 });
+      data.offline = [await flat(page, DASH + ' .day-yhead'), await flat(page, DASH + ' [data-testid="day-past-job"]')];
+      expect(data.offline[0].includes('2 человека · 14 ч') && data.offline[1].includes('2 человека · 14 ч'),
+        'без связи: ' + JSON.stringify(data.offline));
+      await page.context().setOffline(false);
+      await page.waitForSelector('#outboxBar', { state: 'hidden', timeout: 15000 });
     },
 
     // Экран задания (Задания): второй день на поле — «Кто едет сегодня»; снять всех.

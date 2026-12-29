@@ -621,6 +621,78 @@ def test_day_fix_yesterday(app):
         ("8.00", "7.50")]
 
 
+def test_day_yesterday_all_jobs(app):
+    """Доска #71, как в рабочей базе: вчера две законченные работы — на 10 человек и на 1."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 9):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работник Номер {n}")
+    crew += [r[0] for r in app.query("SELECT id FROM users WHERE name LIKE 'Работник Номер %' ORDER BY id")]
+    rows = [(uid, s["task_harvest"], "6.40") for uid in crew[:10]] + [(crew[10], s["task_water"], "8.00")]
+    for uid, task, hours in rows:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+            uid, task, s["today"], hours, s["manager"]["id"])
+    app.execute("UPDATE tasks SET status='done'")
+    # и забытые часы за прошлую неделю — они выше «Вчера»
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    _forgotten(app, 6, "worker", "task_harvest")
+    app.run("day_yesterday_all")
+
+
+def test_day_yesterday_thirty(app):
+    """Доска #71: 30 человек с длинными именами на двух работах — не простыня."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 28):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работников Константин {n:02}")
+    crew += [r[0] for r in app.query(
+        "SELECT id FROM users WHERE name LIKE 'Работников Константин %' ORDER BY name")]
+    big, small = crew[:24], crew[24:]
+    # по порядку имён последний из 24 в свёрнутую карточку не попадает
+    names = dict(app.query("SELECT id, name FROM users"))
+    by_name = sorted(big, key=lambda uid: names[uid].lower())
+    s["hidden"] = by_name[-1]
+    empty, short = by_name[10:12], by_name[15]
+    for uid, task in [(u, s["task_harvest"]) for u in big] + [(u, s["task_water"]) for u in small]:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        if uid not in empty:
+            app.execute(
+                "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+                uid, task, s["today"], "4.00" if uid == short else "8.00", s["manager"]["id"])
+    app.run("day_yesterday_thirty")
+    assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=date(?, '-1 day')",
+                     s["hidden"], s["today"]) == [(6,)]
+
+
+def test_day_job_not_today(app):
+    _day_setup(app, yesterday=True)
+    app.execute("UPDATE tasks SET date_end=date(?, '-1 day') WHERE id=?",
+                app.seed["today"], app.seed["task_harvest"])
+    app.run("day_job_not_today")
+
+
+def test_day_finish_marks_cards(app):
+    _day_setup(app, yesterday=True, placed=True)
+    app.run("day_finish_marks_cards")
+    assert app.query("SELECT status FROM tasks WHERE id=?", app.seed["task_harvest"]) == [("done",)]
+
+
+def test_day_today_done(app):
+    _day_setup(app, placed=True)
+    app.execute("UPDATE tasks SET status='done' WHERE id=?", app.seed["task_harvest"])
+    app.run("day_today_done")
+
+
 @pytest.mark.parametrize("scenario", ["day_not_worked", "day_lang_es"])
 def test_day(app, scenario):
     _day_setup(app, yesterday=True, placed=scenario == "day_not_worked")
