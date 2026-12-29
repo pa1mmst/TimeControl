@@ -2156,11 +2156,10 @@
     }
     function mixRgb(a, b, k) { return a.map((v, i) => v + (b[i] - v) * k); }
 
-    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--tap', '--text', '--muted'];
-    const TAP_GREEN = [0x4A, 0xDE, 0x80]; // --accent тёмной темы
+    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--text', '--muted'];
 
     // Цвета из tg.themeParams поверх тёмной палитры; слабые по контрасту — отбрасываем.
-    // Цвет кнопок Telegram не берём: зелёное у нас значит «можно нажать» (docs/design/look.md).
+    // Цвет кнопок Telegram не берём: главная кнопка у нас всегда зелёная (docs/design/look.md).
     function applyTheme() {
         const root = document.documentElement;
         THEME_VARS.forEach((v) => root.style.removeProperty(v));
@@ -2175,12 +2174,9 @@
             if (!bg || relLum(bg) > 0.2) bg = null;
             const eff = bg || base.bg;
             const set = (name, c) => root.style.setProperty(name, rgbToHex(c));
-            let tap = [0x21, 0x47, 0x3A];
             if (bg) {
-                tap = mixRgb(bg, TAP_GREEN, 0.2);
                 set('--bg', bg);
                 set('--band', mixRgb(bg, [0, 0, 0], 0.35));
-                set('--tap', tap);
             }
             let text = hexToRgb(p.text_color);
             if (text && contrastOf(text, eff) >= 7) set('--text', text); else text = base.text;
@@ -2195,7 +2191,7 @@
             const hint = hexToRgb(p.hint_color);
             const s2 = bg ? surf2 : [0x2A, 0x3A, 0x4B];
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, tap) >= 4.5) set('--muted', hint);
+                contrastOf(hint, s2) >= 4.5) set('--muted', hint);
         }
         // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
         const band = getComputedStyle(root).getPropertyValue('--band').trim();
@@ -10224,7 +10220,7 @@
             '<p class="invite-hint" data-testid="invite-hint">' +
             escapeHtml(t('inviteHint', { name: inv.name })) + '</p>' +
             btn('invite-whatsapp', 'btn--primary btn--block btn--big', t('inviteWhatsapp')) +
-            btn('invite-telegram', 'btn--primary btn--block btn--big', t('inviteTelegram')) +
+            btn('invite-telegram', 'btn--ghost btn--block btn--big', t('inviteTelegram')) +
             '<div class="invite-ways invite-ways--three">' +
             btn('invite-sms', 'btn--ghost', 'SMS') +
             btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
