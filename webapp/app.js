@@ -2277,12 +2277,15 @@
     // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
     // сообщение поверх не нужно. Если это было написано ещё до нажатия — нужно: иначе новое
     // нажатие как будто молчит.
+    // Экран шлёт несколько запросов сразу — их ошибки подряд считаются одной.
+    let netFailAt = 0;
     function toastNetwork() {
         const seq = toastSeq;
         const text = t('network.error');
         const said = () => Array.from(document.querySelectorAll(
             '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
-        const before = said();
+        const before = Date.now() - netFailAt > 1500 && said();
+        netFailAt = Date.now();
         setTimeout(() => {
             if (toastSeq !== seq) return;
             if (!before && said()) haptic('error'); else toast(text, 'error');
@@ -3469,10 +3472,10 @@
         [/авокадо|aguacat/, 'avocado', 'stone'],
         [/виноград|\buvas?\b|vendimia|viñ/, 'grapes', 'mauve'],
         [/(^|\s)олив|маслин|aceitun|\boliv/, 'olive', 'lavender'], // не «полив»
-        [/(^|\s)(полив|зрош|орош)|\brieg|\brega[rd]/, 'drop', 'blue'],
+        [/(^|[^а-яёіїєґ])(полив|зрош|орош)|автополив|\brieg|\brega[rd]/, 'drop', 'blue'],
         [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саді|рас+ад|розсад|deshierb|desbroc|escard|maleza|plant|siembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|садін|садит|рас+ад|розсад|deshierb|desbroc|escard|maleza|plant|siembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
         [/(^|\s)(по|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
         [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
@@ -7249,15 +7252,15 @@
         const each = qtyValue($('#invEach'));
         const has = {};
         ((i && i.holders) || []).forEach((h) => { has[h.user_id] = h.qty; });
-        const tick = (on, attrs, label, sub, testid) =>
+        const tick = (on, attrs, label, sub, testid, job) =>
             '<button type="button" class="day-check' + (on ? ' is-on' : '') + '" role="checkbox" aria-checked="' +
             on + '" data-testid="' + testid + '" ' + attrs + '>' +
-            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + (job ? jobMark(job) : '') +
             '<span class="day-row__who"><b>' + escapeHtml(label) + '</b>' +
             (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') + '</span></button>';
         const allOf = (ids) => ids.length && ids.every((id) => g.picked.has(id));
         const quick = g.groups.map((x, k) => tick(allOf(x.ids), 'data-action="inv-pick-group" data-group="' + k + '"',
-            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group'));
+            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group', x.label));
         if (g.groups.length > 1) {
             const today = Array.from(new Set([].concat.apply([], g.groups.map((x) => x.ids))));
             g.todayIds = today;

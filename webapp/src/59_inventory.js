@@ -348,15 +348,15 @@
         const each = qtyValue($('#invEach'));
         const has = {};
         ((i && i.holders) || []).forEach((h) => { has[h.user_id] = h.qty; });
-        const tick = (on, attrs, label, sub, testid) =>
+        const tick = (on, attrs, label, sub, testid, job) =>
             '<button type="button" class="day-check' + (on ? ' is-on' : '') + '" role="checkbox" aria-checked="' +
             on + '" data-testid="' + testid + '" ' + attrs + '>' +
-            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + (job ? jobMark(job) : '') +
             '<span class="day-row__who"><b>' + escapeHtml(label) + '</b>' +
             (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') + '</span></button>';
         const allOf = (ids) => ids.length && ids.every((id) => g.picked.has(id));
         const quick = g.groups.map((x, k) => tick(allOf(x.ids), 'data-action="inv-pick-group" data-group="' + k + '"',
-            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group'));
+            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group', x.label));
         if (g.groups.length > 1) {
             const today = Array.from(new Set([].concat.apply([], g.groups.map((x) => x.ids))));
             g.todayIds = today;

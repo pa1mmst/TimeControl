@@ -179,6 +179,16 @@ module.exports = (SEED) => ({
     await page.waitForFunction(() => /Ошибка сети/.test(document.querySelector('.screen:not([hidden])').innerText));
     await page.waitForTimeout(400);
     expect(await page.locator('#toast:visible').count() === 0, 'второе сообщение о связи');
+    // Экран работы шлёт несколько запросов сразу — сообщения поверх его текста тоже нет.
+    await page.unroute(/\/api\//);
+    await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+    await page.waitForSelector('#tasksList [data-task-id]');
+    await page.route(/\/api\//, (route) => route.abort());
+    await page.waitForTimeout(1600); // ошибки дальше — уже не те, что были на «Деньгах»
+    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"]');
+    await page.waitForFunction(() => /Ошибка сети/.test(document.querySelector('.screen:not([hidden])').innerText));
+    await page.waitForTimeout(400);
+    expect(await page.locator('#toast:visible').count() === 0, 'второе сообщение на экране работы');
     data.haptic = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'haptic').map((c) => c.args[0]));
     expect(data.haptic.length >= 2 && data.haptic.every((k) => k === 'error'), 'вибрация: ' + data.haptic);
   },

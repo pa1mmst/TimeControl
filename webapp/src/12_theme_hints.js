@@ -141,12 +141,15 @@
     // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
     // сообщение поверх не нужно. Если это было написано ещё до нажатия — нужно: иначе новое
     // нажатие как будто молчит.
+    // Экран шлёт несколько запросов сразу — их ошибки подряд считаются одной.
+    let netFailAt = 0;
     function toastNetwork() {
         const seq = toastSeq;
         const text = t('network.error');
         const said = () => Array.from(document.querySelectorAll(
             '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
-        const before = said();
+        const before = Date.now() - netFailAt > 1500 && said();
+        netFailAt = Date.now();
         setTimeout(() => {
             if (toastSeq !== seq) return;
             if (!before && said()) haptic('error'); else toast(text, 'error');

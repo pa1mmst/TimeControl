@@ -647,6 +647,7 @@ button.app-bar { background: var(--tap); }
 }
 
 .he-input {
+    scroll-margin-bottom: 190px; /* не за «Сохранить» и вкладками, когда открыта клавиатура */
     width: 96px;
     height: 52px;
     text-align: center;
