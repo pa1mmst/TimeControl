@@ -164,10 +164,11 @@ module.exports = (SEED) => {
     },
 
     // Нет связи при разборе: честно сказано, «Повторить» шлёт ту же запись; число переспрашивается.
+    // Олега модель пропустила: перед «Да» видно, что имя слышали, а его в записи нет.
     async cmd78_offline(data) {
       const net = { off: true };
       const seen = [];
-      const { page } = await manager({ text: 'Петру аванс', commands: [{ type: 'advance', people: [SEED.worker.id] }] },
+      const { page } = await manager({ text: 'Петру и Олегу аванс', commands: [{ type: 'advance', people: [SEED.worker.id] }] },
         net, seen);
       await speak(page);
       await page.waitForSelector(id('error'), { timeout: 8000 });
@@ -183,6 +184,9 @@ module.exports = (SEED) => {
       await page.keyboard.press('Enter');
       await title(page, 'Записать?');
       expect(/12,50 €/.test(await text(page, id('step'))), 'сумма не та');
+      data.warn = await text(page, id('warn'));
+      expect(data.warn.includes('«Олегу»'), 'нет предупреждения о пропущенном: ' + data.warn);
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
       // закрыли без «Да» — ничего не записано (проверяет pytest)
       await page.click('.sheet [data-action="close-sheet"]');
       await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });

@@ -27,6 +27,7 @@ from app.services.command.prompt import known_jobs
 from app.tz import today_local
 
 MAX_TEXT = 1000
+MAX_NAME = 100  # длиннее — не имя: сравнивать по звуку незачем
 
 
 def same_text(a: str, b: str) -> bool:
@@ -105,7 +106,7 @@ class Planner:
         self.draft, self.answers, self.skip = draft, answers, set(skip)
         self.key = key                      # ключ фразы: из него ключи отправки
         self.said = names.words(text, lower=False)
-        self.known: list[float] | None = None  # считает _explained
+        self.meant: set[int] = set()  # кого человек выбрал в ответах
         self.heard = names.words(text)
         self.today = today_local()
         self.steps: list[Step] = []
@@ -149,15 +150,13 @@ class Planner:
                 self.steps.append(Step(i, c.type, self.t(f"cmd_do_{c.type}"), stop=text))
                 if c.type in FIRST and c.ref not in self.made:
                     self.lost[c.ref] = c.name or ""
-        if self.steps and not any(getattr(c, "people", ()) for i, c in enumerate(
-                self.draft.commands) if i not in self.skip) and (missed := self._lost_people()):
-            self.steps[0].notes.insert(0, self.t("cmd_note_heard", heard=", ".join(
-                dict.fromkeys(self._word_of("person", m) for m in missed))))
         if self.questions:
             return {"status": "ask", "questions": self.questions, "steps": []}
         status = "check" if any(s.calls for s in self.steps) else (
             "nothing" if self.steps else "unclear")
-        return {"status": status, "questions": [], "steps": [vars(s) for s in self.steps]}
+        extra = self._unheeded() if self.steps else ""
+        return {"status": status, "questions": [], "steps": [vars(s) for s in self.steps],
+                "warn": self.t("cmd_note_heard", heard=extra) if extra else ""}
 
     # ---------- тексты ----------
 
@@ -204,9 +203,15 @@ class Planner:
         pool = {x.ref: x for x in (self.all(kind).values() if among is None else among)}
         got = self.answers.get(qid)
         if multi and isinstance(got, list) and got and all(g in pool for g in got):
-            return [pool[g] for g in dict.fromkeys(got)]
-        if not multi and isinstance(got, int | str) and got in pool:
-            return pool[got]
+            found = [pool[g] for g in dict.fromkeys(got)]
+        elif not multi and isinstance(got, int | str) and got in pool:
+            found = pool[got]
+        else:
+            found = None
+        if found is not None:
+            if kind == "person":
+                self.meant |= {x.ref for x in (found if multi else [found])}
+            return found
         if not pool:
             raise self.stop(f"cmd_no_{kind}")
         first = [pool[x] for x in likely if x in pool]
@@ -308,49 +313,70 @@ class Planner:
         return better(one.name, two.name) or kind == "job" and any(
             all(better(m, t) for t in self._places(two)) for m in self._places(one))
 
-    def _explained(self) -> list[float]:
+    def _explained(self, there: Iterable[int]) -> list[float]:
         """По словам фразы: насколько слово похоже на то, что в командах уже есть.
 
         Имя объясняет только место, где его слышно лучше всего: «Кариму Сулимани сто, Ахмеду и
-        Кариму по пятьдесят» — второй Карим другой. Заказчик и поле работы — если слово не
+        Кариму по пятьдесят» — второй Карим другой. Хозяин поля или работы — если слово не
         стоит после «и»: «на обрезке у Педро», но не «Ахмеду и Педро».
         """
-        if self.known is not None:
-            return self.known
         asked: set[int] = set()  # непонятые имена, о которых приложение спросит
         said: list[tuple[str, bool]] = []
+        own: set[str] = set()    # слова, из которых составлены пометки и новые названия
         for c in self.draft.commands:
-            said += [(getattr(c, f, None) or "", False) for f in ("name", "title", "note")]
+            for f in ("name", "title", "note"):
+                own.update(names.words(getattr(c, f, None) or ""))
+            said += [(getattr(c, f, None) or "", False) for f in ("name", "title")]
             for f in ("person", "giver", "job", "item", "client", "field"):
                 asked.add(getattr(c, f, None))
             asked |= {*getattr(c, "people", ()), *getattr(c, "but", ())}
         said += [(u.heard, False) for u in self.draft.unknown if u.ref in asked]
-        for kind in ("person", "job", "item", "client", "field"):
+        said += [(self.all("person")[r].name, False) for r in there if r in self.all("person")]
+        for kind in ("job", "item", "client", "field"):
             for x in (self.all(kind).get(r) for r in self._mentioned(kind)):
                 if x is not None:
                     said.append((x.name, False))
                     if kind == "job":
                         said += [(n, True) for n in (*self._places(x), x.row.client.name)]
-        self.known = [0.0] * len(self.heard)
+                    elif kind == "field":
+                        said.append((x.owner.name, True))
+        known = [1.0 if w in own else 0.0 for w in self.heard]
         for name, aside in said:
-            for at, like in enumerate(names.by_word(name, self.heard, best=True)):
+            for at, like in enumerate(names.by_word(name[:MAX_NAME], self.heard, best=True)):
                 if like and not (aside and at and self.heard[at - 1] in names.AND):
-                    self.known[at] = max(self.known[at], like)
-        return self.known
+                    known[at] = max(known[at], like)
+        return known
 
-    def _accounted(self, kind: str, ref: int) -> bool:
-        """Каждое слово, похожее на ref, в этой фразе значит что-то другое, уже понятое."""
-        return kind != "job" and all(
-            known >= like - names.MARGIN for known, like in zip(
-                self._explained(), names.by_word(self.all(kind)[ref].name, self.heard), strict=True)
-            if like)
+    def _unexplained(self, kind: str, ref: int, known: list[float]) -> list[int]:
+        """Слова, похожие на это имя, которые в этой фразе не значат ничего другого."""
+        likes = names.by_word(self.all(kind)[ref].name, self.heard)
+        return [at for at, like in enumerate(likes) if like and known[at] < like - names.MARGIN]
 
-    def _lost_people(self) -> list[int]:
-        """Кого во фразе ясно слышно, а в командах нет: модель пропустила имя."""
-        there = self._mentioned("person")
-        return [ref for ref, x in self.all("person").items() if ref not in there
-                and names.said(x.name, self.heard) >= names.CLEAR
-                and not self._accounted("person", ref)]
+    def _apart(self, kind: str, ref: int) -> bool:
+        """Похожее слово — не повод сомневаться в том, кого назвали рядом. О пропущенном
+        человеке предупредит _unheeded, остальное — если слово уже понято иначе."""
+        return kind == "person" or kind != "job" and not self._unexplained(
+            kind, ref, self._explained(self._mentioned("person")))
+
+    def _unheeded(self) -> str:
+        """Имена, которые во фразе слышно, а отдельно про них в записи ничего нет.
+
+        Модель могла пропустить человека. Это предупреждение, а не вопрос: кому и сколько
+        запишется, на экране видно, а слово бывает и не именем («al riego» и Али).
+        """
+        there = self._mentioned("person") | self.meant
+        known = self._explained(there)
+        # Кого поняли по невнятному слову, рядом с тем и другого слышно не лучше.
+        heard = [max(names.by_word(self.all("person")[r].name, self.heard), default=0)
+                 for r in there if r in self.all("person")]
+        enough = min([names.CLEAR, *(h - names.MARGIN for h in heard if h)])
+        found: dict[int, str] = {}
+        for ref, x in self.all("person").items():
+            likes = names.by_word(x.name, self.heard)
+            for at in () if ref in there else self._unexplained("person", ref, known):
+                if likes[at] >= enough and names.weighty(self.heard[at]):
+                    found[at] = self.said[at]
+        return ", ".join(f"«{found[at]}»" for at in sorted(found))
 
     def _word_of(self, kind: str, ref: int) -> str:
         """Слово фразы, в котором услышано это имя."""
@@ -369,12 +395,12 @@ class Planner:
 
     def one(self, kind: str, ref: int | None, i: int, name: str = "",
             narrow: Callable[[list[int]], list[int]] | None = None,
-            unheard: bool = False, crew: bool = False) -> Thing:
+            unheard: bool = False) -> Thing:
         """Запись по номеру из команды. Непонятно или похоже на две — вопрос.
 
         narrow — что известно и без имени (где человек сегодня стоит): остался один
         подходящий — вопроса нет, человек увидит его перед «Да». unheard — этого довольно,
-        даже если названия во фразе не слышно совсем. crew — о пропущенных людях спросит people.
+        даже если названия во фразе не слышно совсем.
         """
         ask = self.t(f"cmd_q_{kind}")
         if ref in self.lost:
@@ -404,7 +430,7 @@ class Planner:
         others = names.rivals(ref, scores) or []
         named = self._mentioned(kind)  # их слышно по праву, если слышно отдельно
         others = [o for o in others if not (
-            (o in named or heard and (crew or self._accounted(kind, o)))
+            (o in named or heard and self._apart(kind, o))
             and (not heard or self._told_apart(kind, ref, o)))]
         if heard and not others:
             return self.all(kind)[ref]
@@ -438,15 +464,7 @@ class Planner:
                                multi=True)
         self.without = [self.lost[r] for r in c.people if r in self.lost]
         refs = [r for r in c.people if r not in self.lost] or c.people
-        found = {x.ref: x for x in (self.one("person", r, i, crew=True) for r in refs)}
-        if missed := self._lost_people():
-            # Отметить можно нескольких: «Ахмеду и Хуану», а модель вернула одного Ахмеда.
-            new = [x for x in found.values() if x.new]
-            return new + self.choose(
-                f"c{i}.people", i, "person", self.t("cmd_q_people_heard", heard=", ".join(
-                    dict.fromkeys(self._word_of("person", m) for m in missed))),
-                [*(x.ref for x in found.values() if not x.new), *missed], multi=True)
-        return list(found.values())
+        return list({x.ref: x for x in (self.one("person", r, i) for r in refs)}.values())
 
     def workers(self) -> list[Thing]:
         """«Все»: работники и новые из этой фразы, без тех, кто в ней же уходит; руководителей —

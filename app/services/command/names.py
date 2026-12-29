@@ -9,8 +9,9 @@ import re
 import unicodedata
 from collections.abc import Iterator
 from difflib import SequenceMatcher
+from functools import lru_cache
 
-CLEAR = 0.85   # так похоже имя, которое модель пропустила: спросить и о нём
+CLEAR = 0.9     # так ясно слышно имя, которое модель пропустила: предупредить
 HEARD = 0.7    # с такой похожести слово считается этим именем
 MARGIN = 0.1   # настолько соперник должен проигрывать, чтобы не спрашивать
 
@@ -49,6 +50,7 @@ def _digit(word: str) -> str | None:
                  if word.startswith(s) and len(word) - len(s) <= 3), None)
 
 
+@lru_cache(4096)
 def _sound(word: str) -> str:
     """Как слово звучит, без падежного окончания: «Хуану» и «Juan» — «huan»."""
     word = unicodedata.normalize("NFC", word)
@@ -72,6 +74,7 @@ def words(text: str, *, lower: bool = True) -> list[str]:
     return [w.lower() for w in found] if lower else found
 
 
+@lru_cache(65536)
 def _alike(token: str, word: str) -> float:
     number = _digit(token) if token.isdigit() else None
     if number:
@@ -126,6 +129,11 @@ def places(name: str, heard: list[str]) -> list[float]:
         first = min(at[0] for at, _ in hit)
         found[first] = max(found[first], sum(like for _, like in hit))
     return found
+
+
+def weighty(word: str) -> bool:
+    """Слово длиннее двух звуков: «no» и «al» похожи на обрывок любого имени."""
+    return len(_sound(word)) > 2
 
 
 def by_word(name: str, heard: list[str], *, best: bool = False) -> list[float]:

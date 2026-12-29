@@ -8,6 +8,7 @@ import io
 import json
 import subprocess
 import sys
+import time
 import wave
 from datetime import timedelta
 from decimal import Decimal
@@ -1017,49 +1018,81 @@ def _advance(*people, amount=50):
     return {"type": "advance", "people": list(people), "amount": amount}
 
 
-def test_name_the_model_lost_is_asked_and_both_can_be_picked(client, w):
-    """Хуана во фразе слышно, а в команде его нет: спросить о нём, не теряя Ахмеда."""
-    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+def _warned(client, w, text, *commands, **more):
+    plan = check(client, w, text, commands, **more)
+    assert plan["status"] == "check", plan["questions"]
+    return plan["warn"]
+
+
+def test_name_the_model_lost_is_a_warning(client, w):
+    """Хуана во фразе слышно, а в командах нет. Не вопрос: ответ на него был бы не про ту сумму."""
+    ahmed, fatima = w["p"]["Ahmed Benali"], w["p"]["Fatima Zahra"]
     for text in ("Ахмеду и Хуану аванс по пятьдесят", "Ахмеду Бенали и Хуану аванс по пятьдесят"):
-        (q,) = check(client, w, text, [_advance(ahmed)])["questions"]
-        assert (q["kind"], q["text"]) == ("many", "Услышано ещё: «Хуану». Отметьте всех")
-        assert [o["id"] for o in q["options"][:q["likely"]]] == [ahmed, juan]
-        plan = check(client, w, text, [_advance(ahmed)], answers={q["id"]: [ahmed, juan]})
-        assert set(rows(plan)) == {"Ahmed Benali", "Juan García"}
-        assert set(rows(check(client, w, text, [_advance(ahmed)], answers={q["id"]: [ahmed]}))) == {
-            "Ahmed Benali"}
+        assert "«Хуану»" in _warned(client, w, text, _advance(ahmed))
+    assert "«Хуану»" in _warned(client, w, "Ахмеду аванс сто, а Фатиме и Хуану по пятьдесят",
+                                _advance(ahmed, amount=100), _advance(fatima))
+    place(w, "Обрезка", "Ahmed Benali", "Juan García")
+    everyone = {"type": "hours", "everyone": True, "job": w["j"]["Обрезка"], "hours": 8}
+    assert "«Хуану»" in _warned(client, w, "всем на обрезке по восемь, Хуану шесть", everyone)
+    assert "«Хуана»" in _warned(client, w, "всем на обрезке кроме Ахмеда и Хуана по восемь",
+                                {**everyone, "except": [ahmed]})
+
+
+def test_person_picked_by_hand_is_not_missing(client, w):
+    """Модель выбрала Фатиму, человек поправил на Хуана: больше не спрашиваем и не предупреждаем."""
+    juan = w["p"]["Juan García"]
+    for cmd in (_advance(w["p"]["Fatima Zahra"]),
+                {"type": "person_edit", "person": w["p"]["Fatima Zahra"], "manager": True}):
+        text = "Хуану аванс пятьдесят, он руководитель"
+        (q,) = check(client, w, text, [cmd])["questions"]
+        assert _warned(client, w, text, cmd, answers={q["id"]: juan}) == ""
 
 
 def test_lost_name_is_not_explained_by_something_else(client, w):
     ahmed = w["p"]["Ahmed Benali"]
-    karim, sulimani, pedro = _person("Karim Haddad", "Karim Sulimani", "Pedro Sánchez")
-
-    def lost(text, *commands, unknown=()):
-        qs = check(client, w, text, commands, unknown=unknown)["questions"]
-        return {o["id"] for q in qs for o in q["options"][:q["likely"]]}
-
+    _, sulimani, _ = _person("Karim Haddad", "Karim Sulimani", "Pedro Sánchez")
     hours = {"type": "hours", "people": [ahmed], "job": w["j"]["Обрезка"], "hours": 8}
     # непонятое имя, на которое не ссылается ни одна команда: о нём никто не спросит
-    assert w["p"]["Андрій Мельник"] in lost("Ахмеду и Мельнику аванс по пятьдесят", _advance(ahmed), unknown=[
+    assert "«Мельнику»" in _warned(client, w, "Ахмеду и Мельнику аванс по пятьдесят", _advance(ahmed), unknown=[
         {"ref": -1, "kind": "person", "heard": "Мельнику", "options": []}])
     # заказчика работы зовут так же, но сказано «Ахмеду и Педро»
-    assert pedro in lost("Ахмеду и Педро по восемь часов на обрезке", hours)
+    assert "«Педро»" in _warned(client, w, "Ахмеду и Педро по восемь часов на обрезке", hours)
+    assert _warned(client, w, "Ахмеду восемь часов на обрезке у Педро", hours) == ""
+    assert _warned(client, w, "Ахмеда на сбор на уэрта норте у Педро", {
+        "type": "assign", "people": [ahmed], "title": "Сбор", "field": w["f"]["Huerta Norte"]}) == ""
     # второй Карим — не тот, кого уже назвали с фамилией
-    assert karim in lost("Кариму Сулимани сто, Ахмеду и Кариму по пятьдесят",
-                         _advance(sulimani, amount=100), _advance(ahmed))
+    assert "«Кариму»" in _warned(client, w, "Кариму Сулимани сто, Ахмеду и Кариму по пятьдесят",
+                                 _advance(sulimani, amount=100), _advance(ahmed))
     # заказчицу Carmen никто не называл
     db = SessionLocal()
     db.get(Client, w["clients"]["pedro"]).name = "Carmen López"
     db.commit()
     db.close()
-    assert {karim, sulimani} <= lost("Ахмеду и Кариму по восемь часов на обрезке", hours)
+    assert "«Кариму»" in _warned(client, w, "Ахмеду и Кариму по восемь часов на обрезке", hours)
 
 
-def test_lost_name_beside_everyone_is_a_warning(client, w):
-    place(w, "Обрезка", "Ahmed Benali", "Juan García")
-    plan = check(client, w, "всем на обрезке по восемь, Хуану шесть", [
-        {"type": "hours", "everyone": True, "job": w["j"]["Обрезка"], "hours": 8}])
-    assert "«Хуану»" in plan["steps"][0]["notes"][0]
+def test_weakly_heard_second_name_is_a_warning(client, w):
+    youssef, _ = _person("Youssef Amrani", "Rachid Haddad")
+    assert "«Рашеду»" in _warned(client, w, "Юсафу и Рашеду аванс по пятьдесят", _advance(youssef))
+
+
+@pytest.mark.parametrize("worker,text", [
+    ("Ali Mansour", "Ахмеду Бенали аванс пятьдесят al riego"),
+    ("Noé Ruiz", "Ахмеду Бенали аванс no пятьдесят"),
+    ("Вера Лис", "Ахмеду Бенали аванс пятьдесят за два ведра"),
+    ("Said Alaoui", "Ахмеду Бенали аванс пятьдесят в саду"),
+])
+def test_ordinary_words_are_not_names(client, w, worker, text):
+    _person(worker)
+    assert _warned(client, w, text, _advance(w["p"]["Ahmed Benali"])) == ""
+
+
+def test_long_note_with_a_name_is_checked_quickly(client, w):
+    note = " ".join(["после дома Хуана налево и прямо до старого колодца у дороги"] * 8)
+    started = time.monotonic()
+    assert _warned(client, w, f"Как проехать на Ла Лома {note}", {
+        "type": "field_edit", "field": w["f"]["La Loma"], "note": note}) == ""
+    assert time.monotonic() - started < 3
 
 
 def test_customer_name_does_not_make_another_job_heard(client, w):
