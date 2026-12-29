@@ -314,28 +314,19 @@ module.exports = (SEED) => {
       await page.click('#nfDone');
       await page.waitForSelector('#nfError:not([hidden])', { timeout: 8000 });
       await page.unroute('**/locations');
+      await page.locator('#nfDone').scrollIntoViewIfNeeded();
+      // Пока сохраняется, «Готово» не сдвигается: иначе второе касание попадёт на «Закрыть».
+      await page.evaluate(() => {
+        const top = () => document.querySelector('#nfDone').getBoundingClientRect().top;
+        window.__top = [top()];
+        document.addEventListener('submit', () => window.__top.push(top()), { once: true });
+      });
       await page.dblclick('#nfDone');
       await page.waitForSelector('.sheet', { state: 'detached', timeout: 8000 });
+      data.top = await page.evaluate(() => window.__top);
+      expect(data.top.length === 2 && data.top[0] === data.top[1], '«Готово» сдвинулось: ' + data.top);
       data.on = await on(page, field('Нижний сад'));
       expect(data.on, 'новое поле не выбрано');
-      // Окно закрылось под пальцем: второе касание в том же месте не нажимает то, что под ним,
-      // а следующее обычное — нажимает.
-      data.through = await page.evaluate(([root, sel]) => {
-        const hits = [];
-        const under = document.querySelector(sel);
-        under.addEventListener('click', () => hits.push(1));
-        const tap = (el, x) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: 300 }));
-        const box = document.createElement('i');
-        document.querySelector(root).appendChild(box);
-        tap(box, 100);
-        box.remove();
-        tap(under, 104);
-        const second = hits.length;
-        tap(under, 104);
-        return [second, hits.length];
-      }, ['#sheetRoot', NEW + ' [data-testid="day-no-field"]']);
-      expect(data.through.join() === '0,1', 'двойное нажатие прошло сквозь окно: ' + data.through);
-      await page.click(field('Нижний сад'));
       expect(await page.locator(field('Нижний сад')).count() === 1, 'поле в списке дважды');
       await page.click(NEW + ' [data-testid="day-new-ok"]', { clickCount: 2 });
       await page.waitForSelector(DASH + ':not([hidden]) [data-testid="day-job"]');

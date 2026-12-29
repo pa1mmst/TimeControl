@@ -354,14 +354,15 @@
         const save = () => {
             if (saving) return saving;
             const text = missing();
-            showErr(text);
-            if (text) return Promise.resolve(false);
+            if (text) { showErr(text); return Promise.resolve(false); }
+            // Прошлую ошибку убираем после ответа: без её строки «Готово» уезжает вверх, и второе
+            // касание попадает на «Закрыть».
             const busy = (on) => sheet.querySelectorAll('input, textarea').forEach((x) => {
                 x.readOnly = on || (x.id === 'nfClientName' && !!nf.made);
             });
             busy(true);
             el('nfDone').disabled = true;
-            const run = store().then(() => true, (err) => { showErr(err.message); return false; });
+            const run = store().then(() => { showErr(''); return true; }, (err) => { showErr(err.message); return false; });
             saving = run;
             return run.then((ok) => {
                 saving = null;

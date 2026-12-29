@@ -26,18 +26,6 @@
         if (cb) cb();
     }
 
-    // Второе касание двойного нажатия: окно уже закрылось, и оно попало бы в то, что под
-    // окном, — например, выбрало бы другое поле. Такое касание пропускаем.
-    let sheetTap = null;
-    document.addEventListener('click', (ev) => {
-        const last = sheetTap;
-        sheetTap = ev.target.closest('#sheetRoot') ? { x: ev.clientX, y: ev.clientY, at: Date.now() } : null;
-        if (!last || sheetTap || !(ev.clientX || ev.clientY) || Date.now() - last.at > 350) return;
-        if (Math.abs(ev.clientX - last.x) > 24 || Math.abs(ev.clientY - last.y) > 24) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-    }, true);
-
     // Выход из окна кнопкой, а не только касанием мимо него (доска #62): «Отмена» там,
     // где что-то заполняют или выбирают, «Закрыть» — где только смотрят.
     function sheetExitHtml(key) {
