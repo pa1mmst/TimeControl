@@ -85,7 +85,13 @@
                     : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
                 (r.clients.length
-                    ? r.clients.map((c) => repLineHtml(c.name, '', c.hours)).join('') : none) +
+                    ? '<div class="list">' + r.clients.map((c) =>
+                        '<button type="button" class="row-line row-line--btn" data-action="rep-client"' +
+                        ' data-id="' + c.client_id + '" data-name="' + escapeHtml(c.name) + '">' +
+                        '<span class="rep-name">' + escapeHtml(c.name) +
+                        '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(c.hours)) +
+                        '</span><span class="chev" aria-hidden="true">›</span></button>').join('') + '</div>'
+                    : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByField')) + '</h3>' +
                 (r.fields.length
                     ? r.fields.map((f) => repLineHtml(f.name || t('repNoField'),

@@ -25,6 +25,10 @@ Telegram-бот и Telegram Mini App.
   номером, что записал руководитель. Нужен главный Mini App бота (BotFather → Bot Settings →
   Configure Mini App, адрес `…/app`); без него ссылка `?start=<код>` ведёт в чат бота.
   QR рисует `segno`.
+- `app/services/client_report.py` + `client_report_pdf.py` + `webapp/src/56a_client_report.js` —
+  отчёт заказчику на испанском (доска #79): дни, люди, часы, без денег. Считается из часов, как
+  «Отчёты»; испанские названия для записанных кириллицей лежат в `es_names`. Текст уходит ссылкой
+  в Telegram или WhatsApp, PDF (`fpdf2`, шрифт в `app/fonts`) бот присылает руководителю.
 - `webapp/` — Mini App (`index.html`, `app.js`, `styles.css`), отдаётся на `/` и `/app`.
   Исходники фронта — `webapp/src/*.js` (фрагменты одного IIFE по экранам, склеиваются
   по порядку имён) и `webapp/i18n.json` (тексты ru/uk/es). `webapp/app.js` из них

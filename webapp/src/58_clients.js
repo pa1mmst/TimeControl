@@ -93,10 +93,12 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
             '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
             '</textarea></label>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button></div>';
+            '<button type="submit" class="btn btn--outline btn--block">' + escapeHtml(t('save')) + '</button></div>';
         const sheet = openSheet(
             '<div class="card-title sheet__title">' + escapeHtml(c.name) + '</div>' +
             '<form id="clientEditForm" class="form">' +
+            '<button type="button" class="btn btn--primary btn--block" id="ceReport" data-testid="client-report-open">' +
+            escapeHtml(t('crOpen')) + '</button>' +
             topicHtml({ key: 'client.fields', icon: 'field', title: t('taskLocations'), open: true,
                 sum: '<span id="ceFieldsSum"></span>', body: fieldsTopic }) +
             // набранное и не сохранённое не прячем в свёрнутой теме
@@ -309,14 +311,33 @@
             }
         };
 
-        const addField = async () => {
-            hideErr();
-            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
-            const keep = {}; // набранное в карточке и не сохранённое
+        // набранное в карточке и не сохранённое — вернуть, когда вернёмся сюда
+        const typedCard = () => {
+            const keep = {};
             const name = sheet.querySelector('#ceName').value;
             const notes = sheet.querySelector('#ceNotes').value;
             if (name !== c.name) keep.name = name;
             if (notes !== (c.notes || '')) keep.notes = notes;
+            return keep;
+        };
+
+        sheet.querySelector('#ceReport').addEventListener('click', async () => {
+            hideErr();
+            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
+            const keep = typedCard();
+            const was = openId;
+            openClientReport(c, {
+                back: () => {
+                    if (state.view !== 'team' || state.teamTab !== 'clients') return;
+                    openClientSheet(c.id, { typed: keep, openId: was });
+                },
+            });
+        });
+
+        const addField = async () => {
+            hideErr();
+            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
+            const keep = typedCard();
             const was = openId;
             openFieldNew({
                 client: c,

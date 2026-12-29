@@ -726,7 +726,30 @@
             "dayRateNone": "без ставки",
             "owedMeNow": "Всего вам должны сейчас",
             "otherWeeksDue": "За другие недели ещё не выплачено: {sum}",
-            "openCard": "Открыть карточку человека"
+            "openCard": "Открыть карточку человека",
+            "crOpen": "Отчёт заказчику",
+            "crTitle": "Отчёт для {name}",
+            "crThisWeek": "Эта неделя",
+            "crLastWeek": "Прошлая неделя",
+            "crThisMonth": "Этот месяц",
+            "crLastMonth": "Прошлый месяц",
+            "crCustom": "Свои даты",
+            "crNameEs": "«{name}» по-испански",
+            "crRemember": "Спросит один раз и запомнит.",
+            "crEditNames": "Поправить названия по-испански",
+            "crUntranslated": "Нет перевода: {names}. Заказчик увидит это как есть.",
+            "crNoHours": "{date}: часы не записаны — {people}.",
+            "crMoreDays": "И ещё дней: {n}.",
+            "crNotIncluded": "В отчёт это не вошло.",
+            "crLong": "Отчёт длинный: в Telegram или WhatsApp он может уйти не целиком. Надёжнее файл PDF.",
+            "crTooLong": "Отчёт слишком длинный для сообщения. Отправьте файл PDF или выберите меньше дней.",
+            "crWhat": "Что уйдёт",
+            "crTotal": "Всего {hours}. Денег и ставок в отчёте нет.",
+            "crEmpty": "За эти даты у этого заказчика нет часов.",
+            "crTelegram": "Отправить в Telegram",
+            "crWhatsApp": "Отправить в WhatsApp",
+            "crPdf": "Файл PDF",
+            "crPdfSent": "PDF пришёл вам в чат с ботом. Перешлите его заказчику."
         },
         "uk": {
             "otherJobHours": "За цей день уже є {n} год на іншій роботі. Перевірте й запишіть знову.",
@@ -1370,7 +1393,30 @@
             "dayRateNone": "без ставки",
             "owedMeNow": "Усього вам винні зараз",
             "otherWeeksDue": "За інші тижні ще не виплачено: {sum}",
-            "openCard": "Відкрити картку людини"
+            "openCard": "Відкрити картку людини",
+            "crOpen": "Звіт замовнику",
+            "crTitle": "Звіт для {name}",
+            "crThisWeek": "Цей тиждень",
+            "crLastWeek": "Минулий тиждень",
+            "crThisMonth": "Цей місяць",
+            "crLastMonth": "Минулий місяць",
+            "crCustom": "Свої дати",
+            "crNameEs": "«{name}» іспанською",
+            "crRemember": "Запитає один раз і запам’ятає.",
+            "crEditNames": "Виправити назви іспанською",
+            "crUntranslated": "Немає перекладу: {names}. Замовник побачить це як є.",
+            "crNoHours": "{date}: години не записані — {people}.",
+            "crMoreDays": "І ще днів: {n}.",
+            "crNotIncluded": "У звіт це не увійшло.",
+            "crLong": "Звіт довгий: у Telegram чи WhatsApp він може піти не повністю. Надійніше файл PDF.",
+            "crTooLong": "Звіт задовгий для повідомлення. Надішліть файл PDF або виберіть менше днів.",
+            "crWhat": "Що буде надіслано",
+            "crTotal": "Усього {hours}. Грошей і ставок у звіті немає.",
+            "crEmpty": "За ці дати в цього замовника немає годин.",
+            "crTelegram": "Надіслати в Telegram",
+            "crWhatsApp": "Надіслати у WhatsApp",
+            "crPdf": "Файл PDF",
+            "crPdfSent": "PDF прийшов вам у чат із ботом. Перешліть його замовнику."
         },
         "es": {
             "otherJobHours": "Ese día ya hay {n} h en otro trabajo. Revise y vuelva a anotar.",
@@ -2014,7 +2060,30 @@
             "dayRateNone": "sin tarifa",
             "owedMeNow": "En total le deben ahora",
             "otherWeeksDue": "De otras semanas falta pagar: {sum}",
-            "openCard": "Abrir la ficha"
+            "openCard": "Abrir la ficha",
+            "crOpen": "Informe para el cliente",
+            "crTitle": "Informe para {name}",
+            "crThisWeek": "Esta semana",
+            "crLastWeek": "Semana pasada",
+            "crThisMonth": "Este mes",
+            "crLastMonth": "Mes pasado",
+            "crCustom": "Otras fechas",
+            "crNameEs": "«{name}» en español",
+            "crRemember": "Se pregunta una vez y se guarda.",
+            "crEditNames": "Corregir los nombres en español",
+            "crUntranslated": "Sin traducir: {names}. El cliente lo verá así.",
+            "crNoHours": "{date}: horas sin apuntar — {people}.",
+            "crMoreDays": "Y días más: {n}.",
+            "crNotIncluded": "No está en el informe.",
+            "crLong": "El informe es largo: en Telegram o WhatsApp puede llegar incompleto. Mejor el archivo PDF.",
+            "crTooLong": "El informe es demasiado largo para un mensaje. Envíe el archivo PDF o elija menos días.",
+            "crWhat": "Lo que se enviará",
+            "crTotal": "Total: {hours}. El informe no lleva dinero ni tarifas.",
+            "crEmpty": "En estas fechas este cliente no tiene horas.",
+            "crTelegram": "Enviar por Telegram",
+            "crWhatsApp": "Enviar por WhatsApp",
+            "crPdf": "Archivo PDF",
+            "crPdfSent": "El PDF está en su chat con el bot. Reenvíelo al cliente."
         }
     };
 
@@ -3065,6 +3134,19 @@
         repSummary(start, end) { return this.request('/reports/summary?start=' + start + '&end=' + end); },
         repUser(userId, start, end) {
             return this.request('/reports/user/' + entry_id(userId) + '?start=' + start + '&end=' + end);
+        },
+        repClientEs(clientId, start, end) {
+            return this.request('/reports/client-es/' + entry_id(clientId) + '?start=' + start + '&end=' + end);
+        },
+        // suggested — запомнить подсказку приложения: молча и не поверх набранного человеком
+        saveEsName(source, es, suggested) {
+            return this.request('/reports/es-names', { method: 'PUT',
+                body: { source: source, es: es, only_new: !!suggested }, quiet: !!suggested });
+        },
+        // PDF приходит в чат с ботом; ждём, пока Telegram его примет
+        sendClientPdf(clientId, body) {
+            return this.request('/reports/client-es/' + entry_id(clientId) + '/pdf',
+                { method: 'POST', body: body, timeout: 60000 });
         },
         repChanges(before) { return this.request('/reports/changes' + (before ? '?before=' + before : '')); },
         payPreview(start, end) {
@@ -5062,7 +5144,13 @@
                     : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
                 (r.clients.length
-                    ? r.clients.map((c) => repLineHtml(c.name, '', c.hours)).join('') : none) +
+                    ? '<div class="list">' + r.clients.map((c) =>
+                        '<button type="button" class="row-line row-line--btn" data-action="rep-client"' +
+                        ' data-id="' + c.client_id + '" data-name="' + escapeHtml(c.name) + '">' +
+                        '<span class="rep-name">' + escapeHtml(c.name) +
+                        '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(c.hours)) +
+                        '</span><span class="chev" aria-hidden="true">›</span></button>').join('') + '</div>'
+                    : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByField')) + '</h3>' +
                 (r.fields.length
                     ? r.fields.map((f) => repLineHtml(f.name || t('repNoField'),
@@ -5183,6 +5271,262 @@
         }
     }
 
+    /* ========================================================
+     * Отчёт заказчику на испанском (доска #79): из карточки заказчика и из «Отчётов».
+     * Даты кнопками; на экране ровно тот текст, что уйдёт. Текст и часы считает сервер.
+     * ======================================================== */
+    const CR_MESSAGE = 4096;    // длиннее одного сообщения Telegram
+    const CR_LINK_MAX = 16000;  // длиннее этого Telegram на Android молча обрезает
+
+    // Даты готовых периодов; week — неделя «Денег». Дальше сегодня отчёт не идёт.
+    function crRanges(week) {
+        const today = todayIso();
+        const monthStart = today.slice(0, 8) + '01';
+        const lastMonthEnd = addDaysIso(monthStart, -1);
+        return {
+            week: [week.week_start, week.week_end < today ? week.week_end : today],
+            lastWeek: [addDaysIso(week.week_start, -7), addDaysIso(week.week_start, -1)],
+            month: [monthStart, today],
+            lastMonth: [lastMonthEnd.slice(0, 8) + '01', lastMonthEnd]
+        };
+    }
+
+    // client — {id, name}. opts: start и end — даты, выбранные в «Отчётах»;
+    // back — куда вернуться, когда окно закрыли.
+    function openClientReport(client, opts) {
+        const o = opts || {};
+        const btn = (cls, id, label) => '<button type="button" class="btn ' + cls + ' btn--block" id="' + id +
+            '" disabled>' + escapeHtml(label) + '</button>';
+        const sheet = openSheet(
+            '<div data-testid="client-report">' +
+            '<div class="card-title sheet__title">' + escapeHtml(t('crTitle', { name: client.name })) + '</div>' +
+            '<div class="form">' +
+            '<div class="chip-row" id="crPeriods"></div>' +
+            '<div class="form-row" id="crDates" hidden>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payStart')) + '</span>' +
+            '<input type="date" id="crStart"></label>' +
+            '<label class="form-field"><span class="form-label">' + escapeHtml(t('payEnd')) + '</span>' +
+            '<input type="date" id="crEnd"></label></div>' +
+            '<div id="crNames" hidden><div class="form" id="crInputs"></div>' +
+            '<p class="muted" id="crRemember">' + escapeHtml(t('crRemember')) + '</p></div>' +
+            '<button type="button" class="day-link" id="crEditNames" hidden>' +
+            escapeHtml(t('crEditNames')) + '</button>' +
+            '<div id="crNotes"></div>' +
+            '<div id="crResult"><div class="skeleton skeleton--card"></div></div>' +
+            '<p class="form-error" id="crError" hidden></p>' +
+            btn('btn--primary', 'crTg', t('crTelegram')) +
+            btn('btn--outline', 'crWa', t('crWhatsApp')) +
+            btn('btn--outline', 'crPdf', t('crPdf')) +
+            sheetExitHtml('close') +
+            '</div></div>', o.back);
+        const el = (id) => sheet.querySelector('#' + id);
+
+        let ranges = null;
+        let period = 'month';
+        let dates = null;       // [с, по] выбранного периода
+        let data = null;        // ответ сервера на эти даты
+        let loading = true;
+        let sending = false;    // PDF уходит
+        let editAll = false;    // открыли и уже запомненные названия
+        let seq = 0;
+        let saving = Promise.resolve(); // названия сохраняются по одному
+        const inputs = new Map(); // название -> его поле; показанное не пропадает само
+
+        const showErr = (text) => { el('crError').textContent = text || ''; el('crError').hidden = !text; };
+        const lock = () => {
+            const text = !loading && !sending && data ? data.text : '';
+            el('crTg').disabled = el('crWa').disabled = !text || text.length > CR_LINK_MAX;
+            el('crPdf').disabled = !text;
+        };
+
+        const renderPeriods = () => {
+            el('crPeriods').innerHTML = [
+                ['week', t('crThisWeek')], ['lastWeek', t('crLastWeek')], ['month', t('crThisMonth')],
+                ['lastMonth', t('crLastMonth')], ['custom', t('crCustom')]
+            ].map(([key, label]) => '<button type="button" class="chip' + (period === key ? ' chip--on' : '') +
+                '" aria-pressed="' + (period === key) + '" data-cr-period="' + key + '">' +
+                escapeHtml(label) + '</button>').join('');
+            el('crDates').hidden = period !== 'custom';
+        };
+
+        const nameRow = (name) => {
+            const row = document.createElement('label');
+            row.className = 'form-field';
+            row.innerHTML = '<span class="form-label">' + escapeHtml(t('crNameEs', { name: name.source })) +
+                '</span><input type="text" maxlength="200" autocomplete="off" autocapitalize="sentences" lang="es">';
+            const input = row.querySelector('input');
+            input.value = input.dataset.was = name.es;
+            input.addEventListener('change', () => saveName(name.source, input.value.trim()));
+            input.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+            });
+            return row;
+        };
+
+        // Поле, в котором печатают или где набрано не сохранённое, ответ сервера не трогает.
+        const renderNames = () => {
+            const names = data ? data.names : [];
+            const shown = names.filter((n) => editAll || !n.saved || inputs.has(n.source));
+            inputs.forEach((row, source) => {
+                if (!names.some((n) => n.source === source)) { row.remove(); inputs.delete(source); }
+            });
+            shown.forEach((n) => {
+                let row = inputs.get(n.source);
+                if (!row) {
+                    row = nameRow(n);
+                    inputs.set(n.source, row);
+                    el('crInputs').appendChild(row);
+                    return;
+                }
+                const input = row.querySelector('input');
+                if (input !== document.activeElement && input.value.trim() === input.dataset.was) {
+                    input.value = input.dataset.was = n.es;
+                }
+            });
+            el('crNames').hidden = !inputs.size;
+            el('crRemember').hidden = !names.some((n) => !n.saved);
+            el('crEditNames').hidden = !names.some((n) => !inputs.has(n.source));
+        };
+
+        const notesHtml = () => {
+            const warn = (text) => '<p class="warn-text">' + escapeHtml(text) + '</p>';
+            let html = '';
+            const raw = data.names.filter((n) => !n.es).map((n) => '«' + n.source + '»');
+            if (raw.length && data.text) html += warn(t('crUntranslated', { names: raw.join(', ') }));
+            if (data.missing.length) {
+                const lines = data.missing.slice(0, 3).map((m) => t('crNoHours', {
+                    date: fmtDateHuman(m.date), people: peopleCount(m.people) }));
+                if (data.missing.length > 3) lines.push(t('crMoreDays', { n: data.missing.length - 3 }));
+                lines.push(t('crNotIncluded'));
+                html += warn(lines.join(' '));
+            }
+            if (data.text.length > CR_LINK_MAX) html += warn(t('crTooLong'));
+            else if (data.text.length > CR_MESSAGE) html += warn(t('crLong'));
+            return html;
+        };
+
+        const render = () => {
+            renderNames();
+            el('crNotes').innerHTML = data ? notesHtml() : '';
+            el('crResult').innerHTML = !data ? '' : !data.text
+                ? '<p class="screen-message">' + escapeHtml(t('crEmpty')) + '</p>'
+                : '<p class="form-label">' + escapeHtml(t('crWhat')) + '</p>' +
+                  '<div class="card cr-text" data-testid="cr-text" lang="es" tabindex="0">' +
+                  escapeHtml(data.text) + '</div>' +
+                  '<p class="muted">' + escapeHtml(t('crTotal', { hours: fmtHoursUnit(data.total_hours) })) + '</p>';
+        };
+
+        // Ответ на прежние даты или на прежнее название отбрасывается.
+        const load = async () => {
+            const my = ++seq;
+            loading = true;
+            lock();
+            await saving;
+            if (my !== seq || !sheet.isConnected) return;
+            try {
+                const fresh = await api.repClientEs(client.id, dates[0], dates[1]);
+                if (my !== seq || !sheet.isConnected) return;
+                data = fresh;
+            } catch (err) {
+                if (my !== seq || !sheet.isConnected) return;
+                data = null;
+                showErr(err.message);
+            }
+            loading = false;
+            render();
+            lock();
+        };
+
+        // Сохранённое поле снова следует за сервером: очищенное получает подсказку обратно.
+        const saveName = (source, es) => {
+            showErr('');
+            saving = saving.then(() => api.saveEsName(source, es))
+                .then(() => {
+                    const row = inputs.get(source);
+                    const input = row && row.querySelector('input');
+                    if (input && input.value.trim() === es) input.value = input.dataset.was = es;
+                })
+                .catch((err) => { if (sheet.isConnected) showErr(err.message); });
+            load();
+        };
+
+        // Подсказку, с которой отчёт ушёл, запоминаем: второй раз о ней не спрашивают.
+        const rememberSuggested = (sent) => {
+            sent.names.filter((n) => !n.saved && n.es).forEach((n) => {
+                n.saved = true;
+                saving = saving.then(() => api.saveEsName(n.source, n.es, true)).catch(() => {});
+            });
+        };
+
+        const setDates = (key) => {
+            period = key;
+            if (key !== 'custom') dates = ranges[key].slice();
+            el('crStart').value = dates[0];
+            el('crEnd').value = dates[1];
+            showErr('');
+            renderPeriods();
+        };
+
+        el('crPeriods').addEventListener('click', (ev) => {
+            const chip = ev.target.closest('[data-cr-period]');
+            if (!chip) return;
+            setDates(chip.getAttribute('data-cr-period'));
+            load();
+        });
+        ['crStart', 'crEnd'].forEach((id) => el(id).addEventListener('change', () => {
+            if (!el('crStart').value || !el('crEnd').value) return;
+            dates = [el('crStart').value, el('crEnd').value];
+            showErr('');
+            load();
+        }));
+        el('crEditNames').addEventListener('click', () => { editAll = true; renderNames(); });
+
+        // Ссылка открывается сразу по нажатию: текст уже здесь.
+        el('crTg').addEventListener('click', () => {
+            const cut = data.text.indexOf('\n'); // ссылке Telegram нужен непустой url: это первая строка
+            openExternal('https://t.me/share/url?url=' + encodeURIComponent(data.text.slice(0, cut)) +
+                '&text=' + encodeURIComponent(data.text.slice(cut + 1)), true);
+            rememberSuggested(data);
+        });
+        el('crWa').addEventListener('click', () => {
+            openExternal('https://wa.me/?text=' + encodeURIComponent(data.text), false);
+            rememberSuggested(data);
+        });
+        el('crPdf').addEventListener('click', async () => {
+            sending = true;
+            showErr('');
+            lock();
+            const sent = data; // пока файл уходит, на экране могут выбрать другие даты
+            try {
+                await api.sendClientPdf(client.id, { start: dates[0], end: dates[1], seen: sent.seen });
+                toast(t('crPdfSent'), 'success');
+                if (sheet.isConnected) rememberSuggested(sent);
+            } catch (err) {
+                if (sheet.isConnected) {
+                    showErr(err.message);
+                    if (err.status === 409) load(); // часы изменились: показываем новый текст
+                }
+            }
+            sending = false;
+            if (sheet.isConnected) lock();
+        });
+
+        api.weekStart().then((week) => {
+            if (!sheet.isConnected) return;
+            ranges = crRanges(week);
+            if (o.start && o.end) {
+                dates = [o.start, o.end];
+                period = Object.keys(ranges).find((k) => ranges[k][0] === o.start && ranges[k][1] === o.end) ||
+                    'custom';
+            }
+            setDates(period);
+            load();
+        }).catch((err) => {
+            if (!sheet.isConnected) return;
+            el('crResult').innerHTML = '';
+            showErr(err.message);
+        });
+    }
     /* ========================================================
      * 15. МЕСТО ПОЛЯ (руководитель, доска #55): снимок с воздуха на весь экран.
      *     Нажали — точка стоит; место и культуру подставляют Catastro и SIGPAC через
@@ -6166,10 +6510,12 @@
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
             '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
             '</textarea></label>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button></div>';
+            '<button type="submit" class="btn btn--outline btn--block">' + escapeHtml(t('save')) + '</button></div>';
         const sheet = openSheet(
             '<div class="card-title sheet__title">' + escapeHtml(c.name) + '</div>' +
             '<form id="clientEditForm" class="form">' +
+            '<button type="button" class="btn btn--primary btn--block" id="ceReport" data-testid="client-report-open">' +
+            escapeHtml(t('crOpen')) + '</button>' +
             topicHtml({ key: 'client.fields', icon: 'field', title: t('taskLocations'), open: true,
                 sum: '<span id="ceFieldsSum"></span>', body: fieldsTopic }) +
             // набранное и не сохранённое не прячем в свёрнутой теме
@@ -6382,14 +6728,33 @@
             }
         };
 
-        const addField = async () => {
-            hideErr();
-            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
-            const keep = {}; // набранное в карточке и не сохранённое
+        // набранное в карточке и не сохранённое — вернуть, когда вернёмся сюда
+        const typedCard = () => {
+            const keep = {};
             const name = sheet.querySelector('#ceName').value;
             const notes = sheet.querySelector('#ceNotes').value;
             if (name !== c.name) keep.name = name;
             if (notes !== (c.notes || '')) keep.notes = notes;
+            return keep;
+        };
+
+        sheet.querySelector('#ceReport').addEventListener('click', async () => {
+            hideErr();
+            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
+            const keep = typedCard();
+            const was = openId;
+            openClientReport(c, {
+                back: () => {
+                    if (state.view !== 'team' || state.teamTab !== 'clients') return;
+                    openClientSheet(c.id, { typed: keep, openId: was });
+                },
+            });
+        });
+
+        const addField = async () => {
+            hideErr();
+            if (!(await saveLoc()) || !(await finishRecording()) || !sheet.isConnected) return;
+            const keep = typedCard();
             const was = openId;
             openFieldNew({
                 client: c,
@@ -10627,6 +10992,10 @@
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'rep-client') {
+                    openClientReport({ id: parseInt(id, 10), name: btn.getAttribute('data-name') },
+                        { start: $('#repStart').value, end: $('#repEnd').value });
+                }
                 else if (action === 'changes-more') loadChanges();
                 else if (action === 'mx-earlier') showEarlierDays();
                 else if (action === 'cal-week' || action === 'cal-month') onCalendar(action, btn);

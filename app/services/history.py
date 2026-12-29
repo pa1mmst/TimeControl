@@ -254,7 +254,12 @@ def _settings(r: _Reader, row: AuditLog):
 # Точка пишется в журнал двумя полями, место с культурой тоже: человеку это одна строка.
 _FIELD_PAIRS = {"lat": "point", "lon": "point", "place": "auto", "crop": "auto"}
 
+def _es_names(r: _Reader, row: AuditLog):
+    return r.t("log_es_name", name=row.reason or "—"), r.change(row)
+
+
 _KINDS = {
+    "es_names": _es_names,
     "work_entries": _hours, "users": _people, "tasks": _jobs, "clients": _clients,
     "locations": _locations, "advances": _advances, "payouts": _payouts,
     "inventory": _inventory, "settings": _settings,
