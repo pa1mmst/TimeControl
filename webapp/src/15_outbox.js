@@ -224,11 +224,12 @@
             with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 
-    // which: today, yesterday или дата открытого прошлого дня (доска #61).
+    // which: today, yesterday или дата прошлого дня: открытого из забытых (доска #61) или
+    // последнего рабочего (доска #71).
     function dayOf(which) {
         if (which === 'today' || which === 'yesterday') return dayShown(state.day[which]);
-        const past = state.dayPast;
-        return dayShown(past && past.date === which ? past : { date: which, jobs: [] });
+        const past = [state.dayPast, state.day.last_day].find((x) => x && x.date === which);
+        return dayShown(past || { date: which, jobs: [] });
     }
 
     // Перечитать день после отправки. Связь пропала снова — отправленное оставляем на экране.
@@ -239,7 +240,8 @@
             out.sent.forEach((s) => {
                 const res = s.res || {};
                 const left = new Set((res.kept || []).concat(res.over || []).map((k) => k.user_id));
-                [state.day.today, state.day.yesterday, state.dayPast].concat(state.day.late).forEach((day) => {
+                [state.day.today, state.day.yesterday, state.day.last_day, state.dayPast]
+                    .concat(state.day.late).forEach((day) => {
                     if (!day || day.date !== s.item.body.work_date) return;
                     day.jobs = applyToJobs(day.jobs, s.item).map((j) => Object.assign({}, j, {
                         people: j.people.map((p) => (left.has(p.user_id) && p.pending

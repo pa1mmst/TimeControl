@@ -44,16 +44,14 @@ module.exports = (SEED) => ({
     const yest = await rows(page, DASH + ' [data-testid="day-yesterday"]');
     data.yest = yest;
     expect(JSON.stringify(yest) === JSON.stringify([
-      'Иван Петров Сбор урожая — томаты · Поле 1 (север) 7 ч',
-      'Олег Иванов Сбор урожая — томаты · Поле 1 (север) 8 ч',
-      'Пётр Сидоров Сбор урожая — томаты · Поле 1 (север) 8 ч']), 'вчера: ' + JSON.stringify(yest));
+      'Иван Петров 7 ч', 'Олег Иванов 8 ч', 'Пётр Сидоров 8 ч']), 'вчера: ' + JSON.stringify(yest));
     const ysum = norm(await text(page, DASH + ' [data-testid="day-y-sum"]'));
     data.ysum = ysum;
     expect(ysum.endsWith('3 человека · 23 ч'), 'итог вчера: ' + ysum);
-    const again = norm(await text(page, DASH + ' [data-testid="day-again"]')).replace(/\s+/g, ' ');
+    const again = norm(await text(page, DASH + ' [data-testid="day-past-job"]')).replace(/\s+/g, ' ');
     data.again = again;
-    expect(again === 'Вчера: Сбор урожая — томаты Поле 1 (север) · Ферма Солнечная ' +
-      'Иван Петров, Олег Иванов, Пётр Сидоров Сегодня туда же', 'вчерашнее поле: ' + again);
+    expect(again === 'Сбор урожая — томаты Поле 1 (север) · Ферма Солнечная 3 человека · 23 ч ' +
+      'Иван Петров 7 ч Олег Иванов 8 ч Пётр Сидоров 8 ч Сегодня туда же', 'вчерашнее поле: ' + again);
 
     await page.click(DASH + ' [data-testid="day-copy"]');
     await page.waitForSelector(DASH + ' [data-testid="day-job"]', { timeout: 6000 });
@@ -64,7 +62,10 @@ module.exports = (SEED) => ({
     expect(toastText === '3 человека на «Поле 1 (север)»', 'тост: ' + toastText);
     expect(atWork === '3 из 3', 'на работе: ' + atWork);
     expect(today.length === 3 && today.every((r) => r.endsWith('нет часов')), 'сегодня: ' + JSON.stringify(today));
-    expect(await page.locator(DASH + ' [data-testid="day-again"]').count() === 0, 'вчерашнее поле осталось');
+    // Вчерашняя работа остаётся на экране; вместо кнопки — почему её нет.
+    const past = norm(await text(page, DASH + ' [data-testid="day-past-job"]')).replace(/\s+/g, ' ');
+    expect(past.endsWith('Сегодня уже назначена') &&
+      await page.locator(DASH + ' [data-testid="day-copy"]').count() === 0, 'вчерашнее поле: ' + past);
     const main = norm(await text(page, DASH + ' [data-testid="day-hours"]'));
     expect(main === 'Записать часы за сегодня', 'следующий шаг: ' + main);
     const day = await assignOnTop(page);
@@ -72,6 +73,46 @@ module.exports = (SEED) => ({
     // Залита только «Записать часы»: две кнопки не спутать.
     const primary = await page.$$eval(DASH + ' .btn--primary', (els) => els.map((e) => e.dataset.testid).join());
     expect(primary === 'day-hours', 'залитые кнопки: ' + primary);
+  },
+
+  // Доска #71: было вчера — значит показано. Две законченные работы, у каждой своя карточка.
+  async day_yesterday_all(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const block = DASH + ' [data-testid="day-yesterday"]';
+    await page.waitForSelector(block);
+    const cards = await page.$$eval(block + ' [data-testid="day-past-job"]', (els) => els.map((e) => ({
+      text: e.innerText.replace(/\s+/g, ' ').trim(),
+      people: e.querySelectorAll('[data-testid="day-row"]').length })));
+    data.cards = cards;
+    expect(cards.length === 2, 'карточек: ' + cards.length);
+    const harvest = cards.find((c) => c.text.startsWith('Сбор урожая'));
+    const water = cards.find((c) => c.text.startsWith('Полив'));
+    expect(harvest && harvest.people === 10 && harvest.text.includes('Поле 1 (север)') &&
+      harvest.text.includes('10 человек · 64 ч') && harvest.text.endsWith('Работа закончена'), 'сбор: ' + JSON.stringify(harvest));
+    expect(water && water.people === 1 && water.text.includes('Поле 2') &&
+      water.text.includes('1 человек · 8 ч') && water.text.endsWith('Работа закончена'), 'полив: ' + JSON.stringify(water));
+    expect(await page.locator(DASH + ' [data-testid="day-copy"]').count() === 0, '«туда же» у законченной');
+    // Маленький телефон: по двое в ряд, ничего не уезжает вбок, одно нажатие на человека.
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width: width, height: 640 });
+      const box = await page.$eval(block, (e) => ({ height: e.getBoundingClientRect().height,
+        wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      data['box' + width] = box;
+      expect(box.wide <= 0, 'прокрутка вбок на ' + width + ': ' + box.wide);
+      expect(box.height < 850, 'простыня на ' + width + ': ' + box.height);
+    }
+    await page.click(block + ' [data-testid="day-row"][data-user="' + SEED.worker2.id + '"]');
+    await page.waitForSelector('.sheet [data-testid="day-chips"]');
+  },
+
+  // Сегодняшнюю работу уже закончили: людей не меняют — и видно почему (доска #71).
+  async day_today_done(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const job = DASH + ' [data-testid="day-job"][data-job="' + SEED.task_harvest + '"]';
+    await page.waitForSelector(job);
+    data.job = norm(await text(page, job)).replace(/\s+/g, ' ');
+    expect(data.job.endsWith('Работа закончена'), 'сегодняшняя: ' + data.job);
+    expect(await page.locator(job + ' [data-testid="day-people"]').count() === 0, '«Изменить людей» у законченной');
   },
 
   // Вечер: «Записать всем по 8 ч» одной кнопкой, Ивану 6 ч одним нажатием.

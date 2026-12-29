@@ -322,9 +322,18 @@ module.exports = (SEED) => {
     // pytest: вчера выходной, позавчера трое на «Сборе урожая». Поле предлагают, люди отмечены.
     async f57_after_day_off(data) {
       const { page } = await openApp(SEED.manager.tg_id);
-      data.again = await flat(page, DASH + ' [data-testid="day-again"]');
-      expect(!data.again.startsWith('Вчера') && data.again.includes(': Сбор урожая — томаты Поле 1 (север)') &&
-        data.again.includes('Иван Петров, Олег Иванов, Пётр Сидоров'), 'карточка: ' + data.again);
+      data.again = await flat(page, DASH + ' [data-testid="day-yesterday"]');
+      const head = await flat(page, DASH + ' .day-yhead');
+      expect(head.startsWith('Последний рабочий день') && (await flat(page, DASH + ' [data-testid="day-y-nobody"]')) === 'Вчера никто не работал.' &&
+        data.again.includes('Сбор урожая — томаты Поле 1 (север)') &&
+        ['Иван Петров', 'Олег Иванов', 'Пётр Сидоров'].every((n) => data.again.includes(n)),
+        'карточка: ' + head + ' / ' + data.again);
+      const row = DASH + ' [data-testid="day-yesterday"] [data-user="' + SEED.worker2.id + '"]';
+      await page.click(row);
+      await page.click('.sheet [data-dh="6"]');
+      await page.waitForFunction((s) => /6\sч/.test(document.querySelector(s).innerText), row, { timeout: 6000 });
+      data.fixed = await flat(page, DASH + ' .day-yhead');
+      expect(data.fixed.includes('21 ч'), 'итог после правки: ' + data.fixed);
       await openNew(page);
       data.form = await flat(page, NEW);
       expect(/отмечены те, кто был \d/.test(data.form) && await on(page, NEW + ' [data-testid="day-all"]'),

@@ -4,7 +4,8 @@
      * продолжают «Сегодня туда же».
      * Полей за день бывает несколько (доска #57). Вечером — «Записать часы»: на одном
      * поле всем по N ч одной кнопкой, на нескольких — окошком (64a_day_window.js);
-     * у кого иначе — нажать на человека. Ниже — вчера, у кого сколько.
+     * у кого иначе — нажать на человека. Ниже — «Вчера»: все работы этого дня, по карточке
+     * на каждую (доска #71); не работали вчера — последний рабочий день.
      * API: /api/day (app/routers/day.py).
      * ======================================================== */
     function sortTasksByTitle(tasks) {
@@ -89,7 +90,7 @@
     function dayNoRate(userId) {
         const d = state.day;
         if (!d) return false;
-        const jobs = [d.today, d.yesterday, state.dayPast].flatMap((day) => (day && day.jobs) || []);
+        const jobs = [d.today, d.yesterday, d.last_day, state.dayPast].flatMap((day) => (day && day.jobs) || []);
         return (d.crew || []).concat(...jobs.map((j) => j.people))
             .some((p) => p.user_id === userId && p.no_rate);
     }
@@ -168,10 +169,8 @@
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
             'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
         if (!td.jobs.length) {
-            // Утро: вчерашние поля — карточками.
             h += '<div class="card day-empty" data-testid="day-empty">' +
-                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>' +
-                dayAgainHtml(d);
+                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>';
         } else {
             const workers = dayWorkers(d);
             const jobsOf = dayJobsOf(td);
@@ -196,7 +195,8 @@
                     '</div>' +
                     // Завершённую работу сервер людьми не меняет.
                     (dayFindJob(j.task_id) ? '<button type="button" class="day-link day-link--go" data-action="day-people" data-task="' +
-                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>' : '') +
+                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>'
+                        : dayClosedHtml(j)) +
                     '</div>';
             }).join('');
             const off = workers.filter((w) => !jobsOf[w.user_id]);
@@ -208,27 +208,69 @@
             }
             h += '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
                 '" data-action="day-hours" data-testid="day-hours">' +
-                escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>' +
-                (allHours ? '' : dayAgainHtml(d));
+                escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>';
         }
-        h += dayLateHtml(); // сначала всё сегодняшнее
+        // Порядок всегда один: сегодня, вчера, забытые часы, вопросы о пустых работах.
+        h += dayPastHtml(d);
+        h += dayLateHtml();
         h += askCardsHtml(d);
-        h += dayYesterdayHtml(d);
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
     }
 
-    // Поля последнего рабочего дня, которые ещё не закончили и на которых сегодня никого:
-    // одно касание — те же люди снова там, то же задание (доска #57).
-    function dayAgainHtml(d) {
-        const when = d.again.date === d.prev_date ? t('dayYesterday') : fmtDay(d.again.date);
-        return d.again.jobs.map((j) =>
-            '<div class="card day-again" data-testid="day-again" data-job="' + j.task_id + '">' +
-            '<div class="card-title">' + escapeHtml(when + ': ' + j.title) + '</div>' +
-            (dayWhere(j) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(j)) + '</span></div>' : '') +
-            '<p class="muted">' + escapeHtml(j.people.map((p) => p.name).join(', ')) + '</p>' +
-            '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
-            j.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button></div>').join('');
+    // Почему у работы нет кнопки «туда же» или «Изменить людей».
+    function dayClosedHtml(job) {
+        return '<p class="day-state" data-testid="day-state">' +
+            escapeHtml(job.done ? t('dayJobDone') : t('dayJobNotToday')) + '</p>';
+    }
+
+    // «Вчера» (доска #71): было вчера — значит показано. Вчера не работали — последний
+    // рабочий день. which — как открыть его человеку: 'yesterday' или дата.
+    function dayPastWhich(d) {
+        return d.last_day ? d.last_day.date : 'yesterday';
+    }
+
+    function dayPastHtml(d) {
+        const which = dayPastWhich(d);
+        const day = dayOf(which);
+        const older = which !== 'yesterday';
+        let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
+            '</h3><span data-testid="day-y-sum">' +
+            escapeHtml(day.jobs.length
+                ? [fmtDay(day.date, 'short'), peopleCount(day.people_count), fmtHoursUnit(day.hours_total)].join(' · ')
+                : fmtDay(day.date, 'short')) + '</span></div>';
+        if (older || !day.jobs.length) {
+            h += '<p class="muted day-note" data-testid="day-y-nobody">' +
+                escapeHtml(t('dayYesterdayNobody')) + '</p>';
+        }
+        if (!day.jobs.length) return h;
+        return h + '<div data-testid="day-yesterday">' +
+            day.jobs.map((j) => dayPastJobHtml(d, which, j)).join('') + '</div>' +
+            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
+    }
+
+    // Работа прошлого дня: что, где, сколько людей и часов, люди — и кнопка «туда же»
+    // (доска #57) либо почему её нет.
+    function dayPastJobHtml(d, which, job) {
+        const usual = dayUsual(job);
+        const here = job.people.filter((p) => !p.off);
+        const hours = here.reduce((sum, p) => sum + num(p.hours), 0);
+        // Где ещё никого сегодня и работа идёт — решил сервер (again).
+        const again = d.again.jobs.some((j) => j.task_id === job.task_id);
+        const onToday = d.today.jobs.some((j) => j.task_id === job.task_id);
+        const action = again
+            ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
+              job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
+            : onToday && !job.done
+                ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
+                : dayClosedHtml(job);
+        return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
+            '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
+            (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
+            '<p class="day-past__sum">' + escapeHtml([peopleCount(here.length),
+                hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
+            '<div class="day-rows">' + job.people.map((p) => dayRow(which, job, p, usual)).join('') + '</div>' +
+            action + '</div>';
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */
@@ -286,25 +328,6 @@
             state.dayPast = past;
         }
         openDayHours(which);
-    }
-
-    function dayYesterdayHtml(d) {
-        const y = dayOf('yesterday');
-        let h = '<div class="day-yhead"><h3>' + escapeHtml(t('dayYesterday')) + '</h3><span data-testid="day-y-sum">' +
-            escapeHtml(y.jobs.length
-                ? [fmtDay(y.date, 'short'), peopleCount(y.people_count), fmtHoursUnit(y.hours_total)].join(' · ')
-                : fmtDay(y.date, 'short')) + '</span></div>';
-        if (!y.jobs.length) {
-            return h + '<p class="muted day-note" data-testid="day-y-nobody">' +
-                escapeHtml(t('dayYesterdayNobody')) + '</p>';
-        }
-        h += '<div class="card day-yesterday" data-testid="day-yesterday"><div class="day-rows">' +
-            y.jobs.map((j) => {
-                const usual = dayUsual(j);
-                return j.people.map((p) => dayRow('yesterday', j, p, usual, dayTitle(j))).join('');
-            }).join('') + '</div></div>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
-        return h;
     }
 
     /* --- Одно действие за раз: двойное нажатие не шлёт запрос дважды --- */

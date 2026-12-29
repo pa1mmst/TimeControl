@@ -621,6 +621,33 @@ def test_day_fix_yesterday(app):
         ("8.00", "7.50")]
 
 
+def test_day_yesterday_all_jobs(app):
+    """Доска #71, как в рабочей базе: вчера две законченные работы — на 10 человек и на 1."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 9):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работник Номер {n}")
+    crew += [r[0] for r in app.query("SELECT id FROM users WHERE name LIKE 'Работник Номер %' ORDER BY id")]
+    rows = [(uid, s["task_harvest"], "6.40") for uid in crew[:10]] + [(crew[10], s["task_water"], "8.00")]
+    for uid, task, hours in rows:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+            uid, task, s["today"], hours, s["manager"]["id"])
+    app.execute("UPDATE tasks SET status='done'")
+    app.run("day_yesterday_all")
+
+
+def test_day_today_done(app):
+    _day_setup(app, placed=True)
+    app.execute("UPDATE tasks SET status='done' WHERE id=?", app.seed["task_harvest"])
+    app.run("day_today_done")
+
+
 @pytest.mark.parametrize("scenario", ["day_not_worked", "day_lang_es"])
 def test_day(app, scenario):
     _day_setup(app, yesterday=True, placed=scenario == "day_not_worked")

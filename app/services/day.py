@@ -289,6 +289,8 @@ def _day(db: Session, d: date) -> dict:
                 "title": task.title,
                 "client_name": task.client.name if task.client else None,
                 "location_names": [loc.name for loc in task.locations],
+                # Закончена: на экране вместо кнопок — так и написано (доска #71).
+                "done": task.status == TaskStatus.done,
                 "people": {},
             }
         return jobs[task.id]
@@ -385,7 +387,9 @@ def _last_crew(db: Session, day: date | None) -> dict:
 
 
 def day_view(db: Session, d: date | None = None) -> dict:
-    """«Сегодня» руководителя: день, вчера, все люди и работы, открытые в этот день."""
+    """«Сегодня» руководителя: день, вчера, все люди и работы, открытые в этот день.
+    last_day — последний рабочий день целиком, когда вчера никто не работал (иначе None):
+    на экране все работы этого дня, а не только те, что можно продолжить (доска #71)."""
     d = d or today_local()
     prev = d - timedelta(days=1)
     today = _day(db, d)
@@ -405,10 +409,8 @@ def day_view(db: Session, d: date | None = None) -> dict:
     ).scalars().all()
     titles, fields = _recent(db, d)
     last = _last_work_day(db, d)
-    if last is None:
-        last_jobs = []
-    else:
-        last_jobs = (yesterday if last == prev else _day(db, last))["jobs"]
+    last_day = None if last is None or last == prev else _day(db, last)
+    last_jobs = [] if last is None else (last_day or yesterday)["jobs"]
     open_ids = {t.id for t in open_jobs} - {j["task_id"] for j in today["jobs"]}
     late = _late_days(db, d)
     late_ids = {j["task_id"] for day in late for j in day["jobs"]}
@@ -435,6 +437,7 @@ def day_view(db: Session, d: date | None = None) -> dict:
                        for t, days in _quiet_jobs(db, active, d) if t.id not in late_ids],
         "today": today,
         "yesterday": yesterday,
+        "last_day": last_day,
     }
 
 
