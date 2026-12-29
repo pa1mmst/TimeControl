@@ -16,7 +16,7 @@ import tempfile
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -26,6 +26,11 @@ WORK = Path(tempfile.mkdtemp())
 os.environ["DATABASE_URL"] = f"sqlite:///{(WORK / 'trial.db').as_posix()}"
 
 from corpus import ASK, CASES
+
+import app.tz
+
+if os.environ.get("TRIAL_DAY"):  # день, когда получены сохранённые ответы: для again
+    app.tz.today_local = lambda: date.fromisoformat(os.environ["TRIAL_DAY"])
 
 import app.models  # noqa: F401
 from app.db import Base, SessionLocal, engine

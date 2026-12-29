@@ -51,6 +51,22 @@ def entered_today_from(db: Session, user_id: int) -> date | None:
     return rows[-1].from_date if rows and rows[-1].entered_on == today_local() else None
 
 
+def _already(rows: list[UserRate], user: User, rate: Decimal, since: date) -> bool:
+    """С since и так действует эта ставка: менять нечего."""
+    return pick(rows, user, since) == rate and all(r.rate == rate for r in rows if r.from_date > since)
+
+
+def _moves(rows: list[UserRate], user: User, rate: Decimal, since: date) -> bool:
+    """«Не с того дня»: та же ставка начнётся позже."""
+    return rate == Decimal(user.hourly_rate or 0) and len(rows) > 1 and rows[-1].from_date < since
+
+
+def changes(db: Session, user: User, rate: Decimal, since: date) -> bool:
+    """Изменит ли что-нибудь ставка с названного дня (голосовой ввод говорит «уже так»)."""
+    rows = history(db, user.id)
+    return _moves(rows, user, rate, since) or not _already(rows, user, rate, since)
+
+
 def record_first(db: Session, user: User) -> None:
     """Ставка, с которой человека добавили: запоминаем, что её ввели сегодня. Без commit."""
     if user.hourly_rate:
@@ -92,13 +108,12 @@ def set_rate(db: Session, *, actor: User, user: User, rate: Decimal,
         last.rate = rate
         _log(db, actor, user, rate, last.from_date)
         return
-    if moved and rate == current and len(rows) > 1 and rows[-1].from_date < since:
+    if moved and _moves(rows, user, rate, since):
         # «не с того дня»: до since снова действует предыдущая ставка
         rows[-1].from_date, rows[-1].entered_on = since, today
         _log(db, actor, user, rate, since)
         return
-    if pick(rows, user, since) == rate and all(
-            r.rate == rate for r in rows if r.from_date > since):
+    if _already(rows, user, rate, since):
         return
     if not rows:
         if current:

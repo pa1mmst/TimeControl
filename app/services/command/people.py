@@ -207,7 +207,8 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
     if rate and c.rate_from:
         check_rate_date(c.rate_from)
     # Та же ставка без даты — не «с сегодняшнего дня»: иначе вчерашние часы ушли бы по прежней.
-    if rate and rate == user.hourly_rate and not c.rate_from:
+    if rate and rate == user.hourly_rate and not (
+            c.rate_from and rates.changes(p.db, user, rate, c.rate_from)):
         s.row(p.t("cmd_rate"), _per_hour(p, rate), note=p.t("cmd_note_same"), off=True)
     elif rate:
         s.row(p.t("cmd_rate"), _per_hour(p, rate),

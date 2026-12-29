@@ -7,8 +7,10 @@
 """
 import re
 import unicodedata
+from collections.abc import Iterator
 from difflib import SequenceMatcher
 
+CLEAR = 0.85   # так похоже имя, которое модель пропустила: спросить и о нём
 HEARD = 0.7    # с такой похожести слово считается этим именем
 MARGIN = 0.1   # настолько соперник должен проигрывать, чтобы не спрашивать
 
@@ -37,7 +39,7 @@ _NUMBERS = {
 
 # «El Idrissi», «La Loma»: артикль слышен в любой испанской фразе и именем не считается
 _ARTICLES = {"el", "la", "los", "las", "de", "del"}
-_AND = {"и", "й", "і", "та", "а", "y", "e", "con", "с", "з", "со", "із"}
+AND = {"и", "й", "і", "та", "а", "y", "e", "con", "с", "з", "со", "із"}
 
 
 def _digit(word: str) -> str | None:
@@ -87,31 +89,56 @@ def said(name: str, heard: list[str]) -> float:
     return max(places(name, heard), default=0.0)
 
 
-def places(name: str, heard: list[str]) -> list[float]:
-    """То же по словам фразы: насколько имя слышно, если первым из него услышано это слово.
+def _hits(name: str, heard: list[str]) -> Iterator[list[tuple[tuple[int, ...], float]]]:
+    """Окна фразы, где слышно имя: какие слова на него похожи и насколько.
 
     Слова имени ищутся рядом: «Ахмед Бенали и Карим» — это не «Карим Бенали». Номер в
     названии обязателен: «на поле у Педро» — это не «Поле 3».
     """
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
-    found = [0.0] * len(heard)
-    spoken = [(w, i) for i, w in enumerate(heard) if w not in _ARTICLES] or \
-        [(w, i) for i, w in enumerate(heard)]
+    spoken = [(w, (i,)) for i, w in enumerate(heard) if w not in _ARTICLES] or \
+        [(w, (i,)) for i, w in enumerate(heard)]
     n = len(tokens)
     for k in range(len(spoken) if tokens else 0):
         windows = [spoken[k:k + n]]
         # «ах мед»: распознавалка иногда рвёт незнакомое имя на два слова
         wide = spoken[k:k + n + 1]
-        windows += [[*wide[:j], (wide[j][0] + wide[j + 1][0], wide[j][1]), *wide[j + 2:]]
-                    for j in range(len(wide) - 1)
-                    if not _AND.intersection((wide[j][0], wide[j + 1][0]))]
+        for j in range(len(wide) - 1):
+            (one, at), (two, then) = wide[j], wide[j + 1]
+            both = max(_alike(tok, one + two) for tok in tokens)
+            # «у Педро» — не порванное имя: «Педро» слышно и без «у»
+            if not AND.intersection((one, two)) and both > max(
+                    _alike(tok, w) for tok in tokens for w in (one, two)):
+                windows.append([*wide[:j], (one + two, at + then), *wide[j + 2:]])
         for window in windows:
-            best = [max((_alike(tok, w), -i) for w, i in window) for tok in tokens]
+            best = [max(((_alike(tok, w), at) for w, at in window),
+                        key=lambda x: (x[0], -x[1][0])) for tok in tokens]
             if any(not like for tok, (like, _) in zip(tokens, best, strict=True) if tok.isdigit()):
                 continue
-            first = min((-i for like, i in best if like), default=None)
-            if first is not None:
-                found[first] = max(found[first], sum(like for like, _ in best))
+            if any(like for like, _ in best):
+                yield [(at, like) for like, at in best if like]
+
+
+def places(name: str, heard: list[str]) -> list[float]:
+    """По словам фразы: насколько имя слышно, если первым из него услышано это слово."""
+    found = [0.0] * len(heard)
+    for hit in _hits(name, heard):
+        first = min(at[0] for at, _ in hit)
+        found[first] = max(found[first], sum(like for _, like in hit))
+    return found
+
+
+def by_word(name: str, heard: list[str], *, best: bool = False) -> list[float]:
+    """По словам фразы: насколько каждое похоже на слово имени. best — только там, где имя
+    слышно лучше всего, целиком."""
+    hits = [(sum(like for _, like in hit), hit) for hit in _hits(name, heard)]
+    top = max((total for total, _ in hits), default=0.0)
+    found = [0.0] * len(heard)
+    for total, hit in hits:
+        if not best or total >= top - MARGIN:
+            for at, like in hit:
+                for i in at:
+                    found[i] = max(found[i], like)
     return found
 
 

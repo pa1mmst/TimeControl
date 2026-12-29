@@ -1013,11 +1013,73 @@ def test_another_name_in_the_phrase_is_not_a_doubt_about_the_first(client, w):
         assert check(client, w, text, [cmd])["status"] == "check", text
 
 
-def test_name_the_model_lost_is_still_asked(client, w):
-    """Хуана во фразе слышно, а в команде его нет: спросить и назвать, о каком слове вопрос."""
-    plan = check(client, w, "Ахмеду и Хуану аванс по пятьдесят", [
-        {"type": "advance", "people": [w["p"]["Ahmed Benali"]], "amount": 50}])
-    assert plan["questions"][0]["text"] == "Услышано «Ахмеду». Кто это?"
+def _advance(*people, amount=50):
+    return {"type": "advance", "people": list(people), "amount": amount}
+
+
+def test_name_the_model_lost_is_asked_and_both_can_be_picked(client, w):
+    """Хуана во фразе слышно, а в команде его нет: спросить о нём, не теряя Ахмеда."""
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    for text in ("Ахмеду и Хуану аванс по пятьдесят", "Ахмеду Бенали и Хуану аванс по пятьдесят"):
+        (q,) = check(client, w, text, [_advance(ahmed)])["questions"]
+        assert (q["kind"], q["text"]) == ("many", "Услышано ещё: «Хуану». Отметьте всех")
+        assert [o["id"] for o in q["options"][:q["likely"]]] == [ahmed, juan]
+        plan = check(client, w, text, [_advance(ahmed)], answers={q["id"]: [ahmed, juan]})
+        assert set(rows(plan)) == {"Ahmed Benali", "Juan García"}
+        assert set(rows(check(client, w, text, [_advance(ahmed)], answers={q["id"]: [ahmed]}))) == {
+            "Ahmed Benali"}
+
+
+def test_lost_name_is_not_explained_by_something_else(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    karim, sulimani, pedro = _person("Karim Haddad", "Karim Sulimani", "Pedro Sánchez")
+
+    def lost(text, *commands, unknown=()):
+        qs = check(client, w, text, commands, unknown=unknown)["questions"]
+        return {o["id"] for q in qs for o in q["options"][:q["likely"]]}
+
+    hours = {"type": "hours", "people": [ahmed], "job": w["j"]["Обрезка"], "hours": 8}
+    # непонятое имя, на которое не ссылается ни одна команда: о нём никто не спросит
+    assert w["p"]["Андрій Мельник"] in lost("Ахмеду и Мельнику аванс по пятьдесят", _advance(ahmed), unknown=[
+        {"ref": -1, "kind": "person", "heard": "Мельнику", "options": []}])
+    # заказчика работы зовут так же, но сказано «Ахмеду и Педро»
+    assert pedro in lost("Ахмеду и Педро по восемь часов на обрезке", hours)
+    # второй Карим — не тот, кого уже назвали с фамилией
+    assert karim in lost("Кариму Сулимани сто, Ахмеду и Кариму по пятьдесят",
+                         _advance(sulimani, amount=100), _advance(ahmed))
+    # заказчицу Carmen никто не называл
+    db = SessionLocal()
+    db.get(Client, w["clients"]["pedro"]).name = "Carmen López"
+    db.commit()
+    db.close()
+    assert {karim, sulimani} <= lost("Ахмеду и Кариму по восемь часов на обрезке", hours)
+
+
+def test_lost_name_beside_everyone_is_a_warning(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García")
+    plan = check(client, w, "всем на обрезке по восемь, Хуану шесть", [
+        {"type": "hours", "everyone": True, "job": w["j"]["Обрезка"], "hours": 8}])
+    assert "«Хуану»" in plan["steps"][0]["notes"][0]
+
+
+def test_customer_name_does_not_make_another_job_heard(client, w):
+    """Педро — и работник, и заказчик: работа, которую не расслышали, — та, где он стоит."""
+    w["p"]["Pedro Sánchez"], = _person("Pedro Sánchez")
+    db = SessionLocal()
+    db.get(Task, w["j"]["Обрезка"]).locations = []
+    db.commit()
+    db.close()
+    place(w, "Прополка", "Pedro Sánchez")
+    plan = check(client, w, "Педро восемь часов на культивации", [
+        {"type": "hours", "people": [w["p"]["Pedro Sánchez"]], "job": w["j"]["Прополка"], "hours": 8}])
+    assert plan["status"] == "check" and plan["steps"][0]["job"] == "Прополка"
+
+
+def test_dated_rate_that_changes_nothing(client, w):
+    ahmed = _rates(w, (rates.RATE_EPOCH, 12))
+    plan = check(client, w, "Ахмеду ставка двенадцать со вчера", [
+        {"type": "person_edit", "person": ahmed, "rate": 12, "rate_from": YESTERDAY.isoformat()}])
+    assert plan["status"] == "nothing" and rows(plan)["Ставка"]["note"] == "уже так"
 
 
 def test_heard_job_is_not_replaced_by_where_the_person_stands(client, w):
