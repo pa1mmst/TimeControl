@@ -2,7 +2,10 @@
  * Time Control — Telegram Mini App
  * File: webapp/styles.css
  * Общий вид (доска #74), правила — docs/design/look.md:
- * — зелёное (заливка --accent или бледный фон --tap) — то, что нажимается, и только оно;
+ * — зелёная заливка (--accent) — только главная кнопка экрана и открытая вкладка внизу;
+ * — выбранное (язык, неделя, кнопка выбора) — светло-зелёное в тёмной рамке (--sel, --sel-edge);
+ * — остальное, что нажимается, — белое в тонкой рамке (--tap, --tap-edge), надписи на кнопках зелёные;
+ * — серое без рамки (--surface) — просто сведения, не нажимается;
  * — --band — спокойные полосы, которые делят экран на части;
  * — у работы свой спокойный цвет и рисунок (.job--*), они не означают «нажми»;
  * — важное выделено (сколько отдать, у кого нет часов), остальное обычного размера.
@@ -17,10 +20,13 @@
     --line: #6B7A71;
     --accent: #12692F;
     --accent-ink: #FFFFFF;
-    --tap: #DCEFE1;
+    --tap: var(--bg);
     --tap-ink: #0E5327;
-    --tap-line: #9CC5AA;
-    --tap-open: #C3DFCB;
+    --tap-mark: #5F6B64;
+    --tap-line: #A3ACA6;
+    --tap-edge: inset 0 0 0 1.5px var(--tap-line);
+    --sel: #DCEFE1;
+    --sel-edge: inset 0 0 0 2px var(--text);
     --text: #101B15;
     --muted: #4B5A51;
     --danger: #B3181B;
@@ -102,7 +108,7 @@ body.tg-back .btn-back { display: none; }
     padding: 0 6px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-family: inherit;
     font-size: 16px;
@@ -110,8 +116,9 @@ body.tg-back .btn-back { display: none; }
     cursor: pointer;
 }
 .lang-switch__btn.is-active {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--sel);
+    box-shadow: var(--sel-edge);
+    color: var(--text);
 }
 
 /* ============================================================
@@ -120,7 +127,7 @@ body.tg-back .btn-back { display: none; }
 .card { background: var(--surface); border-radius: var(--r-lg); padding: var(--pad); }
 
 .card--tap {
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     cursor: pointer;
     transition: transform .15s var(--ease-out);
     -webkit-user-select: none;
@@ -217,7 +224,7 @@ body.tg-back .btn-back { display: none; }
     font-size: 16px;
     text-align: left;
 }
-button.app-bar { background: var(--tap); }
+button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .app-bar[hidden] { display: none; }
 .app-bar--warn { color: var(--warn); }
 .outbox-row { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }
@@ -275,8 +282,8 @@ button.app-bar { background: var(--tap); }
 .matrix thead th { font-size: 15px; font-weight: 600; color: var(--muted); }
 .matrix tbody th { font-weight: 700; text-align: left; }
 .matrix-cell--empty { color: var(--muted); }
-.matrix-cell--tap { background: var(--tap); color: var(--tap-ink); font-weight: 700; cursor: pointer; }
-.matrix-cell--tap:active { background: var(--tap-line); }
+.matrix-cell--tap { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); font-weight: 700; cursor: pointer; }
+.matrix-cell--tap:active { background: var(--surface-2); }
 /* Таблица открывается с последних дней: имена остаются на месте (доска #50) */
 .matrix tbody th, .matrix thead th:first-child {
     position: sticky;
@@ -288,6 +295,8 @@ button.app-bar { background: var(--tap); }
     overflow-wrap: break-word;
     line-height: 1.25;
 }
+/* рамки ячеек, уехавших под имена, не выглядывают из-за края */
+.matrix tbody th { box-shadow: 0 0 0 2px var(--bg); }
 .matrix thead th:first-child { z-index: 2; }
 
 /* Отчёты и «кто что менял»: длинное переносится, а не обрезается */
@@ -299,7 +308,7 @@ button.app-bar { background: var(--tap); }
 .change__detail { font-size: var(--fs-note); overflow-wrap: anywhere; }
 
 /* ============================================================
-   КНОПКИ: главная — залитая, одна на экран; остальные — на бледно-зелёном
+   КНОПКИ: главная — залитая, одна на экран; остальные — белые в рамке
    ============================================================ */
 .btn {
     display: inline-flex;
@@ -310,7 +319,7 @@ button.app-bar { background: var(--tap); }
     padding: 10px 18px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-family: inherit;
     font-size: 17px;
@@ -328,18 +337,20 @@ button.app-bar { background: var(--tap); }
 
 .btn--primary {
     background: var(--accent);
+    box-shadow: none;
     color: var(--accent-ink);
 }
 
-.btn--ghost { background: var(--tap); color: var(--tap-ink); }
+.btn--ghost { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); }
 
-.btn--danger { background: var(--danger-bg); color: var(--danger); }
+.btn--danger { background: var(--danger-bg); box-shadow: none; color: var(--danger); }
 
 .btn--block { display: flex; width: 100%; }
 
 .btn-small { min-height: 48px; padding: 8px 14px; font-size: 16px; }
 
 .btn-back {
+    box-shadow: none;
     min-height: 48px;
     padding: 0;
     background: transparent;
@@ -365,7 +376,7 @@ button.app-bar { background: var(--tap); }
 
 .row-line--btn {
     min-height: 60px;
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     border: none;
     border-radius: var(--r-md);
     padding: 10px 14px;
@@ -502,7 +513,7 @@ button.app-bar { background: var(--tap); }
 
 .form input:focus,
 .form select:focus,
-.form textarea:focus { border-color: var(--accent); }
+.form textarea:focus { border-color: var(--text); }
 
 .form-row {
     display: grid;
@@ -517,7 +528,7 @@ button.app-bar { background: var(--tap); }
 }
 .check-item input[type="checkbox"],
 .check-item input[type="radio"] {
-    accent-color: var(--accent);
+    accent-color: var(--text);
     flex: none;
     width: 26px;
     height: 26px;
@@ -539,7 +550,7 @@ button.app-bar { background: var(--tap); }
     min-height: 48px;
     padding: 8px 14px;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     border: none;
     color: var(--tap-ink);
     font-family: inherit;
@@ -553,7 +564,7 @@ button.app-bar { background: var(--tap); }
 }
 .chip:active { transform: scale(.97); }
 
-.chip--on { background: var(--accent); color: var(--accent-ink); }
+.chip--on { background: var(--sel); box-shadow: var(--sel-edge); color: var(--text); }
 
 /* ============================================================
    v5: работник — один экран
@@ -562,7 +573,7 @@ button.app-bar { background: var(--tap); }
     width: 48px;
     height: 48px;
     border: none;
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     border-radius: var(--r-md);
     color: var(--tap-ink);
     font-size: 18px;
@@ -591,7 +602,7 @@ button.app-bar { background: var(--tap); }
     padding: 4px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-family: inherit;
     font-size: 16px;
@@ -601,8 +612,9 @@ button.app-bar { background: var(--tap); }
 }
 
 .segment__btn.is-active {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--sel);
+    box-shadow: var(--sel-edge);
+    color: var(--text);
 }
 
 /* ============================================================
@@ -613,7 +625,7 @@ button.app-bar { background: var(--tap); }
     height: 60px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-family: inherit;
     font-size: 20px;
@@ -624,7 +636,7 @@ button.app-bar { background: var(--tap); }
 }
 
 .he-same {
-    background: var(--tap); border-radius: var(--r-md); padding: 12px 14px; font-size: var(--fs-name); font-weight: 700;
+    background: var(--tap); box-shadow: var(--tap-edge); border-radius: var(--r-md); padding: 12px 14px; font-size: var(--fs-name); font-weight: 700;
 }
 
 .he-quick {
@@ -662,7 +674,7 @@ button.app-bar { background: var(--tap); }
     -webkit-appearance: none;
     appearance: none;
 }
-.he-input:focus, .he-input--on { border-color: var(--accent); border-width: 3px; }
+.he-input:focus, .he-input--on { border-color: var(--text); border-width: 3px; }
 .he-input--bad, .he-input--bad:focus { border-color: var(--danger); }
 
 .he-unit {
@@ -724,7 +736,7 @@ button.app-bar { background: var(--tap); }
     border: none;
     border-radius: var(--r-md);
     background: transparent;
-    color: var(--tap-ink);
+    color: var(--muted);
     font-family: inherit;
     font-size: 15px;
     font-weight: 600;
@@ -823,7 +835,6 @@ button.app-bar { background: var(--tap); }
     background: var(--band);
 }
 .screen-header--page { display: block; }
-.screen-header .lang-switch__btn:not(.is-active) { background: var(--bg); }
 /* Часть экрана: спокойная полоса во всю ширину отделяет её от предыдущей */
 .part {
     margin: 24px calc(-1 * var(--pad)) 0;
@@ -838,7 +849,7 @@ button.app-bar { background: var(--tap); }
     height: 32px;
     margin: 48px auto 12px;
     border: 3px solid var(--border);
-    border-top-color: var(--accent);
+    border-top-color: var(--muted);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
@@ -892,7 +903,7 @@ button.app-bar { background: var(--tap); }
 
 /* Доска #16: день руководителя — «Сегодня», «Какая работа?», «Кто едет?», «Часы за сегодня» */
 .btn--big { min-height: 60px; padding: 12px 18px; font-size: 18px; font-weight: 800; margin-top: 12px; }
-.btn--outline { background: var(--tap); color: var(--tap-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.btn--outline { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); }
 .btn__icon { width: 26px; height: 26px; flex: none; }
 .day-top { margin-top: 0; }
 .day-empty { margin-top: 20px; text-align: center; padding: 28px var(--pad); }
@@ -910,19 +921,19 @@ button.app-bar { background: var(--tap); }
     padding: 10px 14px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: var(--fs-name);
     font-weight: 700;
     cursor: pointer;
 }
-/* Список людей или полей: один блок, строки разделены просветом */
+/* Список людей или полей: один блок в рамке, строки разделены линией */
 .day-rows, .day-checks {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     margin-top: 8px;
+    border: 1.5px solid var(--tap-line);
     border-radius: var(--r-md);
     overflow: hidden;
 }
@@ -934,7 +945,7 @@ button.app-bar { background: var(--tap); }
     min-height: 56px;
     padding: 8px 14px;
     border: none;
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--text);
     font: inherit;
     font-size: var(--fs-name);
@@ -942,13 +953,19 @@ button.app-bar { background: var(--tap); }
     text-align: left;
     cursor: pointer;
 }
+/* пустой список — без рамки; «Ничего не найдено» — с отступом от неё */
+.day-rows:empty, .day-checks:empty { display: none; }
+.day-checks > p { margin: 0; padding: 14px; }
+/* рамка у всего списка, у строк внутри — только линия между ними */
+.day-rows > *, .day-checks > * { box-shadow: none; }
+.day-rows > * + *, .day-checks > * + * { border-top: 1px solid var(--border); }
 .day-row { justify-content: space-between; }
 .day-row__who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .day-row__who b { overflow-wrap: anywhere; }
 .day-row__who span { font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
 /* ============================================================
    ВИД РАБОТЫ (доска #74): свой спокойный цвет и рисунок в углу (41_job_look.js).
-   Бледнее и другого оттенка, чем --tap: цвет работы не значит «нажми».
+   Это не знак «нажми»: его даёт белая плашка со стрелкой (.go).
    ============================================================ */
 .job--apricot { --job: #FBEEDF; --job-art: #ECD2B3; }
 .job--clay { --job: #F9E8E2; --job-art: #E9C9BD; }
@@ -966,7 +983,7 @@ button.app-bar { background: var(--tap); }
 [data-theme="dark"] .job--blue { --job: #1F3147; --job-art: #2E4763; }
 [data-theme="dark"] .job--sand { --job: #33301F; --job-art: #4C472F; }
 [data-theme="dark"] .job--stone { --job: #2E3134; --job-art: #44494E; }
-.job { position: relative; overflow: hidden; background: var(--job); }
+.job { --job-edge: inset 0 0 0 1.5px var(--job-art); position: relative; overflow: hidden; background: var(--job); }
 .job > * { position: relative; }
 .job > .job__art { position: absolute; right: 6px; bottom: -8px; width: 84px; height: 84px; color: var(--job-art); }
 /* Работник: рисунок рядом с названием, под ним «Как проехать» читается без помех */
@@ -982,7 +999,7 @@ button.app-bar { background: var(--tap); }
 .job-mark__art { width: 24px; height: 24px; color: var(--muted); }
 .with-mark { display: flex; align-items: flex-start; gap: 10px; }
 .with-mark > :last-child { min-width: 0; overflow-wrap: anywhere; }
-/* Зелёная плашка со стрелкой: сам блок своего цвета, а «нажимается» всё равно зелёное */
+/* Белая плашка со стрелкой: сам блок своего цвета, а «нажимается» — белое, как везде */
 .go {
     flex: none; display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--tap);
@@ -991,14 +1008,14 @@ button.app-bar { background: var(--tap); }
 .fold.is-open .go .chev { margin: -4px 0 0; }
 .card.job > .go { position: absolute; top: 12px; right: 12px; }
 .card.job > .card-title { padding-right: 44px; }
-.card--tap.job { background: var(--job); }
+.card--tap.job { background: var(--job); box-shadow: var(--job-edge); }
 /* Имён на карточке много: текст обтекает рисунок, а не идёт поверх */
 .card--tap.job > .job__art { position: relative; float: right; right: -4px; bottom: auto; width: 64px; height: 64px; margin: 42px 0 0 8px; }
 .day-pick.job > .job__art { position: absolute; float: none; right: 6px; top: auto; bottom: -6px; margin: 0; }
 .day-pick.job { padding-right: 84px; }
 .card.job .card-sub:has(> span:only-child) { display: block; }
-.card.card--tap.job .btn:not(.btn--primary) { background: var(--tap); color: var(--tap-ink); }
-.fold__head.job { align-items: flex-start; background: var(--job); }
+.card.card--tap.job .btn:not(.btn--primary) { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); }
+.fold__head.job { align-items: flex-start; background: var(--job); box-shadow: var(--job-edge); }
 
 /* Строка, которая раскрывается на месте: работа, «Не на работе» (foldHtml) */
 .fold { margin-bottom: 8px; }
@@ -1011,7 +1028,7 @@ button.app-bar { background: var(--tap); }
     padding: 12px 14px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--text);
     font: inherit;
     text-align: left;
@@ -1025,7 +1042,7 @@ button.app-bar { background: var(--tap); }
 .fold__clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 400; }
 .fold .chev { transition: transform .15s; }
 .fold.is-open .fold__head .chev { transform: rotate(135deg); }
-.fold.is-open .fold__head:not(.job) { background: var(--tap-open); }
+.fold.is-open .fold__head:not(.job) { background: var(--surface-2); }
 .fold > .btn { margin-top: 6px; }
 .fold.is-open, .fold:has(> .btn), .fold:has(> .day-state) { margin-bottom: 20px; }
 .day-off b { display: block; margin-bottom: 8px; font-size: var(--fs-name); }
@@ -1053,7 +1070,7 @@ button.app-bar { background: var(--tap); }
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    border: 2px solid var(--accent);
+    border: 2px solid var(--line);
     background: var(--bg);
     display: inline-flex;
     align-items: center;
@@ -1061,7 +1078,7 @@ button.app-bar { background: var(--tap); }
     font-weight: 800;
     font-size: 20px;
 }
-.day-check.is-on .day-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.day-check.is-on .day-box { background: var(--text); border-color: var(--text); color: var(--bg); }
 .day-check--all { min-height: 64px; margin-bottom: 8px; border-radius: var(--r-md); color: var(--tap-ink); font-size: 20px; }
 .day-check__now { color: var(--warn) !important; }
 .day-sticky {
@@ -1082,7 +1099,7 @@ button.app-bar { background: var(--tap); }
     flex: none;
     border-radius: var(--r-md);
     border: none;
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: 30px;
@@ -1106,7 +1123,7 @@ button.app-bar { background: var(--tap); }
     font-size: 18px;
     outline: none;
 }
-.day-other input:focus { border-color: var(--accent); }
+.day-other input:focus { border-color: var(--text); }
 .day-other .btn { flex: none; }
 body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6; }
 .tasks-new { margin-bottom: 12px; }
@@ -1142,10 +1159,10 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     --line: #8496A8;
     --accent: #4ADE80;
     --accent-ink: #0B1F12;
-    --tap: #21473A;
     --tap-ink: #97F0B8;
-    --tap-line: #3C7A5E;
-    --tap-open: #285444;
+    --tap-mark: #B4C0CE;
+    --tap-line: #64778A;
+    --sel: #21473A;
     --text: #F1F5F9;
     --muted: #B4C0CE;
     --danger: #FFA3A3;
@@ -1213,7 +1230,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     justify-content: space-between;
     gap: 8px;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-size: var(--fs-name);
     font-weight: 700;
@@ -1242,7 +1259,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     -webkit-appearance: none;
     appearance: none;
 }
-.search-field:focus { border-color: var(--accent); }
+.search-field:focus { border-color: var(--text); }
 
 /* Строка-ссылка: стрелка «›» справа — значит, нажимается */
 .chev {
@@ -1250,7 +1267,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     width: 11px;
     height: 11px;
     margin: 0 3px 0 2px;
-    border: solid var(--tap-ink);
+    border: solid var(--tap-mark);
     border-width: 3px 3px 0 0;
     font-size: 0;
     transform: rotate(45deg);
@@ -1269,7 +1286,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     justify-content: space-between;
     gap: 8px;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-size: var(--fs-name);
     font-weight: 700;
@@ -1321,7 +1338,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 /* строка поля свёрнута: название и где это; касание открывает остальное (доска #64) */
 .loc__head {
     display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px;
-    background: var(--tap); border: 0; border-radius: var(--r-md); color: inherit; font: inherit; text-align: left; cursor: pointer;
+    background: var(--tap); box-shadow: var(--tap-edge); border: 0; border-radius: var(--r-md); color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .loc__main { display: block; flex: 1; min-width: 0; }
 .loc__main .row-line.loc__row { display: block; }
@@ -1374,7 +1391,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 8px 14px;
     border: 0;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: 16px;
@@ -1426,7 +1443,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 8px 14px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font-family: inherit;
     font-size: var(--fs-name);
@@ -1452,14 +1469,13 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 6px 12px;
     border-radius: var(--r-md);
     border: none;
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
 }
-.card--tap .inv-chip, .card--tap .btn:not(.btn--primary) { background: var(--bg); }
 .inv-chip b { margin-left: 2px; }
 .inv-qty { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .inv-item__tap {
@@ -1467,7 +1483,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 8px 12px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: var(--fs-name);
@@ -1530,7 +1546,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 0 8px;
     border: 0;
     border-radius: var(--r-md);
-    background: var(--tap);
+    background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--tap-ink);
     font: inherit;
     font-size: 15px;
@@ -1553,7 +1569,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     font: inherit;
     text-align: center;
 }
-button.cal__row { background: var(--tap); font-weight: 600; cursor: pointer; }
+button.cal__row { background: var(--tap); box-shadow: var(--tap-edge); font-weight: 600; cursor: pointer; }
 .cal__days { min-height: 28px; margin: 6px 0 2px; font-size: var(--fs-note); color: var(--muted); }
 .cal__row--none, .cal__day--off { color: var(--muted); }
 .cal__day--today {
@@ -1573,10 +1589,8 @@ button.cal__row { background: var(--tap); font-weight: 600; cursor: pointer; }
 .cal__money--warn { color: var(--warn); }
 .cal__money--ok { color: var(--muted); }
 .cal__money--muted { color: var(--muted); }
-/* выбранная неделя залита, как любая выбранная кнопка */
-button.cal__row--on { background: var(--accent); }
-.cal__row--on, .cal__row--on .cal__day, .cal__row--on .cal__money { color: var(--accent-ink); }
-.cal__row--on .cal__day--today { background: var(--accent-ink); color: var(--accent); }
+/* выбранная неделя — светло-зелёная в тёмной рамке, как всё выбранное */
+button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 
 .week-head { text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
 .week-head__title { font-size: var(--fs-head); font-weight: 800; line-height: 1.25; text-wrap: balance; }
@@ -1591,11 +1605,10 @@ button.cal__row--on { background: var(--accent); }
 .week-head__note { margin: 4px 0 0; font-size: var(--fs-body); }
 .all-paid { margin: 0 0 12px; text-align: center; font-size: var(--fs-head); font-weight: 800; }
 .all-paid__note { margin: -6px 0 12px; text-align: center; font-size: 16px; }
-/* Крупная сумма, на которую нажимают: под ней дни, из которых она сложилась (доска #77).
-   Без заливки: что это нажимается, видно по рамке, словам и стрелке. */
+/* Крупная сумма, на которую нажимают: под ней дни, из которых она сложилась (доска #77). */
 .week-sum {
-    display: block; width: 100%; margin: 8px 0 4px; padding: 6px 8px 10px;
-    border: 2px solid var(--tap-line); border-radius: var(--r-md); background: none;
+    display: block; width: 100%; margin: 8px 0 4px; padding: 8px 8px 10px;
+    border: none; border-radius: var(--r-md); background: var(--tap); box-shadow: var(--tap-edge);
     color: var(--text); font: inherit; text-align: center; cursor: pointer;
 }
 .week-sum > span { display: block; }
@@ -1644,7 +1657,7 @@ button.cal__row--on { background: var(--accent); }
     width: 11px;
     height: 11px;
     margin: 0 3px 0 2px;
-    border: solid var(--tap-ink);
+    border: solid var(--tap-mark);
     border-width: 3px 3px 0 0;
     font-size: 0;
     transform: rotate(45deg);
@@ -1668,9 +1681,9 @@ button.cal__row--on { background: var(--accent); }
     font-size: 18px;
     outline: none;
 }
-#dnWhat input:focus { border-color: var(--accent); }
+#dnWhat input:focus { border-color: var(--text); }
 .day-box--round { border-radius: 50%; }
-.day-check.is-on .day-box--round { background: var(--bg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 20px var(--accent); }
+.day-check.is-on .day-box--round { background: var(--bg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 20px var(--text); }
 .day-state { margin: 6px 14px 0; font-size: 16px; color: var(--muted); }
 #fieldNewForm .btn--outline { margin-top: 8px; }
 .nf-same { margin-top: 4px; }
@@ -1713,7 +1726,7 @@ button.cal__row--on { background: var(--accent); }
 .topic__head::-webkit-details-marker { display: none; }
 .topic[open] > .topic__head { border-bottom: 2px solid var(--tap-line); border-radius: 14px 14px 0 0; }
 .topic[open] > .topic__head .chev { transform: rotate(135deg); }
-.topic__icon { width: 32px; height: 32px; flex: none; color: var(--tap-ink); }
+.topic__icon { width: 32px; height: 32px; flex: none; color: var(--tap-mark); }
 .topic__main { flex: 1; min-width: 0; }
 .topic__title { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
 .topic__sum { display: block; margin-top: 2px; font-size: var(--fs-body); line-height: 1.3; color: var(--muted); }

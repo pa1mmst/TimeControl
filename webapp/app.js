@@ -2162,11 +2162,10 @@
     }
     function mixRgb(a, b, k) { return a.map((v, i) => v + (b[i] - v) * k); }
 
-    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--tap', '--text', '--muted'];
-    const TAP_GREEN = [0x4A, 0xDE, 0x80]; // --accent тёмной темы
+    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--text', '--muted'];
 
     // Цвета из tg.themeParams поверх тёмной палитры; слабые по контрасту — отбрасываем.
-    // Цвет кнопок Telegram не берём: зелёное у нас значит «можно нажать» (docs/design/look.md).
+    // Цвет кнопок Telegram не берём: главная кнопка у нас всегда зелёная (docs/design/look.md).
     function applyTheme() {
         const root = document.documentElement;
         THEME_VARS.forEach((v) => root.style.removeProperty(v));
@@ -2181,12 +2180,9 @@
             if (!bg || relLum(bg) > 0.2) bg = null;
             const eff = bg || base.bg;
             const set = (name, c) => root.style.setProperty(name, rgbToHex(c));
-            let tap = [0x21, 0x47, 0x3A];
             if (bg) {
-                tap = mixRgb(bg, TAP_GREEN, 0.2);
                 set('--bg', bg);
                 set('--band', mixRgb(bg, [0, 0, 0], 0.35));
-                set('--tap', tap);
             }
             let text = hexToRgb(p.text_color);
             if (text && contrastOf(text, eff) >= 7) set('--text', text); else text = base.text;
@@ -2200,8 +2196,10 @@
             if (bg) set('--surface-2', surf2);
             const hint = hexToRgb(p.hint_color);
             const s2 = bg ? surf2 : [0x2A, 0x3A, 0x4B];
+            // на выбранной неделе (--sel) тоже есть серые числа
+            const sel = hexToRgb(getComputedStyle(root).getPropertyValue('--sel').trim());
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, tap) >= 4.5) set('--muted', hint);
+                contrastOf(hint, s2) >= 4.5 && (!sel || contrastOf(hint, sel) >= 4.5)) set('--muted', hint);
         }
         // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
         const band = getComputedStyle(root).getPropertyValue('--band').trim();
@@ -3408,7 +3406,7 @@
             '<div class="fold__body"' + (open ? '' : ' hidden') + '>' + o.body + '</div></div>';
     }
 
-    // Стрелка на блоке своего цвета: зелёная плашка — «нажимается».
+    // Стрелка на блоке своего цвета: белая плашка — «нажимается».
     const GO_ICON = '<span class="go" aria-hidden="true"><span class="chev"></span></span>';
 
     // Раскрыть или свернуть, не перерисовывая экран: место и прокрутка остаются.
@@ -4508,7 +4506,7 @@
             return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
                 '<p class="with-mark">' + jobMark(j.title) + '<span>' +
                 escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</span></p>' +
-                button('btn--primary', 'day-close-yes', t('askYes')) +
+                button('btn--outline', 'day-close-yes', t('askYes')) +
                 button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
         }).join('');
     }
@@ -6223,7 +6221,7 @@
                 : '') +
                 (l.note && !noting ? '<div class="loc__note"><span class="form-label">' +
                     escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
-                button('btn--primary btn--block', 'data-loc-map="' + l.id + '"',
+                button('btn--outline btn--block', 'data-loc-map="' + l.id + '"',
                     PIN_ICON + escapeHtml(t('locSetPlace'))) +
                 voiceHtml(l) +
                 (noting
@@ -9989,7 +9987,7 @@
             (s.is_active
                 ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
                     'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
-                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                : '<button type="button" class="btn btn--outline btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
         loadPersonGiven(s.id);
     }
@@ -10110,13 +10108,13 @@
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
                 (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
-                button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
+                button('person-edit', 'btn--outline', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
                 h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
-            })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
+            })) + '</p>' + button('person-recalc', 'btn--outline', t('zeroRecalc')) + '</div>';
     }
 
     function telegramStateText(s) {
@@ -10138,7 +10136,7 @@
         if (!s.phone) return hint(t('personTgNoPhone'));
         if (s.is_manager) return hint(t('personTgHint', { bot: bot }));
         return hint(t('personInviteHint')) +
-            '<button type="button" class="btn btn--primary btn--block" data-action="person-invite">' +
+            '<button type="button" class="btn btn--outline btn--block" data-action="person-invite">' +
             escapeHtml(t('inviteSend')) + '</button>';
     }
 
@@ -10313,7 +10311,7 @@
             '<p class="invite-hint" data-testid="invite-hint">' +
             escapeHtml(t('inviteHint', { name: inv.name })) + '</p>' +
             btn('invite-whatsapp', 'btn--primary btn--block btn--big', t('inviteWhatsapp')) +
-            btn('invite-telegram', 'btn--primary btn--block btn--big', t('inviteTelegram')) +
+            btn('invite-telegram', 'btn--ghost btn--block btn--big', t('inviteTelegram')) +
             '<div class="invite-ways invite-ways--three">' +
             btn('invite-sms', 'btn--ghost', 'SMS') +
             btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
