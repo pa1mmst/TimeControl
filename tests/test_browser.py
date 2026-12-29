@@ -1709,3 +1709,26 @@ def test_pay_every_unpaid_week(app, scenario):
     paid = app.query("SELECT net, status FROM payouts ORDER BY id")
     expected = {"m66_window": [10, 20, 60, 20], "m66_card": [20, 30]}[scenario]
     assert [(float(n), st) for n, st in paid] == [(float(n), "paid") for n in expected], paid
+
+
+# ---------- Доска #73: темы (tests/browser/topics73.js) ----------
+
+def test_t73_card(app):
+    # у Петра есть и прошлая неделя: в карточке есть на что переключить календарь
+    s = app.seed
+    day = (date.fromisoformat(s["today"]) - timedelta(days=7)).isoformat()
+    app.execute("INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, ?, '2.00', '12.50', 'hourly', ?)",
+                s["worker"]["id"], s["task_water"], day, s["manager"]["id"])
+    app.run("t73_card")
+
+
+@pytest.mark.parametrize("scenario", ["t73_from_money", "t73_gone", "t73_job"])
+def test_t73(app, scenario):
+    app.run(scenario)
+
+
+def test_t73_sheets(app):
+    app.run("t73_sheets")
+    assert app.query("SELECT name, notes FROM clients") == [("Ферма Новая", "Хозяин: Хосе")]
+

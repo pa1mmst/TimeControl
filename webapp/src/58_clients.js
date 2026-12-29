@@ -78,23 +78,32 @@
         if (!c) return;
         const o = opts || {};
         const typed = o.typed || {};
-        const sheet = openSheet(
-            '<form id="clientEditForm" class="form">' +
+        // Две темы (доска #73): поля — то, за чем сюда ходят, — и сведения о заказчике.
+        const fieldsTopic = '<div class="form">' +
+            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
+            escapeHtml(t('fieldAdd')) + '</button>' +
+            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
+            escapeHtml(t('searchPh')) + '">' +
+            '<div id="ceLocations"></div>' +
+            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p></div>';
+        const aboutTopic = '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientName')) + '</span>' +
             '<input type="text" id="ceName" value="' + escapeHtml('name' in typed ? typed.name : c.name) +
             '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
             '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
             '</textarea></label>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('taskLocations')) + '</h3>' +
-            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
-            escapeHtml(t('fieldAdd')) + '</button>' +
-            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
-            escapeHtml(t('searchPh')) + '">' +
-            '<div id="ceLocations"></div>' +
-            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p>' +
+            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button></div>';
+        const sheet = openSheet(
+            '<div class="card-title sheet__title">' + escapeHtml(c.name) + '</div>' +
+            '<form id="clientEditForm" class="form">' +
+            topicHtml({ key: 'client.fields', icon: 'field', title: t('taskLocations'), open: true,
+                sum: '<span id="ceFieldsSum"></span>', body: fieldsTopic }) +
+            // набранное и не сохранённое не прячем в свёрнутой теме
+            topicHtml({ key: 'client.about', icon: 'people', title: t('topicAbout'),
+                open: Object.keys(typed).length > 0,
+                sum: escapeHtml(c.notes || t('clientAboutSum')), clip: true, body: aboutTopic }) +
             '<p class="form-error" id="ceError" hidden></p>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button>' +
             '</form>');
@@ -179,6 +188,8 @@
             locBox.innerHTML = locs.length
                 ? locs.map(rowHtml).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
+            sheet.querySelector('#ceFieldsSum').textContent =
+                locs.length ? fieldsCount(locs.length) : t('noLocations');
             filterLocs();
         };
         const showOpen = () => {

@@ -58,6 +58,7 @@
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
+        topics: {},         // какие темы раскрыты («card.money»: true), см. topicHtml
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
@@ -135,7 +136,6 @@
             "taskLocations": "Поля",
             "taskDates": "Даты",
             "taskDescr": "Описание",
-            "whoWorks": "Кто работает",
             "totalHours": "Часы всего",
             "totalEarned": "Заработано всего",
             "enterHours": "Записать часы",
@@ -191,6 +191,17 @@
             "tabReports": "Отчёты",
             "teamTabPeople": "Люди",
             "teamTabInventory": "Инвентарь",
+            "topicData": "Данные",
+            "topicAbout": "О заказчике",
+            "topicJob": "Работа",
+            "topicCrew": "Люди и часы",
+            "topicStock": "На складе",
+            "topicWho": "У кого",
+            "clientAboutSum": "название, заметка",
+            "fieldsOne": "{n} поле",
+            "fieldsFew": "{n} поля",
+            "fieldsMany": "{n} полей",
+            "lastEntryOn": "Последняя запись: {d}",
             "repTasksTotal": "Заданий всего",
             "repTasksActive": "Активных",
             "repTasksDone": "Завершённых",
@@ -516,7 +527,6 @@
             "invRestockOk": "Добавить на склад: {n} шт.",
             "invRestocked": "{item}: на складе стало {n} шт.",
             "invNobodyHas": "Пока ни у кого",
-            "invWhoHas": "У кого сколько",
             "invTakeAll": "Забрать у всех на склад",
             "invTakeAllConfirm": "«{item}»: вернуть на склад всё, что на руках ({n} шт.)?",
             "invTookAll": "{item}: всё на складе, {n} шт.",
@@ -768,7 +778,6 @@
             "taskLocations": "Поля",
             "taskDates": "Дати",
             "taskDescr": "Опис",
-            "whoWorks": "Хто працює",
             "totalHours": "Годин разом",
             "totalEarned": "Зароблено разом",
             "enterHours": "Записати години",
@@ -824,6 +833,17 @@
             "tabReports": "Звіти",
             "teamTabPeople": "Люди",
             "teamTabInventory": "Інвентар",
+            "topicData": "Дані",
+            "topicAbout": "Про замовника",
+            "topicJob": "Робота",
+            "topicCrew": "Люди й години",
+            "topicStock": "На складі",
+            "topicWho": "У кого",
+            "clientAboutSum": "назва, нотатка",
+            "fieldsOne": "{n} поле",
+            "fieldsFew": "{n} поля",
+            "fieldsMany": "{n} полів",
+            "lastEntryOn": "Останній запис: {d}",
             "repTasksTotal": "Завдань всього",
             "repTasksActive": "Активних",
             "repTasksDone": "Завершених",
@@ -1149,7 +1169,6 @@
             "invRestockOk": "Додати на склад: {n} шт.",
             "invRestocked": "{item}: на складі стало {n} шт.",
             "invNobodyHas": "Поки ні в кого",
-            "invWhoHas": "У кого скільки",
             "invTakeAll": "Забрати в усіх на склад",
             "invTakeAllConfirm": "«{item}»: повернути на склад усе, що на руках ({n} шт.)?",
             "invTookAll": "{item}: усе на складі, {n} шт.",
@@ -1401,7 +1420,6 @@
             "taskLocations": "Campos",
             "taskDates": "Fechas",
             "taskDescr": "Descripción",
-            "whoWorks": "Quién trabaja",
             "totalHours": "Horas totales",
             "totalEarned": "Total ganado",
             "enterHours": "Registrar horas",
@@ -1457,6 +1475,17 @@
             "tabReports": "Informes",
             "teamTabPeople": "Personas",
             "teamTabInventory": "Inventario",
+            "topicData": "Datos",
+            "topicAbout": "Sobre el cliente",
+            "topicJob": "Trabajo",
+            "topicCrew": "Personas y horas",
+            "topicStock": "En almacén",
+            "topicWho": "Quién tiene",
+            "clientAboutSum": "nombre, nota",
+            "fieldsOne": "{n} campo",
+            "fieldsFew": "{n} campos",
+            "fieldsMany": "{n} campos",
+            "lastEntryOn": "Último registro: {d}",
             "repTasksTotal": "Tareas totales",
             "repTasksActive": "Activas",
             "repTasksDone": "Terminadas",
@@ -1782,7 +1811,6 @@
             "invRestockOk": "Añadir al almacén: {n} uds.",
             "invRestocked": "{item}: ahora hay {n} en almacén",
             "invNobodyHas": "Nadie lo tiene aún",
-            "invWhoHas": "Quién tiene cuántas",
             "invTakeAll": "Recoger todo al almacén",
             "invTakeAllConfirm": "«{item}»: ¿devolver al almacén todo lo repartido ({n} uds.)?",
             "invTookAll": "{item}: todo en almacén, {n} uds.",
@@ -2752,6 +2780,8 @@
     function closeSheet() {
         const root = $('#sheetRoot');
         root.innerHTML = '';
+        // Закрытое окно откроется как в первый раз; темы карточки под ним остаются.
+        Object.keys(state.topics).forEach((k) => { if (k.indexOf('card.') !== 0) delete state.topics[k]; });
         const cb = state._sheetClose;
         state._sheetClose = null;
         navSync();
@@ -3154,6 +3184,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
+        if (name !== state.view) state.topics = {}; // новый экран — темы как в первый раз
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
@@ -3282,6 +3313,37 @@
             line(escapeHtml(task.client_name || '')) +
             line((task.workers || []).map((w) => escapeHtml(w.name)).join(', ')) +
             '</div>';
+    }
+
+    /* ========================================================
+     * 9a. Темы там, где на одном экране их несколько (доска #73).
+     *     Правила — docs/design/sections.md. Вид целиком здесь и в styles.css
+     *     («ТЕМЫ»), чтобы менять его на всех экранах сразу.
+     * ======================================================== */
+    const topicIcon = (paths) => '<svg class="topic__icon" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true">' + paths + '</svg>';
+    const TOPIC_ICONS = {
+        money: topicIcon('<circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/>'),
+        box: topicIcon('<path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+        hours: topicIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+        people: topicIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>'),
+        field: topicIcon('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+        job: topicIcon('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>')
+    };
+
+    // Одна тема: крупный заголовок, строка с главным (sum — готовый HTML) и своя рамка;
+    // всё, что к теме относится, — в body. key — «экран.тема»: что раскрыто, помнит
+    // state.topics, и перерисовка этого не сбивает. open — раскрыта, пока не нажимали.
+    // clip — длинный перечень: в строке темы не больше двух строк. Предупреждения не режем.
+    function topicHtml(o) {
+        const open = o.key in state.topics ? state.topics[o.key] : !!o.open;
+        return '<details class="topic" data-topic="' + o.key + '"' + (open ? ' open' : '') + '>' +
+            '<summary class="topic__head">' + TOPIC_ICONS[o.icon] +
+            '<span class="topic__main"><span class="topic__title">' + escapeHtml(o.title) + '</span>' +
+            '<span class="topic__sum' + (o.clip ? ' topic__sum--clip' : '') + '">' + o.sum + '</span></span>' +
+            '<span class="chev" aria-hidden="true">›</span></summary>' +
+            '<div class="topic__body">' + o.body + '</div></details>';
     }
 
     /* ========================================================
@@ -3461,16 +3523,15 @@
                 parts.push(task.locations.map((l) => escapeHtml(l.name)).join(', '));
             }
 
-            let html =
-                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+            const about =
                 '<div class="card-sub"><span class="badge badge--' + escapeHtml(task.status) + '">' +
                 escapeHtml(statusLabel(task.status)) + '</span></div>' +
                 (parts.length ? '<div class="card-sub"><span>' + parts.join(' · ') + '</span></div>' : '') +
                 ((task.date_start || task.date_end)
                     ? '<div class="card-sub"><span>' + escapeHtml(t('taskDates')) + ': ' +
                       escapeHtml(fmtDateRange(task.date_start, task.date_end)) + '</span></div>' : '') +
-                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '') +
-                '<h3 class="sheet__h3">' + escapeHtml(t('whoWorks')) + '</h3>' +
+                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '');
+            const crew =
                 (workers || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
                 '<div class="sheet__totals">' +
                 '<div class="row-line"><span>' + escapeHtml(t('totalHours')) + '</span>' +
@@ -3478,11 +3539,24 @@
                 '<div class="row-line"><span>' + escapeHtml(t('totalEarned')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(totalEarned)) + '</span></div>' +
                 '</div>' +
-                '<div class="sheet__actions">' +
                 (canEnter
                     ? '<button class="btn btn--primary btn--block he-save" data-action="enter-hours" data-id="' + task.id + '">' +
-                      escapeHtml(t('enterHours')) + '</button>' +
-                      '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
+                      escapeHtml(t('enterHours')) + '</button>'
+                    : '');
+
+            // Две темы (доска #73): кто работает и сколько — и сама работа. Что делается
+            // со всей работой (завершить, изменить, удалить) — под ними.
+            const html =
+                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+                topicHtml({ key: 'job.crew', icon: 'people', title: t('topicCrew'), open: true,
+                    sum: escapeHtml(peopleCount((task.assignments || []).length) +
+                        (summary ? ' · ' + fmtHoursUnit(totalHours) : '')),
+                    body: crew }) +
+                topicHtml({ key: 'job.job', icon: 'job', title: t('topicJob'),
+                    sum: parts.join(' · ') || escapeHtml(statusLabel(task.status)), clip: true, body: about }) +
+                '<div class="sheet__actions">' +
+                (canEnter
+                    ? '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
                       escapeHtml(t('finishTask')) + '</button>'
                     : '') +
                 (task.status === 'done'
@@ -5917,23 +5991,32 @@
         if (!c) return;
         const o = opts || {};
         const typed = o.typed || {};
-        const sheet = openSheet(
-            '<form id="clientEditForm" class="form">' +
+        // Две темы (доска #73): поля — то, за чем сюда ходят, — и сведения о заказчике.
+        const fieldsTopic = '<div class="form">' +
+            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
+            escapeHtml(t('fieldAdd')) + '</button>' +
+            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
+            escapeHtml(t('searchPh')) + '">' +
+            '<div id="ceLocations"></div>' +
+            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p></div>';
+        const aboutTopic = '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientName')) + '</span>' +
             '<input type="text" id="ceName" value="' + escapeHtml('name' in typed ? typed.name : c.name) +
             '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
             '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
             '</textarea></label>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('taskLocations')) + '</h3>' +
-            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
-            escapeHtml(t('fieldAdd')) + '</button>' +
-            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
-            escapeHtml(t('searchPh')) + '">' +
-            '<div id="ceLocations"></div>' +
-            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p>' +
+            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button></div>';
+        const sheet = openSheet(
+            '<div class="card-title sheet__title">' + escapeHtml(c.name) + '</div>' +
+            '<form id="clientEditForm" class="form">' +
+            topicHtml({ key: 'client.fields', icon: 'field', title: t('taskLocations'), open: true,
+                sum: '<span id="ceFieldsSum"></span>', body: fieldsTopic }) +
+            // набранное и не сохранённое не прячем в свёрнутой теме
+            topicHtml({ key: 'client.about', icon: 'people', title: t('topicAbout'),
+                open: Object.keys(typed).length > 0,
+                sum: escapeHtml(c.notes || t('clientAboutSum')), clip: true, body: aboutTopic }) +
             '<p class="form-error" id="ceError" hidden></p>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button>' +
             '</form>');
@@ -6018,6 +6101,8 @@
             locBox.innerHTML = locs.length
                 ? locs.map(rowHtml).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
+            sheet.querySelector('#ceFieldsSum').textContent =
+                locs.length ? fieldsCount(locs.length) : t('noLocations');
             filterLocs();
         };
         const showOpen = () => {
@@ -6852,31 +6937,38 @@
         const i = invItem(itemId);
         if (!i) return;
         const holders = i.holders || [];
-        openSheet('<div data-testid="item-sheet">' +
-            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
-            '<p class="muted inv-now" data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</p>' +
+        // Две темы (доска #73): склад и люди. Удалить предмет — под ними.
+        const stock =
             (i.stock > 0
                 ? '<button class="btn btn--primary btn--block btn--big" data-action="inv-give" data-id="' + i.id + '">' +
                   escapeHtml(t('invGiveFromStock')) + '</button>'
                 : '') +
             '<button class="btn btn--ghost btn--block" data-action="inv-restock" data-id="' + i.id + '">' +
             escapeHtml(t('invRestock')) + '</button>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('invWhoHas')) + '</h3>' +
-            (holders.length
-                ? '<div class="list">' + holders.map((h) =>
-                    '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
-                    '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
-                    '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
-                  ).join('') + '</div>' +
-                  '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
-                  escapeHtml(t('invTakeAll')) + '</button>'
-                : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>') +
-            '<div class="sheet__actions">' +
             (i.stock > 0
                 ? '<button class="btn btn--ghost btn--block" data-action="inv-writeoff-stock" data-id="' + i.id + '">' +
                   escapeHtml(t('invWriteOffStock')) + '</button>'
-                : '') +
+                : '');
+        const who = holders.length
+            ? '<div class="list">' + holders.map((h) =>
+                '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
+                '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
+                '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
+                '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
+              ).join('') + '</div>' +
+              '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
+              escapeHtml(t('invTakeAll')) + '</button>'
+            : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>';
+        openSheet('<div data-testid="item-sheet">' +
+            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
+            topicHtml({ key: 'item.stock', icon: 'box', title: t('topicStock'), open: true,
+                sum: '<span data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</span>', body: stock }) +
+            topicHtml({ key: 'item.who', icon: 'people', title: t('topicWho'),
+                sum: escapeHtml(holders.length
+                    ? holders.map((h) => h.name + ' — ' + t('invPcs', { n: h.qty })).join(', ')
+                    : t('invNobodyHas')),
+                clip: true, body: who }) +
+            '<div class="sheet__actions">' +
             '<button class="btn btn--danger btn--block" data-action="inv-delete" data-id="' + i.id + '">' +
             escapeHtml(t('invDelete')) + '</button>' +
             '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
@@ -8567,6 +8659,14 @@
         return t('peopleMany', { n: n });
     }
 
+    // «1 поле», «3 поля», «5 полей».
+    function fieldsCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('fieldsOne', { n: n });
+        if (form === 'few') return t('fieldsFew', { n: n });
+        return t('fieldsMany', { n: n });
+    }
+
     // «1 работа», «2 работы», «5 работ».
     function jobsCount(n) {
         const form = pluralForm(n);
@@ -9550,13 +9650,15 @@
      *      «Больше не работает» / «Вернуть в список».
      * ======================================================== */
     // week — неделя, которую показать (из «Денег»); без неё — текущая.
-    async function openUserSummary(userId, week) {
+    // money — пришли за деньгами: тема «Деньги» сразу раскрыта.
+    async function openUserSummary(userId, week, money) {
         state.summaryUserId = userId;
         state.cardWeek = week || null;
         state.cardMonth = null;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('user-summary');
+        if (money) state.topics['card.money'] = true;
         await refreshUserSummary();
     }
 
@@ -9598,36 +9700,53 @@
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
             rateNoticeHtml(s) +
-            summaryMoneyHtml(s) +
-            // Аванс и «что отдали» (доска #43)
+            // Темы (доска #73): сначала то, что нужно каждый день
+            topicHtml({ key: 'card.money', icon: 'money', title: t('navMoney'), sum: moneySumHtml(s),
+                body: summaryMoneyHtml(s) +
+                    // Аванс и «что отдали» (доска #43)
+                    (s.is_active
+                        ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
+                          escapeHtml(t('moneyGiveAdvance')) + '</button>'
+                        : '') +
+                    '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
+                    '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' }) +
+            topicHtml({ key: 'card.stuff', icon: 'box', title: t('teamTabInventory'),
+                sum: stuffSumHtml(s), clip: true, body: stuffHtml(s) }) +
+            topicHtml({ key: 'card.hours', icon: 'hours', title: t('navHours'),
+                sum: escapeHtml(hoursSumText(s.last_entries || [])), body: lastEntriesHtml(s) }) +
+            topicHtml({ key: 'card.data', icon: 'people', title: t('topicData'),
+                sum: escapeHtml([s.rate_missing ? t('moneyRate') + ': ' + t('rateNotSet')
+                    : fmtMoney(s.rate) + '/' + t('hoursUnit'), s.phone].filter(Boolean).join(' · ')),
+                body: personDataHtml(s, isSelf, bot) }) +
+            // Опасное — отдельно, в самом конце. Уволить нельзя себя (сервер тоже не даст)
             (s.is_active
-                ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
-                  escapeHtml(t('moneyGiveAdvance')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
-            '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' +
-            // Данные человека: всё, что можно поменять, — тут же
-            '<div class="card" data-testid="person-data">' +
-            '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.rate_missing
-                ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
-            '<span class="row-line__meta">' +
-            escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-            '<div class="row-line"><span>Telegram</span>' +
-            '<span class="row-line__meta" data-testid="person-tg-state">' +
-            escapeHtml(telegramStateText(s)) + '</span></div>' +
-            telegramActionsHtml(s, isSelf, bot) +
-            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
-            escapeHtml(t('personEdit')) + '</button>' +
-            '</div>' +
-            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
-            langPickHtml('person-lang', s.lang) + '</div>' +
-            // Инвентарь: что на руках, забрать на склад, выдать ещё
-            '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
-            '<div data-testid="person-inventory">' +
+                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
+                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
+                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+        loadPersonGiven(s.id);
+    }
+
+    function moneySumHtml(s) {
+        const wk = s.week;
+        if (wk.all_paid) {
+            return escapeHtml(t('allPaid')) + (wk.unrecorded
+                ? ' <span class="warn-text">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
+        }
+        return escapeHtml(t('personOwedNow')) + ': <b>' +
+            escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</b>';
+    }
+
+    function stuffSumHtml(s) {
+        const items = s.inventory || [];
+        if (!items.length) return escapeHtml(t('moneyNoInventory'));
+        const total = items.reduce((n, i) => n + i.qty, 0);
+        return escapeHtml(t('invPcs', { n: total }) + ': ' + items.map((i) => i.name).join(', '));
+    }
+
+    // Что на руках, забрать на склад, выдать ещё
+    function stuffHtml(s) {
+        return '<div data-testid="person-inventory">' +
             ((s.inventory || []).length
                 ? s.inventory.map((i) =>
                     '<div class="row-line"><button type="button" class="row-line__name inv-item__tap" ' +
@@ -9640,22 +9759,57 @@
             (s.is_active
                 ? '<button type="button" class="btn btn--ghost btn--block" data-action="person-give">' +
                   escapeHtml(t('invGive')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
+                : '');
+    }
+
+    const SUMMARY_ENTRIES = 5; // столько последних записей присылает сервер
+
+    // Часы за два последних дня с записями: «Сегодня 4 ч · вчера 8 ч».
+    function hoursSumText(entries) {
+        if (!entries.length) return t('sumNoEntries');
+        const days = [];
+        entries.forEach((e) => {
+            const last = days[days.length - 1];
+            if (last && last.date === e.date) last.hours += num(e.hours);
+            else days.push({ date: e.date, hours: num(e.hours) });
+        });
+        // записи кончились на пятой: последний день мог войти не весь — его сумму не называем
+        if (entries.length >= SUMMARY_ENTRIES) days.pop();
+        if (!days.length) return t('lastEntryOn', { d: fmtDateHuman(entries[0].date) });
+        const today = todayIso();
+        return days.slice(0, 2).map((d, i) => {
+            const when = d.date === today ? t('today')
+                : d.date === addDaysIso(today, -1) ? t('dayYesterday') : fmtDateHuman(d.date);
+            return (i ? when.toLowerCase() : when) + ' ' + fmtHoursUnit(d.hours);
+        }).join(' · ');
+    }
+
+    function lastEntriesHtml(s) {
+        return '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
             ((s.last_entries || []).length
                 ? s.last_entries.map((e) =>
                     '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
                     escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
-            // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
-            (s.is_active
-                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
-                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
-                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
-                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
-        loadPersonGiven(s.id);
+                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>');
+    }
+
+    // Данные человека: всё, что можно поменять, — тут же
+    function personDataHtml(s, isSelf, bot) {
+        const row = (label, value, attr) => '<div class="row-line"><span>' + escapeHtml(label) + '</span>' +
+            '<span class="row-line__meta"' + (attr || '') + '>' + escapeHtml(value) + '</span></div>';
+        return '<div data-testid="person-data">' +
+            row(t('moneyRate'), s.rate_missing ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
+            row(t('workerPhone'), s.phone || t('personNoPhone')) +
+            row(t('profile.status'), s.is_active ? t('profile.active') : t('profile.inactive')) +
+            row('Telegram', telegramStateText(s), ' data-testid="person-tg-state"') +
+            telegramActionsHtml(s, isSelf, bot) +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
+            escapeHtml(t('personEdit')) + '</button>' +
+            '</div>' +
+            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
+            langPickHtml('person-lang', s.lang) + '</div>';
     }
 
     // Деньги человека: тот же календарь, неделя и кнопки выплат, что в «Деньгах» (#60, #66).
@@ -10113,6 +10267,11 @@
                 else navBack();
             });
         }
+        // Что раскрыто в темах: переживает перерисовку (topicHtml). toggle не всплывает.
+        document.addEventListener('toggle', (ev) => {
+            const key = ev.target.getAttribute && ev.target.getAttribute('data-topic');
+            if (key) state.topics[key] = ev.target.open;
+        }, true);
         // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -10209,7 +10368,7 @@
                 else if (action === 'pay-person') {
                     savePayPlace();
                     closeSheet();
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek);
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek, true);
                 }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();

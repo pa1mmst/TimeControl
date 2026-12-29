@@ -3,7 +3,7 @@
 // зашёл; отмена и
 // «Отключить Telegram». Подключается из scenarios.js; базу проверяет pytest.
 'use strict';
-const { BASE, openApp, text, norm, expect } = require('./harness');
+const { BASE, openApp, text, norm, expect, openTopics } = require('./harness');
 
 async function waitVisible(page, sel) {
   await page.waitForSelector(sel, { state: 'visible', timeout: 6000 });
@@ -122,6 +122,7 @@ module.exports = (SEED) => ({
     await page.click('#teamFilter [data-value="waiting"]');
     expect(await page.locator('#teamList [data-user-id]').count() === 1, 'фильтр не сузил список');
     await page.click('#teamList [data-user-id]');
+    await openTopics(page, '#userSummaryBody');
     await waitText(page, '#userSummaryBody [data-testid="person-tg-state"]', 'Приглашён, ещё не зашёл');
 
     // из карточки — та же шторка; «Отменить ссылку» убирает приглашение
@@ -136,6 +137,7 @@ module.exports = (SEED) => ({
     await waitVisible(page, '#teamFilter');
     await page.click('#teamFilter [data-value="all"]');
     await page.click('#teamList [data-user-id="' + SEED.worker2.id + '"]');
+    await openTopics(page, '#userSummaryBody');
     await page.click('#userSummaryBody [data-action="person-tg-off"]');
     await waitText(page, '#userSummaryBody [data-testid="person-tg-state"]', 'ещё не в боте');
     expect(await page.locator('#userSummaryBody [data-action="person-tg-off"]').count() === 0,

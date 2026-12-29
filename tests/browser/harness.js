@@ -140,6 +140,21 @@ async function openPerson(page, userId) {
   await page.waitForSelector('[data-testid="week-person"]', { timeout: 6000 });
 }
 
+// Раскрыть тему (доска #73), если свёрнута: key — «card.stuff», «client.about»…
+async function openTopic(page, key) {
+  const topic = '[data-topic="' + key + '"]';
+  await page.waitForSelector(topic, { timeout: 6000 });
+  if (!(await page.locator(topic + '[open]').count())) await page.click(topic + ' > summary');
+}
+
+// Раскрыть все темы карточки или окна — сценариям о том, что внутри тем.
+async function openTopics(page, root) {
+  await page.waitForSelector(root + ' [data-topic]', { state: 'attached', timeout: 6000 });
+  const keys = await page.$$eval(root + ' [data-topic]',
+    (els) => els.map((e) => e.getAttribute('data-topic')));
+  for (const key of keys) await openTopic(page, key);
+}
+
 // Из «Денег» в карточку человека: его неделя → «Открыть карточку человека».
 async function openCard(page, userId) {
   await openPerson(page, userId);
@@ -200,6 +215,7 @@ async function run(fn) {
 }
 
 module.exports = {
-  BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, openPerson, openCard, pickWeek,
+  BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, openPerson, openCard, openTopic, openTopics,
+  pickWeek,
   expect, run, Fail,
 };

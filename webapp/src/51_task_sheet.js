@@ -39,16 +39,15 @@
                 parts.push(task.locations.map((l) => escapeHtml(l.name)).join(', '));
             }
 
-            let html =
-                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+            const about =
                 '<div class="card-sub"><span class="badge badge--' + escapeHtml(task.status) + '">' +
                 escapeHtml(statusLabel(task.status)) + '</span></div>' +
                 (parts.length ? '<div class="card-sub"><span>' + parts.join(' · ') + '</span></div>' : '') +
                 ((task.date_start || task.date_end)
                     ? '<div class="card-sub"><span>' + escapeHtml(t('taskDates')) + ': ' +
                       escapeHtml(fmtDateRange(task.date_start, task.date_end)) + '</span></div>' : '') +
-                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '') +
-                '<h3 class="sheet__h3">' + escapeHtml(t('whoWorks')) + '</h3>' +
+                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '');
+            const crew =
                 (workers || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
                 '<div class="sheet__totals">' +
                 '<div class="row-line"><span>' + escapeHtml(t('totalHours')) + '</span>' +
@@ -56,11 +55,24 @@
                 '<div class="row-line"><span>' + escapeHtml(t('totalEarned')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(totalEarned)) + '</span></div>' +
                 '</div>' +
-                '<div class="sheet__actions">' +
                 (canEnter
                     ? '<button class="btn btn--primary btn--block he-save" data-action="enter-hours" data-id="' + task.id + '">' +
-                      escapeHtml(t('enterHours')) + '</button>' +
-                      '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
+                      escapeHtml(t('enterHours')) + '</button>'
+                    : '');
+
+            // Две темы (доска #73): кто работает и сколько — и сама работа. Что делается
+            // со всей работой (завершить, изменить, удалить) — под ними.
+            const html =
+                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+                topicHtml({ key: 'job.crew', icon: 'people', title: t('topicCrew'), open: true,
+                    sum: escapeHtml(peopleCount((task.assignments || []).length) +
+                        (summary ? ' · ' + fmtHoursUnit(totalHours) : '')),
+                    body: crew }) +
+                topicHtml({ key: 'job.job', icon: 'job', title: t('topicJob'),
+                    sum: parts.join(' · ') || escapeHtml(statusLabel(task.status)), clip: true, body: about }) +
+                '<div class="sheet__actions">' +
+                (canEnter
+                    ? '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
                       escapeHtml(t('finishTask')) + '</button>'
                     : '') +
                 (task.status === 'done'
