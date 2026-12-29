@@ -25,7 +25,7 @@ A week shows «106 €» and four totals. Nothing says which days they came from
 
 ### Requirements
 
-- R1. Under the large sum, visible without a tap: one row per day with hours, showing weekday and date, hours and money. Days without hours are not listed.
+- R1. Owner's answer (board #77): a tap on the large sum opens, under it, one row per day with hours, showing weekday and date, hours and money. Days without hours are not listed.
 - R2. A day with two jobs or fields names them with their hours in small text. When rates differ inside the week the small text gives the rate; hours at 0 € say «без ставки».
 - R3. After the days: «Заработано» with total hours and money. It equals the sum of the days to the cent.
 - R4. While the week is owed: «Аванс −», «Уже отдали −» (worker: «Уже получили»), «Осталось отдать» (worker: «Осталось получить»). The last line equals the large sum. A zero line is not shown.
@@ -51,7 +51,7 @@ A week shows «106 €» and four totals. Nothing says which days they came from
 ### U2. The breakdown on the three screens
 - **Goal:** R1–R7.
 - **Files:** `webapp/src/59a_week_calendar.js`, `webapp/styles.css`, `webapp/i18n.json`, `webapp/index.html` (`?v=` above master), built `webapp/app.js`, `tests/browser/money.js`.
-- **Approach:** follow `docs/design-77/tools/mock.js` for the layout; escape job and field names.
+- **Approach:** follow the pictures in `docs/design-77/` for the layout; escape job and field names.
 - **Test scenarios:** on screen, days add up to «Заработано» and the lines to the large sum for owed, partly paid, fully paid, advance above earnings; no sideways scroll at 320 px.
 
 ## Verification Contract

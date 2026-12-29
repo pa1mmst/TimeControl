@@ -1591,15 +1591,36 @@ button.cal__row--on { background: var(--accent); }
 .week-head__note { margin: 4px 0 0; font-size: var(--fs-body); }
 .all-paid { margin: 0 0 12px; text-align: center; font-size: var(--fs-head); font-weight: 800; }
 .all-paid__note { margin: -6px 0 12px; text-align: center; font-size: 16px; }
-.week-facts {
-    background: var(--surface);
-    border-radius: var(--r-md);
-    padding: 8px var(--pad);
-    margin-bottom: 12px;
-    font-size: var(--fs-name);
+/* Крупная сумма, на которую нажимают: под ней дни, из которых она сложилась (доска #77).
+   Без заливки: что это нажимается, видно по рамке, словам и стрелке. */
+.week-sum {
+    display: block; width: 100%; margin: 8px 0 4px; padding: 6px 8px 10px;
+    border: 2px solid var(--tap-line); border-radius: var(--r-md); background: none;
+    color: var(--text); font: inherit; text-align: center; cursor: pointer;
 }
-.week-facts__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; }
-.week-facts__row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.week-sum > span { display: block; }
+.week-sum > .week-head__label { margin-top: 0; }
+.week-sum > .week-sum__more {
+    display: flex; justify-content: center; align-items: center; gap: 10px;
+    margin-top: 4px; font-size: var(--fs-name); font-weight: 700; color: var(--tap-ink);
+}
+.week-sum[aria-expanded="true"] .chev { transform: rotate(135deg); }
+.week-facts { border-top: 1px solid var(--border); margin-bottom: 12px; font-size: var(--fs-name); }
+.week-facts[hidden] { display: none; }
+.week-facts__row {
+    display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; column-gap: 12px;
+    padding: 9px 4px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+/* Не помещается (320 px, крупные суммы) — сумма переносится вниз и остаётся справа */
+.week-facts__row > span:first-child { flex: 1; }
+.week-facts__row b, .week-facts__row span { white-space: nowrap; }
+.week-facts__row b { min-width: 84px; text-align: right; }
+.week-facts__row small {
+    flex-basis: 100%; font-size: var(--fs-note); color: var(--muted); overflow-wrap: anywhere;
+}
+.week-facts__row--total { border-bottom: 2px solid var(--line); font-weight: 800; }
+.week-facts__row--sum > span:first-child { white-space: normal; }
+.week-facts__row--left { border-bottom: 0; font-weight: 800; font-size: var(--fs-head); }
 .week-total {
     display: flex;
     justify-content: space-between;

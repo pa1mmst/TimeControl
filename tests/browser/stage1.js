@@ -178,8 +178,9 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const { page } = await openApp(SEED.worker.tg_id);
     await workerTab(page, 'my-money');
     await page.waitForSelector('#screenMyMoney [data-testid="pay-topay"]', { timeout: 6000 });
+    await page.click('#screenMyMoney [data-testid="week-sum"]'); // дни и итоги (доска #77)
     const rows = {
-      earned: ['Заработали', '50 €'], advances: ['Взяли авансом', '20 €'],
+      earned: ['Заработано', '50 €'], advances: ['Аванс', '20 €'], left: ['Осталось получить', '30 €'],
       topay: ['Вам должны за эту неделю', '30 €'],
     };
     for (const [k, [label, sum]] of Object.entries(rows)) {

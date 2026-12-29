@@ -526,6 +526,31 @@ def _old_week_hours(app):
         s["worker2"]["id"], s["task_harvest"], s["today"], s["manager"]["id"])
 
 
+def _week_of_days(app):
+    """Доска #77: прошлая неделя Олега — разные ставки, две работы в день, часы без ставки,
+    дробные копейки и аванс."""
+    s = app.seed
+    today = date.fromisoformat(s["today"])
+    monday = today - timedelta(days=today.weekday() + 7)
+    for day, task, hours, rate in (
+            (0, "task_harvest", "7.25", "13.33"), (1, "task_harvest", "8.00", "10.00"),
+            (2, "task_harvest", "4.00", "10.00"), (2, "task_water", "3.00", "10.00"),
+            (3, "task_harvest", "6.00", "0.00")):
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, ?, ?, ?, 'hourly', ?)",
+            s["worker2"]["id"], s[task], (monday + timedelta(days=day)).isoformat(), hours, rate,
+            s["manager"]["id"])
+    app.execute(
+        "INSERT INTO advances (user_id, amount, date, created_by) VALUES (?, '25.00', ?, ?)",
+        s["worker2"]["id"], (monday + timedelta(days=1)).isoformat(), s["manager"]["id"])
+
+
+def test_money_week_by_days(app):
+    _week_of_days(app)
+    app.run("money_days")
+
+
 def test_money_week_step_and_pay_old_week(app):
     _old_week_hours(app)
     app.run("money_week_step")

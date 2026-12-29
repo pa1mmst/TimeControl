@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Numeric, case, func, or_, select, type_coerce
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.bot.notifications import Pending
 from app.errors import AppError
@@ -37,11 +37,13 @@ from app.models import (
     Payout,
     PayoutStatus,
     Setting,
+    Task,
     User,
     WorkEntry,
 )
 from app.services import rates
 from app.services.audit import log_change
+from app.services.fields import field_names, place
 from app.services.forgotten import without_hours
 from app.tz import TZ, today_local
 
@@ -1160,7 +1162,7 @@ def _advances_by_window(
 def weekly_by_user(
     db: Session, today: date, week_start: int, user_ids: list[int] | None = None
 ) -> dict[int, dict]:
-    """Разбивка счёта по неделям: {user_id: {weeks, ahead, owed}}.
+    """Разбивка счёта по неделям: {user_id: {weeks, ahead, owed, days}}.
 
     weeks — по возрастанию, только недели с записями и текущая. У недели:
     hours/gross/advances/net (net = заработано − авансы недели), remaining — сколько
@@ -1176,6 +1178,7 @@ def weekly_by_user(
     порядку. Поэтому смена первого дня недели только перегруппировывает дни: что за день
     выплачено, то выплачено.
     ahead — что выдано сверх всех недель; сумма remaining − ahead = owed.net счёта.
+    days — {день с часами: {hours, sum}}: из них сложены hours и gross недель.
     Записи берутся в тех же границах, что в owed_by_user: ≤ today и ≥ ledger_floor.
     """
     floor = ledger_floor(db)
@@ -1222,8 +1225,10 @@ def weekly_by_user(
     # по дням (см. ниже), чтобы сумма недель сошлась с тем, что считает счёт.
     raw_gross: dict[int, dict[date, Decimal]] = {}
     hours_changed: dict[int, dict[date, datetime]] = {}
+    day_hours: dict[int, dict[date, Decimal]] = {}
     for uid, day, hours, gross, entered in work:
         week_of(uid, day)["hours"] += _q(hours)
+        day_hours.setdefault(uid, {})[day] = _q(hours)
         hours_changed.setdefault(uid, {})[day] = entered
         raw_gross.setdefault(uid, {})[day] = Decimal(str(gross or 0))
     for _, uid, day, _ in advs:
@@ -1355,8 +1360,43 @@ def weekly_by_user(
             "weeks": ordered,
             "ahead": ahead,
             "owed": _q(sum((w["remaining"] for w in ordered), ZERO) - ahead),
+            "days": {d: {"hours": h, "sum": earned_by_day[d]}
+                     for d, h in day_hours.get(uid, {}).items() if h},
         }
     return result
+
+
+def _week_days(
+    db: Session, data: dict[int, dict], start: date, today: date
+) -> dict[int, list[dict]]:
+    """Из чего сложились «часы» и «заработано» показанной недели (доска #77):
+    {user_id: [{date, hours, sum, parts}]}, только дни с часами.
+
+    Часы и сумма дня — из счёта (weekly_by_user), поэтому вместе дают неделю до копейки;
+    деньги здесь заново не считаются. parts — работы дня: название, поле, часы, ставка.
+    """
+    floor = ledger_floor(db)
+    last = min(start + timedelta(days=6), today)
+    shown = {uid: [d for d in sorted(info.get("days", {})) if start <= d <= last]
+             for uid, info in data.items()}
+    users = [uid for uid, days in shown.items() if days]
+    if not users:
+        return {}
+    entries = (db.query(WorkEntry)
+               .options(joinedload(WorkEntry.task).selectinload(Task.locations))
+               .filter(WorkEntry.user_id.in_(users), WorkEntry.hours > 0,
+                       WorkEntry.work_date.between(max(start, floor) if floor else start, last))
+               .order_by(WorkEntry.work_date, WorkEntry.id))
+    names = field_names(db)
+    parts: dict[tuple[int, date], list[dict]] = {}
+    for e in entries:
+        parts.setdefault((e.user_id, e.work_date), []).append({
+            "title": e.task.title, "place": place(e, names),
+            "hours": _q(e.hours), "rate": _q(e.rate_snapshot),
+        })
+    return {uid: [{"date": d, **data[uid]["days"][d], "parts": parts.get((uid, d), [])}
+                  for d in shown[uid]]
+            for uid in users}
 
 
 def _empty_weekly(start: date) -> dict:
@@ -1479,6 +1519,7 @@ def weekly_overview(db: Session, day: date | None) -> dict:
     unpaid = unpaid_payouts(db)
     not_given = {x["user_id"] for x in unpaid}
     unrecorded = _unrecorded(db, today)
+    days = _week_days(db, data, start, today)
     end = start + timedelta(days=6)
     rows = []
     for u in db.query(User).order_by(User.name):
@@ -1497,6 +1538,7 @@ def weekly_overview(db: Session, day: date | None) -> dict:
         rows.append({
             "user_id": u.id, "name": u.name, "is_active": u.is_active,
             "rate": _q(u.hourly_rate), "is_manager": u.is_manager, **p,
+            "days": days.get(u.id, []),
             "zero_hours": zero_hours,
             "open": bool(p["gross"] or p["advances"] or p["to_pay"] or p["ahead"] or zero_hours),
         })
@@ -1530,6 +1572,7 @@ def worker_weeks(db: Session, user_id: int, day: date | None) -> dict:
         "week_start": start, "week_end": start + timedelta(days=6),
         "is_current": start == cur, "first_week": data["weeks"][0]["start"],
         "start_day": ws, **person, "calendar": calendar_of([data]),
+        "days": _week_days(db, {user_id: data}, start, today).get(user_id, []),
     }
 
 
