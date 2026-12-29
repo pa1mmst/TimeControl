@@ -546,14 +546,14 @@ def test_sum_not_heard_is_asked(client, w, amount):
 
 def test_pay_all_owed_is_counted_by_our_code(client, w):
     worked(w, "Обрезка", 8, "Ahmed Benali", "Juan García", day=YESTERDAY)
-    plan = check(client, w, "отдай всем всё", [{"type": "pay", "everyone": True}])
+    plan = check(client, w, "отдай всем всё", [{"type": "pay", "everyone": True, "all": True}])
     assert {n: r["value"] for n, r in rows(plan).items()} == {
         "Ahmed Benali": "80,00 €", "Juan García": "80,00 €"}
     run(client, w, plan)
     db = SessionLocal()
     assert sorted(p.net for p in db.query(Payout)) == [80, 80]
     db.close()
-    assert check(client, w, "отдай всем", [{"type": "pay", "everyone": True}])["status"] == "nothing"
+    assert check(client, w, "отдай всем", [{"type": "pay", "everyone": True, "all": True}])["status"] == "nothing"
 
 
 def test_pay_part_more_than_owed_and_week(client, w):
@@ -562,7 +562,7 @@ def test_pay_part_more_than_owed_and_week(client, w):
     plan = check(client, w, "Ахмеду отдай сто", [{"type": "pay", "people": ahmed, "amount": 100}])
     assert plan["status"] == "nothing" and "80,00 €" in rows(plan)["Ahmed Benali"]["note"]
     plan = check(client, w, "Ахмеду отдай за неделю", [
-        {"type": "pay", "people": ahmed, "week": YESTERDAY.isoformat()}])
+        {"type": "pay", "people": ahmed, "all": True, "week": YESTERDAY.isoformat()}])
     assert rows(plan)["Ahmed Benali"]["value"] == "80,00 €"
     run(client, w, plan)
 
@@ -572,7 +572,7 @@ def test_money_is_not_counted_over_other_records_of_the_phrase(client, w):
     place(w, "Обрезка", "Ahmed Benali")
     ahmed = [w["p"]["Ahmed Benali"]]
     plan = check(client, w, "Ахмеду восемь часов и отдай всё", [
-        {"type": "hours", "people": ahmed, "hours": 8}, {"type": "pay", "people": ahmed}])
+        {"type": "hours", "people": ahmed, "hours": 8}, {"type": "pay", "people": ahmed, "all": True}])
     assert plan["steps"][1]["stop"] and not plan["steps"][1]["calls"]
     run(client, w, plan)
 
@@ -580,7 +580,7 @@ def test_money_is_not_counted_over_other_records_of_the_phrase(client, w):
 def test_debt_changed_meanwhile_nothing_is_paid(client, w):
     worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
     plan = check(client, w, "Ахмеду отдай всё", [
-        {"type": "pay", "people": [w["p"]["Ahmed Benali"]]}])
+        {"type": "pay", "people": [w["p"]["Ahmed Benali"]], "all": True}])
     worked(w, "Полив", 2, "Ahmed Benali", day=YESTERDAY)
     run(client, w, plan, status=409)
 
@@ -773,3 +773,103 @@ def test_server_starts_without_loading_the_model_library():
     """anthropic грузится секунды: сервер не должен ждать её при каждом запуске."""
     subprocess.run([sys.executable, "-c",
                     "import sys, app.main; sys.exit('anthropic' in sys.modules)"], check=True)
+
+
+# ---------- находки ревью: что нельзя угадывать и о чём нельзя промолчать ----------
+
+def test_pay_without_a_heard_sum_is_asked(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    pay = [{"type": "pay", "people": [w["p"]["Ahmed Benali"]]}]
+    (q,) = check(client, w, "выплати Ахмеду евро", pay)["questions"]
+    assert (q["id"], q["kind"]) == ("c0.amount", "number")
+    plan = check(client, w, "выплати Ахмеду евро", pay, answers={"c0.amount": "30"})
+    assert rows(plan)["Ahmed Benali"]["value"] == "30,00 €"
+    run(client, w, plan)
+    again = check(client, w, "выплати Ахмеду тридцать", [pay[0] | {"amount": 30}])
+    assert "сегодня уже выплачено 30,00 €" in rows(again)["Ahmed Benali"]["note"]
+
+
+def test_one_name_for_two_people_is_asked_even_if_the_model_took_both(client, w):
+    both = [w["p"]["Андрій Мельник"], w["p"]["Сергій Мельник"]]
+    advance = {"type": "advance", "people": both, "amount": 100}
+    assert check(client, w, "Мельнику аванс сто", [advance])["status"] == "ask"
+    each = [{"type": "advance", "people": [x], "amount": n} for x, n in zip(both, (8, 5), strict=True)]
+    assert check(client, w, "Мельнику восемь, а Мельнику пять", each)["status"] == "ask"
+    plan = check(client, w, "Андрею Мельнику и Сергею Мельнику аванс по сто", [advance])
+    assert plan["status"] == "check" and len(rows(plan)) == 2
+
+
+def test_take_everyone_off_then_put_one_back(client, w):
+    place(w, "Полив", "Ahmed Benali", "Juan García")
+    ahmed = w["p"]["Ahmed Benali"]
+    plan = check(client, w, "сними всех, а на полив поставь Ахмеда", [
+        {"type": "unassign", "everyone": True},
+        {"type": "assign", "people": [ahmed], "job": w["j"]["Полив"]}])
+    run(client, w, plan)
+    db = SessionLocal()
+    assert [a.user_id for a in db.query(DayAssignment).filter_by(work_date=TODAY)] == [ahmed]
+    db.close()
+
+
+def test_hours_on_another_job_are_shown_with_the_total(client, w):
+    place(w, "Полив", "Ahmed Benali")
+    worked(w, "Обрезка", 8, "Ahmed Benali")
+    plan = check(client, w, "всем на поливе по восемь", [
+        {"type": "hours", "everyone": True, "job": w["j"]["Полив"], "hours": 8}])
+    assert "всего за день 16 ч" in rows(plan)["Ahmed Benali"]["note"]
+
+
+def test_everyone_on_a_job_includes_the_one_named_for_another_job(client, w):
+    place(w, "Полив", "Ahmed Benali", "Juan García")
+    place(w, "Обрезка", "Ahmed Benali")
+    plan = check(client, w, "всем на поливе по четыре, Ахмеду на обрезке четыре", [
+        {"type": "hours", "everyone": True, "job": w["j"]["Полив"], "hours": 4},
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "job": w["j"]["Обрезка"], "hours": 4}])
+    assert set(rows(plan)) == {"Ahmed Benali", "Juan García"}
+
+
+def test_job_that_was_not_heard_is_asked(client, w):
+    plan = check(client, w, "поставь Ахмеда на прививку", [
+        {"type": "assign", "people": [w["p"]["Ahmed Benali"]], "job": w["j"]["Полив"]}])
+    assert plan["status"] == "ask" and plan["questions"][0]["of"] == "job"
+
+
+def test_new_client_of_a_job_asks_for_the_field(client, w):
+    cmd = [{"type": "job_edit", "job": w["j"]["Обрезка"], "client": w["clients"]["lucia"]}]
+    (q,) = check(client, w, "обрезка теперь у Лусии Веги", cmd)["questions"]
+    assert [o["label"] for o in q["options"]] == ["El Pinar"]
+    plan = check(client, w, "обрезка теперь у Лусии Веги", cmd, answers={q["id"]: q["options"][0]["id"]})
+    row = rows(plan)["Поле"]
+    assert (row["was"], row["value"]) == ("Huerta Norte", "El Pinar")
+    run(client, w, plan)
+
+
+def test_new_client_can_be_described_in_the_same_phrase(client, w):
+    plan = check(client, w, "новый заказчик Хавьер, хозяин Хосе", [
+        {"type": "client_new", "ref": -1, "name": "Хавьер"},
+        {"type": "client_edit", "client": -1, "note": "хозяин Хосе"}])
+    run(client, w, plan)
+
+
+def test_person_who_cannot_be_added_is_left_out_by_name(client, w):
+    place(w, "Полив", "Juan García")
+    plan = check(client, w, "новый работник Самир, его и Ахмеда на полив", [
+        {"type": "person_new", "ref": -1, "name": "Самир", "phone": "699888777", "rate": 9},
+        {"type": "assign", "people": [-1, w["p"]["Ahmed Benali"]], "job": w["j"]["Полив"]}])
+    assert plan["steps"][0]["stop"] and set(rows(plan, 1)) == {"Ahmed Benali"}
+    assert any("Самир" in n for n in plan["steps"][1]["notes"])
+    run(client, w, plan)
+
+
+def test_everyone_does_not_include_who_leaves_in_the_same_phrase(client, w):
+    plan = check(client, w, "Ахмед больше не работает, всех на полив", [
+        {"type": "person_off", "person": w["p"]["Ahmed Benali"]},
+        {"type": "assign", "everyone": True, "job": w["j"]["Полив"]}])
+    assert "Ahmed Benali" not in rows(plan, 1) and "Juan García" in rows(plan, 1)
+    run(client, w, plan)
+
+
+def test_new_phone_without_a_number_asks_for_the_phone(client, w):
+    (q,) = check(client, w, "поменяй Ахмеду телефон", [
+        {"type": "person_edit", "person": w["p"]["Ahmed Benali"]}])["questions"]
+    assert q["kind"] == "phone"

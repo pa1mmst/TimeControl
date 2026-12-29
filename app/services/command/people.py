@@ -1,8 +1,10 @@
 """Голосом: люди, заказчики, поля (доска #78)."""
 from decimal import Decimal
 
+from sqlalchemy import select
+
 from app.limits import MAX_RATE, check_rate_date
-from app.models import User
+from app.models import User, WorkEntry
 from app.services import rates
 from app.services.command import draft as d
 from app.services.command.plan import Planner, Step, Thing, handles, same_text
@@ -11,6 +13,7 @@ from app.services.invites import PHONE_DIGITS, international_digits, phone_digit
 from app.services.payroll import owed_by_user
 from app.services.returning import left_with_phone
 
+PHONE_WORDS = ("телефон", "номер", "teléfon", "telefon", "númer", "numer")
 LANGS = {"ru": "Русский", "uk": "Українська", "es": "Español"}
 
 
@@ -46,7 +49,7 @@ def client_edit(p: Planner, c: d.ClientEdit, i: int) -> None:
         _same_name(p, s, "client", c.name, who.ref)
         body["name"] = c.name
     if c.note:
-        s.row(p.t("cmd_note"), c.note, was=who.row.notes or "")
+        s.row(p.t("cmd_note"), c.note, was="" if who.new else who.row.notes or "")
         body["notes"] = c.note
     if not body:
         raise p.stop("cmd_no_change")
@@ -60,7 +63,8 @@ def field_new(p: Planner, c: d.FieldNew, i: int) -> None:
     if c.client is None and len(clients) == 1 and not any(
             kind == "client" for kind, _ in p.made.values()):
         owner = next(iter(clients.values()))
-    elif c.client is None and (new := [x for kind, x in p.made.values() if kind == "client"]):
+    elif c.client is None and len(
+            new := [x for kind, x in p.made.values() if kind == "client"]) == 1:
         owner = new[0]
     else:
         owner = p.one("client", c.client, i)
@@ -153,13 +157,12 @@ def person_new(p: Planner, c: d.PersonNew, i: int) -> None:
         i, "rate", c.rate or None, p.t("cmd_q_rate"), unit="€", zero=True)
     if rate and rate > MAX_RATE:
         raise p.stop("err_rate_range", max=int(MAX_RATE))
+    if phone and (old := left_with_phone(p.db, phone)):
+        raise p.stop("cmd_no_phone_left", name=old[0].name)
     p.add("person", c.ref, Thing(ref, name))
     s = p.step(i)
     s.row(p.t("cmd_name_person"), name, big=True)
     if phone:
-        old = left_with_phone(p.db, phone)
-        if old:
-            raise p.stop("cmd_no_phone_left", name=old[0].name)
         s.row(p.t("cmd_phone"), _by_digits(phone), big=True)
         _phone_taken(p, s, phone)
     else:
@@ -197,6 +200,8 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
     # «Подними ставку» без числа: команда пришла пустой — спросить ставку.
     nothing = not body and c.lang is None and c.manager is None
     if nothing and c.rate is None:
+        if any(w.startswith(PHONE_WORDS) for w in p.heard):
+            raise p.ask(f"c{i}.phone", i, "phone", p.t("cmd_q_phone"))
         p.number(i, "rate", None, p.t("cmd_q_rate"), unit="€")
     if rate := _rate(p, i, c.rate):
         if c.rate_from:
@@ -208,6 +213,9 @@ def person_edit(p: Planner, c: d.PersonEdit, i: int) -> None:
         s.notes.append(p.t("cmd_note_rate_all") if not user.hourly_rate
                        or since == rates.RATE_EPOCH
                        else p.t("cmd_note_rate_from", day=p.day_name(since)))
+        if any(e.rate_snapshot == 0 and e.hours for e in p.db.scalars(
+                select(WorkEntry).where(WorkEntry.user_id == user.id))):
+            s.notes.append(p.t("cmd_note_zero_hours"))
         body["hourly_rate"] = str(rate)
     if c.lang:
         s.row(p.t("cmd_lang"), LANGS[c.lang])

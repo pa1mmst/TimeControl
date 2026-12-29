@@ -56,8 +56,8 @@ person hands it over to another.
 {"type":"write_off", "item":id, "qty":int, "person":id}  broken or lost.
 {"type":"advance", "people":[ids], "amount":number, "day":date}  money given ahead of the pay; amount = per \
 person.
-{"type":"pay", "people":[ids], "amount":number, "week":date}  pay for work done. No amount = all that is \
-owed; the app knows the sums. week = the date in CALENDAR marked with that week, only if a week \
+{"type":"pay", "people":[ids], "amount":number, "all":true, "week":date}  pay for work done. all = \
+everything owed is meant ("all", "what we owe"); the app knows the sums. week = the date in CALENDAR marked with that week, only if a week \
 is said.
 {"type":"cancel_money", "person":id, "kind":"advance|payout", "amount":number, "day":date}  a \
 payment written by mistake.

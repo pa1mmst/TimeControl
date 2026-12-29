@@ -127,7 +127,8 @@ def _return(p: Planner, s: Step, i: int, w: Thing, x: Thing, qty: int | None, *,
         _move(p, x, w.ref, -n)
         _move(p, x, None, n)
         s.call("POST", f"/api/inventory/{x.ref}/return", {
-            "user_id": w.ref, "qty": n, "request_id": p.sent(i, w.ref, x.ref)})
+            "user_id": w.ref, "qty": n, "request_id": p.sent(i, w.ref, x.ref)},
+            who=f"{w.name}, {x.name}")
 
 
 @handles("restock")

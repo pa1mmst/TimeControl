@@ -83,7 +83,12 @@ def _alike(token: str, heard: list[str]) -> float:
 
 
 def said(name: str, heard: list[str]) -> float:
-    """0 — имени во фразе не слышно; за каждое услышанное слово имени — до 1.
+    """0 — имени во фразе не слышно; за каждое услышанное слово имени — до 1."""
+    return max(places(name, heard), default=0.0)
+
+
+def places(name: str, heard: list[str]) -> list[float]:
+    """То же для каждого слова фразы: насколько имя слышно, если начать с него.
 
     Слова имени ищутся рядом: «Ахмед Бенали и Карим» — это не «Карим Бенали». Номер в
     названии обязателен: «на поле у Педро» — это не «Поле 3».
@@ -91,19 +96,21 @@ def said(name: str, heard: list[str]) -> float:
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
     heard = [w for w in heard if w not in _ARTICLES] or heard
     if not tokens or not heard:
-        return 0.0
-    n, best = len(tokens), 0.0
+        return [0.0] * len(heard)
+    n, found = len(tokens), []
     for i in range(len(heard)):
         windows = [heard[i:i + n]]
         # «ах мед»: распознавалка иногда рвёт незнакомое имя на два слова
         wide = heard[i:i + n + 1]
         windows += [[*wide[:k], wide[k] + wide[k + 1], *wide[k + 2:]] for k in range(len(wide) - 1)
                     if not _AND.intersection(wide[k:k + 2])]
+        best = 0.0
         for x in windows:
             likes = {tok: _alike(tok, x) for tok in tokens}
             if all(like for tok, like in likes.items() if tok.isdigit()):
                 best = max(best, sum(likes.values()))
-    return best
+        found.append(best)
+    return found
 
 
 def rivals(chosen: int, scores: dict[int, float]) -> list[int] | None:

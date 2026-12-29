@@ -757,6 +757,15 @@
             "cmdWontWrite": "Не запишется: {why}",
             "cmdStepNow": "Записываю…",
             "cmdStepDone": "Записано",
+            "cmdStepDoneWho": "Записано: {names}",
+            "cmdStepFailedWho": "Не записано: {name}. {why}",
+            "cmdStepLost": "ответа нет, записалось ли, неизвестно",
+            "cmdStepLater": "ещё не записано",
+            "cmdMaybe": "Возможно, это уже записано: ответ на первую отправку потерялся. Проверьте. ({why})",
+            "cmdPast": "Прошлая запись не закончена",
+            "cmdFinish": "Дописать",
+            "cmdForget": "Не дописывать",
+            "cmdLostHint": "Связь пропала. Кнопка «Дописать» отправит только остаток, дважды ничего не запишется.",
             "cmdStepFailed": "Не записано: {why}",
             "cmdNeedsFirst": "сначала должно записаться то, что выше",
             "cmdKept": "часы тем временем изменили у: {names}",
@@ -1436,6 +1445,15 @@
             "cmdWontWrite": "Не запишеться: {why}",
             "cmdStepNow": "Записую…",
             "cmdStepDone": "Записано",
+            "cmdStepDoneWho": "Записано: {names}",
+            "cmdStepFailedWho": "Не записано: {name}. {why}",
+            "cmdStepLost": "відповіді немає, чи записалося, невідомо",
+            "cmdStepLater": "ще не записано",
+            "cmdMaybe": "Можливо, це вже записано: відповідь на першу відправку загубилася. Перевірте. ({why})",
+            "cmdPast": "Минулий запис не закінчено",
+            "cmdFinish": "Дописати",
+            "cmdForget": "Не дописувати",
+            "cmdLostHint": "Зв’язок зник. Кнопка «Дописати» надішле лише решту, двічі нічого не запишеться.",
             "cmdStepFailed": "Не записано: {why}",
             "cmdNeedsFirst": "спочатку має записатися те, що вище",
             "cmdKept": "години тим часом змінили в: {names}",
@@ -2115,6 +2133,15 @@
             "cmdWontWrite": "No se registrará: {why}",
             "cmdStepNow": "Registrando…",
             "cmdStepDone": "Registrado",
+            "cmdStepDoneWho": "Registrado: {names}",
+            "cmdStepFailedWho": "Sin registrar: {name}. {why}",
+            "cmdStepLost": "sin respuesta, no se sabe si se ha registrado",
+            "cmdStepLater": "aún sin registrar",
+            "cmdMaybe": "Puede que ya esté registrado: se perdió la respuesta del primer envío. Compruébelo. ({why})",
+            "cmdPast": "El registro anterior quedó a medias",
+            "cmdFinish": "Terminar",
+            "cmdForget": "No terminarlo",
+            "cmdLostHint": "Se cortó la conexión. «Terminar» envía solo lo que falta; nada se registra dos veces.",
             "cmdStepFailed": "Sin registrar: {why}",
             "cmdNeedsFirst": "primero tiene que registrarse lo de arriba",
             "cmdKept": "mientras tanto han cambiado las horas de: {names}",
@@ -7024,17 +7051,35 @@
      * ======================================================== */
     const CMD_MAX_S = 30;     // то же в app/services/speech.py
     const CMD_RATE = 16000;
-    const CMD_WAIT_MS = 90000; // распознать и понять фразу
+    const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
     const MIC_ICON = btnIcon('<rect x="9" y="3" width="6" height="11" rx="3"/>' +
         '<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>');
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
     // поэтому ответ на прежнюю её не заменит.
     let cmd = null;
+    // Незаконченная запись: ключи отправки переживают закрытое окно и приложение, иначе
+    // повторённая фраза записала бы деньги второй раз.
+    const CMD_KEY = 'tc_cmd';
+    let cmdSending = false;  // запись идёт (окно могли закрыть)
+
+    function cmdKeep(c) {
+        storeSave(CMD_KEY, { uid: state.user.id, plan: c.plan, made: c.made });
+    }
+    function cmdForget() { storeSave(CMD_KEY, null); }
+    function cmdLeft() {
+        const left = storeLoad(CMD_KEY, null);
+        return left && state.user && left.uid === state.user.id && left.plan ? left : null;
+    }
 
     function cmdButtonHtml() {
         return state.commandOn ? '<button type="button" class="btn btn--outline btn--block btn--big cmd-open" ' +
             'data-action="cmd-open" data-testid="cmd-open">' + MIC_ICON + escapeHtml(t('cmdOpen')) + '</button>' : '';
+    }
+
+    // При запуске: сказанное в прошлый раз записалось не всё.
+    function cmdOffer() {
+        if (cmdLeft() && !$('#sheetRoot').innerHTML) cmdOpen();
     }
 
     // Один раз за запуск: есть ли голос. Нет ответа — просто нет кнопки.
@@ -7061,8 +7106,11 @@
 
     /* --- Окно --- */
     function cmdOpen() {
+        if (cmdSending) { toast(t('cmdWriting')); return; }
         if (cmd) cmdClosed(cmd); // «сказать ещё раз»: прежнюю фразу больше не ждём
-        const c = cmd = { phase: 'asking', answers: {}, skip: [] };
+        const left = cmdLeft();
+        const c = cmd = left ? { phase: 'written', plan: left.plan, made: left.made, lost: true, past: true }
+            : { phase: 'asking', answers: {}, skip: [] };
         const sheet = openSheet('<div data-testid="cmd-sheet" data-cmd-box></div>', () => cmdClosed(c));
         const box = c.box = sheet.querySelector('[data-cmd-box]');
         const here = () => cmd && cmd.box === box;
@@ -7078,7 +7126,7 @@
             ev.preventDefault();
             if (here()) { if (cmd.phase === 'edit') cmdText(cmd); else cmdAnswer(cmd); }
         });
-        cmdRecord(c);
+        if (left) cmdRender(c); else cmdRecord(c);
     }
 
     // Окно закрыли: микрофон отпускаем, неподтверждённое не пишем. Начатая запись доходит до конца.
@@ -7164,7 +7212,8 @@
         const q = c.plan.questions[0];
         const options = q.options || [];
         const pick = q.kind === 'one' || q.kind === 'many';
-        let h = cmdHeardHtml(c) + '<h3 class="sheet__title" data-testid="cmd-question">' + escapeHtml(q.text) + '</h3>';
+        let h = cmdHeardHtml(c) + '<h3 class="sheet__title" data-testid="cmd-question">' + escapeHtml(q.text) + '</h3>' +
+            (q.about ? '<p><b>' + escapeHtml(q.about) + '</b></p>' : '');
         if (pick) {
             h += (options.length > CMD_FEW ? '<input type="search" class="search-field" data-cmd-find placeholder="' +
                 escapeHtml(t('cmdFind')) + '" data-testid="cmd-find">' : '') +
@@ -7201,10 +7250,26 @@
             (r.note ? '<div class="cmd-row__note">' + escapeHtml(r.note) + '</div>' : '') + '</div>';
     }
 
+    // Что с шагом стало: по каждому запросу, с именами — часть людей могла не записаться.
+    function cmdStateHtml(c, s) {
+        if (!s.calls.length || !(c.phase === 'writing' || c.phase === 'written')) return '';
+        const line = (text, warn) => '<p class="cmd-state' + (warn ? ' warn-text' : '') +
+            '" data-testid="cmd-state">' + escapeHtml(text) + '</p>';
+        const names = (rows) => rows.map((x) => x.who).filter(Boolean).join(', ');
+        const done = s.calls.filter((x) => x.state === 'done');
+        const failed = s.calls.filter((x) => x.state === 'failed');
+        const rest = s.calls.filter((x) => x.state !== 'done' && x.state !== 'failed');
+        const kept = [].concat(...s.calls.map((x) => x.kept || []));
+        if (c.phase === 'writing' && rest.length) return line(t('cmdStepNow'));
+        return (done.length && (!kept.length || done.length > 1) ? line(done.length === s.calls.length || !names(done)
+            ? t('cmdStepDone') : t('cmdStepDoneWho', { names: names(done) })) : '') +
+            (kept.length ? line(t('cmdKept', { names: kept.join(', ') }), true) : '') +
+            failed.map((x) => line(x.who ? t('cmdStepFailedWho', { name: x.who, why: x.error })
+                : t('cmdStepFailed', { why: x.error }), true)).join('') +
+            rest.map((x) => line((x.who ? x.who + ': ' : '') + (x.state === 'sent' ? t('cmdStepLost') : t('cmdStepLater')), true)).join('');
+    }
+
     function cmdStepHtml(c, s) {
-        const state_ = !s.calls.length || !s.state ? '' : '<p class="cmd-state' + (s.state === 'failed' ? ' warn-text' : '') +
-            '" data-testid="cmd-state">' + escapeHtml(s.state === 'done' ? t('cmdStepDone')
-                : s.state === 'failed' ? t('cmdStepFailed', { why: s.error }) : t('cmdStepNow')) + '</p>';
         // Убрать можно, пока ничего не записано и осталось что-то ещё.
         const drop = c.phase === 'check' && c.plan.steps.length > 1
             ? '<button type="button" class="btn btn-small" data-cmd="drop" data-step="' + s.cmd + '" data-testid="cmd-drop">' +
@@ -7216,21 +7281,22 @@
             escapeHtml(s.title) + '</h4>' + drop + '</div>' + where +
             (s.stop ? '<p class="warn-text" data-testid="cmd-wont">' + escapeHtml(t('cmdWontWrite', { why: s.stop })) + '</p>' : '') +
             s.rows.map(cmdRowHtml).join('') +
-            s.notes.map((n) => '<p class="cmd-note">' + escapeHtml(n) + '</p>').join('') + state_ + '</div>';
+            s.notes.map((n) => '<p class="cmd-note">' + escapeHtml(n) + '</p>').join('') + cmdStateHtml(c, s) + '</div>';
     }
 
     function cmdCheckHtml(c) {
-        const title = { check: t('cmdCheck'), nothing: t('cmdNothing'), writing: t('cmdWriting'), written: t('cmdPartly') }[c.phase];
+        const title = { check: t('cmdCheck'), nothing: t('cmdNothing'), writing: t('cmdWriting'), written: c.past ? t('cmdPast') : t('cmdPartly') }[c.phase];
         let buttons = '';
         if (c.phase === 'check') {
             buttons = cmdBtn('btn--primary', 'yes', t('cmdYes')) + cmdBtn('btn--outline', 'speak', t('cmdNo'));
         } else if (c.phase === 'nothing') {
             buttons = cmdBtn('btn--primary', 'speak', t('cmdAgain'));
         } else if (c.phase === 'written') {
-            buttons = c.lost ? cmdBtn('btn--primary', 'yes', t('retry')) : '';
+            buttons = c.lost ? cmdBtn('btn--primary', 'yes', t('cmdFinish')) + cmdBtn('btn--outline', 'forget', t('cmdForget')) : '';
         }
         return (c.phase === 'check' || c.phase === 'nothing' ? cmdHeardHtml(c) : '') +
             '<h3 class="sheet__title" data-testid="cmd-title">' + escapeHtml(title) + '</h3>' +
+            (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml(t('cmdLostHint')) + '</p>' : '') +
             c.plan.steps.map((s) => cmdStepHtml(c, s)).join('') +
             '<div class="sheet__actions">' + buttons + '</div>' +
             sheetExitHtml(c.phase === 'check' ? 'cancel' : 'close');
@@ -7249,6 +7315,7 @@
         else if (act === 'skip') cmdRecheck(c, null, c.plan.questions[0].cmd);
         else if (act === 'drop') cmdRecheck(c, null, parseInt(b.getAttribute('data-step'), 10));
         else if (act === 'yes') cmdWrite(c);
+        else if (act === 'forget') { cmdForget(); closeSheet(); }
     }
 
     function cmdPick(c, b) {
@@ -7345,45 +7412,48 @@
         return (text.match(/\$c\d+/g) || []).some((ref) => !(ref in made));
     }
 
+    // Состояние запроса: sent — ушёл, а ответа нет (записалось ли, неизвестно), done, failed — отказ.
+    // Повтор шлёт только sent и ещё не ушедшие, с теми же ключами.
     async function cmdWrite(c) {
-        if (c.phase === 'writing') return;
+        if (cmdSending) return;
+        cmdSending = true;
         c.phase = 'writing';
         c.lost = false;
         c.made = c.made || {};
         for (const s of c.plan.steps) {
-            if (!s.calls.length || s.state === 'done' || (s.state === 'failed' && !s.lost)) continue;
-            if (c.lost) break;
-            s.state = 'now';
-            s.lost = false;
-            cmdRender(c);
-            const kept = [];
             for (const call of s.calls) {
-                if (call.done) continue;
-                if (cmdMissing(call, c.made)) { s.state = 'failed'; s.error = t('cmdNeedsFirst'); break; }
+                if (c.lost) break;
+                if (call.state === 'done' || call.state === 'failed') continue;
+                if (cmdMissing(call, c.made)) { call.state = 'failed'; call.error = t('cmdNeedsFirst'); continue; }
+                const again = call.state === 'sent';
+                call.state = 'sent';
+                cmdKeep(c);
+                cmdRender(c);
                 const path = call.path.replace(/^\/api/, '').replace(/\$c\d+/g, (ref) => c.made[ref]);
                 try {
                     const res = await api.request(path, { method: call.method, quiet: true,
                         body: call.body ? cmdFill(call.body, c.made) : undefined });
-                    call.done = true;
+                    call.state = 'done';
                     if (call.save) c.made[call.save.as] = res[call.save.field];
                     // Пока смотрели, часы поменяли с другого телефона: сервер их не тронул и назвал людей.
-                    if (res && res.kept) kept.push(...res.kept.concat(res.over || []).map((x) => x.name));
+                    if (res && res.kept) call.kept = res.kept.concat(res.over || []).map((x) => x.name);
                 } catch (err) {
-                    s.state = 'failed';
-                    s.error = err.message;
-                    s.lost = c.lost = outboxStops(err);
-                    if (c.lost) break;
+                    if (outboxStops(err)) { c.lost = true; continue; }
+                    call.state = 'failed';
+                    // Первая отправка могла дойти: «суммы изменились» тогда значит «уже выплачено».
+                    call.error = again && err.status === 409 ? t('cmdMaybe', { why: err.message }) : err.message;
                 }
+                cmdKeep(c);
             }
-            if (kept.length) { s.state = 'failed'; s.error = t('cmdKept', { names: kept.join(', ') }); }
-            if (s.state === 'now') s.state = 'done';
         }
-        const failed = c.plan.steps.some((s) => s.calls.length && s.state !== 'done');
+        cmdSending = false;
+        if (!c.lost) cmdForget();
+        const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
         // Списки на других экранах перечитаются.
         state.users = null;
         state.clients = null;
         state.tasks = null;
-        if (!failed) {
+        if (whole) {
             if (cmdLive(c)) closeSheet();
             toast(t('cmdWritten'), 'success');
         } else if (cmdLive(c)) {
@@ -11397,6 +11467,7 @@
                 await openRateLink();
                 // доска #46: часы, не отправленные в прошлый раз
                 if (await outboxSync()) await refreshShown();
+                cmdOffer(); // доска #78: то же для записи голосом
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

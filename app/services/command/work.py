@@ -22,7 +22,8 @@ ZERO = Decimal(0)
 def _job_of_day(p: Planner, i: int, ref: int | None, day: date, who: list[Thing]) -> Thing:
     """Названная работа; из похожих — та, где эти люди в этот день и стоят."""
     here = {j.ref for w in who for j in p.jobs_of(w.ref, day)} if who else set(p.board(day))
-    return p.one("job", ref, i, narrow=lambda ids: [x for x in ids if x in here])
+    return p.one("job", ref, i, narrow=lambda ids: [x for x in ids if x in here],
+                 unheard=bool(who))
 
 
 def _now(p: Planner, day: date, who: int | str, job: Thing) -> Decimal | None:
@@ -46,7 +47,8 @@ def hours(p: Planner, c: d.Hours, i: int) -> None:
     check_hours_date(day)
     named = [] if c.everyone else p.people(c, i)
     job = None if c.job is None else _job_of_day(p, i, c.job, day, named)
-    value = p.number(i, "hours", c.hours, p.t("cmd_q_hours"), unit=p.t("cmd_h"), zero=True)
+    value = p.number(i, "hours", c.hours, p.t("cmd_q_hours"), unit=p.t("cmd_h"), zero=True,
+                     about=named)
     if value > MAX_DAY_HOURS:
         raise p.stop("cmd_no_over_day", h=value)
     pairs: list[tuple[Thing, Thing]] = []
@@ -55,7 +57,7 @@ def hours(p: Planner, c: d.Hours, i: int) -> None:
         pairs, notes = _everyone(p, c, i, day, job)
     else:
         for w in named:
-            pairs.append((w, job or _where(p, i, w, day)))
+            pairs.append((w, job or _where(p, i, w, day, named)))
     by_job: dict[int | str, list[Thing]] = {}
     jobs = {j.ref: j for _, j in pairs}
     for w, j in pairs:
@@ -66,7 +68,7 @@ def hours(p: Planner, c: d.Hours, i: int) -> None:
         p.steps[-1].notes += notes
 
 
-def _where(p: Planner, i: int, w: Thing, day: date) -> Thing:
+def _where(p: Planner, i: int, w: Thing, day: date, named: list[Thing]) -> Thing:
     """Работу не назвали: та, на которой человек в этот день. Нет или несколько — вопрос."""
     jobs = p.jobs_of(w.ref, day)
     if len(jobs) == 1:
@@ -75,8 +77,9 @@ def _where(p: Planner, i: int, w: Thing, day: date) -> Thing:
         return p.choose(f"c{i}.job.{w.ref}", i, "job",
                         p.t("cmd_q_job_which", name=w.name), among=jobs)
     there = [x for x in p.all("job").values() if takes_hours(p.db, x.row, day)]
-    return p.choose(f"c{i}.job", i, "job", p.t("cmd_q_job_nowhere", name=w.name,
-                                                day=p.day_name(day)), among=there)
+    return p.choose(f"c{i}.job", i, "job", p.t(
+        "cmd_q_job_nowhere", name=", ".join(x.name for x in named if not p.jobs_of(x.ref, day)),
+        day=p.day_name(day)), among=there)
 
 
 def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
@@ -84,7 +87,8 @@ def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
     apart = {p.one("person", r, i).ref for r in c.but}
     for k, other in enumerate(p.draft.commands):
         if k != i and k not in p.skip and isinstance(other, d.Hours) and not other.everyone \
-                and (other.day or p.today) == day:
+                and (other.day or p.today) == day \
+                and (None in (c.job, other.job) or c.job == other.job):
             apart |= {p.one("person", r, k).ref for r in other.people}
     board = p.board(day)
     new = {ref for when, ref, _ in p.placed if when == day}
@@ -100,7 +104,7 @@ def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
                 pairs.append((w, job))
         elif len(jobs) == 1:
             pairs.append((w, jobs[0]))
-        else:
+        elif jobs:
             twice.append(w.name)
     if not pairs:
         raise p.stop("cmd_no_nobody_day", day=p.day_name(day))
@@ -129,8 +133,7 @@ def _write(p: Planner, i: int, job: Thing, people: list[Thing], day: date, value
         elif user and not worked_on(p.db, user, day):
             s.row(w.name, shown, note=p.t("err_worker_not_found_or_inactive"), off=True)
         else:
-            note = "" if job.ref in {j.ref for j in p.jobs_of(w.ref, day)} or not other else \
-                p.t("cmd_note_other_hours", h=other)
+            note = p.t("cmd_note_other_hours", h=other, total=other + value) if other and value else ""
             s.row(w.name, shown, was=was, note=note, big=True)
             write.append((w, now, other))
             p.hours.setdefault((day, w.ref), {})[job.ref] = value
@@ -153,7 +156,7 @@ def _write(p: Planner, i: int, job: Thing, people: list[Thing], day: date, value
         s.call("POST", "/api/day/person-hours", {
             "work_date": day.isoformat(), "task_id": job.ref, "user_id": w.ref,
             "hours": str(value), "seen": None if now is None else str(now),
-            "seen_other": str(other)})
+            "seen_other": str(other)}, who=w.name)
 
 
 # ---------- кто где работает ----------
@@ -189,7 +192,7 @@ def assign(p: Planner, c: d.Assign, i: int) -> None:
             continue
         s.row(w.name, note=p.t("cmd_note_also", jobs="; ".join(
             f"{j.name}, {j.sub}" for j in elsewhere)) if elsewhere else "")
-        p.placed.append((day, w.ref, job))
+        p.place(day, w.ref, job)
 
 
 def _job_to_go(p: Planner, c: d.Assign, i: int, day: date):
@@ -257,7 +260,9 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
             s.row(w.name, "" if job else f"{j.name}, {j.sub}",
                   note=p.t("cmd_note_hours_stay", h=wrote) if wrote else "")
             s.call("POST", "/api/day/unassign", {
-                "work_date": day.isoformat(), "task_id": j.ref, "user_id": w.ref})
+                "work_date": day.isoformat(), "task_id": j.ref, "user_id": w.ref}, who=w.name)
+            if not wrote:  # с часами человек на этой работе остаётся
+                p.removed.add((day, w.ref, j.ref))
 
 
 @handles("repeat")
@@ -284,7 +289,9 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
             s.row(u.name, note=note, off=bool(note))
         if not all(r["off"] for r in s.rows):
             s.call("POST", "/api/day/copy", {"work_date": day.isoformat(), "task_id": job.ref})
-            p.placed += [(day, u.id, job) for u in people if u.is_active]
+            for u in people:
+                if u.is_active:
+                    p.place(day, u.id, job)
 
 
 # ---------- сама работа ----------
@@ -322,6 +329,12 @@ def job_edit(p: Planner, c: d.JobEdit, i: int) -> None:
     if client is not None and client.ref != task.client_id:
         change("client_id", "cmd_client", task.client_id, client.ref, client.name,
                p.db.get(Client, task.client_id).name)
+        # Поле — у прежнего заказчика: сервер снимет его с работы. Выбрать новое или показать.
+        fields = [f for f in p.all("field").values() if f.owner.ref == client.ref]
+        if field is None and fields:
+            field = p.choose(f"c{i}.field", i, "field", p.t("cmd_q_field"), among=fields)
+        elif field is None and task.locations:
+            s.row(p.t("cmd_field"), p.t("cmd_none"), was=", ".join(f.name for f in task.locations))
     if field is not None:
         change("location_ids", "cmd_field", [f.id for f in task.locations], [field.ref],
                field.name, ", ".join(f.name for f in task.locations))

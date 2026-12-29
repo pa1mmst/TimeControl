@@ -106,25 +106,61 @@ module.exports = (SEED) => {
         null, { timeout: 6000 });
     },
 
-    // Связь пропала после первой записи: видно, что записано; «Повторить» дописывает остаток.
-    async cmd78_lost() {
-      const { page } = await manager({ text: 'Петру аванс десять, Олегу двадцать',
+    // Ответ на второй аванс потерялся (он записан), приложение закрыли. При новом запуске оно само
+    // предлагает дописать: уходит только остаток, второй раз деньги не пишутся.
+    async cmd78_lost(data) {
+      const { page } = await manager({ text: 'Петру аванс десять, Олегу двадцать, Ивану тридцать',
         commands: [{ type: 'advance', people: [SEED.worker.id], amount: 10 },
-          { type: 'advance', people: [SEED.worker2.id], amount: 20 }] }, {}, []);
+          { type: 'advance', people: [SEED.worker2.id], amount: 20 },
+          { type: 'advance', people: [SEED.worker3.id], amount: 30 }] }, {}, []);
       let n = 0;
-      await page.route('**/api/payroll/advances', (r) => {
+      await page.route('**/api/payroll/advances', async (r) => {
         n += r.request().method() === 'POST';
-        return n === 2 ? r.abort() : r.continue();
+        if (n !== 2) { await r.continue(); return; }
+        await r.fetch(); // дошло и записано, а ответа нет
+        await r.abort();
       });
       await type(page, 'x');
       await title(page, 'Записать?');
       await page.click(id('yes'));
       await title(page, 'Записалось не всё');
-      const states = await page.$$eval(id('state'), (els) => els.map((e) => e.innerText));
-      expect(states.length === 2 && states[0] === 'Записано', 'состояния: ' + states);
+      data.states = await page.$$eval(id('state'), (els) => els.map((e) => e.innerText));
+      expect(data.states.length === 3 && data.states[0] === 'Записано' && /неизвестно/.test(data.states[1]) &&
+        /ещё не записано/.test(data.states[2]), 'состояния: ' + data.states);
+      await page.reload();
+      await title(page, 'Прошлая запись не закончена');
       await page.click(id('yes'));
       await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
-      expect(n === 3, 'первый аванс отправлен дважды: ' + n);
+      expect(n === 4, 'запросов не четыре: ' + n);
+      await page.reload();
+      await page.waitForSelector(id('open'), { timeout: 6000 });
+      expect(await page.locator(id('sheet')).count() === 0, 'дописанное предлагает снова');
+    },
+
+    // Одному из двоих отказ: видно, кому записано, а кому нет. Потерянный ответ о выплате и отказ
+    // «суммы изменились» на повтор — «возможно, уже записано», а не «не записано».
+    async cmd78_partly(data) {
+      const { page } = await manager({ text: 'Петру и Олегу аванс по десять, Ивану отдай пять',
+        commands: [{ type: 'advance', people: [SEED.worker.id, SEED.worker2.id], amount: 10 },
+          { type: 'week_start', weekday: 5 }] }, {}, []);
+      let n = 0;
+      await page.route('**/api/payroll/advances', (r) => (++n === 1 ? r.continue() : r.fulfill({ status: 404,
+        contentType: 'application/json', body: JSON.stringify({ detail: 'Работник не найден' }) })));
+      let weeks = 0;
+      await page.route('**/api/payroll/week-start', (r) => (r.request().method() !== 'PUT' ? r.continue()
+        : ++weeks === 1 ? r.abort() : r.fulfill({ status: 409, contentType: 'application/json',
+          body: JSON.stringify({ detail: 'Уже изменилось' }) })));
+      await type(page, 'x');
+      await title(page, 'Записать?');
+      await page.click(id('yes'));
+      await title(page, 'Записалось не всё');
+      await page.click(id('yes'));
+      await page.waitForSelector(id('yes'), { state: 'detached', timeout: 6000 });
+      await title(page, 'Записалось не всё');
+      data.states = await page.$$eval(id('state'), (els) => els.map((e) => e.innerText));
+      expect(data.states[0] === 'Записано: Пётр Сидоров' && /^Не записано: Олег Иванов/.test(data.states[1]) &&
+        /Возможно, это уже записано/.test(data.states[2]), 'состояния: ' + data.states);
+      expect(n === 2, 'отказанный аванс отправлен снова: ' + n);
     },
 
     // Нет связи при разборе: честно сказано, «Повторить» шлёт ту же запись; число переспрашивается.
@@ -139,6 +175,7 @@ module.exports = (SEED) => {
       net.off = false;
       await page.click(id('retry'));
       await page.waitForSelector(id('value'), { timeout: 6000 });
+      expect((await text(page, id('sheet'))).includes('Пётр Сидоров'), 'не видно, кому деньги');
       await page.fill(id('value'), 'много');
       await page.click(id('answer'));
       await page.waitForSelector(id('bad'), { timeout: 6000 });
@@ -156,7 +193,7 @@ module.exports = (SEED) => {
       const { page } = await manager({ text: 'новый работник, Ивану на урожае семь с половиной, Олегу отдай всё, ' + 'и ещё длинная фраза '.repeat(6).trim(),
         commands: [{ type: 'person_new', ref: -1, name: 'Мухаммад Абдуррахман Эль-Идрисси', phone: '+34612345678', rate: 9.5 },
           { type: 'hours', people: [SEED.worker3.id], job: SEED.task_harvest, hours: 7.5 },
-          { type: 'pay', people: [SEED.worker2.id] },
+          { type: 'pay', people: [SEED.worker2.id], all: true },
           { type: 'person_off', person: -5 }],
         unknown: [{ ref: -5, kind: 'person', heard: 'Мухаммадабдуррахманэльидрисси', options: [] }] }, {}, [],
         { colorScheme: 'dark' });

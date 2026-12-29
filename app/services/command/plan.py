@@ -77,8 +77,9 @@ class Step:
                           "big": big, "off": off})
 
     def call(self, method: str, path: str, body: dict | None = None, *,
-             save: str | None = None, field_: str = "id") -> None:
-        call: dict = {"method": method, "path": path, "body": body}
+             save: str | None = None, field_: str = "id", who: str = "") -> None:
+        """who — о ком запрос: если часть не запишется, приложение назовёт, кто именно."""
+        call: dict = {"method": method, "path": path, "body": body, "who": who}
         if save:
             call["save"] = {"as": save, "field": field_}
         self.calls.append(call)
@@ -114,7 +115,10 @@ class Planner:
         self.placed: list[tuple[date, int | str, Thing]] = []  # расставлены этой же фразой
         self.hours: dict[tuple[date, int | str], dict[int | str, Decimal]] = {}
         self.stock: dict[tuple[int | str, int | str | None], int] = {}
+        self.removed: set[tuple[date, int | str, int | str]] = set()  # сняты этой же фразой
         self.money: set[int | str] = set()  # у кого эта фраза меняет счёт
+        self.lost: dict[int, str] = {}      # новое, которое завести нельзя: номер -> имя
+        self.without: list[str] = []        # кого из-за этого в команде не будет
 
     # ---------- итог ----------
 
@@ -129,14 +133,20 @@ class Planner:
             if i in self.skip:
                 continue
             before = len(self.steps)
+            self.without = []
             try:
                 HANDLERS[c.type](self, c, i)
+                if self.without:
+                    self.steps[before].notes.append(
+                        self.t("cmd_note_without", names=", ".join(self.without)))
             except Wait:
                 del self.steps[before:]
             except (Stop, AppError) as why:
                 del self.steps[before:]
                 text = why.render(self.lang) if isinstance(why, AppError) else str(why)
                 self.steps.append(Step(i, c.type, self.t(f"cmd_do_{c.type}"), stop=text))
+                if c.type in FIRST and c.ref not in self.made:
+                    self.lost[c.ref] = c.name or ""
         if self.questions:
             return {"status": "ask", "questions": self.questions, "steps": []}
         status = "check" if any(s.calls for s in self.steps) else (
@@ -199,8 +209,9 @@ class Planner:
                        options=self._options(first + rest), likely=len(first))
 
     def number(self, i: int, name: str, value: Decimal | int | None, text: str, *,
-               unit: str = "", zero: bool = False, whole: bool = False) -> Decimal:
-        """Число из фразы, а не сказали или не расслышали — из ответа."""
+               unit: str = "", zero: bool = False, whole: bool = False,
+               about: Iterable[Thing] = ()) -> Decimal:
+        """Число из фразы, а не сказали или не расслышали — из ответа. about — о ком вопрос."""
         qid = f"c{i}.{name}"
         if qid in self.answers:
             try:
@@ -211,7 +222,8 @@ class Planner:
                 bad = True
             value = None if bad else value
         if value is None or (not value and not zero):
-            raise self.ask(qid, i, "number", text, unit=unit, whole=whole)
+            raise self.ask(qid, i, "number", text, unit=unit, whole=whole,
+                           about=", ".join(x.name for x in about))
         return Decimal(value)
 
     def text(self, i: int, name: str, value: str | None, question: str,
@@ -260,17 +272,30 @@ class Planner:
 
     # ---------- кого и что имели в виду ----------
 
+    def _places(self, job: Thing) -> list[str]:
+        # «Полив теперь на Пинаре»: поле названо как новое, а не как примета работы.
+        moved_to = self._mentioned("field")
+        return [loc.name for loc in job.row.locations if loc.id not in moved_to] \
+            or [job.row.client.name]
+
     def _scores(self, kind: str) -> dict[int, float]:
         def score(x: Thing) -> float:
-            if kind != "job":
-                return names.said(x.name, self.heard)
-            # «Полив теперь на Пинаре»: поле названо как новое, а не как примета работы.
-            places = [loc.name for loc in x.row.locations if loc.id not in moved_to] \
-                or [x.row.client.name]
-            return names.said(x.name, self.heard) + max(
-                names.said(p, self.heard) for p in places)
-        moved_to = self._mentioned("field")
+            mine = names.said(x.name, self.heard)
+            return mine if kind != "job" else mine + max(
+                names.said(p, self.heard) for p in self._places(x))
         return {ref: score(x) for ref, x in self.all(kind).items()}
+
+    def _told_apart(self, kind: str, ref: int, other: int) -> bool:
+        """Во фразе есть место, где слышно именно ref, а не other: other, если и слышен, то отдельно.
+
+        «Четыре часа на обрезке и четыре на поливе» — это не сомнение между двумя работами,
+        а «Мельнику аванс сто» с двумя Мельниками от модели — сомнение.
+        """
+        def where(x: Thing) -> list[float]:
+            said = [x.name, *(self._places(x) if kind == "job" else [])]
+            return [max(s) for s in zip(*(names.places(n, self.heard) for n in said), strict=True)]
+        mine, theirs = where(self.all(kind)[ref]), where(self.all(kind)[other])
+        return any(a > b + names.MARGIN for a, b in zip(mine, theirs, strict=True))
 
     def _mentioned(self, kind: str) -> set[int]:
         out: set[int] = set()
@@ -283,19 +308,23 @@ class Planner:
         return out - {None}
 
     def one(self, kind: str, ref: int | None, i: int, name: str = "",
-            narrow: Callable[[list[int]], list[int]] | None = None) -> Thing:
+            narrow: Callable[[list[int]], list[int]] | None = None,
+            unheard: bool = False) -> Thing:
         """Запись по номеру из команды. Непонятно или похоже на две — вопрос.
 
         narrow — что известно и без имени (где человек сегодня стоит): остался один
-        подходящий — вопроса нет, человек увидит его перед «Да».
+        подходящий — вопроса нет, человек увидит его перед «Да». unheard — этого довольно,
+        даже если названия во фразе не слышно совсем.
         """
         ask = self.t(f"cmd_q_{kind}")
+        if ref in self.lost:
+            raise self.stop("cmd_no_without", name=self.lost[ref])
         if ref is not None and ref < 0:
             if ref in self.made and self.made[ref][0] == kind:
                 return self.made[ref][1]
             u = self.unknown.get(ref)
             if u is None or u.kind != kind:
-                return self.choose(f"c{i}.{name or kind}", i, kind, ask)
+                return self.choose(f"c{i}.{name or kind}.{ref}", i, kind, ask)
             likely = [o for o in u.options if o in self.all(kind)]
             if narrow and len(only := narrow(likely)) == 1:
                 return self.all(kind)[only[0]]
@@ -308,20 +337,23 @@ class Planner:
             return self.choose(f"r{ref}", i, kind,
                                self.t(f"cmd_q_{kind}_heard", heard=heard) if heard else ask, likely)
         if ref is None or ref not in self.all(kind):
-            return self.choose(f"c{i}.{name or kind}", i, kind, ask)
-        # Другая запись, которую модель взяла из этой же фразы, слышна по праву: «четыре часа на
-        # обрезке и четыре на поливе» — это не сомнение между двумя работами.
-        scores = {x: s for x, s in self._scores(kind).items()
-                  if x == ref or x not in self._mentioned(kind)}
-        others = names.rivals(ref, scores)
-        if others is None:
+            # Номер в имени вопроса: два непонятных имени в одной команде — два вопроса.
+            return self.choose(f"c{i}.{name or kind}" + (f".{ref}" if ref else ""), i, kind, ask)
+        scores = self._scores(kind)
+        heard = scores[ref] > 0
+        others = names.rivals(ref, scores) or []
+        if heard:
+            others = [o for o in others if not self._told_apart(kind, ref, o)]
+        else:  # других, кого назвали в этой же фразе, вместо неуслышанного не предлагаем
+            others = [o for o in others if o not in self._mentioned(kind)]
+        if heard and not others:
             return self.all(kind)[ref]
         if kind == "job":  # законченная работа не соперник идущей
             going = [o for o in others if self.all("job")[o].row.status == TaskStatus.active]
             if self.all("job")[ref].row.status == TaskStatus.active and others and not going:
                 return self.all("job")[ref]
             others = going or others
-        if narrow and len(only := narrow([ref, *others])) == 1:
+        if narrow and (heard or unheard) and len(only := narrow([ref, *others])) == 1:
             return self.all(kind)[only[0]]
         return self.choose(f"s.{kind}.{ref}", i, kind, ask, [ref, *others])
 
@@ -334,11 +366,16 @@ class Planner:
         if not c.people:
             return self.choose(f"c{i}.people", i, "person", self.t("cmd_q_people"),
                                multi=True)
-        return list({x.ref: x for x in (self.one("person", r, i) for r in c.people)}.values())
+        self.without = [self.lost[r] for r in c.people if r in self.lost]
+        refs = [r for r in c.people if r not in self.lost] or c.people
+        return list({x.ref: x for x in (self.one("person", r, i) for r in refs)}.values())
 
     def workers(self) -> list[Thing]:
-        """«Все»: работники и новые из этой фразы; руководителей — только по имени."""
-        old = [x for x in self.all("person").values() if not x.row.is_manager]
+        """«Все»: работники и новые из этой фразы, без тех, кто в ней же уходит; руководителей —
+        только по имени."""
+        gone = {self.one("person", c.person, i).ref for i, c in enumerate(self.draft.commands)
+                if isinstance(c, d.PersonOff) and i not in self.skip}
+        old = [x for x in self.all("person").values() if not x.row.is_manager and x.ref not in gone]
         return old + [x for kind, x in self.made.values() if kind == "person"]
 
     def add(self, kind: str, ref: int, thing: Thing) -> None:
@@ -362,7 +399,11 @@ class Planner:
         """Где человек в этот день: на экране «Сегодня» и по этой же фразе."""
         found = {x["job"].ref: x["job"] for x in self.board(day).values() if who in x["people"]}
         found |= {job.ref: job for when, ref, job in self.placed if (when, ref) == (day, who)}
-        return list(found.values())
+        return [j for ref, j in found.items() if (day, who, ref) not in self.removed]
+
+    def place(self, day: date, who: int | str, job: Thing) -> None:
+        self.placed.append((day, who, job))
+        self.removed.discard((day, who, job.ref))
 
 
 # Обработчики записывают себя в HANDLERS при загрузке; им самим нужен этот файл.

@@ -3,6 +3,7 @@
 Долги модели не показывают: «отдай всё» она превращает в команду, а сумму считает этот код
 из того же счёта, что «Деньги». После «Да» сервер сверит её ещё раз (expected).
 """
+from collections import Counter
 from decimal import Decimal
 
 from app.limits import MAX_AMOUNT, check_advance_date
@@ -25,19 +26,20 @@ def advance(p: Planner, c: d.Advance, i: int) -> None:
     day = c.day or p.today
     check_advance_date(day)
     people = p.people(c, i)
-    amount = p.number(i, "amount", c.amount, p.t("cmd_q_amount"), unit="€")
+    amount = p.number(i, "amount", c.amount, p.t("cmd_q_amount"), unit="€", about=people)
     if amount > MAX_AMOUNT:
         raise p.stop("err_amount_range", max=int(MAX_AMOUNT))
     s = p.step(i)
     s.notes.append(p.day_name(day))
-    given = {a.user_id: a.amount for a in p.db.query(Advance).filter(
-        payroll.LIVE_ADVANCE, Advance.date == day)}
+    given: Counter = Counter()
+    for a in p.db.query(Advance).filter(payroll.LIVE_ADVANCE, Advance.date == day):
+        given[a.user_id] += a.amount
     for w in people:
         s.row(w.name, p.euro(amount), big=True, note=p.t(
             "cmd_note_given", sum=p.euro(given[w.ref])) if w.ref in given else "")
         s.call("POST", "/api/payroll/advances", {
             "user_id": w.ref, "amount": str(amount), "date": day.isoformat(),
-            "created_by": p.actor.id, "request_id": p.sent(i, w.ref)})
+            "created_by": p.actor.id, "request_id": p.sent(i, w.ref)}, who=w.name)
         p.money.add(w.ref)
     if len(people) > 1:
         s.notes.append(p.t("cmd_note_total", sum=p.euro(amount * len(people))))
@@ -57,10 +59,8 @@ def pay(p: Planner, c: d.Pay, i: int) -> None:
     if not people:
         raise p.stop("cmd_no_debt")
     _untouched(p, people)
-    if c.amount is not None and not c.amount or f"c{i}.amount" in p.answers:
-        amount = p.number(i, "amount", c.amount, p.t("cmd_q_amount"), unit="€")
-    else:
-        amount = c.amount
+    amount = None if c.all and not c.amount else p.number(
+        i, "amount", c.amount, p.t("cmd_q_amount"), unit="€", about=people)
     limits = {w.ref: owed.get(w.ref, payroll.ZERO) for w in people}
     if week is not None:
         weekly = payroll.weekly_by_user(p.db, p.today, ws, [w.ref for w in people if not w.new])
@@ -80,8 +80,12 @@ def pay(p: Planner, c: d.Pay, i: int) -> None:
             s.row(w.name, p.euro(give), note=p.t("cmd_note_over_debt", sum=p.euro(limit)), off=True)
         else:
             left = owed[w.ref] - give
-            s.row(w.name, p.euro(give), big=True, note=p.t(
-                "cmd_note_left_debt", sum=p.euro(left)) if left > 0 else "")
+            paid = sum((g["amount"] for g in payroll.given_history(p.db, w.ref, 100)["items"]
+                        if g["kind"] == "payout" and g["date"] == p.today
+                        and not g["cancelled_at"]), payroll.ZERO)
+            s.row(w.name, p.euro(give), big=True, note="; ".join(filter(None, [
+                paid and p.t("cmd_note_paid_today", sum=p.euro(paid)),
+                left > 0 and p.t("cmd_note_left_debt", sum=p.euro(left))])))
             amounts[str(w.ref)] = str(give)
             total += give
             p.money.add(w.ref)

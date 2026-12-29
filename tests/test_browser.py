@@ -1881,7 +1881,13 @@ def test_cmd78_chain(app):
 
 def test_cmd78_lost(app):
     app.run("cmd78_lost")
-    assert _new_advances(app) == [(app.seed["worker"]["id"], 10.0), (app.seed["worker2"]["id"], 20.0)]
+    assert _new_advances(app) == [(app.seed[who]["id"], n) for who, n in (
+        ("worker", 10.0), ("worker2", 20.0), ("worker3", 30.0))]
+
+
+def test_cmd78_partly(app):
+    app.run("cmd78_partly")
+    assert _new_advances(app) == [(app.seed["worker"]["id"], 10.0)]
 
 
 def test_cmd78_offline(app):

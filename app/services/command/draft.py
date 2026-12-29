@@ -181,7 +181,8 @@ class Advance(_Crew):
 
 class Pay(_Crew):
     type: Literal["pay"]
-    amount: Number | None = None  # не сказали — всё, что должны
+    amount: Number | None = None
+    all: bool = False             # «всё, что должны»; ни суммы, ни «всё» — спросить
     week: date | None = None      # любой день недели, за которую платят; None — весь долг
 
 
