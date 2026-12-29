@@ -57,7 +57,7 @@
             // на выбранной неделе (--sel) тоже есть серые числа
             const sel = hexToRgb(getComputedStyle(root).getPropertyValue('--sel').trim());
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, sel) >= 4.5) set('--muted', hint);
+                contrastOf(hint, s2) >= 4.5 && (!sel || contrastOf(hint, sel) >= 4.5)) set('--muted', hint);
         }
         // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
         const band = getComputedStyle(root).getPropertyValue('--band').trim();

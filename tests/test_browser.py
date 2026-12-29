@@ -1848,6 +1848,6 @@ def test_t73_sheets(app):
 
 # ---------- Доска #76: зелёные только главная кнопка, вкладка и выбранное (tests/browser/look76.js) ----------
 
-@pytest.mark.parametrize("scenario", ["look76_light", "look76_dark"])
+@pytest.mark.parametrize("scenario", ["look76_light", "look76_dark", "look76_hint"])
 def test_look76(app, scenario):
     app.run(scenario)

@@ -31,7 +31,7 @@ function signedInitData(user, startParam) {
 
 // Заглушка Telegram.WebApp. showConfirm/showPopup отвечают window.__tgConfirmAnswer
 // (по умолчанию true). Все вызовы пишутся в window.__tgCalls для проверок.
-function tgStub(initData, user, colorScheme) {
+function tgStub(initData, user, colorScheme, themeParams) {
   return `(() => {
     const calls = [];
     window.__tgCalls = calls;
@@ -55,7 +55,7 @@ function tgStub(initData, user, colorScheme) {
     const wa = {
       initData: ${JSON.stringify(initData)},
       initDataUnsafe: { user: ${JSON.stringify(user)} },
-      themeParams: {}, colorScheme: ${JSON.stringify(colorScheme || 'light')},
+      themeParams: ${JSON.stringify(themeParams || {})}, colorScheme: ${JSON.stringify(colorScheme || 'light')},
       viewportHeight: 780, viewportStableHeight: 780, isExpanded: true,
       platform: 'web', version: '7.0',
       BackButton: btn('BackButton'), MainButton: btn('MainButton'), SecondaryButton: btn('SecondaryButton'),
@@ -87,7 +87,7 @@ async function openApp(tgId, opts) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: 'ru-RU', timezoneId: opts.timezoneId || 'Europe/Madrid' });
   await ctx.route('**/telegram-web-app.js', (r) =>
     r.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stub */' }));
-  await ctx.addInitScript(tgStub(signedInitData(user, opts.startParam), user, opts.colorScheme));
+  await ctx.addInitScript(tgStub(signedInitData(user, opts.startParam), user, opts.colorScheme, opts.themeParams));
   const page = await ctx.newPage();
   const errors = [];
   opened.push({ browser, errors });

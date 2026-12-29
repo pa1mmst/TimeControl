@@ -249,6 +249,8 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.waitForSelector(card(SEED.task_water));
       data.card = norm(await text(page, card(SEED.task_water)));
+      // Вопросов бывает несколько: их кнопки не залиты, главная на экране одна (доска #76).
+      expect(await page.locator('[data-testid="ask-card"] .btn--primary').count() === 0, 'в вопросе залитая кнопка');
       expect(data.card.startsWith('Полив, Поле 2 · Ферма Солнечная: никого не было 9 дней. Закрыть?'),
         'карточка: ' + data.card);
       // Ничего не спрятано: пока не ответили, работа в активных заданиях.

@@ -2193,7 +2193,7 @@
             // на выбранной неделе (--sel) тоже есть серые числа
             const sel = hexToRgb(getComputedStyle(root).getPropertyValue('--sel').trim());
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, sel) >= 4.5) set('--muted', hint);
+                contrastOf(hint, s2) >= 4.5 && (!sel || contrastOf(hint, sel) >= 4.5)) set('--muted', hint);
         }
         // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
         const band = getComputedStyle(root).getPropertyValue('--band').trim();
@@ -4500,7 +4500,7 @@
             return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
                 '<p class="with-mark">' + jobMark(j.title) + '<span>' +
                 escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</span></p>' +
-                button('btn--primary', 'day-close-yes', t('askYes')) +
+                button('btn--outline', 'day-close-yes', t('askYes')) +
                 button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
         }).join('');
     }
@@ -6215,7 +6215,7 @@
                 : '') +
                 (l.note && !noting ? '<div class="loc__note"><span class="form-label">' +
                     escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
-                button('btn--primary btn--block', 'data-loc-map="' + l.id + '"',
+                button('btn--outline btn--block', 'data-loc-map="' + l.id + '"',
                     PIN_ICON + escapeHtml(t('locSetPlace'))) +
                 voiceHtml(l) +
                 (noting
@@ -10019,13 +10019,13 @@
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
                 (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
-                button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
+                button('person-edit', 'btn--outline', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
                 h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
-            })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
+            })) + '</p>' + button('person-recalc', 'btn--outline', t('zeroRecalc')) + '</div>';
     }
 
     function telegramStateText(s) {
@@ -10047,7 +10047,7 @@
         if (!s.phone) return hint(t('personTgNoPhone'));
         if (s.is_manager) return hint(t('personTgHint', { bot: bot }));
         return hint(t('personInviteHint')) +
-            '<button type="button" class="btn btn--primary btn--block" data-action="person-invite">' +
+            '<button type="button" class="btn btn--outline btn--block" data-action="person-invite">' +
             escapeHtml(t('inviteSend')) + '</button>';
     }
 

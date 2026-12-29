@@ -953,6 +953,9 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
     text-align: left;
     cursor: pointer;
 }
+/* пустой список — без рамки; «Ничего не найдено» — с отступом от неё */
+.day-rows:empty, .day-checks:empty { display: none; }
+.day-checks > p { margin: 0; padding: 14px; }
 /* рамка у всего списка, у строк внутри — только линия между ними */
 .day-rows > *, .day-checks > * { box-shadow: none; }
 .day-rows > * + *, .day-checks > * + * { border-top: 1px solid var(--border); }

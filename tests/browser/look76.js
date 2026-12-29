@@ -99,6 +99,15 @@ module.exports = (SEED) => {
 
   return {
     async look76_light(data) { await look(data, 'light'); },
-    async look76_dark(data) { await look(data, 'dark'); }
+    async look76_dark(data) { await look(data, 'dark'); },
+    // Тёмный Telegram на iPhone: его серый виден на чёрном, но не на выбранной неделе.
+    async look76_hint(data) {
+      const themeParams = { bg_color: '#000000', text_color: '#ffffff', secondary_bg_color: '#1c1c1d', hint_color: '#98989f' };
+      const { page } = await openApp(SEED.manager.tg_id, { colorScheme: 'dark', themeParams });
+      await page.click('.bottom-nav__item[data-nav-target="money"]');
+      await page.waitForSelector('#payTable .pay-person');
+      await page.$eval('.cal__row--on .cal__money', (e) => { e.className = 'cal__money cal__money--ok'; });
+      await chosen(page, 'Деньги', '.cal__row--on', data);
+    }
   };
 };

@@ -197,13 +197,13 @@
             return '<div class="card rate-notice" data-testid="rate-notice">' +
                 '<p class="warn-text">' + escapeHtml(t('rateNone')) + '</p>' +
                 (zero ? '<p>' + escapeHtml(t('zeroHours', { h: fmtHoursNum(s.zero_hours) })) + '</p>' : '') +
-                button('person-edit', 'btn--primary', t('rateSet')) + '</div>';
+                button('person-edit', 'btn--outline', t('rateSet')) + '</div>';
         }
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
                 h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
-            })) + '</p>' + button('person-recalc', 'btn--primary', t('zeroRecalc')) + '</div>';
+            })) + '</p>' + button('person-recalc', 'btn--outline', t('zeroRecalc')) + '</div>';
     }
 
     function telegramStateText(s) {
@@ -225,7 +225,7 @@
         if (!s.phone) return hint(t('personTgNoPhone'));
         if (s.is_manager) return hint(t('personTgHint', { bot: bot }));
         return hint(t('personInviteHint')) +
-            '<button type="button" class="btn btn--primary btn--block" data-action="person-invite">' +
+            '<button type="button" class="btn btn--outline btn--block" data-action="person-invite">' +
             escapeHtml(t('inviteSend')) + '</button>';
     }
 
