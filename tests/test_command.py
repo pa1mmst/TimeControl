@@ -1076,6 +1076,40 @@ def test_weakly_heard_second_name_is_a_warning(client, w):
     assert "«Рашеду»" in _warned(client, w, "Юсафу и Рашеду аванс по пятьдесят", _advance(youssef))
 
 
+@pytest.mark.parametrize("worker,text,heard", [
+    ("Ali Mansour", "Ахмеду и Али аванс по пятьдесят", "Али"),
+    ("Аня Коваль", "Ахмеду и Ане аванс по пятьдесят", "Ане"),
+    ("Mohamed Tazi", "Ахмеду и Мухаммеду аванс по пятьдесят", "Мухаммеду"),
+    ("Ibrahim Naciri", "Ахмеду и Ибрагиму аванс по пятьдесят", "Ибрагиму"),
+    ("Youssef Amrani", "Ахмеду и Юсифу Амрами аванс по пятьдесят", "Юсифу"),
+])
+def test_short_long_and_misheard_lost_names(client, w, worker, text, heard):
+    _person(worker)
+    assert f"«{heard}»" in _warned(client, w, text, _advance(w["p"]["Ahmed Benali"]))
+
+
+def test_short_name_whose_money_went_to_another(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    _person("Ali Mansour")
+    assert "«Али»" in _warned(client, w, "Ахмеду сто, Али пятьдесят аванс",
+                              _advance(ahmed, amount=100), _advance(ahmed))
+
+
+def test_name_said_twice_is_explained_once(client, w):
+    """Имя в пометке, в новом человеке или у хозяина поля не прячет того, кого пропустили."""
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    _person("Karim Haddad", "Pedro Sánchez")
+    assign = {"type": "assign", "people": [ahmed], "title": "Полив", "field": w["f"]["La Loma"]}
+    assert "«Хуана»" in _warned(
+        client, w, "Ахмеда и Хуана на полив на Ла Лома, проезд после дома Хуана налево", assign,
+        {"type": "field_edit", "field": w["f"]["La Loma"], "note": "после дома Хуана налево"})
+    assert "«Karim»" in _warned(
+        client, w, "Nuevo trabajador Karim Sulimani, nueve euros. Anticipo de cincuenta a Ahmed y a Karim",
+        {"type": "person_new", "ref": -1, "name": "Karim Sulimani", "rate": 9}, _advance(ahmed))
+    assert "«Педро»" in _warned(client, w, "Ахмеда, Педро и Хуана на сбор на уэрта норте", {
+        "type": "assign", "people": [ahmed, juan], "title": "Сбор", "field": w["f"]["Huerta Norte"]})
+
+
 @pytest.mark.parametrize("worker,text", [
     ("Ali Mansour", "Ахмеду Бенали аванс пятьдесят al riego"),
     ("Noé Ruiz", "Ахмеду Бенали аванс no пятьдесят"),

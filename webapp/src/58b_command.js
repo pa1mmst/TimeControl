@@ -270,7 +270,7 @@
             '<h3 class="sheet__title" data-testid="cmd-title">' + escapeHtml(title) + '</h3>' +
             (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml((c.past ? t('cmdPastAt', { when: new Date(c.at).toLocaleString(state.lang,
                 { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) + ' ' : '') + t('cmdLostHint')) + '</p>' : '') +
-            (c.phase === 'check' && c.plan.warn ? '<p class="form-error" data-testid="cmd-warn">' + escapeHtml(c.plan.warn) + '</p>' : '') +
+            ((c.phase === 'check' || c.phase === 'nothing') && c.plan.warn ? '<p class="form-error" data-testid="cmd-warn">' + escapeHtml(c.plan.warn) + '</p>' : '') +
             c.plan.steps.map((s) => cmdStepHtml(c, s)).join('') +
             '<div class="sheet__actions">' + buttons + '</div>' +
             sheetExitHtml(c.phase === 'check' ? 'cancel' : 'close');

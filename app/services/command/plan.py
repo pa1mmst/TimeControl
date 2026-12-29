@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from difflib import SequenceMatcher
 from typing import Any
 
 from sqlalchemy import select
@@ -317,21 +318,26 @@ class Planner:
         """По словам фразы: насколько слово похоже на то, что в командах уже есть.
 
         Имя объясняет только место, где его слышно лучше всего: «Кариму Сулимани сто, Ахмеду и
-        Кариму по пятьдесят» — второй Карим другой. Хозяин поля или работы — если слово не
-        стоит после «и»: «на обрезке у Педро», но не «Ахмеду и Педро».
+        Кариму по пятьдесят» — второй Карим другой. Хозяин поля или работы — если имя не стоит
+        в ряду людей: «на обрезке у Педро», но не «Ахмеду, Педро и Хуану». Пометка — то место,
+        откуда она взята.
         """
         asked: set[int] = set()  # непонятые имена, о которых приложение спросит
         said: list[tuple[str, bool]] = []
-        own: set[str] = set()    # слова, из которых составлены пометки и новые названия
+        known = [0.0] * len(self.heard)
         for c in self.draft.commands:
-            for f in ("name", "title", "note"):
-                own.update(names.words(getattr(c, f, None) or ""))
+            note = names.words(getattr(c, "note", None) or "")
+            for at, _, n in SequenceMatcher(None, self.heard, note, False).get_matching_blocks():
+                known[at:at + n] = [1.0] * n
             said += [(getattr(c, f, None) or "", False) for f in ("name", "title")]
             for f in ("person", "giver", "job", "item", "client", "field"):
                 asked.add(getattr(c, f, None))
             asked |= {*getattr(c, "people", ()), *getattr(c, "but", ())}
         said += [(u.heard, False) for u in self.draft.unknown if u.ref in asked]
-        said += [(self.all("person")[r].name, False) for r in there if r in self.all("person")]
+        crew = [self.all("person")[r].name for r in there if r in self.all("person")]
+        said += [(name, False) for name in crew]
+        named = [any(x) for x in zip(known, *(names.by_word(name, self.heard) for name in crew),
+                                     strict=True)]
         for kind in ("job", "item", "client", "field"):
             for x in (self.all(kind).get(r) for r in self._mentioned(kind)):
                 if x is not None:
@@ -340,10 +346,13 @@ class Planner:
                         said += [(n, True) for n in (*self._places(x), x.row.client.name)]
                     elif kind == "field":
                         said.append((x.owner.name, True))
-        known = [1.0 if w in own else 0.0 for w in self.heard]
         for name, aside in said:
-            for at, like in enumerate(names.by_word(name[:MAX_NAME], self.heard, best=True)):
-                if like and not (aside and at and self.heard[at - 1] in names.AND):
+            in_row = False  # имя стоит в ряду людей, а не при работе
+            likes = names.by_word(name[:MAX_NAME], self.heard, best=True)
+            for at, like in enumerate(likes):
+                if not at or not likes[at - 1]:
+                    in_row = not at or self.heard[at - 1] in names.AND or named[at - 1]
+                if like and not (aside and in_row):
                     known[at] = max(known[at], like)
         return known
 
@@ -369,12 +378,15 @@ class Planner:
         # Кого поняли по невнятному слову, рядом с тем и другого слышно не лучше.
         heard = [max(names.by_word(self.all("person")[r].name, self.heard), default=0)
                  for r in there if r in self.all("person")]
-        enough = min([names.CLEAR, *(h - names.MARGIN for h in heard if h)])
+        weakest = min((h for h in heard if h), default=1.0) - names.MARGIN
         found: dict[int, str] = {}
         for ref, x in self.all("person").items():
             likes = names.by_word(x.name, self.heard)
-            for at in () if ref in there else self._unexplained("person", ref, known):
-                if likes[at] >= enough and names.weighty(self.heard[at]):
+            lost = [] if ref in there else self._unexplained("person", ref, known)
+            whole = names.places(x.name, self.heard) if lost else []
+            for at in lost:  # больше 1 — рядом слышно и имя, и фамилию: довольно и невнятных
+                if whole[at] > 1 and at + 1 in lost \
+                        or names.clear(self.heard[at], likes[at], weakest):
                     found[at] = self.said[at]
         return ", ".join(f"«{found[at]}»" for at in sorted(found))
 

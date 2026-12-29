@@ -11,7 +11,6 @@ from collections.abc import Iterator
 from difflib import SequenceMatcher
 from functools import lru_cache
 
-CLEAR = 0.9     # так ясно слышно имя, которое модель пропустила: предупредить
 HEARD = 0.7    # с такой похожести слово считается этим именем
 MARGIN = 0.1   # настолько соперник должен проигрывать, чтобы не спрашивать
 
@@ -131,9 +130,14 @@ def places(name: str, heard: list[str]) -> list[float]:
     return found
 
 
-def weighty(word: str) -> bool:
-    """Слово длиннее двух звуков: «no» и «al» похожи на обрывок любого имени."""
-    return len(_sound(word)) > 2
+def clear(word: str, like: float, weakest: float) -> bool:
+    """Так ясно ли слышно имя, чтобы предупредить, что модель его пропустила.
+
+    Длинное слово похоже на чужое имя реже, и одна ошибка в нём простительна: «Мухаммеду» —
+    Mohamed, а «ведра» — не Вера. «no» и «al» похожи на обрывок любого имени. weakest — сколько
+    довольно в этой фразе: рядом имена поняли и по невнятному слову.
+    """
+    return len(word) > 2 and like >= min(0.85 if len(_sound(word)) >= 6 else 0.9, weakest)
 
 
 def by_word(name: str, heard: list[str], *, best: bool = False) -> list[float]:
