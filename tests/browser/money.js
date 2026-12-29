@@ -208,7 +208,7 @@ module.exports = (SEED) => ({
     expect(first.big === 22164 && first.day.join() === '9664,8000,7000,0', 'дни: ' + first.text);
     expect(first.text.includes('Сбор урожая — томаты 4 ч · Полив 3 ч · по 10 €/ч') &&
       first.text.includes('по 13,33 €/ч') && first.text.includes('без ставки') &&
-      first.text.includes('28,25 ч') && first.text.includes('Осталось отдать'), 'подписи: ' + first.text);
+      first.text.includes('28,25 ч') && first.text.includes('Осталось выплатить'), 'подписи: ' + first.text);
     // Часть отдали — окно человека перерисовано, дни остаются раскрытыми.
     await page.click('.sheet [data-action="pay-one"]');
     await page.fill('#payAmount', '40');
@@ -255,6 +255,26 @@ module.exports = (SEED) => ({
     }
     const paid = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
     expect(paid.endsWith('Заработано 28,25 ч 246,64 €'), 'выплаченная неделя: ' + paid);
+  },
+
+  // Доска #77: первый день недели сменили после аванса — его остаток числится за новой
+  // неделей, но из её дней не вычтен: ни строки «аванс», ни выдуманного долга.
+  async money_days_switch(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForSelector('#weekStart', { timeout: 6000 });
+    await page.selectOption('#weekStart', '6');
+    await page.waitForFunction(() => document.getElementById('weekStart') &&
+      document.getElementById('weekStart').value === '6' && !document.querySelector('#payTable .skeleton'),
+      null, { timeout: 6000 });
+    // Неделя с прошлого воскресенья (если сегодня воскресенье — прошлая).
+    if (new Date(SEED.today + 'T00:00:00Z').getUTCDay() === 0) await pickWeek(page, '#screenMoney', 1);
+    await openPerson(page, SEED.worker3.id);
+    await page.click('.sheet [data-testid="week-sum"]');
+    const lines = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    data.lines = lines;
+    expect(norm(await text(page, '.sheet .week-head__big')) === '88 €' &&
+      lines.endsWith('Заработано 8 ч 88 €'), 'после смены начала недели: ' + lines);
   },
 
   // Доска #72: у Олега аванс 450 € при заработке 60 € — везде «выплачено», аванс строкой ниже.

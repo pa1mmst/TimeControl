@@ -245,7 +245,7 @@ const scenarios = {
     await openPerson(page, SEED.worker.id);
     await page.click('.sheet [data-testid="week-sum"]'); // дни и итоги (доска #77)
     const week = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
-    for (const s of ['Заработано 4 ч 50 €', 'Аванс − 20 €', 'Осталось отдать 30 €', 'ещё не выплачено']) {
+    for (const s of ['Заработано 4 ч 50 €', 'Аванс − 20 €', 'Осталось выплатить 30 €', 'ещё не выплачено']) {
       expect(week.includes(s), 'неделя Петра без «' + s + '»: ' + week);
     }
     expect(norm(await text(page, '.sheet [data-action="pay-one"]')) === 'Выплачено', 'кнопка недели: ' + week);

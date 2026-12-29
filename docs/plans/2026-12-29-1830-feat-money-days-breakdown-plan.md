@@ -28,7 +28,7 @@ A week shows «106 €» and four totals. Nothing says which days they came from
 - R1. Owner's answer (board #77): a tap on the large sum opens, under it, one row per day with hours, showing weekday and date, hours and money. Days without hours are not listed.
 - R2. A day with two jobs or fields names them with their hours in small text. When rates differ inside the week the small text gives the rate; hours at 0 € say «без ставки».
 - R3. After the days: «Заработано» with total hours and money. It equals the sum of the days to the cent.
-- R4. While the week is owed: «Аванс −», «Уже отдали −» (worker: «Уже получили»), «Осталось отдать» (worker: «Осталось получить»). The last line equals the large sum. A zero line is not shown.
+- R4. While the week is owed: «Аванс −», «Уже выплачено −» (worker: «Уже получили»), «Осталось выплатить» (worker: «Осталось получить»). The last line equals the large sum. A zero line is not shown.
 - R5. A paid week ends at «Заработано»; the advance sentences above it stay as they are. It gets no «отдали» line, because the order money is netted in is not the story of what was handed over (board #72). A week counted but not marked paid shows «Аванс −» and ends at the large sum. A week with only an advance keeps its advance line and lists no days.
 - R6. Same block in three places: the worker's «Деньги», the manager's «Деньги» → person, the person card → «Деньги».
 - R7. ru, uk, es; 320 and 390 px; light and dark. Works offline as far as these screens do now. A worker receives only their own days.

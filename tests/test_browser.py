@@ -559,6 +559,21 @@ def test_money_week_by_days(app):
     app.run("money_days")
 
 
+def test_money_week_by_days_after_week_start_change(app):
+    s = app.seed
+    today = date.fromisoformat(s["today"])
+    monday = today - timedelta(days=today.weekday())
+    for day in (monday - timedelta(days=10), monday - timedelta(days=1)):   # пт и вс
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, ?, '8.00', '11.00', 'hourly', ?)",
+            s["worker3"]["id"], s["task_harvest"], day.isoformat(), s["manager"]["id"])
+    app.execute(
+        "INSERT INTO advances (user_id, amount, date, created_by) VALUES (?, '50.00', ?, ?)",
+        s["worker3"]["id"], monday.isoformat(), s["manager"]["id"])
+    app.run("money_days_switch")
+
+
 def test_money_week_step_and_pay_old_week(app):
     _old_week_hours(app)
     app.run("money_week_step")
