@@ -441,6 +441,52 @@ def day_view(db: Session, d: date | None = None) -> dict:
     }
 
 
+# ---------- вечерний итог дня для бота (доска #80) ----------
+
+LONG_DAY = Decimal(12)  # больше часов за день у одного человека — «проверьте»
+
+
+def day_summary(db: Session, d: date) -> dict:
+    """Работы дня (сколько людей и часов), у кого часов нет и что проверить. Люди и часы — как
+    на «Сегодня», «часов нет» — forgotten.without_hours. Кто «не работал(а)» (0 ч) и кому часы
+    уже не записать, на работе не считается; работы без таких людей в итоге нет."""
+    missing = {(r.user_id, r.task_id): r.user.name for r in without_hours(db, d, d)}
+    jobs: list[dict] = []
+    at_work: set[int] = set()
+    worked: dict[int, tuple[str, Decimal]] = {}  # все работы человека за день вместе
+    for job in _day(db, d)["jobs"]:
+        there, hours = 0, ZERO
+        for p in job["people"]:
+            h = p["hours"] or ZERO
+            if h <= 0 and (p["user_id"], job["task_id"]) not in missing:
+                continue
+            there += 1
+            at_work.add(p["user_id"])
+            if h > 0:
+                hours += h
+                worked[p["user_id"]] = (p["name"], worked.get(p["user_id"], ("", ZERO))[1] + h)
+        if there:
+            jobs.append({"title": job["title"], "fields": job["location_names"],
+                         "people": there, "hours": hours})
+    # Ставка — как на «Деньгах»: записано по 0 €; руководителю она не нужна.
+    no_rate = db.execute(
+        select(User.name).join(WorkEntry, WorkEntry.user_id == User.id)
+        .where(WorkEntry.work_date == d, WorkEntry.hours > 0, WorkEntry.rate_snapshot == 0,
+               User.is_manager.is_(False))
+        .group_by(User.id)
+    ).scalars().all()
+    return {
+        "jobs": jobs,
+        "people": len(at_work),
+        "hours": sum((j["hours"] for j in jobs), ZERO),
+        "missing": sorted({uid: name for (uid, _), name in missing.items()}.values(),
+                          key=str.lower),
+        "long": sorted((x for x in worked.values() if x[1] > LONG_DAY),
+                       key=lambda x: x[0].lower()),
+        "no_rate": sorted(no_rate, key=str.lower),
+    }
+
+
 # ---------- «Работу закончили?» (доска #52) ----------
 
 def ask_finished(db: Session, written: list[tuple[int, date]]) -> dict:
