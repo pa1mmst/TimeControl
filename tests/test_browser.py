@@ -642,6 +642,12 @@ def test_day_yesterday_all_jobs(app):
     app.run("day_yesterday_all")
 
 
+def test_day_finish_marks_cards(app):
+    _day_setup(app, yesterday=True, placed=True)
+    app.run("day_finish_marks_cards")
+    assert app.query("SELECT status FROM tasks WHERE id=?", app.seed["task_harvest"]) == [("done",)]
+
+
 def test_day_today_done(app):
     _day_setup(app, placed=True)
     app.execute("UPDATE tasks SET status='done' WHERE id=?", app.seed["task_harvest"])

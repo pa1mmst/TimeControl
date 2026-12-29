@@ -51,7 +51,7 @@ module.exports = (SEED) => ({
     const again = norm(await text(page, DASH + ' [data-testid="day-past-job"]')).replace(/\s+/g, ' ');
     data.again = again;
     expect(again === 'Сбор урожая — томаты Поле 1 (север) · Ферма Солнечная 3 человека · 23 ч ' +
-      'Иван Петров 7 ч Олег Иванов 8 ч Пётр Сидоров 8 ч Сегодня туда же', 'вчерашнее поле: ' + again);
+      'Сегодня туда же Иван Петров 7 ч Олег Иванов 8 ч Пётр Сидоров 8 ч', 'вчерашнее поле: ' + again);
 
     await page.click(DASH + ' [data-testid="day-copy"]');
     await page.waitForSelector(DASH + ' [data-testid="day-job"]', { timeout: 6000 });
@@ -64,7 +64,7 @@ module.exports = (SEED) => ({
     expect(today.length === 3 && today.every((r) => r.endsWith('нет часов')), 'сегодня: ' + JSON.stringify(today));
     // Вчерашняя работа остаётся на экране; вместо кнопки — почему её нет.
     const past = norm(await text(page, DASH + ' [data-testid="day-past-job"]')).replace(/\s+/g, ' ');
-    expect(past.endsWith('Сегодня уже назначена') &&
+    expect(past.includes('23 ч Сегодня уже назначена') &&
       await page.locator(DASH + ' [data-testid="day-copy"]').count() === 0, 'вчерашнее поле: ' + past);
     const main = norm(await text(page, DASH + ' [data-testid="day-hours"]'));
     expect(main === 'Записать часы за сегодня', 'следующий шаг: ' + main);
@@ -88,9 +88,9 @@ module.exports = (SEED) => ({
     const harvest = cards.find((c) => c.text.startsWith('Сбор урожая'));
     const water = cards.find((c) => c.text.startsWith('Полив'));
     expect(harvest && harvest.people === 10 && harvest.text.includes('Поле 1 (север)') &&
-      harvest.text.includes('10 человек · 64 ч') && harvest.text.endsWith('Работа закончена'), 'сбор: ' + JSON.stringify(harvest));
+      harvest.text.includes('10 человек · 64 ч Работа закончена'), 'сбор: ' + JSON.stringify(harvest));
     expect(water && water.people === 1 && water.text.includes('Поле 2') &&
-      water.text.includes('1 человек · 8 ч') && water.text.endsWith('Работа закончена'), 'полив: ' + JSON.stringify(water));
+      water.text.includes('1 человек · 8 ч Работа закончена'), 'полив: ' + JSON.stringify(water));
     expect(await page.locator(DASH + ' [data-testid="day-copy"]').count() === 0, '«туда же» у законченной');
     // Маленький телефон: по двое в ряд, ничего не уезжает вбок, одно нажатие на человека.
     for (const width of [390, 320]) {
@@ -113,6 +113,18 @@ module.exports = (SEED) => ({
     data.job = norm(await text(page, job)).replace(/\s+/g, ' ');
     expect(data.job.endsWith('Работа закончена'), 'сегодняшняя: ' + data.job);
     expect(await page.locator(job + ' [data-testid="day-people"]').count() === 0, '«Изменить людей» у законченной');
+  },
+
+  // «Да, закончили» — и на сегодняшней, и на вчерашней карточке это видно.
+  async day_finish_marks_cards(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click(DASH + ' [data-testid="day-hours"]');
+    await page.click('#screenDayHours [data-testid="day-all-hours"]');
+    await page.click('.sheet [data-testid="ask-yes"]');
+    await page.click('#screenDayHours [data-testid="day-hours-done"]');
+    await waitText(page, DASH + ' [data-testid="day-past-job"]', 'Работа закончена');
+    data.today = norm(await text(page, DASH + ' [data-testid="day-job"]')).replace(/\s+/g, ' ');
+    expect(data.today.endsWith('Работа закончена'), 'сегодняшняя: ' + data.today);
   },
 
   // Вечер: «Записать всем по 8 ч» одной кнопкой, Ивану 6 ч одним нажатием.

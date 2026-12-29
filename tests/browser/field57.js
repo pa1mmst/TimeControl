@@ -341,6 +341,17 @@ module.exports = (SEED) => {
       await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
       await page.click(DASH + ' [data-testid="day-copy"]');
       await page.waitForSelector(DASH + ' [data-testid="day-job"]');
+      // Без связи: правка на карточке того дня видна сразу — и на ней, и в шапке.
+      await page.context().setOffline(true);
+      await page.click(DASH + ' [data-testid="day-yesterday"] [data-user="' + SEED.worker3.id + '"]');
+      await page.click('.sheet [data-testid="day-not-worked"]');
+      await page.waitForFunction((s) => document.querySelector(s).innerText.includes('2 человека'),
+        DASH + ' .day-yhead', { timeout: 6000 });
+      data.offline = [await flat(page, DASH + ' .day-yhead'), await flat(page, DASH + ' [data-testid="day-past-job"]')];
+      expect(data.offline[0].includes('2 человека · 14 ч') && data.offline[1].includes('2 человека · 14 ч'),
+        'без связи: ' + JSON.stringify(data.offline));
+      await page.context().setOffline(false);
+      await page.waitForSelector('#outboxBar', { state: 'hidden', timeout: 15000 });
     },
 
     // Экран задания (Задания): второй день на поле — «Кто едет сегодня»; снять всех.

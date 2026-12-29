@@ -8710,6 +8710,11 @@
         return d.last_day ? d.last_day.date : 'yesterday';
     }
 
+    // Сколько разных людей на этих работах, без тех, про кого уже сказано «не был(а)».
+    function dayHere(jobs) {
+        return new Set(jobs.flatMap((j) => j.people.filter((p) => !p.off).map((p) => p.user_id))).size;
+    }
+
     function dayPastHtml(d) {
         const which = dayPastWhich(d);
         const day = dayOf(which);
@@ -8717,7 +8722,7 @@
         let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
             '</h3><span data-testid="day-y-sum">' +
             escapeHtml(day.jobs.length
-                ? [fmtDay(day.date, 'short'), peopleCount(day.people_count), fmtHoursUnit(day.hours_total)].join(' · ')
+                ? [fmtDay(day.date, 'short'), peopleCount(dayHere(day.jobs)), fmtHoursUnit(day.hours_total)].join(' · ')
                 : fmtDay(day.date, 'short')) + '</span></div>';
         if (older || !day.jobs.length) {
             h += '<p class="muted day-note" data-testid="day-y-nobody">' +
@@ -8733,8 +8738,8 @@
     // (доска #57) либо почему её нет.
     function dayPastJobHtml(d, which, job) {
         const usual = dayUsual(job);
-        const here = job.people.filter((p) => !p.off);
-        const hours = here.reduce((sum, p) => sum + num(p.hours), 0);
+        const here = dayHere([job]);
+        const hours = job.people.reduce((sum, p) => sum + (p.off ? 0 : num(p.hours)), 0);
         // Где ещё никого сегодня и работа идёт — решил сервер (again).
         const again = d.again.jobs.some((j) => j.task_id === job.task_id);
         const onToday = d.today.jobs.some((j) => j.task_id === job.task_id);
@@ -8747,10 +8752,11 @@
         return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
             '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
             (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
-            '<p class="day-past__sum">' + escapeHtml([peopleCount(here.length),
+            '<p class="day-past__sum">' + escapeHtml([peopleCount(here),
                 hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
-            '<div class="day-rows">' + job.people.map((p) => dayRow(which, job, p, usual)).join('') + '</div>' +
-            action + '</div>';
+            // Кнопка — над людьми: при большой бригаде её не приходится искать под списком.
+            action + '<div class="day-rows">' + job.people.map((p) => dayRow(which, job, p, usual)).join('') +
+            '</div></div>';
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */
@@ -9126,11 +9132,13 @@
         const errEl = sheet.querySelector('#dhError');
         const from = state.view;
         const save = (hours) => dayRun(async () => {
+            const now = dayOf(which);
+            const shown = now.jobs.length ? now : day;
             const out = await outboxSubmit([{
                 kind: 'person',
                 body: { work_date: day.date, task_id: taskId, user_id: userId,
                     hours: hours.toFixed(2), seen: dayWas(p),
-                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(dayOf(which)))) },
+                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(shown))) },
                 label: { job: dayTitle(job), who: p.name, h: hours }
             }]);
             if (out.refused.length) throw new Error(out.refused[0].error);
