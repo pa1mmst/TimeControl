@@ -64,7 +64,7 @@ KEEP_OPEN = "keep_open"  # «Нет, ещё продолжим» в журнал
 
 # ---------- проверки ----------
 
-def _runs_on(task: Task, d: date) -> bool:
+def runs_on(task: Task, d: date) -> bool:
     """Активное задание, идущее в этот день (date_end NULL = бессрочное)."""
     if task.status != TaskStatus.active:
         return False
@@ -75,7 +75,7 @@ def _runs_on(task: Task, d: date) -> bool:
 
 def _job(db: Session, task_id: int, d: date) -> Task:
     task = live_task(db, task_id)
-    if not _runs_on(task, d):
+    if not runs_on(task, d):
         raise AppError(409, "err_job_not_on_date")
     return task
 
@@ -344,6 +344,11 @@ def _day(db: Session, d: date) -> dict:
     }
 
 
+def day_jobs(db: Session, d: date) -> dict:
+    """Один день, как на «Сегодня»: его читает и голосовой ввод (доска #78)."""
+    return _day(db, d)
+
+
 def _recent(db: Session, d: date) -> tuple[list[str], list[int]]:
     """Названия работ и id полей, свежие первыми: из чего выбирают утром (доска #57)."""
     since = d - RECENT
@@ -360,7 +365,7 @@ def _recent(db: Session, d: date) -> tuple[list[str], list[int]]:
     tasks = sorted(tasks, key=lambda t: last.get(t.id, (date.min, t.id)), reverse=True)
     titles: dict[str, str] = {}
     for t in tasks:
-        titles.setdefault(_same(t.title), t.title)
+        titles.setdefault(title_key(t.title), t.title)
     fields = dict.fromkeys(loc.id for t in tasks if t.id in last for loc in t.locations)
     return list(titles.values())[:RECENT_TITLES], list(fields)
 
@@ -401,7 +406,7 @@ def day_view(db: Session, d: date | None = None) -> dict:
         .where(Task.status == TaskStatus.active)
     ).scalars().all()
     open_jobs = sorted(
-        (t for t in active if _runs_on(t, d)),
+        (t for t in active if runs_on(t, d)),
         key=lambda t: (-y_count.get(t.id, 0), t.title.lower(), t.id),
     )
     crew = db.execute(
@@ -553,12 +558,12 @@ def unassign(db: Session, *, actor: User, d: date, task_id: int, user_id: int) -
     return {"removed": 1}
 
 
-def _same(text: str) -> str:
+def title_key(text: str) -> str:
     """Для сравнения названий: без учёта регистра и лишних пробелов."""
     return " ".join(text.split()).casefold()
 
 
-def _field_job(db: Session, data: CrewIn, d: date) -> Task | None:
+def field_job(db: Session, data: CrewIn, d: date) -> Task | None:
     """Идущая в этот день работа с тем же названием ровно на этом поле (или без поля у
     этого заказчика): второй день на поле продолжает её, а не заводит новую."""
     tasks = db.execute(
@@ -566,7 +571,7 @@ def _field_job(db: Session, data: CrewIn, d: date) -> Task | None:
         .where(Task.status == TaskStatus.active, Task.client_id == data.client_id)
         .order_by(Task.id.desc())).scalars()
     fields = [data.location_id] if data.location_id is not None else []
-    return next((t for t in tasks if _runs_on(t, d) and _same(t.title) == _same(data.title)
+    return next((t for t in tasks if runs_on(t, d) and title_key(t.title) == title_key(data.title)
                  and [loc.id for loc in t.locations] == fields), None)
 
 
@@ -581,7 +586,7 @@ def send_crew(db: Session, *, actor: User, d: date, data: CrewIn) -> dict:
         if loc is None or loc.client_id != data.client_id:
             raise AppError(404, "err_location_not_found")
     people = _people(db, data.user_ids)
-    task = _field_job(db, data, d)
+    task = field_job(db, data, d)
     created = task is None
     if created:
         task = Task(title=" ".join(data.title.split()), client_id=data.client_id, date_start=d,
@@ -602,6 +607,17 @@ def send_crew(db: Session, *, actor: User, d: date, data: CrewIn) -> dict:
     return {"task_id": task.id, "created": created}
 
 
+def last_people(db: Session, d: date, task_id: int) -> list[User]:
+    """Кто был на этой работе в её последний день до d, отключённые тоже; никого — []."""
+    src = _last_work_day(db, d, task_id)
+    if src is None:
+        return []
+    ids = {uid for uid, tid in _placements(db, src) if tid == task_id}
+    ids |= set(db.execute(select(WorkEntry.user_id).where(
+        WorkEntry.work_date == src, WorkEntry.task_id == task_id, WorkEntry.hours > 0)).scalars())
+    return sorted(_people(db, sorted(ids), active=False), key=lambda u: u.name.lower())
+
+
 def copy_job(db: Session, *, actor: User, d: date, task_id: int) -> dict:
     """«Сегодня туда же»: кто был на этой работе в её последний день — снова на неё, задание то же.
 
@@ -609,13 +625,9 @@ def copy_job(db: Session, *, actor: User, d: date, task_id: int) -> dict:
     """
     lock_writes(db)
     _job(db, task_id, d)
-    src = _last_work_day(db, d, task_id)
-    if src is None:
+    people = last_people(db, d, task_id)
+    if not people:
         raise AppError(409, "err_nothing_to_copy")
-    ids = {uid for uid, tid in _placements(db, src) if tid == task_id}
-    ids |= set(db.execute(select(WorkEntry.user_id).where(
-        WorkEntry.work_date == src, WorkEntry.task_id == task_id, WorkEntry.hours > 0)).scalars())
-    people = sorted(_people(db, sorted(ids), active=False), key=lambda u: u.name.lower())
     current = _placements(db, d)
     pending = Pending(actor.id)
     going = [u for u in people if u.is_active]

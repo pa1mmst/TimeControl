@@ -1,0 +1,358 @@
+"""Из предложенного моделью — то, что увидит человек перед «Да» (доска #78).
+
+Ничего не записывает. Для каждой команды — либо вопрос (имя или число не ясны: угадывать
+нельзя), либо шаг: что изменится, «было → станет», почему что-то нельзя, и запросы, которые
+приложение отправит после «Да». Запросы — те же, что у ручного ввода: права, границы, повторы
+и журнал проверяют они, а здесь проверки заранее, чтобы человек узнал об отказе до «Да».
+
+Номер новой записи ещё неизвестен: в запросе вместо него «$c0», приложение подставит то, что
+вернул запрос с save. Обработчики команд — work, people, money, things.
+"""
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.bot.i18n import fmt_money, t_plain
+from app.errors import AppError
+from app.models import Client, InventoryItem, Task, TaskStatus, User
+from app.services import day as day_service
+from app.services.command import draft as d
+from app.services.command import names
+from app.services.command.prompt import known_jobs
+from app.tz import today_local
+
+MAX_TEXT = 1000
+
+
+def same_text(a: str, b: str) -> bool:
+    return day_service.title_key(a) == day_service.title_key(b)
+
+
+class Stop(Exception):
+    """Команду записать нельзя; текст — причина для человека."""
+
+
+class Wait(Exception):
+    """Сначала ответ человека: вопрос уже добавлен."""
+
+
+@dataclass(frozen=True)
+class Thing:
+    """Человек, работа, предмет, заказчик или поле: из базы (row) или новое из этой фразы."""
+    ref: int | str          # id или «$c0»
+    name: str
+    sub: str = ""
+    row: Any = None
+    owner: "Thing | None" = None  # у нового поля — его заказчик
+
+    @property
+    def new(self) -> bool:
+        return self.row is None
+
+
+@dataclass
+class Step:
+    cmd: int
+    type: str
+    title: str
+    sub: str = ""
+    rows: list[dict] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    stop: str | None = None
+    calls: list[dict] = field(default_factory=list)
+
+    def row(self, name: str, value: str = "", *, was: str = "", note: str = "",
+            big: bool = False, off: bool = False) -> None:
+        """off — этой строки записано не будет; причина в note."""
+        self.rows.append({"name": name, "value": value, "was": was, "note": note,
+                          "big": big, "off": off})
+
+    def call(self, method: str, path: str, body: dict | None = None, *,
+             save: str | None = None, field_: str = "id") -> None:
+        call: dict = {"method": method, "path": path, "body": body}
+        if save:
+            call["save"] = {"as": save, "field": field_}
+        self.calls.append(call)
+
+
+Handler = Callable[["Planner", Any, int], None]
+HANDLERS: dict[str, Handler] = {}
+# Новое создаётся первым: на него ссылаются остальные команды той же фразы.
+FIRST = ("client_new", "field_new", "person_new", "item_new")
+
+
+def handles(kind: str):
+    def add(fn: Handler) -> Handler:
+        HANDLERS[kind] = fn
+        return fn
+    return add
+
+
+class Planner:
+    def __init__(self, db: Session, actor: User, draft: d.Draft, *, text: str, key: str,
+                 answers: dict[str, Any], skip: Iterable[int] = ()):
+        self.db, self.actor, self.lang = db, actor, actor.lang
+        self.draft, self.answers, self.skip = draft, answers, set(skip)
+        self.key = key                      # ключ фразы: из него ключи отправки
+        self.heard = names.words(text)
+        self.today = today_local()
+        self.steps: list[Step] = []
+        self.questions: list[dict] = []
+        self.made: dict[int, tuple[str, Thing]] = {}  # номер новой записи -> (вид, что это)
+        self.unknown = {u.ref: u for u in draft.unknown}
+        self.lists: dict[str, dict[int, Thing]] = {}
+        self.boards: dict[date, dict] = {}
+        self.placed: list[tuple[date, int | str, Thing]] = []  # расставлены этой же фразой
+        self.hours: dict[tuple[date, int | str], dict[int | str, Decimal]] = {}
+        self.stock: dict[tuple[int | str, int | str | None], int] = {}
+        self.money: set[int | str] = set()  # у кого эта фраза меняет счёт
+
+    # ---------- итог ----------
+
+    def run(self) -> dict:
+        def turn(i: int) -> tuple[int, int]:
+            kind = self.draft.commands[i].type
+            return (FIRST.index(kind) if kind in FIRST else len(FIRST)), i
+
+        order = sorted(range(len(self.draft.commands)), key=turn)
+        for i in order:
+            c = self.draft.commands[i]
+            if i in self.skip:
+                continue
+            before = len(self.steps)
+            try:
+                HANDLERS[c.type](self, c, i)
+            except Wait:
+                del self.steps[before:]
+            except (Stop, AppError) as why:
+                del self.steps[before:]
+                text = why.render(self.lang) if isinstance(why, AppError) else str(why)
+                self.steps.append(Step(i, c.type, self.t(f"cmd_do_{c.type}"), stop=text))
+        if self.questions:
+            return {"status": "ask", "questions": self.questions, "steps": []}
+        status = "check" if any(s.calls for s in self.steps) else (
+            "nothing" if self.steps else "unclear")
+        return {"status": status, "questions": [], "steps": [vars(s) for s in self.steps]}
+
+    # ---------- тексты ----------
+
+    def t(self, key: str, **params) -> str:
+        return t_plain(self.lang, key, **params)
+
+    def euro(self, amount: Decimal) -> str:
+        return fmt_money(self.lang, amount)
+
+    def stop(self, key: str, **params) -> Stop:
+        return Stop(self.t(key, **params))
+
+    def day_name(self, day: date) -> str:
+        near = {0: "cmd_today", -1: "cmd_yesterday", 1: "cmd_tomorrow"}.get(
+            (day - self.today).days)
+        return self.t(near, d=day) if near else self.t("cmd_day", d=day, year=day.year) \
+            if day.year != self.today.year else self.t("cmd_date", d=day)
+
+    def step(self, i: int, sub: str = "", title: str | None = None) -> Step:
+        kind = self.draft.commands[i].type
+        s = Step(i, kind, title or self.t(f"cmd_do_{kind}"), sub)
+        self.steps.append(s)
+        return s
+
+    def sent(self, i: int, *more) -> str:
+        """Ключ отправки: тот же при повторном «Да», другой у каждой записи."""
+        return "-".join([self.key, str(i), *map(str, more)])[:64]
+
+    # ---------- вопросы ----------
+
+    def ask(self, qid: str, i: int, kind: str, text: str, **more) -> Wait:
+        if all(q["id"] != qid for q in self.questions):
+            self.questions.append({"id": qid, "cmd": i, "kind": kind, "text": text, **more})
+        return Wait()
+
+    def _options(self, found: Iterable[Thing]) -> list[dict]:
+        return [{"id": x.ref, "label": x.name, "sub": x.sub} for x in found]
+
+    def choose(self, qid: str, i: int, kind: str, text: str, likely: Iterable[int] = (),
+               among: Iterable[Thing] | None = None, multi: bool = False):
+        """Ответ человека из списка; likely — кого показать первыми. Нет ответа — спросить."""
+        pool = {x.ref: x for x in (self.all(kind).values() if among is None else among)}
+        got = self.answers.get(qid)
+        if multi and isinstance(got, list) and got and all(g in pool for g in got):
+            return [pool[g] for g in dict.fromkeys(got)]
+        if not multi and isinstance(got, int | str) and got in pool:
+            return pool[got]
+        if not pool:
+            raise self.stop(f"cmd_no_{kind}")
+        first = [pool[x] for x in likely if x in pool]
+        rest = [x for x in pool.values() if x not in first]
+        raise self.ask(qid, i, "many" if multi else "one", text,
+                       options=self._options(first + rest), likely=len(first))
+
+    def number(self, i: int, name: str, value: Decimal | int | None, text: str, *,
+               unit: str = "", zero: bool = False, whole: bool = False) -> Decimal:
+        """Число из фразы, а не сказали или не расслышали — из ответа."""
+        qid = f"c{i}.{name}"
+        if qid in self.answers:
+            try:
+                value = Decimal(str(self.answers[qid]).replace(",", ".").strip())
+                bad = (not value.is_finite() or value < 0 or value != round(value, 2)
+                       or (whole and value != int(value)))
+            except InvalidOperation:
+                bad = True
+            value = None if bad else value
+        if value is None or (not value and not zero):
+            raise self.ask(qid, i, "number", text, unit=unit, whole=whole)
+        return Decimal(value)
+
+    def text(self, i: int, name: str, value: str | None, question: str,
+             options: Iterable[str] = (), phone: bool = False) -> str:
+        qid = f"c{i}.{name}"
+        got = self.answers.get(qid)
+        value = " ".join((got if isinstance(got, str) else value or "").split())[:MAX_TEXT]
+        if not value:
+            raise self.ask(qid, i, "phone" if phone else "text", question,
+                           options=[{"id": o, "label": o, "sub": ""} for o in options])
+        return value
+
+    # ---------- списки ----------
+
+    def all(self, kind: str) -> dict[int, Thing]:
+        if kind not in self.lists:
+            self.lists[kind] = {x.ref: x for x in getattr(self, f"_all_{kind}")()}
+        return self.lists[kind]
+
+    def _all_person(self):
+        users = self.db.scalars(select(User).where(User.is_active.is_(True)))
+        return [Thing(u.id, u.name, row=u) for u in sorted(users, key=lambda u: u.name.lower())]
+
+    def _all_job(self):
+        return [self.job_thing(t) for t in known_jobs(self.db, self.today)]
+
+    def _all_item(self):
+        items = self.db.scalars(select(InventoryItem))
+        return [Thing(x.id, x.name, self.t("cmd_in_stock", n=x.stock), x)
+                for x in sorted(items, key=lambda x: x.name.lower())]
+
+    def _all_client(self):
+        rows = self.db.scalars(select(Client).options(selectinload(Client.locations))
+                               .where(Client.is_active.is_(True)))
+        return [Thing(c.id, c.name, row=c) for c in sorted(rows, key=lambda c: c.name.lower())]
+
+    def _all_field(self):
+        return [Thing(loc.id, loc.name, c.name, loc, c) for c in self.all("client").values()
+                for loc in sorted(c.row.locations, key=lambda x: x.name.lower())]
+
+    def job_thing(self, task: Task) -> Thing:
+        where = ", ".join(loc.name for loc in task.locations) or task.client.name
+        if task.status == TaskStatus.done:
+            where = f"{where} · {self.t('cmd_finished')}"
+        return Thing(task.id, task.title, where, task)
+
+    # ---------- кого и что имели в виду ----------
+
+    def _scores(self, kind: str) -> dict[int, float]:
+        def score(x: Thing) -> float:
+            if kind != "job":
+                return names.said(x.name, self.heard)
+            # «Полив теперь на Пинаре»: поле названо как новое, а не как примета работы.
+            places = [loc.name for loc in x.row.locations if loc.id not in moved_to] \
+                or [x.row.client.name]
+            return names.said(x.name, self.heard) + max(
+                names.said(p, self.heard) for p in places)
+        moved_to = self._mentioned("field")
+        return {ref: score(x) for ref, x in self.all(kind).items()}
+
+    def _mentioned(self, kind: str) -> set[int]:
+        out: set[int] = set()
+        for c in self.draft.commands:
+            if kind == "person":
+                out |= {*getattr(c, "people", ()), *getattr(c, "but", ())}
+                out |= {getattr(c, "person", None), getattr(c, "giver", None)}
+            else:
+                out.add(getattr(c, kind, None))
+        return out - {None}
+
+    def one(self, kind: str, ref: int | None, i: int, name: str = "",
+            narrow: Callable[[list[int]], list[int]] | None = None) -> Thing:
+        """Запись по номеру из команды. Непонятно или похоже на две — вопрос.
+
+        narrow — что известно и без имени (где человек сегодня стоит): остался один
+        подходящий — вопроса нет, человек увидит его перед «Да».
+        """
+        ask = self.t(f"cmd_q_{kind}")
+        if ref is not None and ref < 0:
+            if ref in self.made and self.made[ref][0] == kind:
+                return self.made[ref][1]
+            u = self.unknown.get(ref)
+            if u is None or u.kind != kind:
+                return self.choose(f"c{i}.{name or kind}", i, kind, ask)
+            likely = [o for o in u.options if o in self.all(kind)]
+            if narrow and len(only := narrow(likely)) == 1:
+                return self.all(kind)[only[0]]
+            heard = " ".join(u.heard.split())
+            return self.choose(f"r{ref}", i, kind,
+                               self.t(f"cmd_q_{kind}_heard", heard=heard) if heard else ask, likely)
+        if ref is None or ref not in self.all(kind):
+            return self.choose(f"c{i}.{name or kind}", i, kind, ask)
+        # Другая запись, которую модель взяла из этой же фразы, слышна по праву: «четыре часа на
+        # обрезке и четыре на поливе» — это не сомнение между двумя работами.
+        scores = {x: s for x, s in self._scores(kind).items()
+                  if x == ref or x not in self._mentioned(kind)}
+        others = names.rivals(ref, scores)
+        if others is None:
+            return self.all(kind)[ref]
+        if kind == "job":  # законченная работа не соперник идущей
+            going = [o for o in others if self.all("job")[o].row.status == TaskStatus.active]
+            if self.all("job")[ref].row.status == TaskStatus.active and others and not going:
+                return self.all("job")[ref]
+            others = going or others
+        if narrow and len(only := narrow([ref, *others])) == 1:
+            return self.all(kind)[only[0]]
+        return self.choose(f"s.{kind}.{ref}", i, kind, ask, [ref, *others])
+
+    def people(self, c, i: int, pool: Callable[[], Iterable[Thing]] | None = None) -> list[Thing]:
+        """Люди команды без повторов; everyone — pool() (по умолчанию все работники)."""
+        if c.everyone:
+            out = {x.ref for x in (self.one("person", r, i) for r in c.but)}
+            found = pool() if pool else self.workers()
+            return [x for x in found if x.ref not in out]
+        if not c.people:
+            return self.choose(f"c{i}.people", i, "person", self.t("cmd_q_people"),
+                               multi=True)
+        return list({x.ref: x for x in (self.one("person", r, i) for r in c.people)}.values())
+
+    def workers(self) -> list[Thing]:
+        """«Все»: работники и новые из этой фразы; руководителей — только по имени."""
+        old = [x for x in self.all("person").values() if not x.row.is_manager]
+        return old + [x for kind, x in self.made.values() if kind == "person"]
+
+    def add(self, kind: str, ref: int, thing: Thing) -> None:
+        self.made[ref] = (kind, thing)
+
+    # ---------- день ----------
+
+    def board(self, day: date) -> dict[int, dict]:
+        """Работы дня: id -> {thing, people: {user_id: строка экрана «Сегодня»}}."""
+        if day not in self.boards:
+            jobs = day_service.day_jobs(self.db, day)["jobs"]
+            tasks = {t.id: t for t in self.db.scalars(
+                select(Task).options(selectinload(Task.client), selectinload(Task.locations))
+                .where(Task.id.in_([j["task_id"] for j in jobs])))}
+            self.boards[day] = {
+                j["task_id"]: {"job": self.job_thing(tasks[j["task_id"]]),
+                               "people": {p["user_id"]: p for p in j["people"]}} for j in jobs}
+        return self.boards[day]
+
+    def jobs_of(self, who: int | str, day: date) -> list[Thing]:
+        """Где человек в этот день: на экране «Сегодня» и по этой же фразе."""
+        found = {x["job"].ref: x["job"] for x in self.board(day).values() if who in x["people"]}
+        found |= {job.ref: job for when, ref, job in self.placed if (when, ref) == (day, who)}
+        return list(found.values())
+
+
+# Обработчики записывают себя в HANDLERS при загрузке; им самим нужен этот файл.
+from app.services.command import money, people, things, work  # noqa: F401

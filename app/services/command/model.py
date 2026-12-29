@@ -1,0 +1,65 @@
+"""Запрос к Claude Haiku 5.5: текст фразы и списки имён → JSON с командами (доска #78).
+
+Что именно уходит — prompt. Ключ лежит в файле на сервере (VOICE_DIR/anthropic.key) и не
+попадает ни в телефон, ни в журнал. Предел расходов стоит в кабинете Anthropic, а здесь —
+предел фраз в день: кнопка, которую заело, не должна тратить деньги.
+"""
+import logging
+import threading
+from datetime import date
+
+import anthropic
+
+from app.errors import AppError
+from app.services.speech import voice_dir
+from app.tz import today_local
+
+log = logging.getLogger(__name__)
+
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 4000
+TIMEOUT = 20.0   # секунд на попытку
+MAX_PER_DAY = 300
+_count_lock = threading.Lock()
+_count: tuple[date, int] = (date.min, 0)
+
+
+def _key() -> str | None:
+    try:
+        return (voice_dir() / "anthropic.key").read_text(encoding="utf-8-sig").strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def available() -> bool:
+    return _key() is not None
+
+
+def _count_one() -> None:
+    global _count
+    with _count_lock:
+        today = today_local()
+        used = _count[1] if _count[0] == today else 0
+        if used >= MAX_PER_DAY:
+            raise AppError(429, "err_command_limit")
+        _count = (today, used + 1)
+
+
+def propose(system: str, phrase: str) -> str:
+    """Ответ модели как есть; разбирает и проверяет его draft.read."""
+    _count_one()
+    try:
+        with anthropic.Anthropic(api_key=_key(), timeout=TIMEOUT, max_retries=1) as client:
+            answer = client.messages.create(
+                model=MODEL, max_tokens=MAX_TOKENS, system=system,
+                output_config={"effort": "low"},
+                messages=[{"role": "user", "content": phrase}])
+    except anthropic.AnthropicError as err:
+        # Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
+        log.error("voice: model failed: %s %s", type(err).__name__,
+                  getattr(err, "status_code", ""))
+        raise AppError(503, "err_command_model") from None
+    if answer.stop_reason != "end_turn":
+        log.warning("voice: model stopped: %s", answer.stop_reason)
+        return ""
+    return "".join(b.text for b in answer.content if b.type == "text")

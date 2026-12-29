@@ -1,0 +1,729 @@
+"""Голосом вместо ручного ввода (доска #78): вопросы, показ перед «Да» и запись.
+
+Модель здесь не вызывается: тест даёт готовое предложение (draft), а запросы из шагов
+отправляет настоящим адресам так же, как приложение после «Да».
+"""
+import hashlib
+import io
+import json
+import wave
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+
+from app.db import SessionLocal
+from app.models import (
+    Advance,
+    Client,
+    DayAssignment,
+    InventoryHolding,
+    InventoryItem,
+    Location,
+    Payout,
+    Task,
+    TaskStatus,
+    User,
+    WorkEntry,
+)
+from app.services import speech
+from app.services.command import draft as drafts
+from app.services.command import model, names, prompt
+from app.tz import today_local
+from tests.conftest import init_for, seed_manager
+
+TODAY = today_local()
+YESTERDAY = TODAY - timedelta(days=1)
+
+
+@pytest.fixture
+def w(fake_telegram):
+    """Каждому тесту — свои данные."""
+    from app.db import Base, engine
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    boss = seed_manager()
+    db = SessionLocal()
+    people = {n: User(name=n, hourly_rate=Decimal(10), phone=p) for n, p in {
+        "Ahmed Benali": "+34611000001", "Juan García": "+34611000002",
+        "Андрій Мельник": "+380671112233", "Сергій Мельник": None, "Fatima Zahra": None}.items()}
+    gone = User(name="Rachid Ouali", is_active=False, phone="+34699888777")
+    cl, other = Client(name="Pedro Ruiz"), Client(name="Lucía Vega")
+    db.add_all([*people.values(), gone, cl, other])
+    db.flush()
+    fields = {n: Location(name=n, client_id=c.id) for n, c in {
+        "Huerta Norte": cl, "La Loma": cl, "El Pinar": other}.items()}
+    db.add_all(fields.values())
+    items = {n: InventoryItem(name=n, stock=q) for n, q in {"Секатор": 5, "Перчатки": 10}.items()}
+    db.add_all(items.values())
+    db.flush()
+    jobs = {}
+    for title, field in {"Обрезка": "Huerta Norte", "Полив": "La Loma", "Прополка": "El Pinar"}.items():
+        jobs[title] = Task(title=title, client_id=fields[field].client_id, created_by=boss["id"],
+                           status=TaskStatus.active, date_start=TODAY - timedelta(days=5),
+                           locations=[fields[field]])
+    db.add_all(jobs.values())
+    db.commit()
+    out = {"boss": boss, "gone": gone.id, "clients": {"pedro": cl.id, "lucia": other.id}}
+    for kind, rows in {"p": people, "f": fields, "i": items, "j": jobs}.items():
+        out[kind] = {name: row.id for name, row in rows.items()}
+    db.close()
+    return out
+
+
+def check(client, w, text, commands, *, unknown=(), answers=None, skip=(), status=200):
+    r = client.post("/api/command/check", headers=init_for(w["boss"]), json={
+        "text": text, "key": hashlib.md5(json.dumps([text, commands]).encode()).hexdigest()[:16], "answers": answers or {}, "skip": list(skip),
+        "draft": {"commands": commands, "unknown": list(unknown)}})
+    assert r.status_code == status, r.text
+    return r.json()
+
+
+def _fill(value, made):
+    if isinstance(value, str) and value in made:
+        return made[value]
+    if isinstance(value, list):
+        return [_fill(v, made) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill(v, made) for k, v in value.items()}
+    return value
+
+
+def run(client, w, plan, status=200):
+    """«Да»: запросы по порядку, как их отправляет приложение (58b_command.js)."""
+    assert plan["status"] == "check", plan
+    made, last = {}, None
+    for call in [c for s in plan["steps"] for c in s["calls"]]:
+        path = call["path"]
+        for ref, got in made.items():
+            path = path.replace(ref, str(got))
+        last = client.request(call["method"], path, json=_fill(call["body"], made),
+                              headers=init_for(w["boss"]))
+        assert last.status_code == status, last.text
+        if "save" in call:
+            made[call["save"]["as"]] = last.json()[call["save"]["field"]]
+    return last.json()
+
+
+def place(w, title, *people, day=TODAY):
+    db = SessionLocal()
+    db.add_all(DayAssignment(work_date=day, user_id=w["p"][n], task_id=w["j"][title],
+                             created_by=w["boss"]["id"]) for n in people)
+    db.commit()
+    db.close()
+
+
+def worked(w, title, hours, *people, day=TODAY):
+    db = SessionLocal()
+    db.add_all(WorkEntry(work_date=day, user_id=w["p"][n], task_id=w["j"][title], hours=hours,
+                         rate_snapshot=10, entered_by=w["boss"]["id"]) for n in people)
+    db.commit()
+    db.close()
+
+
+def hours_of(w, day=TODAY):
+    db = SessionLocal()
+    byid = {v: k for k, v in w["p"].items()} | {}
+    jobs = {v: k for k, v in w["j"].items()}
+    out = {(byid.get(e.user_id, e.user_id), jobs.get(e.task_id, e.task_id)): float(e.hours)
+           for e in db.query(WorkEntry).filter(WorkEntry.work_date == day)}
+    db.close()
+    return out
+
+
+def rows(plan, step=0):
+    return {r["name"]: r for r in plan["steps"][step]["rows"]}
+
+
+# ---------- часы ----------
+
+def test_everyone_hours_go_to_all_on_job_and_named_get_their_own(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", "Fatima Zahra")
+    plan = check(client, w, "всем на обрезке по восемь, а Ахмеду шесть", [
+        {"type": "hours", "everyone": True, "job": w["j"]["Обрезка"], "hours": 8},
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 6}])
+    assert set(rows(plan)) == {"Juan García", "Fatima Zahra"}
+    assert rows(plan, 1)["Ahmed Benali"]["value"] == "6 ч"
+    assert hours_of(w) == {}  # до «Да» ничего не записано
+    run(client, w, plan)
+    assert hours_of(w) == {("Juan García", "Обрезка"): 8, ("Fatima Zahra", "Обрезка"): 8,
+                           ("Ahmed Benali", "Обрезка"): 6}
+
+
+def test_everyone_keeps_hours_written_before(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García")
+    worked(w, "Обрезка", 5, "Ahmed Benali")
+    plan = check(client, w, "всем по восемь", [{"type": "hours", "everyone": True, "hours": 8}])
+    assert rows(plan)["Ahmed Benali"]["off"] and not rows(plan)["Juan García"]["off"]
+    run(client, w, plan)
+    assert hours_of(w) == {("Ahmed Benali", "Обрезка"): 5, ("Juan García", "Обрезка"): 8}
+
+
+def test_everyone_names_people_with_two_jobs_instead_of_guessing(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García")
+    place(w, "Полив", "Ahmed Benali")
+    plan = check(client, w, "всем по восемь", [{"type": "hours", "everyone": True, "hours": 8}])
+    assert set(rows(plan)) == {"Juan García"}
+    assert "Ahmed Benali" in " ".join(plan["steps"][0]["notes"])
+
+
+def test_correction_shows_was_and_becomes(client, w):
+    worked(w, "Обрезка", 6, "Ahmed Benali", day=YESTERDAY)
+    plan = check(client, w, "вчера у Ахмеда было восемь", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8,
+         "day": YESTERDAY.isoformat()}])
+    row = rows(plan)["Ahmed Benali"]
+    assert (row["was"], row["value"]) == ("6 ч", "8 ч")
+    run(client, w, plan)
+    assert hours_of(w, YESTERDAY) == {("Ahmed Benali", "Обрезка"): 8}
+
+
+def test_did_not_work_is_zero(client, w):
+    worked(w, "Обрезка", 6, "Ahmed Benali")
+    plan = check(client, w, "Ахмед сегодня не работал", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 0}])
+    assert rows(plan)["Ahmed Benali"]["value"] == "не работал(а)"
+    run(client, w, plan)
+    assert hours_of(w) == {("Ahmed Benali", "Обрезка"): 0}
+
+
+def test_job_not_known_is_asked_then_written(client, w):
+    cmd = [{"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 7}]
+    plan = check(client, w, "Ахмеду семь часов", cmd)
+    (q,) = plan["questions"]
+    assert plan["status"] == "ask" and plan["steps"] == []
+    assert {o["label"] for o in q["options"]} == {"Обрезка", "Полив", "Прополка"}
+    plan = check(client, w, "Ахмеду семь часов", cmd, answers={q["id"]: w["j"]["Полив"]})
+    run(client, w, plan)
+    assert hours_of(w) == {("Ahmed Benali", "Полив"): 7}
+
+
+def test_hours_not_heard_are_asked(client, w):
+    place(w, "Обрезка", "Ahmed Benali")
+    cmd = [{"type": "hours", "people": [w["p"]["Ahmed Benali"]]}]
+    (q,) = check(client, w, "запиши Ахмеду часы", cmd)["questions"]
+    assert q["kind"] == "number"
+    plan = check(client, w, "запиши Ахмеду часы", cmd, answers={q["id"]: "7,5"})
+    assert rows(plan)["Ahmed Benali"]["value"] == "7,5 ч"
+    for bad in ("", "abc", "-3", "NaN", "7,555"):
+        assert check(client, w, "запиши Ахмеду часы", cmd,
+                     answers={q["id"]: bad})["status"] == "ask", bad
+
+
+def test_too_many_hours_and_future_day_are_refused_before_yes(client, w):
+    worked(w, "Полив", 20, "Ahmed Benali")
+    place(w, "Обрезка", "Ahmed Benali")
+    plan = check(client, w, "Ахмеду восемь на обрезке", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8, "job": w["j"]["Обрезка"]}])
+    assert plan["status"] == "nothing" and rows(plan)["Ahmed Benali"]["off"]
+    plan = check(client, w, "завтра Ахмеду восемь", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8,
+         "day": (TODAY + timedelta(days=1)).isoformat()}])
+    assert plan["status"] == "nothing" and plan["steps"][0]["stop"]
+
+
+def test_two_jobs_in_one_phrase(client, w):
+    plan = check(client, w, "Ахмеду четыре на обрезке и четыре на поливе", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 4, "job": w["j"]["Обрезка"]},
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 4, "job": w["j"]["Полив"]}])
+    run(client, w, plan)
+    assert hours_of(w) == {("Ahmed Benali", "Обрезка"): 4, ("Ahmed Benali", "Полив"): 4}
+
+
+def test_change_made_meanwhile_is_not_overwritten(client, w):
+    place(w, "Обрезка", "Ahmed Benali")
+    plan = check(client, w, "Ахмеду восемь", [
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8}])
+    worked(w, "Обрезка", 5, "Ahmed Benali")  # другой телефон успел раньше
+    run(client, w, plan, status=409)
+    assert hours_of(w) == {("Ahmed Benali", "Обрезка"): 5}
+
+
+# ---------- не угадывать ----------
+
+def test_model_choice_between_two_melnyks_is_questioned(client, w):
+    """Модель выбрала сама, а во фразе только фамилия: спрашиваем."""
+    place(w, "Обрезка", "Андрій Мельник", "Сергій Мельник")
+    cmd = [{"type": "hours", "people": [w["p"]["Сергій Мельник"]], "hours": 8}]
+    (q,) = check(client, w, "Мельнику восемь часов", cmd)["questions"]
+    assert {o["label"] for o in q["options"][:q["likely"]]} == {"Андрій Мельник", "Сергій Мельник"}
+    assert check(client, w, "Сергею Мельнику восемь часов", cmd)["status"] == "check"
+    plan = check(client, w, "Мельнику восемь часов", cmd,
+                 answers={q["id"]: w["p"]["Андрій Мельник"]})
+    assert set(rows(plan)) == {"Андрій Мельник"}
+
+
+def test_name_not_in_the_phrase_is_questioned(client, w):
+    place(w, "Обрезка", "Fatima Zahra")
+    cmd = [{"type": "hours", "people": [w["p"]["Fatima Zahra"]], "hours": 8}]
+    assert check(client, w, "Пете восемь часов", cmd)["status"] == "ask"
+
+
+def test_unknown_person_from_model(client, w):
+    place(w, "Обрезка", "Андрій Мельник")
+    cmd = [{"type": "hours", "people": [-1], "hours": 8}]
+    unknown = [{"ref": -1, "kind": "person", "heard": "Мельнику",
+                "options": [w["p"]["Андрій Мельник"], w["p"]["Сергій Мельник"]]}]
+    (q,) = check(client, w, "Мельнику восемь", cmd, unknown=unknown)["questions"]
+    assert "Мельнику" in q["text"] and q["likely"] == 2 and len(q["options"]) == 6
+    # Ответ не из списка — не ответ.
+    again = check(client, w, "Мельнику восемь", cmd, unknown=unknown, answers={q["id"]: w["gone"]})
+    assert again["status"] == "ask"
+
+
+def test_ids_the_model_made_up_are_questions(client, w):
+    plan = check(client, w, "Ахмеду аванс", [
+        {"type": "advance", "people": [9999], "amount": 50}])
+    assert plan["status"] == "ask"
+    plan = check(client, w, "верни Рашиду", [
+        {"type": "advance", "people": [w["gone"]], "amount": 50}])
+    assert plan["status"] == "ask"
+
+
+def test_same_job_on_two_fields_is_narrowed_by_where_people_are(client, w):
+    db = SessionLocal()
+    db.get(Task, w["j"]["Полив"]).title = "Обрезка"
+    db.commit()
+    db.close()
+    cmd = [{"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8,
+            "job": w["j"]["Обрезка"]}]
+    assert check(client, w, "Ахмеду восемь на обрезке", cmd)["status"] == "ask"
+    place(w, "Полив", "Ahmed Benali")
+    plan = check(client, w, "Ахмеду восемь на обрезке", cmd)
+    assert "La Loma" in plan["steps"][0]["sub"]
+
+
+@pytest.mark.parametrize("name,text,heard", [
+    ("Juan García", "Хуану Гарсии восемь", True), ("Ahmed Benali", "а в меду семь", True),
+    ("Youssef Amrani", "Юсефу три ведра", True), ("José Martínez", "Хосе шесть", True),
+    ("Олена Коваленко", "a Olena seis horas", True), ("Поле 3", "на третьем поле", True),
+    ("Fatima Zahra", "Антонио вернул", False), ("Ahmed", "Ах меду восемь", True),
+])
+def test_names_are_compared_by_sound(name, text, heard):
+    assert (names.said(name, names.words(text)) > 0) is heard
+
+
+def test_name_words_must_stand_together():
+    heard = names.words("Ахмед Бенали и Карим Хаддад")
+    assert names.said("Karim Benali", heard) < names.said("Ahmed Benali", heard) - names.MARGIN
+
+
+# ---------- кто где работает ----------
+
+def test_new_field_client_and_job_in_one_phrase(client, w):
+    plan = check(client, w, "новый заказчик Хавьер, поле Солана, и Ахмеда туда на обрезку", [
+        {"type": "assign", "people": [w["p"]["Ahmed Benali"]], "title": "Обрезка", "field": -2},
+        {"type": "field_new", "ref": -2, "client": -1, "name": "Solana", "note": "за мостом"},
+        {"type": "client_new", "ref": -1, "name": "Javier Mora"}])
+    assert [s["type"] for s in plan["steps"]] == ["client_new", "field_new", "assign"]
+    run(client, w, plan)
+    db = SessionLocal()
+    loc = db.query(Location).filter_by(name="Solana").one()
+    assert (loc.client.name, loc.note) == ("Javier Mora", "за мостом")
+    placed = db.query(DayAssignment).filter_by(user_id=w["p"]["Ahmed Benali"]).one()
+    assert db.get(Task, placed.task_id).locations == [loc]
+    db.close()
+
+
+def test_assign_and_hours_for_the_new_job_together(client, w):
+    plan = check(client, w, "Ахмед сегодня на поливе на Норте, восемь часов", [
+        {"type": "assign", "people": [w["p"]["Ahmed Benali"]], "title": "Полив",
+         "field": w["f"]["Huerta Norte"]},
+        {"type": "hours", "people": [w["p"]["Ahmed Benali"]], "hours": 8}])
+    run(client, w, plan)
+    ((who, _), h), = hours_of(w).items()
+    assert (who, h) == ("Ahmed Benali", 8)
+
+
+def test_assign_finds_running_job_and_skips_who_is_there(client, w):
+    place(w, "Обрезка", "Juan García")
+    plan = check(client, w, "Ахмеда и Хуана на Норте", [
+        {"type": "assign", "people": [w["p"]["Ahmed Benali"], w["p"]["Juan García"]],
+         "field": w["f"]["Huerta Norte"]}])
+    assert "Обрезка" in plan["steps"][0]["sub"] and rows(plan)["Juan García"]["off"]
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.query(DayAssignment).count() == 2 and db.query(Task).count() == 3
+    db.close()
+
+
+def test_assign_asks_what_and_where(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    (q,) = check(client, w, "Ахмеда на сбор", [
+        {"type": "assign", "people": [ahmed], "title": "Сбор"}])["questions"]
+    assert q["id"] == "c0.field" and len(q["options"]) == 3
+    plan = check(client, w, "Ахмеда на сбор", [
+        {"type": "assign", "people": [ahmed], "title": "Сбор"}],
+        answers={"c0.field": w["f"]["El Pinar"]})
+    assert run(client, w, plan)["created"] is True
+
+
+def test_unassign_and_repeat(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    plan = check(client, w, "сегодня туда же", [{"type": "repeat"}])
+    assert set(rows(plan)) == {"Ahmed Benali", "Juan García"}
+    run(client, w, plan)
+    plan = check(client, w, "Хуана сними", [
+        {"type": "unassign", "people": [w["p"]["Juan García"]]}])
+    run(client, w, plan)
+    db = SessionLocal()
+    assert [x.user_id for x in db.query(DayAssignment).filter_by(work_date=TODAY)] == \
+        [w["p"]["Ahmed Benali"]]
+    db.close()
+    assert check(client, w, "Фатиму сними", [
+        {"type": "unassign", "people": [w["p"]["Fatima Zahra"]]}])["status"] == "nothing"
+
+
+def test_job_edit_finish_and_move_field(client, w):
+    place(w, "Обрезка", "Ahmed Benali")
+    plan = check(client, w, "обрезка закончена", [
+        {"type": "job_edit", "job": w["j"]["Обрезка"], "done": True}])
+    assert "Ahmed Benali" in " ".join(plan["steps"][0]["notes"])  # часов ещё нет
+    run(client, w, plan)
+    plan = check(client, w, "полив теперь на Пинаре", [
+        {"type": "job_edit", "job": w["j"]["Полив"], "field": w["f"]["El Pinar"]}])
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.get(Task, w["j"]["Обрезка"]).status == TaskStatus.done
+    moved = db.get(Task, w["j"]["Полив"])
+    assert (moved.client_id, [x.name for x in moved.locations]) == (
+        w["clients"]["lucia"], ["El Pinar"])
+    db.close()
+
+
+# ---------- люди, поля, заказчики ----------
+
+def test_new_person_phone_by_digits_and_rate(client, w):
+    plan = check(client, w, "новый работник Карим Хаддад телефон ставка девять с половиной", [
+        {"type": "person_new", "ref": -1, "name": "Карим Хаддад", "phone": "+34612345678",
+         "rate": 9.5},
+        {"type": "assign", "people": [-1], "job": w["j"]["Обрезка"]}])
+    # «обрезка» во фразе нет — спросит; отвечаем
+    plan = check(client, w, "новый работник Карим Хаддад на обрезку", [
+        {"type": "person_new", "ref": -1, "name": "Карим Хаддад", "phone": "+34612345678",
+         "rate": 9.5},
+        {"type": "assign", "people": [-1], "job": w["j"]["Обрезка"]}])
+    r = rows(plan)
+    assert r["Телефон"]["value"] == "+34 612 345 678" and r["Телефон"]["big"]
+    assert r["Ставка"]["value"] == "9,50 € в час"
+    run(client, w, plan)
+    db = SessionLocal()
+    u = db.query(User).filter_by(name="Карим Хаддад").one()
+    assert (u.phone, u.hourly_rate) == ("+34612345678", Decimal("9.50"))
+    assert db.query(DayAssignment).filter_by(user_id=u.id).count() == 1
+    db.close()
+
+
+def test_second_yes_does_not_make_a_second_person(client, w):
+    plan = check(client, w, "новый Карим", [
+        {"type": "person_new", "ref": -1, "name": "Карим"},
+        {"type": "advance", "people": [-1], "amount": 20}])
+    run(client, w, plan)
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.query(User).filter_by(name="Карим").count() == 1
+    assert db.query(Advance).count() == 1
+    db.close()
+
+
+def test_short_phone_is_asked_and_left_person_stops(client, w):
+    def new(phone):
+        return [{"type": "person_new", "ref": -1, "name": "Карим", "phone": phone}]
+    (q,) = check(client, w, "Карим", new("61234"))["questions"]
+    assert (q["kind"], q["value"]) == ("phone", "61234")
+    plan = check(client, w, "Карим", new("61234"), answers={q["id"]: "612 345 678"})
+    assert rows(plan)["Телефон"]["value"] == "612 345 678"
+    plan = check(client, w, "Карим", new("699888777"))
+    assert plan["status"] == "nothing" and "Rachid Ouali" in plan["steps"][0]["stop"]
+
+
+def test_rate_change_shows_old_and_from_when(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    plan = check(client, w, "Ахмеду ставка двенадцать со вчера", [
+        {"type": "person_edit", "person": ahmed, "rate": 12, "rate_from": YESTERDAY.isoformat()}])
+    row = rows(plan)["Ставка"]
+    assert (row["was"], row["value"]) == ("10,00 € в час", "12,00 € в час")
+    assert "вчера" in plan["steps"][0]["notes"][0]
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.get(User, ahmed).hourly_rate == 12
+    db.close()
+    assert check(client, w, "Ахмеду подними ставку", [
+        {"type": "person_edit", "person": ahmed}])["questions"][0]["id"] == "c0.rate"
+    assert check(client, w, "Ахмеду ставка пять тысяч", [
+        {"type": "person_edit", "person": ahmed, "rate": 5000}])["status"] == "nothing"
+
+
+def test_person_off_warns_about_debt_and_things(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    ahmed = w["p"]["Ahmed Benali"]
+    db = SessionLocal()
+    db.add(InventoryHolding(item_id=w["i"]["Секатор"], user_id=ahmed, qty=1))
+    db.commit()
+    db.close()
+    plan = check(client, w, "Ахмед больше не работает", [{"type": "person_off", "person": ahmed}])
+    notes = " ".join(plan["steps"][0]["notes"])
+    assert "80,00 €" in notes and "Секатор" in notes
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.get(User, ahmed).is_active is False
+    db.close()
+
+
+def test_client_and_field_edit(client, w):
+    plan = check(client, w, "Педро Руис пометка звонить после пяти, Норте за мостом налево", [
+        {"type": "client_edit", "client": w["clients"]["pedro"], "note": "звонить после пяти"},
+        {"type": "field_edit", "field": w["f"]["Huerta Norte"], "note": "за мостом налево"}])
+    run(client, w, plan)
+    db = SessionLocal()
+    assert db.get(Client, w["clients"]["pedro"]).notes == "звонить после пяти"
+    assert db.get(Location, w["f"]["Huerta Norte"]).note == "за мостом налево"
+    db.close()
+
+
+# ---------- деньги ----------
+
+def test_advance_each_and_total(client, w):
+    plan = check(client, w, "Ахмеду и Хуану по пятьдесят аванс", [
+        {"type": "advance", "people": [w["p"]["Ahmed Benali"], w["p"]["Juan García"]],
+         "amount": 50}])
+    assert all(r["big"] and r["value"] == "50,00 €" for r in rows(plan).values())
+    assert "100,00 €" in " ".join(plan["steps"][0]["notes"])
+    run(client, w, plan)
+    plan = check(client, w, "Ахмеду аванс тридцать", [
+        {"type": "advance", "people": [w["p"]["Ahmed Benali"]], "amount": 30}])
+    assert "50,00 €" in rows(plan)["Ahmed Benali"]["note"]  # сегодня аванс уже был
+
+
+@pytest.mark.parametrize("amount", [None, 0])
+def test_sum_not_heard_is_asked(client, w, amount):
+    cmd = {"type": "advance", "people": [w["p"]["Ahmed Benali"]]}
+    if amount is not None:
+        cmd["amount"] = amount
+    (q,) = check(client, w, "Ахмеду аванс", [cmd])["questions"]
+    assert (q["id"], q["kind"]) == ("c0.amount", "number")
+
+
+def test_pay_all_owed_is_counted_by_our_code(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", "Juan García", day=YESTERDAY)
+    plan = check(client, w, "отдай всем всё", [{"type": "pay", "everyone": True}])
+    assert {n: r["value"] for n, r in rows(plan).items()} == {
+        "Ahmed Benali": "80,00 €", "Juan García": "80,00 €"}
+    run(client, w, plan)
+    db = SessionLocal()
+    assert sorted(p.net for p in db.query(Payout)) == [80, 80]
+    db.close()
+    assert check(client, w, "отдай всем", [{"type": "pay", "everyone": True}])["status"] == "nothing"
+
+
+def test_pay_part_more_than_owed_and_week(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    ahmed = [w["p"]["Ahmed Benali"]]
+    plan = check(client, w, "Ахмеду отдай сто", [{"type": "pay", "people": ahmed, "amount": 100}])
+    assert plan["status"] == "nothing" and "80,00 €" in rows(plan)["Ahmed Benali"]["note"]
+    plan = check(client, w, "Ахмеду отдай за неделю", [
+        {"type": "pay", "people": ahmed, "week": YESTERDAY.isoformat()}])
+    assert rows(plan)["Ahmed Benali"]["value"] == "80,00 €"
+    run(client, w, plan)
+
+
+def test_money_is_not_counted_over_other_records_of_the_phrase(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    place(w, "Обрезка", "Ahmed Benali")
+    ahmed = [w["p"]["Ahmed Benali"]]
+    plan = check(client, w, "Ахмеду восемь часов и отдай всё", [
+        {"type": "hours", "people": ahmed, "hours": 8}, {"type": "pay", "people": ahmed}])
+    assert plan["steps"][1]["stop"] and not plan["steps"][1]["calls"]
+    run(client, w, plan)
+
+
+def test_debt_changed_meanwhile_nothing_is_paid(client, w):
+    worked(w, "Обрезка", 8, "Ahmed Benali", day=YESTERDAY)
+    plan = check(client, w, "Ахмеду отдай всё", [
+        {"type": "pay", "people": [w["p"]["Ahmed Benali"]]}])
+    worked(w, "Полив", 2, "Ahmed Benali", day=YESTERDAY)
+    run(client, w, plan, status=409)
+
+
+def test_cancel_payment_picks_the_one_or_asks(client, w):
+    ahmed = w["p"]["Ahmed Benali"]
+    for amount in (50, 30):
+        run(client, w, check(client, w, "Ахмеду аванс", [
+            {"type": "advance", "people": [ahmed], "amount": amount}]))
+    cmd = {"type": "cancel_money", "person": ahmed}
+    (q,) = check(client, w, "отмени Ахмеду аванс", [cmd])["questions"]
+    assert len(q["options"]) == 2
+    plan = check(client, w, "отмени Ахмеду аванс тридцать", [cmd | {"amount": 30}])
+    assert rows(plan)["Ahmed Benali"]["value"] == "30,00 €"
+    run(client, w, plan)
+    db = SessionLocal()
+    assert [a.amount for a in db.query(Advance) if a.cancelled_at] == [30]
+    db.close()
+
+
+def test_week_start(client, w):
+    plan = check(client, w, "неделя с субботы", [{"type": "week_start", "weekday": 5}])
+    assert rows(plan)["суббота"]["was"] == "понедельник"
+    assert run(client, w, plan) == {"start_day": 5}
+
+
+# ---------- инвентарь ----------
+
+def test_inventory_from_purchase_to_write_off(client, w):
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    run(client, w, check(client, w, "купили три лестницы, одну Ахмеду", [
+        {"type": "item_new", "ref": -1, "name": "Лестница", "qty": 3},
+        {"type": "give", "item": -1, "people": [ahmed]}]))
+    run(client, w, check(client, w, "Ахмеду и Хуану по секатору", [
+        {"type": "give", "item": w["i"]["Секатор"], "people": [ahmed, juan]}]))
+    db = SessionLocal()
+    held = {(h.item.name, h.user_id): h.qty for h in db.query(InventoryHolding)}
+    assert held == {("Лестница", ahmed): 1, ("Секатор", ahmed): 1, ("Секатор", juan): 1}
+    db.close()
+    plan = check(client, w, "Ахмед вернул всё", [{"type": "return", "people": [ahmed]}])
+    assert len(plan["steps"][0]["calls"]) == 2
+    plan = check(client, w, "списать десять секаторов", [
+        {"type": "write_off", "item": w["i"]["Секатор"], "qty": 10}])
+    assert plan["status"] == "nothing" and "3" in plan["steps"][0]["stop"]
+
+
+def test_give_more_than_in_stock_counts_the_whole_phrase(client, w):
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    plan = check(client, w, "Ахмеду три секатора, Хуану три", [
+        {"type": "give", "item": w["i"]["Секатор"], "people": [ahmed], "qty": 3},
+        {"type": "give", "item": w["i"]["Секатор"], "people": [juan], "qty": 3}])
+    assert plan["steps"][0]["calls"] and "2" in plan["steps"][1]["stop"]
+
+
+def test_same_item_name_is_a_restock(client, w):
+    plan = check(client, w, "новые перчатки пять", [
+        {"type": "item_new", "ref": -1, "name": "перчатки", "qty": 5}])
+    assert "Перчатки" in " ".join(plan["steps"][0]["notes"])
+    assert run(client, w, plan)["stock"] == 15
+
+
+# ---------- убрать, пустое, права ----------
+
+def test_skipped_command_is_left_out(client, w):
+    cmds = [{"type": "advance", "people": [w["p"]["Ahmed Benali"]], "amount": 50},
+            {"type": "advance", "people": [w["p"]["Juan García"]], "amount": 50}]
+    plan = check(client, w, "Ахмеду и Хуану", cmds, skip=[1])
+    assert [s["cmd"] for s in plan["steps"]] == [0]
+    assert check(client, w, "Ахмеду и Хуану", cmds, skip=[0, 1])["status"] == "unclear"
+
+
+def test_worker_has_no_access(client, w):
+    db = SessionLocal()
+    db.get(User, w["p"]["Ahmed Benali"]).tg_id = 100000 + w["p"]["Ahmed Benali"]
+    db.commit()
+    db.close()
+    h = init_for({"id": w["p"]["Ahmed Benali"]})
+    assert client.get("/api/command", headers=h).status_code == 403
+    assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 403
+    assert client.post("/api/command/listen", content=b"x", headers=h).status_code == 403
+    assert client.post("/api/command/check", json={}, headers=h).status_code == 403
+
+
+# ---------- ответ модели ----------
+
+def test_bad_model_answers_are_refused_whole():
+    ok = {"commands": [{"type": "hours", "people": [1], "hours": 8}]}
+    assert drafts.read("```json\n" + json.dumps(ok) + "\n```").commands[0].hours == 8
+    for bad in ("", "Sorry", "[]", '{"commands":[{"type":"drop"}]}',
+                '{"commands":[{"type":"hours","people":["1"]}]}',
+                '{"commands":[{"type":"hours","sum":5}]}',
+                '{"commands":[{"type":"hours","hours":-1}]}',
+                '{"commands":[{"type":"hours","hours":NaN}]}',
+                '{"commands":[{"type":"client_new","ref":3}]}',
+                '{"commands":[{"type":"client_new","ref":-1},{"type":"item_new","ref":-1}]}'):
+        assert drafts.read(bad) is None, bad
+
+
+def test_no_phones_money_or_hours_go_to_anthropic(client, w, monkeypatch):
+    worked(w, "Обрезка", 7.25, "Ahmed Benali", day=YESTERDAY)
+    db = SessionLocal()
+    boss = db.get(User, w["boss"]["id"])
+    db.get(User, w["p"]["Ahmed Benali"]).hourly_rate = Decimal("13.37")
+    db.get(Client, w["clients"]["pedro"]).notes = "секретная пометка"
+    db.get(Location, w["f"]["Huerta Norte"]).note = "ключ под камнем"
+    db.add(Advance(user_id=w["p"]["Ahmed Benali"], amount=Decimal("71.93"), date=YESTERDAY,
+                   created_by=boss.id))
+    db.add(InventoryHolding(item_id=w["i"]["Секатор"], user_id=w["p"]["Ahmed Benali"], qty=41))
+    db.commit()
+    text = prompt.system(db, TODAY, 0)
+    db.close()
+    assert "Ahmed Benali" in text and "Huerta Norte" in text and TODAY.isoformat() in text
+    for secret in ("611000001", "671112233", "13.37", "71.93", "7.25", "96.93", "41",
+                   "секретная", "под камнем", "Rachid"):
+        assert secret not in text.replace(TODAY.isoformat(), ""), secret
+
+
+@pytest.fixture
+def voice_on(tmp_path, monkeypatch):
+    for name in ("asr", speech.VAD, *speech.MODELS.values()):
+        (tmp_path / name).write_bytes(b"x")
+    (tmp_path / "anthropic.key").write_text("test-key\n", encoding="utf-8")
+    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
+    return tmp_path
+
+
+def _wav(seconds=1.0, rate=16000):
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(b"\0\0" * int(seconds * rate))
+    return out.getvalue()
+
+
+def test_no_files_no_button(client, w, tmp_path, monkeypatch):
+    h = init_for(w["boss"])
+    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
+    assert client.get("/api/command", headers=h).json() == {"on": False}
+    assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 503
+
+
+def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
+    h = init_for(w["boss"])
+    assert client.get("/api/command", headers=h).json() == {"on": True}
+    seen = {}
+
+    class Done:
+        stdout = '[{"text":"Ахмеду","start":0,"end":1},{"text":"аванс.","start":1,"end":2}]\n'.encode()
+
+    def asr(args, **kw):
+        seen.update(args=args, stdin=kw["input"])
+        return Done
+    monkeypatch.setattr(speech.subprocess, "run", asr)
+    monkeypatch.setattr(model, "propose", lambda system, phrase: json.dumps(
+        {"commands": [{"type": "advance", "people": [w["p"]["Ahmed Benali"]]}]}))
+    r = client.post("/api/command/listen", content=_wav(), headers=h | {"Content-Type": "audio/wav"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["text"], r.json()["status"]) == ("Ахмеду аванс.", "ask")
+    # Имена — подсказка распознавалке, но не в списке процессов.
+    assert b"Ahmed Benali" in seen["stdin"] and "Ahmed" not in " ".join(seen["args"])
+
+    monkeypatch.setattr(model, "propose", lambda system, phrase: "не понимаю")
+    r = client.post("/api/command/parse", json={"text": "бу-бу"}, headers=h)
+    assert r.json()["status"] == "unclear"
+
+
+@pytest.mark.parametrize("data,status", [
+    (b"not a wav", 422), (_wav(0.1), 422), (_wav(1, 12000), 422), (_wav(40), 413)])
+def test_bad_sound_is_refused(client, w, voice_on, data, status):
+    r = client.post("/api/command/listen", content=data,
+                    headers=init_for(w["boss"]) | {"Content-Type": "audio/wav"})
+    assert r.status_code == status
+
+
+def test_daily_limit_and_model_failure_leave_a_clear_answer(client, w, voice_on, monkeypatch):
+    h = init_for(w["boss"])
+
+    class Broken:
+        def __init__(self, **kw):
+            raise model.anthropic.AnthropicError("сеть")
+    monkeypatch.setattr(model.anthropic, "Anthropic", Broken)
+    monkeypatch.setattr(model, "_count", (TODAY, model.MAX_PER_DAY - 1))
+    assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 503
+    assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 429
