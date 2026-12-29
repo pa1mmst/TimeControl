@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.db import SessionLocal
-from app.models import Advance, AuditLog, DayAssignment, Task, TaskStatus, WorkEntry
+from app.models import Advance, AuditLog, DayAssignment, Payout, Task, TaskStatus, WorkEntry
 from app.services import payroll as svc
 from tests import test_weekly_pay
 from tests.conftest import init_for, make_init_data
@@ -462,3 +462,48 @@ def test_cash_left_over_after_a_correction_covers_new_hours_before_a_later_advan
     db.commit()
     db.close()
     assert by_advance(client, world, [start, cur]) == [0, 0]
+
+
+def logged(entity, field, row_id, w, at):
+    db = SessionLocal()
+    db.add(AuditLog(actor_id=w["boss"]["id"], entity=entity, entity_id=row_id, field=field,
+                    created_at=at))
+    db.commit()
+    db.close()
+
+
+def test_two_advances_of_one_week_do_not_hold_the_same_hours_twice(world):
+    """Аванс 200 € и ещё 50 €, часы среды записаны после обоих; потом две «Выплатить всё»."""
+    first, second = MON - timedelta(days=14), MON - timedelta(days=7)
+
+    def at(day, hour):
+        return datetime.combine(day, datetime.min.time()) + timedelta(hours=hour)
+
+    def give_at(day, amount):
+        db = SessionLocal()
+        row = Advance(user_id=world["ana"], date=day, amount=D(amount),
+                      created_by=world["boss"]["id"])
+        db.add(row)
+        db.commit()
+        row_id = row.id
+        db.close()
+        logged("advances", "created", row_id, world, at(day, 12))
+
+    def pay_at(day, amount):
+        payout(world, "ana", amount, day=day)
+        db = SessionLocal()
+        row_id = max(p.id for p in db.query(Payout))
+        db.close()
+        logged("payouts", "payment", row_id, world, at(day, 12))
+
+    hours(world, "ana", first, 10)
+    give_at(first, 200)
+    give_at(first + timedelta(days=1), 50)
+    hours(world, "ana", first + timedelta(days=2), 10)
+    hours(world, "ana", second, 10)
+    pay_at(second + timedelta(days=1), 50)
+    assert weeks(world, "ana", today=second + timedelta(days=1))[1][second]["by_advance"] == D(50)
+    hours(world, "ana", MON, 10)
+    pay_at(MON + timedelta(days=1), 100)
+    _, by = weeks(world, "ana")
+    assert [by[s]["by_advance"] for s in (first, second, MON)] == [D(200), D(50), D(0)]

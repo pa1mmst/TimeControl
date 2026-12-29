@@ -992,7 +992,8 @@ def _money_in_order(events, earned: dict) -> tuple[dict, dict, Decimal]:
     Здесь всё происходит, когда записано: деньги закрывают то, что к этому времени
     заработано, остаток ждёт следующих часов; если часы потом убавили, сначала освобождается
     то, чем день закрыли последним. Дни своей недели аванс берёт и тогда, когда часы за них
-    записали позже него: эта часть придержана для них.
+    записали позже него: эта часть придержана для каждого такого дня, и два аванса одни и те
+    же часы не держат.
 
     events — (когда, номер в журнале, вид, данные): "hours" — см. _hour_events; "advance" —
     (сумма, дни её недели по порядку зачёта); "payout" — (сумма, первый день недели или None).
@@ -1003,13 +1004,13 @@ def _money_in_order(events, earned: dict) -> tuple[dict, dict, Decimal]:
     need: dict[date, Decimal] = {}  # только дни, где ещё есть что закрывать
     paid: dict[date, list[list]] = {}  # чем закрыт день: [дни недели аванса | None, сумма]
     # Выданное, которому ещё не нашлось заработка, в порядке выдачи:
-    # [дни недели аванса | None, сумма, только для этих дней | None].
+    # [дни недели аванса | None, сумма, только для этого дня | None].
     free: list[list] = []
     debt = ZERO  # старые отрицательные выплаты, «списавшие» излишек будущих авансов
 
     def cover(day: date, money: list) -> None:
         part = min(need.get(day, ZERO), money[1])
-        if part > 0 and (money[2] is None or day in money[2]):
+        if part > 0 and money[2] in (None, day):
             money[1] -= part
             paid.setdefault(day, []).append([money[0], part])
             need[day] -= part
@@ -1029,8 +1030,9 @@ def _money_in_order(events, earned: dict) -> tuple[dict, dict, Decimal]:
         total[day] = amount
         if diff > 0:
             need[day] = need.get(day, ZERO) + diff
-            # Сначала аванс этой же недели, потом остальное по порядку выдачи.
-            for money in sorted(free, key=lambda m: day not in (m[0] or ())):
+            # Сначала придержанное для этого дня, потом аванс его недели, потом остальное
+            # по порядку выдачи.
+            for money in sorted(free, key=lambda m: (m[2] != day, day not in (m[0] or ()))):
                 cover(day, money)
             free[:] = [m for m in free if m[1] > 0]
             return
@@ -1067,11 +1069,13 @@ def _money_in_order(events, earned: dict) -> tuple[dict, dict, Decimal]:
             money = [window, amount - written_off, None]
             for day in days:
                 cover(day, money)
-            later = sum((max(earned.get(d, ZERO) - total.get(d, ZERO), ZERO) for d in days), ZERO)
-            held = min(money[1], later)
-            if held > 0:
-                free.append([window, held, window])
-                money[1] -= held
+            for day in days:  # часы этих дней ещё не записаны — придерживаем для них
+                later = earned.get(day, ZERO) - total.get(day, ZERO) - sum(
+                    (m[1] for m in free if m[2] == day), ZERO)
+                held = min(money[1], later)
+                if held > 0:
+                    free.append([window, held, day])
+                    money[1] -= held
             give(money)
         else:
             amount, for_week = data
