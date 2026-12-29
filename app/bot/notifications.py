@@ -16,8 +16,8 @@
 Здесь ничего не поднимает исключений наружу после commit: сбой очереди или
 Telegram не мешает записи часов и денег.
 
-Руководителю вечером — напоминание, если часы за сегодня записаны не всем (доска #61):
-remind_managers, в том же фоновом потоке.
+Руководителю вечером — итог дня: кто где работал, у кого нет часов и что проверить
+(доска #80, вместо напоминания о часах из #61): remind_managers, в том же фоновом потоке.
 """
 import html
 import json
@@ -50,7 +50,6 @@ from app.models import (
     WorkerNotice,
 )
 from app.services.fields import map_link
-from app.services.forgotten import without_hours
 from app.tz import TZ, today_local
 
 log = logging.getLogger("bot")
@@ -63,19 +62,24 @@ GRACE = min(QUIET, timedelta(seconds=15))
 SEND_EVERY = 20      # как часто смотреть в очередь, секунды
 STOP_WAIT = 15       # сколько при остановке ждать начатую отправку (у запроса 10 с)
 TEXT_LIMIT = 4000    # у Telegram 4096 на сообщение
+# Вечерний итог дня коротко и при 30 людях; с обрезанными названиями он меньше TEXT_LIMIT.
+JOBS_SHOWN = 8
+NAMES_SHOWN = 7
+JOB_CHARS = 100
+NAME_CHARS = 60
 CENT = Decimal("0.01")
 
 
 def _evening(value: str | None) -> time:
-    """«ЧЧ:ММ» из настройки. Непонятное или пустое — 20:00: из-за напоминания сервер не падает."""
+    """«ЧЧ:ММ» из настройки. Непонятное или пустое — 20:00: из-за этой настройки сервер не падает."""
     try:
         return datetime.strptime(value or "20:00", "%H:%M").time()
     except ValueError:
-        log.error("REMIND_AT не «ЧЧ:ММ», напоминаем в 20:00")
+        log.error("REMIND_AT не «ЧЧ:ММ», итог дня в 20:00")
         return time(20)
 
 
-# Когда вечером напоминать руководителю о часах, время хозяйства.
+# Когда вечером слать руководителю итог дня, время хозяйства.
 REMIND_AT = _evening(os.getenv("REMIND_AT"))
 
 
@@ -375,14 +379,16 @@ def flush_due(now: datetime | None = None) -> None:
             log.exception("сообщение работнику %s не отправлено", user_id)
 
 
-# ---------- вечером: часы записаны не всем (доска #61) ----------
+# ---------- вечером: итог дня (доска #80) ----------
 
 # (руководитель, день) — отправлено в этом процессе: если отметка в базу не записалась,
 # сообщение всё равно не повторяем.
 _reminded: set[tuple[int, date]] = set()
 
 
-REMINDER_KEY = "hours_reminder:"  # + id руководителя; значение — день последнего напоминания
+# + id руководителя; значение — день последнего сообщения. Имя осталось от напоминания
+# о часах (доска #61): в день выкладки два сообщения не уйдут.
+REMINDER_KEY = "hours_reminder:"
 
 
 def _mark_reminded(user_id: int, day: date) -> None:
@@ -393,29 +399,54 @@ def _mark_reminded(user_id: int, day: date) -> None:
         db.commit()
 
 
-def _reminder_text(lang, rows: list[DayAssignment]) -> str:
-    """Какие поля и у скольких нет часов; пусто — часы у всех."""
-    if not rows:
+def _short(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _names(lang, names: list[str]) -> str:
+    """Имена через запятую, длинный список свёрнут. Уже экранировано."""
+    text = html.escape(", ".join(_short(n, NAME_CHARS) for n in names[:NAMES_SHOWN]), quote=False)
+    rest = len(names) - NAMES_SHOWN
+    return f"{text} {t(lang, 'summary_more', n=rest)}" if rest > 0 else text
+
+
+def _summary_text(lang, day: date, summary: dict) -> str:
+    """Сообщение из services/day.day_summary; пусто — в этот день никто не работал."""
+    jobs = summary["jobs"]
+    if not jobs:
         return ""
-    text = t(lang, "remind_hours", n=len({r.user_id for r in rows}))
-    jobs: dict[int, list[DayAssignment]] = {}
-    for r in rows:
-        jobs.setdefault(r.task_id, []).append(r)
-    for people in jobs.values():
-        task = people[0].task
-        fields = ", ".join(loc.name for loc in task.locations)
-        place = f"{fields} ({task.title})" if fields else task.title
-        line = "\n" + t(lang, "remind_hours_job", job=place, n=len(people))
-        if len(text) + len(line) > TEXT_LIMIT - 2:
-            return text + "\n…"
-        text += line
-    return text
+    lines = [t(lang, "summary_title", date=day), ""]
+    for job in jobs[:JOBS_SHOWN]:
+        label = _short(", ".join([job["title"], *job["fields"]]), JOB_CHARS)
+        key = "summary_job" if job["hours"] else "summary_job_no_hours"
+        lines.append(t(lang, key, job=label, n=job["people"], hours=job["hours"]))
+    if len(jobs) > JOBS_SHOWN:
+        lines.append(t(lang, "summary_more_jobs", n=len(jobs) - JOBS_SHOWN))
+    lines += [t(lang, "summary_total", n=summary["people"], hours=summary["hours"]), ""]
+    missing = summary["missing"]
+    if missing:
+        lines += [t(lang, "summary_missing", n=len(missing)), _names(lang, missing)]
+    else:
+        lines.append(t(lang, "summary_all_recorded"))
+    long, no_rate = summary["long"], summary["no_rate"]
+    if long or no_rate:
+        lines += ["", t(lang, "summary_check")]
+        lines += [t(lang, "summary_long_day", name=_short(name, NAME_CHARS), hours=hours)
+                  for name, hours in long[:NAMES_SHOWN]]
+        if len(long) > NAMES_SHOWN:
+            lines.append("• " + t(lang, "summary_more", n=len(long) - NAMES_SHOWN))
+        if no_rate:
+            lines.append(f"{t(lang, 'summary_no_rate')} {_names(lang, no_rate)}")
+    return "\n".join(lines)
 
 
 def remind_managers(now: datetime | None = None) -> None:
     """Раз за вечер на руководителя. Отметка пишется после отправки: сервер перезапустили
-    или Telegram не ответил — напомним, как только сможем, пока не кончился день. Всё
-    записано — тоже отметка: назначенное позже в этот вечер не дёргает."""
+    или Telegram не ответил — отправим, как только сможем, пока не кончился день. Никто не
+    работал — тоже отметка: записанное позже в этот вечер не дёргает."""
+    # Здесь, а не наверху: services/day сам берёт отсюда Pending.
+    from app.services.day import day_summary
+
     now = now or datetime.now(TZ)
     day = now.date()
     if now.time() < REMIND_AT:
@@ -429,8 +460,8 @@ def remind_managers(now: datetime | None = None) -> None:
         ).order_by(User.id)).scalars() if f"{REMINDER_KEY}{u.id}" not in done]
         if not managers:
             return
-        rows = without_hours(db, day, day)
-        todo = [(u.id, u.tg_id, u.lang, _reminder_text(u.lang, rows)) for u in managers]
+        summary = day_summary(db, day)
+        todo = [(u.id, u.tg_id, u.lang, _summary_text(u.lang, day, summary)) for u in managers]
     for user_id, chat_id, lang, text in todo:
         try:
             if text and (user_id, day) not in _reminded:
@@ -439,11 +470,11 @@ def remind_managers(now: datetime | None = None) -> None:
                 _reminded.add((user_id, day))
             _mark_reminded(user_id, day)
         except Exception:
-            log.exception("вечернее напоминание руководителю %s не отправлено", user_id)
+            log.exception("итог дня руководителю %s не отправлен", user_id)
 
 
 class Sender(threading.Thread):
-    """Фоновый поток: очередь сообщений и вечернее напоминание."""
+    """Фоновый поток: очередь сообщений и вечерний итог дня."""
 
     def __init__(self):
         super().__init__(daemon=True, name="notices")
