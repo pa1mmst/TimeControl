@@ -41,11 +41,11 @@
         [/(^|[^а-яёіїєґ])(полив|зрош|орош)|автополив|\brieg|\brega[rd]/, 'drop', 'blue'],
         [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саджа|садін|садит|рас+ад|розсад|(^|\s)полоть|deshierb|desbro[cz]|escard|maleza|plant|siembr|sembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саджа|садін|садит|рас+ад|розсад|(^|\s)полоть|deshierb|desbro[cz]|escard|maleza|plant|siembr|\b(re)?sembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
         [/(^|\s)(по|за|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
         [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
-        [/сбор(?!к)|собир|собра(?!н)|урож|збір|збир|зібра(?!н)|врож|recog|recolec|cosech/, 'basket']
+        [/сбор(?!к)|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
     ];
 
     function jobLook(title) {

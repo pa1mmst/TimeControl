@@ -120,6 +120,7 @@
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
+        toastMove(); // сообщение с прошлого экрана не закрывает кнопку этого
         askOnScreen(name); // доска #52
     }
 

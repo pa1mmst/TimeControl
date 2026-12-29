@@ -3230,6 +3230,7 @@
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
+        toastMove(); // сообщение с прошлого экрана не закрывает кнопку этого
         askOnScreen(name); // доска #52
     }
 
@@ -3476,11 +3477,11 @@
         [/(^|[^а-яёіїєґ])(полив|зрош|орош)|автополив|\brieg|\brega[rd]/, 'drop', 'blue'],
         [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саджа|садін|садит|рас+ад|розсад|(^|\s)полоть|deshierb|desbro[cz]|escard|maleza|plant|siembr|sembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саджа|садін|садит|рас+ад|розсад|(^|\s)полоть|deshierb|desbro[cz]|escard|maleza|plant|siembr|\b(re)?sembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
         [/(^|\s)(по|за|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
         [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
-        [/сбор(?!к)|собир|собра(?!н)|урож|збір|збир|зібра(?!н)|врож|recog|recolec|cosech/, 'basket']
+        [/сбор(?!к)|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
     ];
 
     function jobLook(title) {
@@ -8988,7 +8989,8 @@
                 '</b><span>' + escapeHtml(t('dayAtWork')) + '</span></div>' +
                 '<div><b data-testid="day-hours-total">' +
                 escapeHtml(td.with_hours ? fmtHoursUnit(td.hours_total) : '—') + '</b><span>' +
-                escapeHtml(allHours ? t('dayHoursWritten')
+                // Все «не работали» и это ещё не отправлено: записывать нечего.
+                escapeHtml(!td.people_count ? t('dayNoHours') : allHours ? t('dayHoursWritten')
                     : t('dayHoursWrittenOf', { b: td.with_hours, a: td.people_count })) +
                 '</span></div></div>';
             h += td.jobs.map((j) => dayTodayJobHtml(td, j, jobsOf)).join('');
@@ -9008,7 +9010,7 @@
         if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
-        toastMove(); // сообщение с другого экрана не закрывает кнопку внизу
+        toastMove(); // экран был уже открыт, а кнопка внизу появилась только что
     }
 
     const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу

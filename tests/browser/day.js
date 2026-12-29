@@ -277,17 +277,24 @@ module.exports = (SEED) => ({
     data.left = await page.locator(off + ' [data-action="day-add-one"]:visible').count();
     expect(data.left === 5, 'после назначения видно: ' + data.left);
     await page.setViewportSize({ width: 320, height: 640 });
-    // Сообщение с другого экрана ещё видно, а человек уже на «Сегодня»: кнопку часов оно не закрывает.
+    // Ошибка с экрана работы ещё видна (держится 7 с), а человек уже на другом: кнопку внизу не закрывает.
     await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-    await page.click('#tasksList [data-task-id="' + SEED.task_water + '"]');
+    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"]');
+    await page.waitForSelector('#screenMatrix [data-action="mx-finish"]');
+    await page.route(/\/api\//, (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()));
     await page.click('#screenMatrix [data-action="mx-finish"]');
-    await page.waitForSelector('#toast.toast--success:not([hidden])');
+    await page.waitForSelector('#toast.toast--error:not([hidden])');
+    const clear = async (name, button) => {
+      await page.waitForSelector(button);
+      data[name] = await page.evaluate((b) => ['#toast', b]
+        .map((q) => document.querySelector(q).getBoundingClientRect()).map((r) => [r.top, r.bottom]), button);
+      expect(data[name][0][1] > 0 && data[name][0][1] <= data[name][1][0],
+        'сообщение закрывает кнопку (' + name + '): ' + JSON.stringify(data[name]));
+    };
+    await page.click('#screenMatrix [data-action="mx-enter-hours"]');
+    await clear('hours', '.screen:not([hidden]) .he-sticky');
     await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
-    await page.waitForSelector(DASH + ':not([hidden]) .day-sticky');
-    data.moved = await page.evaluate(() => ['#toast', '#screenManagerDash [data-testid="day-hours"]']
-      .map((q) => document.querySelector(q).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
-    expect(data.moved[0][1] > 0 && data.moved[0][1] <= data.moved[1][0],
-      'сообщение с другого экрана закрывает кнопку: ' + JSON.stringify(data.moved));
+    await clear('today', DASH + ':not([hidden]) .day-sticky');
   },
 
   // Доска #74: на 320 px вкладки делят всю ширину без промежутков — иначе «Инвентарь» у работника шире
@@ -322,6 +329,15 @@ module.exports = (SEED) => ({
     data.button = norm(await text(page, DASH + ' [data-testid="day-hours"]'));
     expect(data.sum === '2 человека · 16 ч', 'строка работы: ' + data.sum);
     expect(data.button === 'Изменить часы за сегодня', 'кнопка: ' + data.button);
+    // Не работал никто — «часы записаны» не пишем: записывать было нечего.
+    for (const w of [SEED.worker, SEED.worker2]) {
+      await page.click(job + ' [data-user="' + w.id + '"]');
+      await page.click('.sheet [data-testid="day-not-worked"]');
+      await page.waitForSelector('.sheet', { state: 'detached' });
+    }
+    await waitText(page, job + ' [data-testid="day-job-sum"]', '0 человек · нет часов');
+    data.total = norm(await text(page, DASH + ' [data-testid="day-summary"]')).replace(/\s+/g, ' ');
+    expect(data.total.endsWith('— нет часов'), 'итог дня: ' + data.total);
   },
 
   // Работа не закончена, но сегодня уже не идёт: вместо кнопки — почему.

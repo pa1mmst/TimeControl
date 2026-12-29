@@ -200,7 +200,8 @@
                 '</b><span>' + escapeHtml(t('dayAtWork')) + '</span></div>' +
                 '<div><b data-testid="day-hours-total">' +
                 escapeHtml(td.with_hours ? fmtHoursUnit(td.hours_total) : '—') + '</b><span>' +
-                escapeHtml(allHours ? t('dayHoursWritten')
+                // Все «не работали» и это ещё не отправлено: записывать нечего.
+                escapeHtml(!td.people_count ? t('dayNoHours') : allHours ? t('dayHoursWritten')
                     : t('dayHoursWrittenOf', { b: td.with_hours, a: td.people_count })) +
                 '</span></div></div>';
             h += td.jobs.map((j) => dayTodayJobHtml(td, j, jobsOf)).join('');
@@ -220,7 +221,7 @@
         if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
-        toastMove(); // сообщение с другого экрана не закрывает кнопку внизу
+        toastMove(); // экран был уже открыт, а кнопка внизу появилась только что
     }
 
     const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу

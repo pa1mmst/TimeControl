@@ -708,6 +708,7 @@ JOB_LOOKS = {
     "Автоматический полив": "drop", "Автоматичний полив": "drop", "Томаты": "round", "Сбор томатов": "round",
     "Собрать урожай": "basket", "Зібрати врожай": "basket", "Загрузка": "crate", "Саджання": "sprout",
     "Полоть грядки": "sprout", "Sembrar": "sprout", "Desbrozar": "sprout", "Собрание": "field",
+    "Собрать теплицу": "field", "Cambiar desembrague": "field", "Resembrar": "sprout",
 }
 
 
