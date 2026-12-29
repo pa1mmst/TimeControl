@@ -121,7 +121,7 @@
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
-            (wk.all_paid ? allPaidHtml('summary-owed')
+            (wk.all_paid ? allPaidHtml('summary-owed', wk)
                 : '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
                   escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
                   escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</span></div>') +

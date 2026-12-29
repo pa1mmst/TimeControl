@@ -5,6 +5,7 @@
 from datetime import timedelta
 
 from app.db import SessionLocal
+from app.models import DayAssignment, Task, TaskStatus
 from app.services import payroll as svc
 from tests import test_weekly_pay
 from tests.conftest import init_for, make_init_data
@@ -100,12 +101,40 @@ def test_week_covered_only_by_an_earlier_advance_is_paid(world):
 
 def test_advance_after_the_payment_keeps_the_week_paid(world):
     hours(world, "ana", MON, 10)
-    payout(world, "ana", 100)
+    payout(world, "ana", 100, for_week=MON)
     advance(world, "ana", MON, 30)
     p = shown(world)
-    # Счёт вычитает аванс из заработка своей недели первым: вперёд ушли 30 из выплаты.
-    assert words(p) == ("paid", D(100), D(30), D(0))
+    # Неделю уже отдали деньгами: поздний аванс её не оплачивал, он весь вперёд.
+    assert words(p) == ("paid", D(100), D(0), D(0))
     assert (p["all_paid"], p["ahead"]) == (True, D(30))
+
+
+def test_big_advance_after_the_week_was_paid_does_not_claim_the_week(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 100, for_week=MON)
+    advance(world, "ana", MON, 150)
+    p = shown(world)
+    assert words(p) == ("paid", D(100), D(0), D(50))
+    assert p["ahead"] == D(150)
+
+
+def test_advance_after_part_of_the_week_was_paid_covers_only_the_rest(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 50, for_week=MON)
+    advance(world, "ana", MON, 80)
+    assert words(shown(world)) == ("paid", D(100), D(50), D(0))
+
+
+def test_old_close_that_could_not_be_marked_reads_as_paid(world):
+    """Расчёты до доски #27 «Деньги» не числят неотданными — и неделя не «не отмечена»."""
+    hours(world, "ana", PREV - timedelta(days=35), 10)
+    payout(world, "ana", 100, paid=False, day=PREV - timedelta(days=28))
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 100, day=MON + timedelta(days=1))
+    data, by = weeks(world, "ana")
+    old = svc.week_start_of(PREV - timedelta(days=35))
+    assert by[old]["status"] == "paid"
+    assert svc.person_week(data, MON)["all_paid"]
 
 
 def test_part_paid_with_advance_is_still_to_give(world):
@@ -170,6 +199,29 @@ def test_api_says_all_paid_to_manager_and_worker_and_cancel_takes_it_back(client
     client.post(f"/api/payroll/advances/{r.json()['id']}/cancel", headers=boss)
     for view in views():
         assert (view["state"], view["all_paid"]) == ("due", False)
+
+
+def test_api_names_hours_not_recorded_beside_all_paid(client, world):
+    cur = svc.week_start_of(api_today())
+    hours(world, "ana", cur - timedelta(days=7), 10)
+    payout(world, "ana", 100, day=api_today())
+    boss = init_for(world["boss"])
+    me = {"X-Telegram-Init-Data": make_init_data(TG_ANA)}
+
+    def flags():
+        row = next(x for x in client.get("/api/payroll/weeks", headers=boss).json()["rows"]
+                   if x["user_id"] == world["ana"])
+        mine = client.get("/api/me/money", headers=me).json()["week"]
+        return [(v["all_paid"], v["unrecorded"]) for v in (row, mine)]
+
+    assert flags() == [(True, False)] * 2
+    db = SessionLocal()
+    db.get(Task, world["task"]).status = TaskStatus.active
+    db.add(DayAssignment(work_date=cur - timedelta(days=1), user_id=world["ana"],
+                         task_id=world["task"], created_by=world["boss"]["id"]))
+    db.commit()
+    db.close()
+    assert flags() == [(True, True)] * 2
 
 
 def test_api_hours_without_rate_are_not_all_paid(client, world):

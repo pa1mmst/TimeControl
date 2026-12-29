@@ -316,7 +316,9 @@ const scenarios = {
     const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
     data.total = total;
     const big = norm(await text(page, '#screenMoney .week-head__big'));
-    expect(total.includes('Выплачено за эту неделю') && big === '90 €', 'итог после выплаты: ' + total);
+    // Крупно — всё заработанное за неделю: 90 € отдали сейчас и 20 € раньше авансом (доска #72).
+    expect(total.includes('Выплачено за эту неделю') && big === '110 €' && total.includes('из них авансом 20 €'),
+      'итог после выплаты: ' + total);
     expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
       'после выплаты осталась кнопка');
     expect(await page.locator('#screenMoney [data-testid="pay-unpaid"]').count() === 0,

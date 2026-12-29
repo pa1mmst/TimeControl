@@ -216,9 +216,12 @@
             '</div>';
     }
 
-    // Ни за одну неделю ничего не должны — сказано прямо (доска #72).
-    function allPaidHtml(testid) {
-        return '<p class="all-paid" data-testid="' + testid + '">' + escapeHtml(t('allPaid')) + '</p>';
+    // Ни за одну неделю ничего не должны — сказано прямо (доска #72). Рядом — то, что в
+    // это не вошло.
+    function allPaidHtml(testid, wk) {
+        return '<p class="all-paid" data-testid="' + testid + '">' + escapeHtml(t('allPaid')) + '</p>' +
+            (wk.unrecorded ? '<p class="all-paid__note warn-text" data-testid="all-paid-note">' +
+                escapeHtml(t('allPaidNoHours')) + '</p>' : '');
     }
 
     // Нажали на строку календаря или листнули месяц.
