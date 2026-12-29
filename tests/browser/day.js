@@ -177,7 +177,11 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click(DASH + ' [data-testid="day-hours"]');
     await page.click('#screenDayHours [data-testid="day-all-hours"]');
+    await page.waitForSelector('.sheet [data-testid="ask-yes"]');
+    // День с сервера больше не читается: карточки должно отметить само приложение.
+    await page.route(/\/api\/day(\?|$)/, (route) => route.fulfill({ status: 503, body: '{}' }));
     await page.click('.sheet [data-testid="ask-yes"]');
+    await page.waitForSelector('.sheet', { state: 'detached' });
     await page.click('#screenDayHours [data-testid="day-hours-done"]');
     await waitText(page, DASH + ' [data-testid="day-past-job"]', 'Работа закончена');
     data.today = norm(await text(page, DASH + ' [data-testid="day-job"]')).replace(/\s+/g, ' ');
