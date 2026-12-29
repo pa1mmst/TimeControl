@@ -70,3 +70,19 @@ def test_values_are_non_empty_strings():
     bad = [(lang, k) for lang in LANGS for k, v in I18N[lang].items()
            if not isinstance(v, str) or not v.strip()]
     assert bad == []
+
+
+def test_no_duplicate_keys():
+    """Повтор ключа в JSON молча заменяет прежний текст: так «без ставки» под днём (доска #77)
+    подменило предупреждение «Без ставки, часы по 0 €: …» в окошке часов."""
+    twice = []
+
+    def collect(pairs):
+        keys = [k for k, _ in pairs]
+        twice.extend(sorted({k for k in keys if keys.count(k) > 1}))
+        return dict(pairs)
+
+    json.loads((ROOT / "webapp" / "i18n.json").read_text(encoding="utf-8"),
+               object_pairs_hook=collect)
+    assert twice == []
+

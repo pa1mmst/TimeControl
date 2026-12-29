@@ -224,9 +224,10 @@
         const wk = m.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
         const owed = Math.max(num(wk.owed_now), 0);
+        const days = daysKey('my', wk, wk, 'me');
         slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
-            '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
-            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
+            '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true, days) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true, days) +
             (wk.all_paid ? allPaidHtml('pay-owed', wk)
                 : '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') +
                   '" data-testid="pay-owed"><span>' + escapeHtml(t('owedMeNow')) + '</span><b>' +

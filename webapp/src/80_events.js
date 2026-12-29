@@ -74,6 +74,7 @@
                 }
                 else if (action === 'nav-back') navBack();
                 else if (action === 'fold') toggleFold(btn);
+                else if (action === 'week-days') toggleWeekDays(btn);
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
