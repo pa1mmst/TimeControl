@@ -528,7 +528,7 @@ def test_week_payment_survives_week_start_change(world):
 
 def test_calendar_sum_is_what_is_still_to_give_for_that_week(client, world):
     """Неделя, где одному отдали, а другому нет: в календаре только то, что ещё отдать.
-    Когда отдано всё, — сколько пришлось на неделю за вычетом аванса."""
+    Когда отдано всё, — всё заработанное за неделю, вместе с авансом (доска #72)."""
     cur = svc.week_start_of(api_today())
     prev = cur - timedelta(days=7)
     hours(world, "ana", prev, 10)
@@ -547,11 +547,11 @@ def test_calendar_sum_is_what_is_still_to_give_for_that_week(client, world):
     c, body = entry()
     assert (c["state"], D(c["sum"])) == ("due", 50)
     ana = next(x for x in body["rows"] if x["user_id"] == world["ana"])
-    assert (ana["state"], D(ana["amount"])) == ("paid", 70)
+    assert (ana["state"], D(ana["amount"]), D(ana["by_advance"])) == ("paid", 100, 30)
     assert pay_api(client, boss, {str(world["bob"]): "50"}, {str(world["bob"]): "50"},
                    prev).status_code == 200
     c, _ = entry()
-    assert (c["state"], D(c["sum"])) == ("paid", 120)
+    assert (c["state"], D(c["sum"])) == ("paid", 150)
 
 
 def test_person_summary_takes_a_week(client, world):

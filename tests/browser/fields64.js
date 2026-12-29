@@ -4,7 +4,7 @@
 // (tests/test_browser.py, раздел «Доска #64»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, text, norm, expect, openTopic } = require('./harness');
 
 module.exports = (SEED) => {
   const ROW = '#ceLocations .loc';
@@ -67,6 +67,7 @@ module.exports = (SEED) => {
       // набранное и «Сохранить» внизу карточки — название тоже сохраняется
       await page.click('#ceLocations [data-loc-rename]');
       await page.fill('#ceFieldName', 'Поле за мостом');
+      await openTopic(page, 'client.about');
       await page.click('#clientEditForm button[type="submit"]');
       await page.waitForFunction(() => !document.querySelector('.sheet'));
       await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
@@ -142,6 +143,7 @@ module.exports = (SEED) => {
       await shot(page, 'f64-field');
 
       // «Добавить поле» — та же шторка, что в «Назначить работу»; набранное в карточке не теряется
+      await openTopic(page, 'client.about');
       await page.fill('#ceName', 'Ферма (набрано)');
       await page.fill('#ceSearch', 'участок');
       await page.click('[data-testid="field-add"]');
@@ -199,6 +201,7 @@ module.exports = (SEED) => {
       expect(await page.locator(row('Поле 2') + ' [data-loc-del]').count() === 0, 'ушли из поля с записью');
       // второе касание уходит; «Сохранить» внизу запись свёрнутого поля не отправляет
       await openField(page, 'Поле 2');
+      await openTopic(page, 'client.about');
       await page.click('#clientEditForm button[type="submit"]');
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
       await page.click('#clientsList [data-client-id]');

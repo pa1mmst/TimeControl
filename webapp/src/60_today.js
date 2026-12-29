@@ -221,9 +221,10 @@
         slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
             '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
-            '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') + '" data-testid="pay-owed">' +
-            '<span>' + escapeHtml(t('owedMeNow')) + '</span><b>' + escapeHtml(fmtMoneyShort(owed)) +
-            '</b></div>' +
+            (wk.all_paid ? allPaidHtml('pay-owed', wk)
+                : '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') +
+                  '" data-testid="pay-owed"><span>' + escapeHtml(t('owedMeNow')) + '</span><b>' +
+                  escapeHtml(fmtMoneyShort(owed)) + '</b></div>') +
             (num(wk.ahead) > 0
                 ? '<p class="wk-note" data-testid="pay-ahead">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'

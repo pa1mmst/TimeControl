@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { openApp, text, expect } = require('./harness');
+const { openApp, text, expect, openTopic } = require('./harness');
 
 const FIX = path.join(__dirname, '..', 'fixtures', 'geo');
 // Серый квадрат вместо снимка с воздуха
@@ -88,6 +88,7 @@ module.exports = (SEED) => {
       await openClient(page);
       const card = field(page, 'Поле 1');
       expect((await card.innerText()).includes('Точки на карте нет'), 'нет «Точки на карте нет»');
+      await openTopic(page, 'client.about');
       await page.fill('#ceName', 'Ферма Солнечная (набрано)');
       await openMap(page, 'Поле 1');
       // издалека нажатие только приближает
@@ -304,6 +305,7 @@ module.exports = (SEED) => {
 
       // «Сохранить» внизу во время записи заново не теряет её
       await record(3300);
+      await openTopic(page, 'client.about');
       await page.click('#clientEditForm button[type="submit"]');
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 8000 });
 
@@ -347,6 +349,7 @@ module.exports = (SEED) => {
       await page.route('**/api/voice/**', (r) => r.abort());
       await card().locator('[data-action="voice-rec"]').click();
       await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
+      await openTopic(page, 'client.about');
       await page.fill('#ceName', 'Ферма (набрано)');
       await page.waitForTimeout(2200);
       await card().locator('[data-action="voice-stop"]').click();
@@ -367,7 +370,9 @@ module.exports = (SEED) => {
       await card().locator('[data-action="voice-rec"]').click();
       await card().locator('[data-action="voice-stop"]').waitFor({ timeout: 6000 });
       await page.waitForTimeout(1800);
+      await openTopic(page, 'client.about');
       await page.fill('#ceNotes', 'новая заметка');
+      await openTopic(page, 'client.about');
       await page.click('#clientEditForm button[type="submit"]');
       await page.click('.sheet [data-action="close-sheet"]');
       await page.waitForTimeout(3500);
@@ -399,6 +404,7 @@ module.exports = (SEED) => {
       await openClient(page);
       await field(page, 'Поле 1').locator('[data-loc-edit]').click();
       await page.fill('#ceNote', 'Въезд у колодца,\nпосле восьми');
+      await openTopic(page, 'client.about');
       await page.click('#clientEditForm button[type="submit"]');
       await page.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 6000 });
       const worker = (await openApp(SEED.worker.tg_id)).page;

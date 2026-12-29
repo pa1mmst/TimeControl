@@ -54,7 +54,7 @@ module.exports = (SEED) => ({
     expect((await total()).includes('Отдать за эту неделю 90 €') || (await total()).includes('90 €'),
       'итог: ' + await total());
     const debt = norm(await text(page, '#screenMoney [data-testid="pay-debt-total"]'));
-    expect(debt === 'За другие недели ещё не отдано: 20 €', 'долг отдельно: ' + debt);
+    expect(debt === 'За другие недели ещё не выплачено: 20 €', 'долг отдельно: ' + debt);
     expect(norm(await text(page, row)).includes('60 €'), 'Олег сейчас: ' + await text(page, row));
     await pickWeek(page, '#screenMoney', 1);
     const prevWeek = await label();
@@ -62,7 +62,7 @@ module.exports = (SEED) => ({
     expect(prevWeek.startsWith('Прошлая неделя: '), 'неделя не сменилась: ' + prevWeek);
     expect((await total()).includes('20 €'), 'итог прошлой: ' + await total());
     const prev = norm(await text(page, row));
-    expect(prev.includes('20 €') && prev.includes('не отдано'), 'Олег за прошлую: ' + prev);
+    expect(prev.includes('20 €') && prev.includes('не выплачено'), 'Олег за прошлую: ' + prev);
     // «Выплатить» за прошлую неделю платит только её 20 €.
     await openPerson(page, SEED.worker2.id);
     const facts = norm(await text(page, '.sheet [data-testid="week-facts"]'));
@@ -73,7 +73,7 @@ module.exports = (SEED) => ({
     await page.click('[data-testid="pay-give"]');
     await page.waitForFunction((s) => {
       const el = document.querySelector(s);
-      return el && el.textContent.includes('✓ отдано');
+      return el && el.textContent.includes('✓ выплачено');
     }, row, { timeout: 6000 });
     // Этой неделе ещё должны — окно человека осталось открытым (доска #66).
     await page.waitForSelector('.sheet [data-testid="week-person"]', { timeout: 6000 });
@@ -96,7 +96,7 @@ module.exports = (SEED) => ({
     await openPerson(page, SEED.worker2.id);
     const before = norm(await text(page, '.sheet'));
     data.before = before;
-    expect(before.includes('За другие недели ещё не отдано: 20 €') && before.includes('Выплатить всё (80 €)'),
+    expect(before.includes('За другие недели ещё не выплачено: 20 €') && before.includes('Выплатить всё (80 €)'),
       'неделя человека: ' + before);
     await page.click('.sheet [data-action="close-sheet"]');
     await pickWeek(page, '#screenMoney', 1);
@@ -124,7 +124,7 @@ module.exports = (SEED) => ({
     await page.waitForSelector('#screenMoney [data-testid="pay-all-done"]', { timeout: 6000 });
     const body = norm(await text(page, '#payTable'));
     data.body = body;
-    expect(body.includes('За другие недели ещё не отдано: 20 €') && body.includes('не отдано'),
+    expect(body.includes('За другие недели ещё не выплачено: 20 €') && body.includes('не выплачено'),
       'прошлая неделя пропала: ' + body);
   },
 
@@ -158,6 +158,49 @@ module.exports = (SEED) => ({
     expect((await head()).startsWith('Прошлая неделя: ') && (await head()).includes('20 €'),
       'прошлая неделя: ' + await head());
     expect(norm(await text(page, '#todayPayCard [data-testid="pay-owed"]')).includes('80 €'), 'весь долг изменился');
+  },
+
+  // Доска #72: у Олега аванс 450 € при заработке 60 € — везде «выплачено», аванс строкой ниже.
+  async money_advance_paid(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const fits = async (p, where) => expect(await p.evaluate(() =>
+      document.documentElement.scrollWidth <= window.innerWidth), 'горизонтальная прокрутка: ' + where);
+    const check = async (p, sel, where) => {
+      const s = norm(await text(p, sel));
+      data[where] = s;
+      expect(s.includes('из них авансом 60 €') && s.includes('Аванс 450 €: на 390 € больше') &&
+        !s.includes('Закрыто авансом') && !s.includes('взято авансом'), where + ': ' + s);
+      await fits(p, where);
+      return s;
+    };
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker2.id + '"]';
+    await page.waitForSelector(row, { timeout: 6000 });
+    // Итог недели: 60 € Олега, 50 € Петра и 150 € Ивану без часов — всё это авансы.
+    const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
+    expect(total.includes('260 €') && total.includes('из них авансом 260 €'), 'итог: ' + total);
+    expect((await check(page, row, 'строка')).includes('✓ выплачено'), 'нет «выплачено» в строке');
+    await openPerson(page, SEED.worker2.id);
+    const win = await check(page, '.sheet', 'окно');
+    expect(win.includes('Выплачено за эту неделю') && win.includes('Всё выплачено') &&
+      win.includes('выдано вперёд 390 €'), 'окно: ' + win);
+    await page.click('.sheet [data-action="pay-person"]');
+    await page.waitForSelector('#screenUserSummary [data-testid="summary-owed"]', { timeout: 6000 });
+    const card = await check(page, '#userSummaryBody', 'карточка');
+    expect(card.includes('Всё выплачено') && !card.includes('-390'), 'карточка: ' + card);
+    // Окно аванса: долг не с минусом, но видно, сколько уже выдано вперёд.
+    await page.click('[data-action="person-advance"]');
+    await page.waitForSelector('.sheet [data-testid="person-ahead"]', { timeout: 6000 });
+    const adv = norm(await text(page, '.sheet'));
+    expect(adv.includes('Всё выплачено') && adv.includes('выдано вперёд 390 €'), 'окно аванса: ' + adv);
+
+    const w = await openApp(SEED.worker2.tg_id);
+    await w.page.setViewportSize({ width: 320, height: 700 });
+    await workerTab(w.page, 'my-money');
+    await w.page.waitForSelector('#todayPayCard [data-testid="pay-topay"]', { state: 'visible', timeout: 6000 });
+    const mine = await check(w.page, '#todayPayCard', 'мои деньги');
+    expect(mine.includes('Всё выплачено') && mine.includes('✓ выплачено'), 'мои деньги: ' + mine);
   },
 
   // Работник видит ту же сумму и пояснение про поправку на «Сегодня».

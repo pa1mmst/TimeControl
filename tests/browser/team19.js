@@ -4,7 +4,7 @@
 // выдать бригаде одним действием, вернуть / передать часть, добавить — шторка. Подключаются из scenarios.js;
 // что записалось в базу, проверяет pytest (tests/test_browser.py, раздел «Доска #19»).
 'use strict';
-const { openApp, visibleScreens, text, norm, expect } = require('./harness');
+const { openApp, visibleScreens, text, norm, expect, openTopic, openTopics } = require('./harness');
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -32,7 +32,7 @@ async function openTeam(page, segment) {
 
 async function openCard(page, userId) {
   await page.click('#teamList [data-user-id="' + userId + '"]');
-  await waitVisible(page, '#userSummaryBody [data-testid="person-data"]');
+  await openTopics(page, '#userSummaryBody');
 }
 
 // Форма «Добавить человека» с номером отключённого Олега (доска #48).
@@ -89,6 +89,7 @@ module.exports = (SEED) => ({
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
     await page.waitForTimeout(150);
     expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
+    await openTopics(page, '#userSummaryBody');
     await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     const screens = await visibleScreens(page);
     expect(screens.includes('screenUserSummary'), 'не открылась карточка: ' + screens);
@@ -275,6 +276,7 @@ module.exports = (SEED) => ({
     await page.click('#ceLocations [data-loc-del]');
     await page.waitForTimeout(500);
     expect((await text(page, '#ceLocations')).includes('Поле 1 (север)'), 'участок удалился без «да»');
+    await openTopic(page, 'client.about');
     await page.fill('#ceName', 'Ферма Солнечная 2');
     await page.fill('#ceNotes', 'Хозяин: Хосе');
     // набранные название и заметка не теряются, пока добавляли поле
@@ -360,6 +362,7 @@ module.exports = (SEED) => ({
     await waitText(page, '#inventoryList', 'Всего 35 · на складе 31');
     // конец работы: «Забрать у всех на склад» — с вопросом
     await page.locator('#inventoryList [data-testid="inv-card"]', { hasText: 'Перчатки' }).locator('.inv-item__name').click();
+    await openTopic(page, 'item.who');
     await page.click('.sheet [data-action="inv-take-all"]');
     await waitNoSheet(page);
     await waitText(page, '#inventoryList', 'Всего 35 · на складе 35');
@@ -454,6 +457,7 @@ module.exports = (SEED) => ({
     // имя в «У кого что» -> карточка Петра; «назад» — снова «Инвентарь»
     await page.click('#inventoryList [data-action="inv-view"][data-view="people"]');
     await page.click('#inventoryList [data-action="inv-open-person"][data-user="' + SEED.worker.id + '"]');
+    await openTopics(page, '#userSummaryBody');
     await waitVisible(page, '#userSummaryBody [data-testid="person-inventory"]');
     await waitText(page, '#userSummaryBody', 'Пётр Сидоров');
     await page.evaluate(() => window.__tgPress('BackButton'));

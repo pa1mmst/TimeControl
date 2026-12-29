@@ -56,6 +56,7 @@
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
+        topics: {},         // какие темы раскрыты («card.money»: true), см. topicHtml
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
@@ -67,6 +68,7 @@
         dayAt: null,        // доска #46: какого числа загружен день руководителя
         dayPast: null,      // доска #61: открытый прошлый день (раньше вчера)
         dayLateAll: false,  //   показаны все дни без часов, а не только последние
+        dayPastOpen: new Set(), // «дата:работа» — вчерашние карточки, где показаны все люди (доска #71)
         meTodayAt: null,    //   и «Сегодня» работника
         sessionExpired: false,
         watching: false,    // подписки на возврат в приложение уже стоят

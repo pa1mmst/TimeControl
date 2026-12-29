@@ -25,7 +25,7 @@ module.exports = (SEED) => {
       await openPerson(page, SEED.worker2.id);
       await page.click('.sheet [data-action="pay-one"]');
       await page.click('.sheet [data-testid="pay-give"]');
-      await contains(page, row('worker2'), '✓ отдано');
+      await contains(page, row('worker2'), '✓ выплачено');
 
       await page.click('[data-action="given-open"]');
       const list = '.sheet [data-testid="given-list"]';
@@ -110,7 +110,7 @@ module.exports = (SEED) => {
       await openPerson(page, SEED.worker2.id);
       await page.click('.sheet [data-action="pay-one"]');
       await page.click('.sheet [data-testid="pay-give"]');
-      await contains(page, row('worker2'), '✓ отдано');
+      await contains(page, row('worker2'), '✓ выплачено');
       await page.click('[data-action="open-reports"]');
       await contains(page, '#payData', 'Олег Иванов');
       const card = norm(await page.locator('#payData .card', { hasText: 'Олег Иванов' }).innerText())

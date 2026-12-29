@@ -58,6 +58,7 @@
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
+        topics: {},         // какие темы раскрыты («card.money»: true), см. topicHtml
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
@@ -69,6 +70,7 @@
         dayAt: null,        // доска #46: какого числа загружен день руководителя
         dayPast: null,      // доска #61: открытый прошлый день (раньше вчера)
         dayLateAll: false,  //   показаны все дни без часов, а не только последние
+        dayPastOpen: new Set(), // «дата:работа» — вчерашние карточки, где показаны все люди (доска #71)
         meTodayAt: null,    //   и «Сегодня» работника
         sessionExpired: false,
         watching: false,    // подписки на возврат в приложение уже стоят
@@ -134,7 +136,6 @@
             "taskLocations": "Поля",
             "taskDates": "Даты",
             "taskDescr": "Описание",
-            "whoWorks": "Кто работает",
             "totalHours": "Часы всего",
             "totalEarned": "Заработано всего",
             "enterHours": "Записать часы",
@@ -190,6 +191,17 @@
             "tabReports": "Отчёты",
             "teamTabPeople": "Люди",
             "teamTabInventory": "Инвентарь",
+            "topicData": "Данные",
+            "topicAbout": "О заказчике",
+            "topicJob": "Работа",
+            "topicCrew": "Люди и часы",
+            "topicStock": "На складе",
+            "topicWho": "У кого",
+            "clientAboutSum": "название, заметка",
+            "fieldsOne": "{n} поле",
+            "fieldsFew": "{n} поля",
+            "fieldsMany": "{n} полей",
+            "lastEntryOn": "Последняя запись: {d}",
             "repTasksTotal": "Заданий всего",
             "repTasksActive": "Активных",
             "repTasksDone": "Завершённых",
@@ -369,6 +381,10 @@
             "peopleOne": "{n} человек",
             "peopleFew": "{n} человека",
             "peopleMany": "{n} человек",
+            "jobsOne": "{n} работа",
+            "jobsFew": "{n} работы",
+            "jobsMany": "{n} работ",
+            "dayShowAll": "Показать всех ({n})",
             "dayEmptyTitle": "На сегодня работа ещё не назначена",
             "dayAssign": "Назначить работу",
             "dayAtWork": "на работе",
@@ -511,7 +527,6 @@
             "invRestockOk": "Добавить на склад: {n} шт.",
             "invRestocked": "{item}: на складе стало {n} шт.",
             "invNobodyHas": "Пока ни у кого",
-            "invWhoHas": "У кого сколько",
             "invTakeAll": "Забрать у всех на склад",
             "invTakeAllConfirm": "«{item}»: вернуть на склад всё, что на руках ({n} шт.)?",
             "invTookAll": "{item}: всё на складе, {n} шт.",
@@ -664,6 +679,10 @@
             "dayUnplaceAll": "Снять всех с этой работы",
             "dayUnplaced": "Сегодня никого на «{job}»",
             "dayTodaySame": "Сегодня туда же",
+            "dayLastTitle": "Последний рабочий день",
+            "dayJobDone": "Работа закончена",
+            "dayJobToday": "Сегодня уже назначена",
+            "dayJobNotToday": "Сегодня эта работа не идёт",
             "dayCopySkipped": "Не поставлены, отключены: {names}",
             "dayOtherJob": "Другая работа",
             "dayAlso": "сегодня ещё: {job}",
@@ -682,20 +701,20 @@
             "weeksAgoMany": "{n} недель назад",
             "weekTitle": "{name}: {days}",
             "calDue": "отдать",
-            "calNotGiven": "не отдано",
-            "calGiven": "✓ отдано",
+            "calNotGiven": "не выплачено",
+            "calPaid": "✓ выплачено",
+            "allPaid": "Всё выплачено",
+            "allPaidNoHours": "Часы записаны не за все дни.",
+            "weekByAdvance": "из них авансом {sum}",
+            "weekAdvanceOver": "Аванс {sum}: на {over} больше, чем заработано за неделю",
             "calOwedMe": "вам должны",
-            "calGot": "✓ получено",
             "calSettled": "посчитано",
-            "calAdvance": "✓ авансом",
             "sumDue": "Отдать за эту неделю",
             "sumOwedMe": "Вам должны за эту неделю",
             "sumPaid": "Выплачено за эту неделю",
             "sumSettled": "Посчитано за эту неделю",
-            "sumAdvance": "Закрыто авансом за эту неделю",
             "stNotPaid": "ещё не выплачено",
             "stPaidNoDate": "выплачено",
-            "stAdvance": "взято авансом",
             "stSettled": "выплата ещё не отмечена",
             "factHours": "Отработано часов",
             "factHoursMine": "Отработали часов",
@@ -705,7 +724,7 @@
             "factGiven": "Уже отдано",
             "factGivenMine": "Уже получили",
             "owedMeNow": "Всего вам должны сейчас",
-            "otherWeeksDue": "За другие недели ещё не отдано: {sum}",
+            "otherWeeksDue": "За другие недели ещё не выплачено: {sum}",
             "openCard": "Открыть карточку человека"
         },
         "uk": {
@@ -759,7 +778,6 @@
             "taskLocations": "Поля",
             "taskDates": "Дати",
             "taskDescr": "Опис",
-            "whoWorks": "Хто працює",
             "totalHours": "Годин разом",
             "totalEarned": "Зароблено разом",
             "enterHours": "Записати години",
@@ -815,6 +833,17 @@
             "tabReports": "Звіти",
             "teamTabPeople": "Люди",
             "teamTabInventory": "Інвентар",
+            "topicData": "Дані",
+            "topicAbout": "Про замовника",
+            "topicJob": "Робота",
+            "topicCrew": "Люди й години",
+            "topicStock": "На складі",
+            "topicWho": "У кого",
+            "clientAboutSum": "назва, нотатка",
+            "fieldsOne": "{n} поле",
+            "fieldsFew": "{n} поля",
+            "fieldsMany": "{n} полів",
+            "lastEntryOn": "Останній запис: {d}",
             "repTasksTotal": "Завдань всього",
             "repTasksActive": "Активних",
             "repTasksDone": "Завершених",
@@ -994,6 +1023,10 @@
             "peopleOne": "{n} людина",
             "peopleFew": "{n} людини",
             "peopleMany": "{n} людей",
+            "jobsOne": "{n} робота",
+            "jobsFew": "{n} роботи",
+            "jobsMany": "{n} робіт",
+            "dayShowAll": "Показати всіх ({n})",
             "dayEmptyTitle": "На сьогодні роботу ще не призначено",
             "dayAssign": "Призначити роботу",
             "dayAtWork": "на роботі",
@@ -1136,7 +1169,6 @@
             "invRestockOk": "Додати на склад: {n} шт.",
             "invRestocked": "{item}: на складі стало {n} шт.",
             "invNobodyHas": "Поки ні в кого",
-            "invWhoHas": "У кого скільки",
             "invTakeAll": "Забрати в усіх на склад",
             "invTakeAllConfirm": "«{item}»: повернути на склад усе, що на руках ({n} шт.)?",
             "invTookAll": "{item}: усе на складі, {n} шт.",
@@ -1289,6 +1321,10 @@
             "dayUnplaceAll": "Зняти всіх із цієї роботи",
             "dayUnplaced": "Сьогодні нікого на «{job}»",
             "dayTodaySame": "Сьогодні туди ж",
+            "dayLastTitle": "Останній робочий день",
+            "dayJobDone": "Роботу закінчено",
+            "dayJobToday": "На сьогодні вже призначена",
+            "dayJobNotToday": "Сьогодні ця робота не триває",
             "dayCopySkipped": "Не поставлені, відключені: {names}",
             "dayOtherJob": "Інша робота",
             "dayAlso": "сьогодні ще: {job}",
@@ -1307,20 +1343,20 @@
             "weeksAgoMany": "{n} тижнів тому",
             "weekTitle": "{name}: {days}",
             "calDue": "віддати",
-            "calNotGiven": "не віддано",
-            "calGiven": "✓ віддано",
+            "calNotGiven": "не виплачено",
+            "calPaid": "✓ виплачено",
+            "allPaid": "Усе виплачено",
+            "allPaidNoHours": "Години записані не за всі дні.",
+            "weekByAdvance": "з них авансом {sum}",
+            "weekAdvanceOver": "Аванс {sum}: на {over} більше, ніж зароблено за тиждень",
             "calOwedMe": "вам винні",
-            "calGot": "✓ отримано",
             "calSettled": "пораховано",
-            "calAdvance": "✓ авансом",
             "sumDue": "Віддати за цей тиждень",
             "sumOwedMe": "Вам винні за цей тиждень",
             "sumPaid": "Виплачено за цей тиждень",
             "sumSettled": "Пораховано за цей тиждень",
-            "sumAdvance": "Закрито авансом за цей тиждень",
             "stNotPaid": "ще не виплачено",
             "stPaidNoDate": "виплачено",
-            "stAdvance": "взято авансом",
             "stSettled": "виплату ще не позначено",
             "factHours": "Відпрацьовано годин",
             "factHoursMine": "Відпрацювали годин",
@@ -1330,7 +1366,7 @@
             "factGiven": "Вже віддано",
             "factGivenMine": "Вже отримали",
             "owedMeNow": "Усього вам винні зараз",
-            "otherWeeksDue": "За інші тижні ще не віддано: {sum}",
+            "otherWeeksDue": "За інші тижні ще не виплачено: {sum}",
             "openCard": "Відкрити картку людини"
         },
         "es": {
@@ -1384,7 +1420,6 @@
             "taskLocations": "Campos",
             "taskDates": "Fechas",
             "taskDescr": "Descripción",
-            "whoWorks": "Quién trabaja",
             "totalHours": "Horas totales",
             "totalEarned": "Total ganado",
             "enterHours": "Registrar horas",
@@ -1440,6 +1475,17 @@
             "tabReports": "Informes",
             "teamTabPeople": "Personas",
             "teamTabInventory": "Inventario",
+            "topicData": "Datos",
+            "topicAbout": "Sobre el cliente",
+            "topicJob": "Trabajo",
+            "topicCrew": "Personas y horas",
+            "topicStock": "En almacén",
+            "topicWho": "Quién tiene",
+            "clientAboutSum": "nombre, nota",
+            "fieldsOne": "{n} campo",
+            "fieldsFew": "{n} campos",
+            "fieldsMany": "{n} campos",
+            "lastEntryOn": "Último registro: {d}",
             "repTasksTotal": "Tareas totales",
             "repTasksActive": "Activas",
             "repTasksDone": "Terminadas",
@@ -1619,6 +1665,10 @@
             "peopleOne": "{n} persona",
             "peopleFew": "{n} personas",
             "peopleMany": "{n} personas",
+            "jobsOne": "{n} trabajo",
+            "jobsFew": "{n} trabajos",
+            "jobsMany": "{n} trabajos",
+            "dayShowAll": "Ver todos ({n})",
             "dayEmptyTitle": "Hoy todavía no hay trabajo asignado",
             "dayAssign": "Asignar trabajo",
             "dayAtWork": "trabajando",
@@ -1761,7 +1811,6 @@
             "invRestockOk": "Añadir al almacén: {n} uds.",
             "invRestocked": "{item}: ahora hay {n} en almacén",
             "invNobodyHas": "Nadie lo tiene aún",
-            "invWhoHas": "Quién tiene cuántas",
             "invTakeAll": "Recoger todo al almacén",
             "invTakeAllConfirm": "«{item}»: ¿devolver al almacén todo lo repartido ({n} uds.)?",
             "invTookAll": "{item}: todo en almacén, {n} uds.",
@@ -1914,6 +1963,10 @@
             "dayUnplaceAll": "Quitar a todos de este trabajo",
             "dayUnplaced": "Hoy nadie en «{job}»",
             "dayTodaySame": "Hoy al mismo sitio",
+            "dayLastTitle": "Último día de trabajo",
+            "dayJobDone": "Trabajo terminado",
+            "dayJobToday": "Ya está asignado hoy",
+            "dayJobNotToday": "Este trabajo no está activo hoy",
             "dayCopySkipped": "Sin colocar, dados de baja: {names}",
             "dayOtherJob": "Otro trabajo",
             "dayAlso": "hoy también: {job}",
@@ -1933,19 +1986,19 @@
             "weekTitle": "{name}: {days}",
             "calDue": "por pagar",
             "calNotGiven": "sin pagar",
-            "calGiven": "✓ pagado",
+            "calPaid": "✓ pagado",
+            "allPaid": "Todo pagado",
+            "allPaidNoHours": "Faltan horas de algunos días.",
+            "weekByAdvance": "de ello, {sum} como adelanto",
+            "weekAdvanceOver": "Adelanto de {sum}: {over} más de lo ganado en la semana",
             "calOwedMe": "le deben",
-            "calGot": "✓ cobrado",
             "calSettled": "calculado",
-            "calAdvance": "✓ adelanto",
             "sumDue": "Por pagar de esta semana",
             "sumOwedMe": "Le deben por esta semana",
             "sumPaid": "Pagado de esta semana",
             "sumSettled": "Calculado de esta semana",
-            "sumAdvance": "Cubierto con adelanto esta semana",
             "stNotPaid": "aún sin pagar",
             "stPaidNoDate": "pagado",
-            "stAdvance": "cubierto con adelanto",
             "stSettled": "pago aún sin marcar",
             "factHours": "Horas trabajadas",
             "factHoursMine": "Horas trabajadas",
@@ -2430,11 +2483,12 @@
             with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 
-    // which: today, yesterday или дата открытого прошлого дня (доска #61).
+    // which: today, yesterday или дата прошлого дня: открытого из забытых (доска #61) или
+    // последнего рабочего (доска #71).
     function dayOf(which) {
         if (which === 'today' || which === 'yesterday') return dayShown(state.day[which]);
-        const past = state.dayPast;
-        return dayShown(past && past.date === which ? past : { date: which, jobs: [] });
+        const past = [state.dayPast, state.day.last_day].find((x) => x && x.date === which);
+        return dayShown(past || { date: which, jobs: [] });
     }
 
     // Перечитать день после отправки. Связь пропала снова — отправленное оставляем на экране.
@@ -2445,7 +2499,8 @@
             out.sent.forEach((s) => {
                 const res = s.res || {};
                 const left = new Set((res.kept || []).concat(res.over || []).map((k) => k.user_id));
-                [state.day.today, state.day.yesterday, state.dayPast].concat(state.day.late).forEach((day) => {
+                [state.day.today, state.day.yesterday, state.day.last_day, state.dayPast]
+                    .concat(state.day.late).forEach((day) => {
                     if (!day || day.date !== s.item.body.work_date) return;
                     day.jobs = applyToJobs(day.jobs, s.item).map((j) => Object.assign({}, j, {
                         people: j.people.map((p) => (left.has(p.user_id) && p.pending
@@ -2725,6 +2780,8 @@
     function closeSheet() {
         const root = $('#sheetRoot');
         root.innerHTML = '';
+        // Закрытое окно откроется как в первый раз; темы карточки под ним остаются.
+        Object.keys(state.topics).forEach((k) => { if (k.indexOf('card.') !== 0) delete state.topics[k]; });
         const cb = state._sheetClose;
         state._sheetClose = null;
         navSync();
@@ -3127,6 +3184,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
+        if (name !== state.view) state.topics = {}; // новый экран — темы как в первый раз
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
@@ -3255,6 +3313,37 @@
             line(escapeHtml(task.client_name || '')) +
             line((task.workers || []).map((w) => escapeHtml(w.name)).join(', ')) +
             '</div>';
+    }
+
+    /* ========================================================
+     * 9a. Темы там, где на одном экране их несколько (доска #73).
+     *     Правила — docs/design/sections.md. Вид целиком здесь и в styles.css
+     *     («ТЕМЫ»), чтобы менять его на всех экранах сразу.
+     * ======================================================== */
+    const topicIcon = (paths) => '<svg class="topic__icon" viewBox="0 0 24 24" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true">' + paths + '</svg>';
+    const TOPIC_ICONS = {
+        money: topicIcon('<circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/>'),
+        box: topicIcon('<path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+        hours: topicIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+        people: topicIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>'),
+        field: topicIcon('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+        job: topicIcon('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>')
+    };
+
+    // Одна тема: крупный заголовок, строка с главным (sum — готовый HTML) и своя рамка;
+    // всё, что к теме относится, — в body. key — «экран.тема»: что раскрыто, помнит
+    // state.topics, и перерисовка этого не сбивает. open — раскрыта, пока не нажимали.
+    // clip — длинный перечень: в строке темы не больше двух строк. Предупреждения не режем.
+    function topicHtml(o) {
+        const open = o.key in state.topics ? state.topics[o.key] : !!o.open;
+        return '<details class="topic" data-topic="' + o.key + '"' + (open ? ' open' : '') + '>' +
+            '<summary class="topic__head">' + TOPIC_ICONS[o.icon] +
+            '<span class="topic__main"><span class="topic__title">' + escapeHtml(o.title) + '</span>' +
+            '<span class="topic__sum' + (o.clip ? ' topic__sum--clip' : '') + '">' + o.sum + '</span></span>' +
+            '<span class="chev" aria-hidden="true">›</span></summary>' +
+            '<div class="topic__body">' + o.body + '</div></details>';
     }
 
     /* ========================================================
@@ -3434,16 +3523,15 @@
                 parts.push(task.locations.map((l) => escapeHtml(l.name)).join(', '));
             }
 
-            let html =
-                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+            const about =
                 '<div class="card-sub"><span class="badge badge--' + escapeHtml(task.status) + '">' +
                 escapeHtml(statusLabel(task.status)) + '</span></div>' +
                 (parts.length ? '<div class="card-sub"><span>' + parts.join(' · ') + '</span></div>' : '') +
                 ((task.date_start || task.date_end)
                     ? '<div class="card-sub"><span>' + escapeHtml(t('taskDates')) + ': ' +
                       escapeHtml(fmtDateRange(task.date_start, task.date_end)) + '</span></div>' : '') +
-                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '') +
-                '<h3 class="sheet__h3">' + escapeHtml(t('whoWorks')) + '</h3>' +
+                (task.description ? '<div class="card-sub"><span>' + escapeHtml(task.description) + '</span></div>' : '');
+            const crew =
                 (workers || '<p class="screen-message">' + escapeHtml(t('empty')) + '</p>') +
                 '<div class="sheet__totals">' +
                 '<div class="row-line"><span>' + escapeHtml(t('totalHours')) + '</span>' +
@@ -3451,11 +3539,24 @@
                 '<div class="row-line"><span>' + escapeHtml(t('totalEarned')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtMoney(totalEarned)) + '</span></div>' +
                 '</div>' +
-                '<div class="sheet__actions">' +
                 (canEnter
                     ? '<button class="btn btn--primary btn--block he-save" data-action="enter-hours" data-id="' + task.id + '">' +
-                      escapeHtml(t('enterHours')) + '</button>' +
-                      '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
+                      escapeHtml(t('enterHours')) + '</button>'
+                    : '');
+
+            // Две темы (доска #73): кто работает и сколько — и сама работа. Что делается
+            // со всей работой (завершить, изменить, удалить) — под ними.
+            const html =
+                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+                topicHtml({ key: 'job.crew', icon: 'people', title: t('topicCrew'), open: true,
+                    sum: escapeHtml(peopleCount((task.assignments || []).length) +
+                        (summary ? ' · ' + fmtHoursUnit(totalHours) : '')),
+                    body: crew }) +
+                topicHtml({ key: 'job.job', icon: 'job', title: t('topicJob'),
+                    sum: parts.join(' · ') || escapeHtml(statusLabel(task.status)), clip: true, body: about }) +
+                '<div class="sheet__actions">' +
+                (canEnter
+                    ? '<button class="btn btn--ghost btn--block" data-action="finish-task" data-id="' + task.id + '">' +
                       escapeHtml(t('finishTask')) + '</button>'
                     : '') +
                 (task.status === 'done'
@@ -4219,6 +4320,10 @@
         if (!d) return;
         [[d, 'open_jobs'], [d, 'quiet_jobs'], [d.again, 'jobs']].forEach(([box, key]) => {
             box[key] = box[key].filter((j) => j.task_id !== taskId);
+        });
+        // Карточки дней остаются, но уже «Работа закончена» (доска #71).
+        [d.today, d.yesterday, d.last_day].forEach((day) => {
+            ((day && day.jobs) || []).forEach((j) => { if (j.task_id === taskId) j.done = true; });
         });
     }
 
@@ -5886,23 +5991,32 @@
         if (!c) return;
         const o = opts || {};
         const typed = o.typed || {};
-        const sheet = openSheet(
-            '<form id="clientEditForm" class="form">' +
+        // Две темы (доска #73): поля — то, за чем сюда ходят, — и сведения о заказчике.
+        const fieldsTopic = '<div class="form">' +
+            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
+            escapeHtml(t('fieldAdd')) + '</button>' +
+            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
+            escapeHtml(t('searchPh')) + '">' +
+            '<div id="ceLocations"></div>' +
+            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p></div>';
+        const aboutTopic = '<div class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientName')) + '</span>' +
             '<input type="text" id="ceName" value="' + escapeHtml('name' in typed ? typed.name : c.name) +
             '" required></label>' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('clientNotes')) + '</span>' +
             '<textarea id="ceNotes" rows="2">' + escapeHtml('notes' in typed ? typed.notes : c.notes || '') +
             '</textarea></label>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('taskLocations')) + '</h3>' +
-            '<button type="button" class="btn btn--outline btn--block" id="ceAddLoc" data-testid="field-add">' +
-            escapeHtml(t('fieldAdd')) + '</button>' +
-            '<input type="search" class="search-field" id="ceSearch" autocomplete="off" hidden placeholder="' +
-            escapeHtml(t('searchPh')) + '">' +
-            '<div id="ceLocations"></div>' +
-            '<p class="muted" id="ceNothing" hidden>' + escapeHtml(t('searchNothing')) + '</p>' +
+            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button></div>';
+        const sheet = openSheet(
+            '<div class="card-title sheet__title">' + escapeHtml(c.name) + '</div>' +
+            '<form id="clientEditForm" class="form">' +
+            topicHtml({ key: 'client.fields', icon: 'field', title: t('taskLocations'), open: true,
+                sum: '<span id="ceFieldsSum"></span>', body: fieldsTopic }) +
+            // набранное и не сохранённое не прячем в свёрнутой теме
+            topicHtml({ key: 'client.about', icon: 'people', title: t('topicAbout'),
+                open: Object.keys(typed).length > 0,
+                sum: escapeHtml(c.notes || t('clientAboutSum')), clip: true, body: aboutTopic }) +
             '<p class="form-error" id="ceError" hidden></p>' +
-            '<button type="submit" class="btn btn--primary btn--block">' + escapeHtml(t('save')) + '</button>' +
             '<button type="button" class="btn btn--ghost btn--block" data-action="close-sheet">' +
             escapeHtml(t('close')) + '</button>' +
             '</form>');
@@ -5913,9 +6027,15 @@
         const hideErr = () => {
             sheet.querySelectorAll('#ceError, #ceLocError').forEach((el) => { el.hidden = true; });
         };
+        // Свёрнутая тема прятала бы ошибку и неотправленное: «Сохранить» как будто молчит.
+        const reveal = (el) => {
+            const topic = el.closest('details');
+            if (topic) topic.open = true;
+        };
         // Ошибка открытого поля — у самого поля: низ длинной карточки не виден.
         const showErr = (msg) => {
             const el = locBox.querySelector('#ceLocError') || errEl;
+            reveal(el);
             el.textContent = msg;
             el.hidden = false;
             el.scrollIntoView({ block: 'nearest' });
@@ -5987,6 +6107,8 @@
             locBox.innerHTML = locs.length
                 ? locs.map(rowHtml).join('')
                 : '<p class="screen-message">' + escapeHtml(t('noLocations')) + '</p>';
+            sheet.querySelector('#ceFieldsSum').textContent =
+                locs.length ? fieldsCount(locs.length) : t('noLocations');
             filterLocs();
         };
         const showOpen = () => {
@@ -6189,9 +6311,8 @@
             const name = sheet.querySelector('#ceName').value.trim();
             if (!name) { sheet.querySelector('#ceName').focus(); return; }
             // набранное название поля или пометка: «Сохранить» внизу их не теряет
-            if (!(await saveLoc())) return;
             // и с голосовым: идущая запись сначала сохраняется
-            if (!(await voiceFinish())) return;
+            if (!(await saveLoc()) || !(await voiceFinish())) { reveal(locBox); return; }
             try {
                 const changed = { name: name, notes: sheet.querySelector('#ceNotes').value.trim() || null };
                 await api.updateClient(c.id, changed);
@@ -6821,31 +6942,38 @@
         const i = invItem(itemId);
         if (!i) return;
         const holders = i.holders || [];
-        openSheet('<div data-testid="item-sheet">' +
-            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
-            '<p class="muted inv-now" data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</p>' +
+        // Две темы (доска #73): склад и люди. Удалить предмет — под ними.
+        const stock =
             (i.stock > 0
                 ? '<button class="btn btn--primary btn--block btn--big" data-action="inv-give" data-id="' + i.id + '">' +
                   escapeHtml(t('invGiveFromStock')) + '</button>'
                 : '') +
             '<button class="btn btn--ghost btn--block" data-action="inv-restock" data-id="' + i.id + '">' +
             escapeHtml(t('invRestock')) + '</button>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('invWhoHas')) + '</h3>' +
-            (holders.length
-                ? '<div class="list">' + holders.map((h) =>
-                    '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
-                    '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
-                    '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
-                  ).join('') + '</div>' +
-                  '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
-                  escapeHtml(t('invTakeAll')) + '</button>'
-                : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>') +
-            '<div class="sheet__actions">' +
             (i.stock > 0
                 ? '<button class="btn btn--ghost btn--block" data-action="inv-writeoff-stock" data-id="' + i.id + '">' +
                   escapeHtml(t('invWriteOffStock')) + '</button>'
-                : '') +
+                : '');
+        const who = holders.length
+            ? '<div class="list">' + holders.map((h) =>
+                '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
+                '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
+                '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
+                '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
+              ).join('') + '</div>' +
+              '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
+              escapeHtml(t('invTakeAll')) + '</button>'
+            : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>';
+        openSheet('<div data-testid="item-sheet">' +
+            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
+            topicHtml({ key: 'item.stock', icon: 'box', title: t('topicStock'), open: true,
+                sum: '<span data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</span>', body: stock }) +
+            topicHtml({ key: 'item.who', icon: 'people', title: t('topicWho'),
+                sum: escapeHtml(holders.length
+                    ? holders.map((h) => h.name + ' — ' + t('invPcs', { n: h.qty })).join(', ')
+                    : t('invNobodyHas')),
+                clip: true, body: who }) +
+            '<div class="sheet__actions">' +
             '<button class="btn btn--danger btn--block" data-action="inv-delete" data-id="' + i.id + '">' +
             escapeHtml(t('invDelete')) + '</button>' +
             '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +
@@ -7328,8 +7456,8 @@
             return { text: mine ? t('calOwedMe') : (past ? t('calNotGiven') : t('calDue')),
                 cls: past ? 'warn' : 'due' };
         }
-        if (entry.state === 'paid') return { text: mine ? t('calGot') : t('calGiven'), cls: 'ok' };
-        if (entry.state === 'advance') return { text: t('calAdvance'), cls: 'ok' };
+        // Отдавать нечего — «выплачено» у всех, был аванс или нет (доска #72).
+        if (entry.state === 'paid') return { text: t('calPaid'), cls: 'ok' };
         return { text: t('calSettled'), cls: 'muted' };
     }
 
@@ -7413,8 +7541,7 @@
     // Подпись крупной суммы показанной недели.
     function weekSumLabel(state, mine) {
         if (state === 'due') return mine ? t('sumOwedMe') : t('sumDue');
-        if (state === 'paid') return t('sumPaid');
-        return state === 'advance' ? t('sumAdvance') : t('sumSettled');
+        return state === 'paid' ? t('sumPaid') : t('sumSettled');
     }
 
     // «Эта неделя: 21 – 27 декабря» и самая крупная сумма — только за эту неделю.
@@ -7437,10 +7564,24 @@
         else if (wk.state === 'paid') {
             text = wk.paid_on ? t('weekStatusPaid', { d: fmtDayMonth(wk.paid_on) }) : t('stPaidNoDate');
             cls = 'ok';
-        } else if (wk.state === 'advance') { text = t('stAdvance'); cls = 'ok'; }
-        else if (wk.state === 'settled') text = t('stSettled');
+        } else if (wk.state === 'settled') text = t('stSettled');
         return text ? '<p class="week-head__status week-head__status--' + cls + '" data-testid="pay-last">' +
-            escapeHtml(text) + '</p>' : '';
+            escapeHtml(text) + '</p>' + advanceLinesHtml(wk, 'p', 'week-head__note muted') : '';
+    }
+
+    // Аванс у выплаченной недели — подробность под «выплачено» (доска #72): сколько из
+    // заработка им закрыто и, если аванс больше заработанного, на сколько.
+    function advanceLinesHtml(wk, tag, cls) {
+        if (wk.state !== 'paid') return '';
+        const lines = [];
+        if (num(wk.by_advance) > 0) lines.push(t('weekByAdvance', { sum: fmtMoneyShort(wk.by_advance) }));
+        if (num(wk.over) > 0) {
+            lines.push(t('weekAdvanceOver', {
+                sum: fmtMoneyShort(wk.advances), over: fmtMoneyShort(wk.over)
+            }));
+        }
+        return lines.map((line) => '<' + tag + ' class="' + cls + '" data-testid="pay-advance-line">' +
+            escapeHtml(line) + '</' + tag + '>').join('');
     }
 
     // Часы, заработок, аванс недели одного человека — каждое число со словом.
@@ -7458,6 +7599,14 @@
                 ? row('advances', mine ? t('factAdvanceMine') : t('factAdvance'), fmtMoneyShort(wk.advances)) : '') +
             (given > 0 ? row('given', mine ? t('factGivenMine') : t('factGiven'), fmtMoneyShort(given)) : '') +
             '</div>';
+    }
+
+    // Ни за одну неделю ничего не должны — сказано прямо (доска #72). Рядом — то, что в
+    // это не вошло.
+    function allPaidHtml(testid, wk) {
+        return '<p class="all-paid" data-testid="' + testid + '">' + escapeHtml(t('allPaid')) + '</p>' +
+            (wk.unrecorded ? '<p class="all-paid__note warn-text" data-testid="all-paid-note">' +
+                escapeHtml(t('allPaidNoHours')) + '</p>' : '');
     }
 
     // Нажали на строку календаря или листнули месяц.
@@ -7727,9 +7876,10 @@
         slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
             '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
-            '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') + '" data-testid="pay-owed">' +
-            '<span>' + escapeHtml(t('owedMeNow')) + '</span><b>' + escapeHtml(fmtMoneyShort(owed)) +
-            '</b></div>' +
+            (wk.all_paid ? allPaidHtml('pay-owed', wk)
+                : '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') +
+                  '" data-testid="pay-owed"><span>' + escapeHtml(t('owedMeNow')) + '</span><b>' +
+                  escapeHtml(fmtMoneyShort(owed)) + '</b></div>') +
             (num(wk.ahead) > 0
                 ? '<p class="wk-note" data-testid="pay-ahead">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'
@@ -7925,6 +8075,7 @@
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             (other > 0 ? '<span class="pay-person__sub warn-text" data-testid="pay-other">' +
                 escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</span>' : '') +
+            advanceLinesHtml(r, 'span', 'pay-person__sub muted') +
             (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
                 escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
@@ -7981,6 +8132,7 @@
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
         }
         html += pay.week + pay.rest;
+        if (r.all_paid) html += allPaidHtml('pay-all-paid', r);
         html += '<button type="button" class="btn btn--ghost btn--block" data-action="pay-person"' + user + '>' +
             escapeHtml(t('openCard')) + '</button>' + sheetExitHtml('close');
         openSheet(html);
@@ -8268,8 +8420,14 @@
                 (c) => c.state === 'due' && c.week_start !== w.week_start), 'sum');
             const active = rows.filter((r) => r.state !== 'none' || num(r.hours) || num(r.zero_hours));
             const rest = rows.filter((r) => active.indexOf(r) === -1);
+            // Крупное число выплаченной недели — вместе с авансом: сколько его там, строкой ниже.
+            // У кого за неделю нет часов, всё крупное число — сам аванс.
+            const byAdvance = entry && entry.state === 'paid' ? sumOf(rows.filter((r) => r.state === 'paid')
+                .map((r) => ({ v: num(r.gross) ? r.by_advance : r.amount })), 'v') : 0;
             let html = calendarHtml('pay', w, state.payMonth) +
                 '<div class="week-head" data-testid="pay-total">' + weekHeadHtml(w, entry, false) +
+                (byAdvance > 0 ? '<p class="week-head__note muted" data-testid="pay-advance-line">' +
+                    escapeHtml(t('weekByAdvance', { sum: fmtMoneyShort(byAdvance) })) + '</p>' : '') +
                 '</div>' + payAllHtml(w) +
                 (other > 0 ? '<p class="week-other warn-text" data-testid="pay-debt-total">' +
                     escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>' : '');
@@ -8343,13 +8501,22 @@
             // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
+            const owedRow = sheet.querySelector('[data-testid="person-owed"]');
             sheet.querySelector('[data-testid="person-rate"]').textContent =
                 (s.rate_missing && !s.is_manager
                     ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
-            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
-                fmtMoneyShort(s.to_pay_period);
+            // Выдано вперёд — это не долг с минусом (доска #72), но видно до нового аванса.
+            if (num(s.week.ahead) > 0) {
+                owedRow.insertAdjacentHTML('afterend', '<p class="pay-note muted" data-testid="person-ahead">' +
+                    escapeHtml(t('weekAhead', { sum: fmtMoneyShort(s.week.ahead) })) + '</p>');
+            }
+            if (s.week.all_paid) owedRow.outerHTML = allPaidHtml('person-owed', s.week);
+            else {
+                owedRow.querySelector('.pay-row__sum').textContent =
+                    fmtMoneyShort(Math.max(num(s.to_pay_period), 0));
+            }
         } catch (err) {
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
         }
@@ -8466,7 +8633,9 @@
      * продолжают «Сегодня туда же».
      * Полей за день бывает несколько (доска #57). Вечером — «Записать часы»: на одном
      * поле всем по N ч одной кнопкой, на нескольких — окошком (64a_day_window.js);
-     * у кого иначе — нажать на человека. Ниже — вчера, у кого сколько.
+     * у кого иначе — нажать на человека. Ниже — забытые часы (доска #61), за ними «Вчера»:
+     * все работы этого дня, по карточке на каждую (доска #71); не работали вчера — последний
+     * рабочий день.
      * API: /api/day (app/routers/day.py).
      * ======================================================== */
     function sortTasksByTitle(tasks) {
@@ -8493,6 +8662,22 @@
         if (form === 'one') return t('peopleOne', { n: n });
         if (form === 'few') return t('peopleFew', { n: n });
         return t('peopleMany', { n: n });
+    }
+
+    // «1 поле», «3 поля», «5 полей».
+    function fieldsCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('fieldsOne', { n: n });
+        if (form === 'few') return t('fieldsFew', { n: n });
+        return t('fieldsMany', { n: n });
+    }
+
+    // «1 работа», «2 работы», «5 работ».
+    function jobsCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('jobsOne', { n: n });
+        if (form === 'few') return t('jobsFew', { n: n });
+        return t('jobsMany', { n: n });
     }
 
     // Число часов для кнопок: «7,5».
@@ -8551,7 +8736,7 @@
     function dayNoRate(userId) {
         const d = state.day;
         if (!d) return false;
-        const jobs = [d.today, d.yesterday, state.dayPast].flatMap((day) => (day && day.jobs) || []);
+        const jobs = [d.today, d.yesterday, d.last_day, state.dayPast].flatMap((day) => (day && day.jobs) || []);
         return (d.crew || []).concat(...jobs.map((j) => j.people))
             .some((p) => p.user_id === userId && p.no_rate);
     }
@@ -8630,10 +8815,8 @@
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
             'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
         if (!td.jobs.length) {
-            // Утро: вчерашние поля — карточками.
             h += '<div class="card day-empty" data-testid="day-empty">' +
-                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>' +
-                dayAgainHtml(d);
+                '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>';
         } else {
             const workers = dayWorkers(d);
             const jobsOf = dayJobsOf(td);
@@ -8658,7 +8841,8 @@
                     '</div>' +
                     // Завершённую работу сервер людьми не меняет.
                     (dayFindJob(j.task_id) ? '<button type="button" class="day-link day-link--go" data-action="day-people" data-task="' +
-                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>' : '') +
+                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>'
+                        : dayClosedHtml(j)) +
                     '</div>';
             }).join('');
             const off = workers.filter((w) => !jobsOf[w.user_id]);
@@ -8670,27 +8854,109 @@
             }
             h += '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
                 '" data-action="day-hours" data-testid="day-hours">' +
-                escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>' +
-                (allHours ? '' : dayAgainHtml(d));
+                escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>';
         }
-        h += dayLateHtml(); // сначала всё сегодняшнее
+        // Порядок всегда один: сегодня, забытые часы, вчера, вопросы о пустых работах.
+        // Забытые часы — выше «Вчера»: по ним ещё не заплачено, а вчерашних работ бывает много.
+        h += dayLateHtml();
+        h += dayPastHtml(d);
         h += askCardsHtml(d);
-        h += dayYesterdayHtml(d);
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
     }
 
-    // Поля последнего рабочего дня, которые ещё не закончили и на которых сегодня никого:
-    // одно касание — те же люди снова там, то же задание (доска #57).
-    function dayAgainHtml(d) {
-        const when = d.again.date === d.prev_date ? t('dayYesterday') : fmtDay(d.again.date);
-        return d.again.jobs.map((j) =>
-            '<div class="card day-again" data-testid="day-again" data-job="' + j.task_id + '">' +
-            '<div class="card-title">' + escapeHtml(when + ': ' + j.title) + '</div>' +
-            (dayWhere(j) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(j)) + '</span></div>' : '') +
-            '<p class="muted">' + escapeHtml(j.people.map((p) => p.name).join(', ')) + '</p>' +
-            '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
-            j.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button></div>').join('');
+    // Почему у работы нет кнопки «туда же» или «Изменить людей».
+    function dayClosedHtml(job) {
+        return '<p class="day-state" data-testid="day-state">' +
+            escapeHtml(job.done ? t('dayJobDone') : t('dayJobNotToday')) + '</p>';
+    }
+
+    // «Вчера» (доска #71): было вчера — значит показано. Вчера не работали — последний
+    // рабочий день. which — как открыть его человеку: 'yesterday' или дата.
+    function dayPastWhich(d) {
+        return d.last_day ? d.last_day.date : 'yesterday';
+    }
+
+    // Сколько разных людей на этих работах, без тех, про кого уже сказано «не был(а)».
+    function dayHere(jobs) {
+        return new Set(jobs.flatMap((j) => j.people.filter((p) => !p.off).map((p) => p.user_id))).size;
+    }
+
+    function dayPastHtml(d) {
+        const which = dayPastWhich(d);
+        const day = dayOf(which);
+        const older = which !== 'yesterday';
+        // Работ несколько — их число в шапке: о второй видно, не долистывая до неё.
+        const sum = [fmtDay(day.date, 'short'),
+            day.jobs.length > 1 ? jobsCount(day.jobs.length) : '',
+            day.jobs.length ? peopleCount(dayHere(day.jobs)) : '',
+            day.jobs.length ? fmtHoursUnit(day.hours_total) : ''].filter(Boolean).join(' · ');
+        let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
+            '</h3><span data-testid="day-y-sum">' + escapeHtml(sum) + '</span></div>';
+        if (older || !day.jobs.length) {
+            h += '<p class="muted day-note" data-testid="day-y-nobody">' +
+                escapeHtml(t('dayYesterdayNobody')) + '</p>';
+        }
+        if (!day.jobs.length) return h;
+        return h + '<div data-testid="day-yesterday">' +
+            day.jobs.map((j) => dayPastJobHtml(d, which, j)).join('') + '</div>' +
+            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
+    }
+
+    const PAST_ALL = 10;  // до стольких человек карточка прошлого дня показывает всех
+    const PAST_SHOWN = 6; // у большой бригады — столько строк, пока не нажали «Показать всех»
+
+    // Кого видно в свёрнутой карточке большой бригады: у кого часов нет или они не как у всех
+    // (не больше PAST_ALL), остальными по порядку имён добираем до PAST_SHOWN.
+    function dayPastShort(people, usual) {
+        const odd = people.filter((p) => !(num(p.hours) > 0) || (usual !== null && num(p.hours) !== usual))
+            .slice(0, PAST_ALL);
+        const rest = people.filter((p) => !odd.includes(p)).slice(0, Math.max(0, PAST_SHOWN - odd.length));
+        return people.filter((p) => odd.includes(p) || rest.includes(p));
+    }
+
+    // Ключ развёрнутой карточки: работа в конкретный день.
+    function dayPastKey(which, taskId) {
+        return dayOf(which).date + ':' + taskId;
+    }
+
+    // «Показать всех (24)» — карточка раскрывается на месте и остаётся такой.
+    function dayPastAll(taskId) {
+        const y = window.scrollY;
+        state.dayPastOpen.add(dayPastKey(dayPastWhich(state.day), taskId));
+        renderManagerDash();
+        window.scrollTo(0, y);
+    }
+
+    // Работа прошлого дня: что, где, сколько людей и часов, люди — и кнопка «туда же»
+    // (доска #57) либо почему её нет.
+    function dayPastJobHtml(d, which, job) {
+        const usual = dayUsual(job);
+        const here = dayHere([job]);
+        const hours = job.people.reduce((sum, p) => sum + (p.off ? 0 : num(p.hours)), 0);
+        // Где ещё никого сегодня и работа идёт — решил сервер (again).
+        const again = d.again.jobs.some((j) => j.task_id === job.task_id);
+        const onToday = d.today.jobs.some((j) => j.task_id === job.task_id);
+        const action = again
+            ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
+              job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
+            : onToday && !job.done
+                ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
+                : dayClosedHtml(job);
+        const people = job.people.length <= PAST_ALL || state.dayPastOpen.has(dayPastKey(which, job.task_id))
+            ? job.people : dayPastShort(job.people, usual);
+        return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
+            '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
+            (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
+            '<p class="day-past__sum">' + escapeHtml([peopleCount(here),
+                hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
+            // Кнопка — над людьми: при большой бригаде её не приходится искать под списком.
+            action + '<div class="day-rows">' + people.map((p) => dayRow(which, job, p, usual)).join('') +
+            '</div>' + (people.length < job.people.length
+                ? '<button type="button" class="day-link day-link--go" data-action="day-past-all" data-task="' +
+                  job.task_id + '" data-testid="day-past-all">' +
+                  escapeHtml(t('dayShowAll', { n: job.people.length })) + '</button>'
+                : '') + '</div>';
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */
@@ -8748,25 +9014,6 @@
             state.dayPast = past;
         }
         openDayHours(which);
-    }
-
-    function dayYesterdayHtml(d) {
-        const y = dayOf('yesterday');
-        let h = '<div class="day-yhead"><h3>' + escapeHtml(t('dayYesterday')) + '</h3><span data-testid="day-y-sum">' +
-            escapeHtml(y.jobs.length
-                ? [fmtDay(y.date, 'short'), peopleCount(y.people_count), fmtHoursUnit(y.hours_total)].join(' · ')
-                : fmtDay(y.date, 'short')) + '</span></div>';
-        if (!y.jobs.length) {
-            return h + '<p class="muted day-note" data-testid="day-y-nobody">' +
-                escapeHtml(t('dayYesterdayNobody')) + '</p>';
-        }
-        h += '<div class="card day-yesterday" data-testid="day-yesterday"><div class="day-rows">' +
-            y.jobs.map((j) => {
-                const usual = dayUsual(j);
-                return j.people.map((p) => dayRow('yesterday', j, p, usual, dayTitle(j))).join('');
-            }).join('') + '</div></div>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
-        return h;
     }
 
     /* --- Одно действие за раз: двойное нажатие не шлёт запрос дважды --- */
@@ -9085,11 +9332,13 @@
         const errEl = sheet.querySelector('#dhError');
         const from = state.view;
         const save = (hours) => dayRun(async () => {
+            const now = dayOf(which);
+            const shown = now.jobs.length ? now : day;
             const out = await outboxSubmit([{
                 kind: 'person',
                 body: { work_date: day.date, task_id: taskId, user_id: userId,
                     hours: hours.toFixed(2), seen: dayWas(p),
-                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(dayOf(which)))) },
+                    seen_other: String(otherHours(day.date, taskId, userId, dayEntriesOf(shown))) },
                 label: { job: dayTitle(job), who: p.name, h: hours }
             }]);
             if (out.refused.length) throw new Error(out.refused[0].error);
@@ -9406,13 +9655,15 @@
      *      «Больше не работает» / «Вернуть в список».
      * ======================================================== */
     // week — неделя, которую показать (из «Денег»); без неё — текущая.
-    async function openUserSummary(userId, week) {
+    // money — пришли за деньгами: тема «Деньги» сразу раскрыта.
+    async function openUserSummary(userId, week, money) {
         state.summaryUserId = userId;
         state.cardWeek = week || null;
         state.cardMonth = null;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('user-summary');
+        if (money) state.topics['card.money'] = true;
         await refreshUserSummary();
     }
 
@@ -9454,36 +9705,53 @@
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
             rateNoticeHtml(s) +
-            summaryMoneyHtml(s) +
-            // Аванс и «что отдали» (доска #43)
+            // Темы (доска #73): сначала то, что нужно каждый день
+            topicHtml({ key: 'card.money', icon: 'money', title: t('navMoney'), sum: moneySumHtml(s),
+                body: summaryMoneyHtml(s) +
+                    // Аванс и «что отдали» (доска #43)
+                    (s.is_active
+                        ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
+                          escapeHtml(t('moneyGiveAdvance')) + '</button>'
+                        : '') +
+                    '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
+                    '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' }) +
+            topicHtml({ key: 'card.stuff', icon: 'box', title: t('teamTabInventory'),
+                sum: stuffSumHtml(s), clip: true, body: stuffHtml(s) }) +
+            topicHtml({ key: 'card.hours', icon: 'hours', title: t('navHours'),
+                sum: escapeHtml(hoursSumText(s.last_entries || [])), body: lastEntriesHtml(s) }) +
+            topicHtml({ key: 'card.data', icon: 'people', title: t('topicData'),
+                sum: escapeHtml([s.rate_missing ? t('moneyRate') + ': ' + t('rateNotSet')
+                    : fmtMoney(s.rate) + '/' + t('hoursUnit'), s.phone].filter(Boolean).join(' · ')),
+                body: personDataHtml(s, isSelf, bot) }) +
+            // Опасное — отдельно, в самом конце. Уволить нельзя себя (сервер тоже не даст)
             (s.is_active
-                ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
-                  escapeHtml(t('moneyGiveAdvance')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
-            '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' +
-            // Данные человека: всё, что можно поменять, — тут же
-            '<div class="card" data-testid="person-data">' +
-            '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.rate_missing
-                ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
-            '<span class="row-line__meta">' +
-            escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-            '<div class="row-line"><span>Telegram</span>' +
-            '<span class="row-line__meta" data-testid="person-tg-state">' +
-            escapeHtml(telegramStateText(s)) + '</span></div>' +
-            telegramActionsHtml(s, isSelf, bot) +
-            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
-            escapeHtml(t('personEdit')) + '</button>' +
-            '</div>' +
-            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
-            langPickHtml('person-lang', s.lang) + '</div>' +
-            // Инвентарь: что на руках, забрать на склад, выдать ещё
-            '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
-            '<div data-testid="person-inventory">' +
+                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
+                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
+                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+        loadPersonGiven(s.id);
+    }
+
+    function moneySumHtml(s) {
+        const wk = s.week;
+        if (wk.all_paid) {
+            return escapeHtml(t('allPaid')) + (wk.unrecorded
+                ? '<span class="warn-text topic__warn">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
+        }
+        return escapeHtml(t('personOwedNow')) + ': <b>' +
+            escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</b>';
+    }
+
+    function stuffSumHtml(s) {
+        const items = s.inventory || [];
+        if (!items.length) return escapeHtml(t('moneyNoInventory'));
+        const total = items.reduce((n, i) => n + i.qty, 0);
+        return escapeHtml(t('invPcs', { n: total }) + ': ' + items.map((i) => i.name).join(', '));
+    }
+
+    // Что на руках, забрать на склад, выдать ещё
+    function stuffHtml(s) {
+        return '<div data-testid="person-inventory">' +
             ((s.inventory || []).length
                 ? s.inventory.map((i) =>
                     '<div class="row-line"><button type="button" class="row-line__name inv-item__tap" ' +
@@ -9496,22 +9764,57 @@
             (s.is_active
                 ? '<button type="button" class="btn btn--ghost btn--block" data-action="person-give">' +
                   escapeHtml(t('invGive')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
+                : '');
+    }
+
+    const SUMMARY_ENTRIES = 5; // столько последних записей присылает сервер
+
+    // Часы за два последних дня с записями: «Сегодня 4 ч · вчера 8 ч».
+    function hoursSumText(entries) {
+        if (!entries.length) return t('sumNoEntries');
+        const days = [];
+        entries.forEach((e) => {
+            const last = days[days.length - 1];
+            if (last && last.date === e.date) last.hours += num(e.hours);
+            else days.push({ date: e.date, hours: num(e.hours) });
+        });
+        // записи кончились на пятой: последний день мог войти не весь — его сумму не называем
+        if (entries.length >= SUMMARY_ENTRIES) days.pop();
+        if (!days.length) return t('lastEntryOn', { d: fmtDateHuman(entries[0].date) });
+        const today = todayIso();
+        return days.slice(0, 2).map((d, i) => {
+            const when = d.date === today ? t('today')
+                : d.date === addDaysIso(today, -1) ? t('dayYesterday') : fmtDateHuman(d.date);
+            return (i ? when.toLowerCase() : when) + ' ' + fmtHoursUnit(d.hours);
+        }).join(' · ');
+    }
+
+    function lastEntriesHtml(s) {
+        return '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
             ((s.last_entries || []).length
                 ? s.last_entries.map((e) =>
                     '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
                     escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
-            // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
-            (s.is_active
-                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
-                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
-                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
-                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
-        loadPersonGiven(s.id);
+                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>');
+    }
+
+    // Данные человека: всё, что можно поменять, — тут же
+    function personDataHtml(s, isSelf, bot) {
+        const row = (label, value, attr) => '<div class="row-line"><span>' + escapeHtml(label) + '</span>' +
+            '<span class="row-line__meta"' + (attr || '') + '>' + escapeHtml(value) + '</span></div>';
+        return '<div data-testid="person-data">' +
+            row(t('moneyRate'), s.rate_missing ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
+            row(t('workerPhone'), s.phone || t('personNoPhone')) +
+            row(t('profile.status'), s.is_active ? t('profile.active') : t('profile.inactive')) +
+            row('Telegram', telegramStateText(s), ' data-testid="person-tg-state"') +
+            telegramActionsHtml(s, isSelf, bot) +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
+            escapeHtml(t('personEdit')) + '</button>' +
+            '</div>' +
+            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
+            langPickHtml('person-lang', s.lang) + '</div>';
     }
 
     // Деньги человека: тот же календарь, неделя и кнопки выплат, что в «Деньгах» (#60, #66).
@@ -9522,9 +9825,11 @@
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
-            '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
-            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
-            escapeHtml(fmtMoneyShort(s.to_pay_period)) + '</span></div>' + pay.rest +
+            (wk.all_paid ? allPaidHtml('summary-owed', wk)
+                : '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+                  escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+                  escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</span></div>') +
+            pay.rest +
             (num(wk.ahead) > 0
                 ? '<p class="pay-note muted">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'
@@ -9967,6 +10272,11 @@
                 else navBack();
             });
         }
+        // Что раскрыто в темах: переживает перерисовку (topicHtml). toggle не всплывает.
+        document.addEventListener('toggle', (ev) => {
+            const key = ev.target.getAttribute && ev.target.getAttribute('data-topic');
+            if (key) state.topics[key] = ev.target.open;
+        }, true);
         // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -10063,7 +10373,7 @@
                 else if (action === 'pay-person') {
                     savePayPlace();
                     closeSheet();
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek);
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek, true);
                 }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();
@@ -10270,6 +10580,7 @@
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
         else if (action === 'day-hours') openDayHours('today');
         else if (action === 'day-late') dayRun(() => openDayOn(btn.getAttribute('data-date')));
+        else if (action === 'day-past-all') dayPastAll(parseInt(btn.getAttribute('data-task'), 10));
         else if (action === 'day-late-all') dayLateMore()
         else if (action === 'day-split') openDaySplit(state.dayWhich);
         else if (action === 'day-minus') dayStep(task, -0.5);

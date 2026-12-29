@@ -271,6 +271,17 @@ def test_network_error_retry(app):
 
 # ---------- Этап 0: «Деньги» руководителя (ТЗ п. 3, 4, 5, 6) ----------
 
+def test_money_advance_paid(app):
+    """Доска #72: аванс больше заработка — «выплачено», а не «авансом»."""
+    s = app.seed
+    app.execute("DELETE FROM advances")
+    ivan = app.query("SELECT id FROM users WHERE name=?", "Иван Петров")[0][0]
+    for user, amount in ((s["worker2"]["id"], 450), (s["worker"]["id"], 50), (ivan, 150)):
+        app.execute("INSERT INTO advances (user_id, date, amount, created_by) VALUES (?, ?, ?, ?)",
+                    user, s["today"], amount, s["manager"]["id"])
+    app.run("money_advance_paid")
+
+
 def test_manager_money_table(app):
     app.run("manager_money_table")
 
@@ -619,6 +630,78 @@ def test_day_fix_yesterday(app):
     assert [float(r[0]) for r in rows] == [7.5], rows
     assert app.query("SELECT old_value, new_value FROM audit_log WHERE entity='work_entries'") == [
         ("8.00", "7.50")]
+
+
+def test_day_yesterday_all_jobs(app):
+    """Доска #71, как в рабочей базе: вчера две законченные работы — на 10 человек и на 1."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 9):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работник Номер {n}")
+    crew += [r[0] for r in app.query("SELECT id FROM users WHERE name LIKE 'Работник Номер %' ORDER BY id")]
+    rows = [(uid, s["task_harvest"], "6.40") for uid in crew[:10]] + [(crew[10], s["task_water"], "8.00")]
+    for uid, task, hours in rows:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        app.execute(
+            "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+            " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+            uid, task, s["today"], hours, s["manager"]["id"])
+    app.execute("UPDATE tasks SET status='done'")
+    # и забытые часы за прошлую неделю — они выше «Вчера»
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    _forgotten(app, 6, "worker", "task_harvest")
+    app.run("day_yesterday_all")
+
+
+def test_day_yesterday_thirty(app):
+    """Доска #71: 30 человек с длинными именами на двух работах — не простыня."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 28):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работников Константин {n:02}")
+    crew += [r[0] for r in app.query(
+        "SELECT id FROM users WHERE name LIKE 'Работников Константин %' ORDER BY name")]
+    big, small = crew[:24], crew[24:]
+    # по порядку имён последний из 24 в свёрнутую карточку не попадает
+    names = dict(app.query("SELECT id, name FROM users"))
+    by_name = sorted(big, key=lambda uid: names[uid].lower())
+    s["hidden"] = by_name[-1]
+    empty, short = by_name[10:12], by_name[15]
+    for uid, task in [(u, s["task_harvest"]) for u in big] + [(u, s["task_water"]) for u in small]:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        if uid not in empty:
+            app.execute(
+                "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+                uid, task, s["today"], "4.00" if uid == short else "8.00", s["manager"]["id"])
+    app.run("day_yesterday_thirty")
+    assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=date(?, '-1 day')",
+                     s["hidden"], s["today"]) == [(6,)]
+
+
+def test_day_job_not_today(app):
+    _day_setup(app, yesterday=True)
+    app.execute("UPDATE tasks SET date_end=date(?, '-1 day') WHERE id=?",
+                app.seed["today"], app.seed["task_harvest"])
+    app.run("day_job_not_today")
+
+
+def test_day_finish_marks_cards(app):
+    _day_setup(app, yesterday=True, placed=True)
+    app.run("day_finish_marks_cards")
+    assert app.query("SELECT status FROM tasks WHERE id=?", app.seed["task_harvest"]) == [("done",)]
+
+
+def test_day_today_done(app):
+    _day_setup(app, placed=True)
+    app.execute("UPDATE tasks SET status='done' WHERE id=?", app.seed["task_harvest"])
+    app.run("day_today_done")
 
 
 @pytest.mark.parametrize("scenario", ["day_not_worked", "day_lang_es"])
@@ -1626,3 +1709,55 @@ def test_pay_every_unpaid_week(app, scenario):
     paid = app.query("SELECT net, status FROM payouts ORDER BY id")
     expected = {"m66_window": [10, 20, 60, 20], "m66_card": [20, 30]}[scenario]
     assert [(float(n), st) for n, st in paid] == [(float(n), "paid") for n in expected], paid
+
+
+# ---------- Доска #73: темы (tests/browser/topics73.js) ----------
+
+def test_t73_card(app):
+    # у Петра есть и прошлая неделя: в карточке есть на что переключить календарь
+    s = app.seed
+    day = (date.fromisoformat(s["today"]) - timedelta(days=7)).isoformat()
+    app.execute("INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, ?, '2.00', '12.50', 'hourly', ?)",
+                s["worker"]["id"], s["task_water"], day, s["manager"]["id"])
+    app.run("t73_card")
+
+
+def test_t73_summaries(app):
+    s = app.seed
+    today = date.fromisoformat(s["today"])
+
+    def entry(who, task, days_ago, hours):
+        app.execute("INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                    " entered_by) VALUES (?, ?, ?, ?, '10.00', 'hourly', ?)", s[who]["id"], task,
+                    (today - timedelta(days=days_ago)).isoformat(), hours, s["manager"]["id"])
+
+    # у Петра шесть записей, сервер присылает пять: самый старый из этих дней неполный
+    entry("worker", s["task_harvest"], 0, "2.00")
+    for days_ago, hours in ((1, "3.00"), (2, "1.00"), (3, "1.00"), (4, "1.00")):
+        entry("worker", s["task_water"], days_ago, hours)
+    # у Ивана все пять записей за один день
+    tasks = [s["task_harvest"], s["task_water"]]
+    for title in ("Обрезка", "Прополка", "Покос"):
+        app.execute("INSERT INTO tasks (title, client_id, status, created_by, created_at)"
+                    " SELECT ?, client_id, 'active', created_by, CURRENT_TIMESTAMP FROM tasks WHERE id=?",
+                    title, s["task_water"])
+        tasks.append(app.query("SELECT max(id) FROM tasks")[0][0])
+    for task in tasks:
+        entry("worker3", task, 1, "1.00")
+    # Олега вчера назначали, а часов нет
+    app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                (today - timedelta(days=1)).isoformat(), s["worker2"]["id"], s["task_harvest"],
+                s["manager"]["id"])
+    app.run("t73_summaries")
+
+
+@pytest.mark.parametrize("scenario", ["t73_from_money", "t73_gone", "t73_job", "t73_hidden_error"])
+def test_t73(app, scenario):
+    app.run(scenario)
+
+
+def test_t73_sheets(app):
+    app.run("t73_sheets")
+    assert app.query("SELECT name, notes FROM clients") == [("Ферма Новая", "Хозяин: Хосе")]
+

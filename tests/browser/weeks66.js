@@ -103,7 +103,7 @@ module.exports = (SEED) => {
       release();
       await page.waitForFunction((s) => {
         const el = document.querySelector(s);
-        return el && el.textContent.includes('✓ отдано');
+        return el && el.textContent.includes('✓ выплачено');
       }, '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker2.id + '"]', { timeout: 6000 });
       expect(!(await count(page, '.sheet')), 'окно открылось само');
       await page.unroute('**/api/payroll/pay');

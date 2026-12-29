@@ -195,6 +195,10 @@
         [[d, 'open_jobs'], [d, 'quiet_jobs'], [d.again, 'jobs']].forEach(([box, key]) => {
             box[key] = box[key].filter((j) => j.task_id !== taskId);
         });
+        // Карточки дней остаются, но уже «Работа закончена» (доска #71).
+        [d.today, d.yesterday, d.last_day].forEach((day) => {
+            ((day && day.jobs) || []).forEach((j) => { if (j.task_id === taskId) j.done = true; });
+        });
     }
 
     // «Да» завершает работу, о неотмеченных записывается «ещё продолжим».

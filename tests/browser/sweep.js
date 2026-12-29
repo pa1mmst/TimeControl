@@ -4,7 +4,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   у Петра «Секатор №3», Иван (worker3) назначен на «Сбор урожая — томаты» без часов.
 'use strict';
-const { openApp, workerTab, visibleScreens, text, norm, expect } = require('./harness');
+const { openApp, workerTab, visibleScreens, text, norm, expect, openTopics } = require('./harness');
 
 const SEEDED_TEXT = [
   'Сбор урожая — томаты', 'Полив', 'Ферма Солнечная', 'Поле 1 (север)', 'Поле 2',
@@ -211,6 +211,7 @@ module.exports = (SEED) => {
     await closeAnySheet(page);
     // доска #19: одно касание — сразу карточка
     await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
+    await openTopics(page, '#userSummaryBody');
     await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     await checkLang(page, lang, 'Карточка работника', data);
     await page.click('#userSummaryBody [data-action="person-edit"]');
@@ -287,6 +288,7 @@ module.exports = (SEED) => {
       }
       // доска #19: одно касание по человеку — сразу карточка, без промежуточной шторки
       await page.click('#teamList [data-user-id="' + SEED.worker.id + '"]');
+      await openTopics(page, '#userSummaryBody');
       await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
       expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
       const card = norm(await text(page, '#userSummaryBody')).replace(/\s+/g, ' ');
@@ -620,7 +622,7 @@ module.exports = (SEED) => {
       expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
       const body = await text(page, '#payTable');
       data.body = body;
-      expect(body.includes('✓ отдано'), 'у людей нет статуса «отдано»: ' + body);
+      expect(body.includes('✓ выплачено'), 'у людей нет статуса «выплачено»: ' + body);
       expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
         'после выплаты осталась кнопка');
     },
