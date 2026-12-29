@@ -1845,3 +1845,9 @@ def test_t73_sheets(app):
     app.run("t73_sheets")
     assert app.query("SELECT name, notes FROM clients") == [("Ферма Новая", "Хозяин: Хосе")]
 
+
+# ---------- Доска #76: зелёные только главная кнопка, вкладка и выбранное (tests/browser/look76.js) ----------
+
+@pytest.mark.parametrize("scenario", ["look76_light", "look76_dark", "look76_hint"])
+def test_look76(app, scenario):
+    app.run(scenario)

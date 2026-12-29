@@ -224,7 +224,7 @@
             return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
                 '<p class="with-mark">' + jobMark(j.title) + '<span>' +
                 escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</span></p>' +
-                button('btn--primary', 'day-close-yes', t('askYes')) +
+                button('btn--outline', 'day-close-yes', t('askYes')) +
                 button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
         }).join('');
     }

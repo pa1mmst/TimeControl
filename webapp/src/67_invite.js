@@ -50,7 +50,7 @@
             '<p class="invite-hint" data-testid="invite-hint">' +
             escapeHtml(t('inviteHint', { name: inv.name })) + '</p>' +
             btn('invite-whatsapp', 'btn--primary btn--block btn--big', t('inviteWhatsapp')) +
-            btn('invite-telegram', 'btn--primary btn--block btn--big', t('inviteTelegram')) +
+            btn('invite-telegram', 'btn--ghost btn--block btn--big', t('inviteTelegram')) +
             '<div class="invite-ways invite-ways--three">' +
             btn('invite-sms', 'btn--ghost', 'SMS') +
             btn('invite-copy', 'btn--ghost', t('inviteCopy')) +
