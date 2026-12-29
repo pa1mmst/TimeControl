@@ -6,7 +6,7 @@ const {chromium,open,fs}=require(path.resolve('docs/design-audit-74/tools/lib'))
 const S=process.argv[2],out=S+'/mock';fs.mkdirSync(out,{recursive:true});
 const seed=JSON.parse(fs.readFileSync(S+'/out/a.json','utf8').trim().split('\n').pop());
 const only=process.argv[3];
-(async()=>{const br=await chromium.launch();const base='http://127.0.0.1:8751';
+(async()=>{const br=await chromium.launch();const base='http://127.0.0.1:'+(process.env.PORT||8751);
  const wait=p=>p.waitForTimeout(600);
  async function run(name,who,fn){if(only&&!name.match(only))return;const o=await open(br,base,who,{});o.page.setDefaultTimeout(8000);
   const snap=async s=>{await o.page.waitForTimeout(250);await o.page.screenshot({path:out+'/'+name+'-'+s+'.png'});};
@@ -39,7 +39,7 @@ const only=process.argv[3];
    const short=s=>s.replace(/,00(?=\s*€)/,'');
    const row=(d,open)=>'<div class="pay-item"><button type="button" class="row-line row-line--btn pay-person"><span class="pay-person__main"><span class="row-line__name">'+d.n+'</span><span class="pay-person__sub muted">'+d.v['Часы']+' · заработано '+short(d.v['Заработано'])+'</span></span><span class="pay-person__net">'+short(d.v['К выплате сейчас']||'0 €')+'</span><span class="pay-person__go">'+'›</span></button>'+(open?'<div class="week-facts">'+Object.entries(d.v).map(([k,x])=>'<div class="week-facts__row"><span>'+k+'</span><b>'+short(x)+'</b></div>').join('')+'</div>':'')+'</div>';
    document.querySelector('#payData').innerHTML='<p class="pay-note muted" style="display:flex;justify-content:space-between"><span>Нажмите на человека</span><b>К выплате сейчас</b></p><div class="list pay-list">'+data.map((d,i)=>row(d,i===0)).join('')+'</div>';
-   setTimeout(()=>{const g=document.querySelector('#payData .pay-person__go');g.style.transform='rotate(90deg)';},0);
+   setTimeout(()=>{const g=document.querySelector('#payData .pay-person__go');g.style.transform='rotate(135deg)';},0);
    document.querySelector('#reportsSegment [data-reports-tab="summary"]').textContent='Итоги';});
   await snap('new');});
 
