@@ -5,13 +5,15 @@
      *      «Больше не работает» / «Вернуть в список».
      * ======================================================== */
     // week — неделя, которую показать (из «Денег»); без неё — текущая.
-    async function openUserSummary(userId, week) {
+    // money — пришли за деньгами: тема «Деньги» сразу раскрыта.
+    async function openUserSummary(userId, week, money) {
         state.summaryUserId = userId;
         state.cardWeek = week || null;
         state.cardMonth = null;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
         showScreen('user-summary');
+        if (money) state.topics['card.money'] = true;
         await refreshUserSummary();
     }
 
@@ -53,36 +55,53 @@
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
             rateNoticeHtml(s) +
-            summaryMoneyHtml(s) +
-            // Аванс и «что отдали» (доска #43)
+            // Темы (доска #73): сначала то, что нужно каждый день
+            topicHtml({ key: 'card.money', icon: 'money', title: t('navMoney'), sum: moneySumHtml(s),
+                body: summaryMoneyHtml(s) +
+                    // Аванс и «что отдали» (доска #43)
+                    (s.is_active
+                        ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
+                          escapeHtml(t('moneyGiveAdvance')) + '</button>'
+                        : '') +
+                    '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
+                    '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' }) +
+            topicHtml({ key: 'card.stuff', icon: 'box', title: t('teamTabInventory'),
+                sum: stuffSumHtml(s), clip: true, body: stuffHtml(s) }) +
+            topicHtml({ key: 'card.hours', icon: 'hours', title: t('navHours'),
+                sum: escapeHtml(hoursSumText(s.last_entries || [])), body: lastEntriesHtml(s) }) +
+            topicHtml({ key: 'card.data', icon: 'people', title: t('topicData'),
+                sum: escapeHtml([s.rate_missing ? t('moneyRate') + ': ' + t('rateNotSet')
+                    : fmtMoney(s.rate) + '/' + t('hoursUnit'), s.phone].filter(Boolean).join(' · ')),
+                body: personDataHtml(s, isSelf, bot) }) +
+            // Опасное — отдельно, в самом конце. Уволить нельзя себя (сервер тоже не даст)
             (s.is_active
-                ? '<button type="button" class="btn btn--outline btn--block" data-action="person-advance">' +
-                  escapeHtml(t('moneyGiveAdvance')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('givenTitle')) + '</h3>' +
-            '<div id="personGiven" data-testid="person-given"><div class="skeleton skeleton--card"></div></div>' +
-            // Данные человека: всё, что можно поменять, — тут же
-            '<div class="card" data-testid="person-data">' +
-            '<div class="row-line"><span>' + escapeHtml(t('moneyRate')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.rate_missing
-                ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('workerPhone')) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(s.phone || t('personNoPhone')) + '</span></div>' +
-            '<div class="row-line"><span>' + escapeHtml(t('profile.status')) + '</span>' +
-            '<span class="row-line__meta">' +
-            escapeHtml(s.is_active ? t('profile.active') : t('profile.inactive')) + '</span></div>' +
-            '<div class="row-line"><span>Telegram</span>' +
-            '<span class="row-line__meta" data-testid="person-tg-state">' +
-            escapeHtml(telegramStateText(s)) + '</span></div>' +
-            telegramActionsHtml(s, isSelf, bot) +
-            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
-            escapeHtml(t('personEdit')) + '</button>' +
-            '</div>' +
-            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
-            langPickHtml('person-lang', s.lang) + '</div>' +
-            // Инвентарь: что на руках, забрать на склад, выдать ещё
-            '<h3 class="sheet__h3">' + escapeHtml(t('moneyInventory')) + '</h3>' +
-            '<div data-testid="person-inventory">' +
+                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
+                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
+                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
+        loadPersonGiven(s.id);
+    }
+
+    function moneySumHtml(s) {
+        const wk = s.week;
+        if (wk.all_paid) {
+            return escapeHtml(t('allPaid')) + (wk.unrecorded
+                ? '<span class="warn-text topic__warn">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
+        }
+        return escapeHtml(t('personOwedNow')) + ': <b>' +
+            escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</b>';
+    }
+
+    function stuffSumHtml(s) {
+        const items = s.inventory || [];
+        if (!items.length) return escapeHtml(t('moneyNoInventory'));
+        const total = items.reduce((n, i) => n + i.qty, 0);
+        return escapeHtml(t('invPcs', { n: total }) + ': ' + items.map((i) => i.name).join(', '));
+    }
+
+    // Что на руках, забрать на склад, выдать ещё
+    function stuffHtml(s) {
+        return '<div data-testid="person-inventory">' +
             ((s.inventory || []).length
                 ? s.inventory.map((i) =>
                     '<div class="row-line"><button type="button" class="row-line__name inv-item__tap" ' +
@@ -95,22 +114,57 @@
             (s.is_active
                 ? '<button type="button" class="btn btn--ghost btn--block" data-action="person-give">' +
                   escapeHtml(t('invGive')) + '</button>'
-                : '') +
-            '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
+                : '');
+    }
+
+    const SUMMARY_ENTRIES = 5; // столько последних записей присылает сервер
+
+    // Часы за два последних дня с записями: «Сегодня 4 ч · вчера 8 ч».
+    function hoursSumText(entries) {
+        if (!entries.length) return t('sumNoEntries');
+        const days = [];
+        entries.forEach((e) => {
+            const last = days[days.length - 1];
+            if (last && last.date === e.date) last.hours += num(e.hours);
+            else days.push({ date: e.date, hours: num(e.hours) });
+        });
+        // записи кончились на пятой: последний день мог войти не весь — его сумму не называем
+        if (entries.length >= SUMMARY_ENTRIES) days.pop();
+        if (!days.length) return t('lastEntryOn', { d: fmtDateHuman(entries[0].date) });
+        const today = todayIso();
+        return days.slice(0, 2).map((d, i) => {
+            const when = d.date === today ? t('today')
+                : d.date === addDaysIso(today, -1) ? t('dayYesterday') : fmtDateHuman(d.date);
+            return (i ? when.toLowerCase() : when) + ' ' + fmtHoursUnit(d.hours);
+        }).join(' · ');
+    }
+
+    function lastEntriesHtml(s) {
+        return '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
             ((s.last_entries || []).length
                 ? s.last_entries.map((e) =>
                     '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
                     escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
-                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>') +
-            // Уволить нельзя себя (сервер тоже не даст); вернуть — кого убрали
-            (s.is_active
-                ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
-                    'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
-                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
-                  'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
-        loadPersonGiven(s.id);
+                : '<p class="screen-message">' + escapeHtml(t('sumNoEntries')) + '</p>');
+    }
+
+    // Данные человека: всё, что можно поменять, — тут же
+    function personDataHtml(s, isSelf, bot) {
+        const row = (label, value, attr) => '<div class="row-line"><span>' + escapeHtml(label) + '</span>' +
+            '<span class="row-line__meta"' + (attr || '') + '>' + escapeHtml(value) + '</span></div>';
+        return '<div data-testid="person-data">' +
+            row(t('moneyRate'), s.rate_missing ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
+            row(t('workerPhone'), s.phone || t('personNoPhone')) +
+            row(t('profile.status'), s.is_active ? t('profile.active') : t('profile.inactive')) +
+            row('Telegram', telegramStateText(s), ' data-testid="person-tg-state"') +
+            telegramActionsHtml(s, isSelf, bot) +
+            '<button type="button" class="btn btn--ghost btn--block" data-action="person-edit">' +
+            escapeHtml(t('personEdit')) + '</button>' +
+            '</div>' +
+            '<div class="form-field lang-field"><span class="form-label">' + escapeHtml(t('personLang')) + '</span>' +
+            langPickHtml('person-lang', s.lang) + '</div>';
     }
 
     // Деньги человека: тот же календарь, неделя и кнопки выплат, что в «Деньгах» (#60, #66).

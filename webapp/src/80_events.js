@@ -10,6 +10,11 @@
                 else navBack();
             });
         }
+        // Что раскрыто в темах: переживает перерисовку (topicHtml). toggle не всплывает.
+        document.addEventListener('toggle', (ev) => {
+            const key = ev.target.getAttribute && ev.target.getAttribute('data-topic');
+            if (key) state.topics[key] = ev.target.open;
+        }, true);
         // Нижние вкладки (кнопки своей роли — renderNav)
         document.querySelectorAll('.bottom-nav__item[data-nav-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -106,7 +111,7 @@
                 else if (action === 'pay-person') {
                     savePayPlace();
                     closeSheet();
-                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek);
+                    openUserSummary(parseInt(btn.getAttribute('data-user'), 10), state.payWeek, true);
                 }
                 else if (action === 'given-open') openGivenSheet(null, '');
                 else if (action === 'given-more') showMoreGiven();

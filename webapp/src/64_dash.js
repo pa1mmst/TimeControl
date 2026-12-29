@@ -35,6 +35,14 @@
         return t('peopleMany', { n: n });
     }
 
+    // «1 поле», «3 поля», «5 полей».
+    function fieldsCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('fieldsOne', { n: n });
+        if (form === 'few') return t('fieldsFew', { n: n });
+        return t('fieldsMany', { n: n });
+    }
+
     // «1 работа», «2 работы», «5 работ».
     function jobsCount(n) {
         const form = pluralForm(n);

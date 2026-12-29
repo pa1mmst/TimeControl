@@ -188,31 +188,38 @@
         const i = invItem(itemId);
         if (!i) return;
         const holders = i.holders || [];
-        openSheet('<div data-testid="item-sheet">' +
-            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
-            '<p class="muted inv-now" data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</p>' +
+        // Две темы (доска #73): склад и люди. Удалить предмет — под ними.
+        const stock =
             (i.stock > 0
                 ? '<button class="btn btn--primary btn--block btn--big" data-action="inv-give" data-id="' + i.id + '">' +
                   escapeHtml(t('invGiveFromStock')) + '</button>'
                 : '') +
             '<button class="btn btn--ghost btn--block" data-action="inv-restock" data-id="' + i.id + '">' +
             escapeHtml(t('invRestock')) + '</button>' +
-            '<h3 class="sheet__h3">' + escapeHtml(t('invWhoHas')) + '</h3>' +
-            (holders.length
-                ? '<div class="list">' + holders.map((h) =>
-                    '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
-                    '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
-                    '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
-                    '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
-                  ).join('') + '</div>' +
-                  '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
-                  escapeHtml(t('invTakeAll')) + '</button>'
-                : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>') +
-            '<div class="sheet__actions">' +
             (i.stock > 0
                 ? '<button class="btn btn--ghost btn--block" data-action="inv-writeoff-stock" data-id="' + i.id + '">' +
                   escapeHtml(t('invWriteOffStock')) + '</button>'
-                : '') +
+                : '');
+        const who = holders.length
+            ? '<div class="list">' + holders.map((h) =>
+                '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
+                '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
+                '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
+                '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
+              ).join('') + '</div>' +
+              '<button class="btn btn--ghost btn--block" data-action="inv-take-all" data-id="' + i.id + '">' +
+              escapeHtml(t('invTakeAll')) + '</button>'
+            : '<p class="screen-message">' + escapeHtml(t('invNobodyHas')) + '</p>';
+        openSheet('<div data-testid="item-sheet">' +
+            '<div class="card-title sheet__title">' + escapeHtml(i.name) + '</div>' +
+            topicHtml({ key: 'item.stock', icon: 'box', title: t('topicStock'), open: true,
+                sum: '<span data-testid="item-counts">' + escapeHtml(invCountsText(i)) + '</span>', body: stock }) +
+            topicHtml({ key: 'item.who', icon: 'people', title: t('topicWho'),
+                sum: escapeHtml(holders.length
+                    ? holders.map((h) => h.name + ' — ' + t('invPcs', { n: h.qty })).join(', ')
+                    : t('invNobodyHas')),
+                clip: true, body: who }) +
+            '<div class="sheet__actions">' +
             '<button class="btn btn--danger btn--block" data-action="inv-delete" data-id="' + i.id + '">' +
             escapeHtml(t('invDelete')) + '</button>' +
             '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(t('close')) + '</button>' +

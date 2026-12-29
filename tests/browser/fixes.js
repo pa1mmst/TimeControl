@@ -3,7 +3,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   Пётр, Олег и Иван назначены на «Сбор урожая — томаты», часов там нет.
 'use strict';
-const { openApp, workerTab, text, norm, expect, openCard } = require('./harness');
+const { openApp, workerTab, text, norm, expect, openCard, openTopic } = require('./harness');
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -151,8 +151,8 @@ module.exports = (SEED) => {
     const { page } = await openApp(SEED.manager.tg_id);
     await gotoTab(page, 'money', '#screenMoney');
     await openCard(page, SEED.worker.id);
-    await waitVisible(page, '#userSummaryBody .card');
-    const card = norm(await text(page, '#userSummaryBody .card'));
+    await openTopic(page, 'card.data');
+    const card = norm(await text(page, '#userSummaryBody [data-testid="person-data"]'));
     data.card = card;
     expect(card.includes('Статус') && !card.includes('Роль'), 'карточка: ' + card);
     expect((await text(page, '#userSummaryBody')).includes('Эта неделя: '),

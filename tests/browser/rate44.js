@@ -3,7 +3,7 @@
 // SHOTS=<папка> — снимки экранов для проверки глазами.
 'use strict';
 const path = require('path');
-const { openApp, text, expect, openCard } = require('./harness');
+const { openApp, text, expect, openCard, openTopic } = require('./harness');
 
 module.exports = (SEED) => {
   const shot = async (page, name) => {
@@ -63,6 +63,7 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await tab(page, 'team');
       await page.click('#teamList .person-row[data-user-id="' + SEED.worker.id + '"]');
+      await openTopic(page, 'card.data');
       await page.click('[data-action="person-edit"]');
       await page.fill('#ueRate', '');
       await page.click('#userEditForm button[type="submit"]');
@@ -81,6 +82,7 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await tab(page, 'team');
       await page.click('#teamList .person-row[data-user-id="' + SEED.worker.id + '"]');
+      await openTopic(page, 'card.data');
       const save = async (yes) => {
         await page.click('[data-action="person-edit"]');
         await page.fill('#ueFrom', SEED.yesterday);
@@ -108,6 +110,7 @@ module.exports = (SEED) => {
       const open = async (id) => {
         await tab(page, 'team');
         await page.click('#teamList .person-row[data-user-id="' + id + '"]');
+        await openTopic(page, 'card.data');
         await page.click('[data-action="person-edit"]');
       };
       await open(SEED.worker.id);

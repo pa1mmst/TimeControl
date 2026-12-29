@@ -1709,3 +1709,55 @@ def test_pay_every_unpaid_week(app, scenario):
     paid = app.query("SELECT net, status FROM payouts ORDER BY id")
     expected = {"m66_window": [10, 20, 60, 20], "m66_card": [20, 30]}[scenario]
     assert [(float(n), st) for n, st in paid] == [(float(n), "paid") for n in expected], paid
+
+
+# ---------- Доска #73: темы (tests/browser/topics73.js) ----------
+
+def test_t73_card(app):
+    # у Петра есть и прошлая неделя: в карточке есть на что переключить календарь
+    s = app.seed
+    day = (date.fromisoformat(s["today"]) - timedelta(days=7)).isoformat()
+    app.execute("INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, ?, '2.00', '12.50', 'hourly', ?)",
+                s["worker"]["id"], s["task_water"], day, s["manager"]["id"])
+    app.run("t73_card")
+
+
+def test_t73_summaries(app):
+    s = app.seed
+    today = date.fromisoformat(s["today"])
+
+    def entry(who, task, days_ago, hours):
+        app.execute("INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                    " entered_by) VALUES (?, ?, ?, ?, '10.00', 'hourly', ?)", s[who]["id"], task,
+                    (today - timedelta(days=days_ago)).isoformat(), hours, s["manager"]["id"])
+
+    # у Петра шесть записей, сервер присылает пять: самый старый из этих дней неполный
+    entry("worker", s["task_harvest"], 0, "2.00")
+    for days_ago, hours in ((1, "3.00"), (2, "1.00"), (3, "1.00"), (4, "1.00")):
+        entry("worker", s["task_water"], days_ago, hours)
+    # у Ивана все пять записей за один день
+    tasks = [s["task_harvest"], s["task_water"]]
+    for title in ("Обрезка", "Прополка", "Покос"):
+        app.execute("INSERT INTO tasks (title, client_id, status, created_by, created_at)"
+                    " SELECT ?, client_id, 'active', created_by, CURRENT_TIMESTAMP FROM tasks WHERE id=?",
+                    title, s["task_water"])
+        tasks.append(app.query("SELECT max(id) FROM tasks")[0][0])
+    for task in tasks:
+        entry("worker3", task, 1, "1.00")
+    # Олега вчера назначали, а часов нет
+    app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by) VALUES (?, ?, ?, ?)",
+                (today - timedelta(days=1)).isoformat(), s["worker2"]["id"], s["task_harvest"],
+                s["manager"]["id"])
+    app.run("t73_summaries")
+
+
+@pytest.mark.parametrize("scenario", ["t73_from_money", "t73_gone", "t73_job", "t73_hidden_error"])
+def test_t73(app, scenario):
+    app.run(scenario)
+
+
+def test_t73_sheets(app):
+    app.run("t73_sheets")
+    assert app.query("SELECT name, notes FROM clients") == [("Ферма Новая", "Хозяин: Хосе")]
+

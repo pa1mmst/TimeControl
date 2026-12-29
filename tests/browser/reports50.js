@@ -2,7 +2,7 @@
 // удаление инвентаря на руках, узкий экран. Данные готовит pytest
 // (tests/test_browser.py, раздел «Доска #50»).
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, text, norm, expect, openTopic } = require('./harness');
 
 const MX = '#screenMatrix';
 const REP = '#screenReports';
@@ -100,6 +100,7 @@ module.exports = (SEED) => ({
     await page.click('.bottom-nav__item[data-nav-target="team"]');
     await page.click('#teamSegment [data-team-tab="inventory"]');
     await page.click('#inventoryList [data-testid="inv-card"] .inv-counts');
+    await openTopic(page, 'item.who');
     await page.click('[data-testid="item-sheet"] [data-action="inv-delete"]');
     await page.waitForFunction(() => window.__tgCalls.some((c) => c.name === 'showConfirm'));
     data.question = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'showConfirm')[0].args[0]);
@@ -121,6 +122,7 @@ module.exports = (SEED) => ({
     };
     const first = await open();
     await first.click('#inventoryList [data-testid="inv-card"] .inv-counts');
+    await openTopic(first, 'item.who');
     await first.waitForSelector('[data-testid="item-sheet"] [data-action="inv-take-all"]');
     const second = await open();
     await second.click('#inventoryList [data-action="inv-view"][data-view="people"]');
