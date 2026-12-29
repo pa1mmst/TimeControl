@@ -1,6 +1,4 @@
 // Макет для вопроса владельцу (#75): «сейчас» это настоящий экран, «станет» тот же
-// экран с переставленными через DOM блоками. Запуск описан в ../README.md.
-// экран с переставленными через DOM блоками. Код приложения не меняется.
 const path=require('path');
 const {chromium,open,fs}=require(path.resolve('docs/design-audit-74/tools/lib'));
 const S=process.argv[2],out=S+'/mock';fs.mkdirSync(out,{recursive:true});
