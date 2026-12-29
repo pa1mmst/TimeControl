@@ -234,7 +234,7 @@
     // ставки разные или часы без ставки.
     function dayNote(day, ratesDiffer) {
         const rate = (p) => num(p.rate)
-            ? t('dayRate', { rate: fmtMoneyShort(p.rate) }) : t('dayNoRate');
+            ? t('dayRate', { rate: fmtMoneyShort(p.rate) }) : t('dayRateNone');
         const parts = day.parts || [];
         if (!parts.length) return '';
         const sameRate = parts.every((p) => num(p.rate) === num(parts[0].rate));

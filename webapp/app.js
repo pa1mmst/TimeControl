@@ -180,7 +180,7 @@
             "zeroRecalc": "Пересчитать",
             "zeroConfirm": "{name}: посчитать по ставке {h}? Долг вырастет на {sum}.",
             "zeroDone": "Пересчитано: +{sum}",
-            "dayNoRate": "без ставки",
+            "dayNoRate": "Без ставки, часы по 0 €: {names}",
             "hoursPickPerson": "Сначала нажмите на поле нужного человека",
             "dayOverLimit": "Не записано, вышло бы больше 24 ч за день: {names}",
             "advRepeated": "Этот аванс уже был записан, второй раз не добавлен",
@@ -723,6 +723,7 @@
             "daysLeftMine": "Осталось получить",
             "daysOwedBefore": "Долг с прошлых расчётов",
             "dayRate": "по {rate}/ч",
+            "dayRateNone": "без ставки",
             "owedMeNow": "Всего вам должны сейчас",
             "otherWeeksDue": "За другие недели ещё не выплачено: {sum}",
             "openCard": "Открыть карточку человека"
@@ -823,7 +824,7 @@
             "zeroRecalc": "Перерахувати",
             "zeroConfirm": "{name}: порахувати за ставкою {h}? Борг зросте на {sum}.",
             "zeroDone": "Перераховано: +{sum}",
-            "dayNoRate": "без ставки",
+            "dayNoRate": "Без ставки, години по 0 €: {names}",
             "hoursPickPerson": "Спочатку натисніть на поле потрібної людини",
             "dayOverLimit": "Не записано, вийшло б понад 24 год за день: {names}",
             "advRepeated": "Цей аванс уже був записаний, вдруге не додано",
@@ -1366,6 +1367,7 @@
             "daysLeftMine": "Залишилось отримати",
             "daysOwedBefore": "Борг з минулих розрахунків",
             "dayRate": "по {rate}/год",
+            "dayRateNone": "без ставки",
             "owedMeNow": "Усього вам винні зараз",
             "otherWeeksDue": "За інші тижні ще не виплачено: {sum}",
             "openCard": "Відкрити картку людини"
@@ -1466,7 +1468,7 @@
             "zeroRecalc": "Recalcular",
             "zeroConfirm": "{name}: ¿calcular {h} con la tarifa? La deuda sube {sum}.",
             "zeroDone": "Recalculado: +{sum}",
-            "dayNoRate": "sin tarifa",
+            "dayNoRate": "Sin tarifa, horas a 0 €: {names}",
             "hoursPickPerson": "Primero toque la casilla de la persona",
             "dayOverLimit": "Sin registrar, pasaría de 24 h en el día: {names}",
             "advRepeated": "Este adelanto ya estaba registrado, no se ha añadido otra vez",
@@ -2009,6 +2011,7 @@
             "daysLeftMine": "Le falta cobrar",
             "daysOwedBefore": "Deuda de cuentas anteriores",
             "dayRate": "a {rate}/h",
+            "dayRateNone": "sin tarifa",
             "owedMeNow": "En total le deben ahora",
             "otherWeeksDue": "De otras semanas falta pagar: {sum}",
             "openCard": "Abrir la ficha"
@@ -7777,7 +7780,7 @@
     // ставки разные или часы без ставки.
     function dayNote(day, ratesDiffer) {
         const rate = (p) => num(p.rate)
-            ? t('dayRate', { rate: fmtMoneyShort(p.rate) }) : t('dayNoRate');
+            ? t('dayRate', { rate: fmtMoneyShort(p.rate) }) : t('dayRateNone');
         const parts = day.parts || [];
         if (!parts.length) return '';
         const sameRate = parts.every((p) => num(p.rate) === num(parts[0].rate));
