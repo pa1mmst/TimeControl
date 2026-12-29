@@ -1,0 +1,185 @@
+"""Доска #72: за неделю отдавать нечего — это «выплачено», был аванс или нет.
+
+Деньги считаются как раньше; проверяется, что называет каждое сочетание аванса и выплат.
+"""
+from datetime import timedelta
+
+from app.db import SessionLocal
+from app.services import payroll as svc
+from tests import test_weekly_pay
+from tests.conftest import init_for, make_init_data
+from tests.test_weekly_pay import (
+    MON,
+    TG_ANA,
+    D,
+    advance,
+    api_today,
+    hours,
+    payout,
+    weeks,
+)
+
+world = test_weekly_pay.world  # фикстура
+PREV = MON - timedelta(days=7)
+
+
+def shown(w, start=MON):
+    data, _ = weeks(w, "ana")
+    return svc.person_week(data, start)
+
+
+def words(p):
+    return p["state"], p["amount"], p["by_advance"], p["over"]
+
+
+def test_advance_less_than_earned_is_still_to_give(world):
+    hours(world, "ana", MON, 10)
+    advance(world, "ana", MON, 20)
+    p = shown(world)
+    assert words(p)[:2] == ("due", D(80))
+    assert not p["all_paid"]
+
+
+def test_advance_and_the_rest_paid_is_paid_in_full(world):
+    hours(world, "ana", MON, 10)
+    advance(world, "ana", MON, 20)
+    payout(world, "ana", 80)
+    p = shown(world)
+    assert words(p) == ("paid", D(100), D(20), D(0))
+    assert p["all_paid"]
+
+
+def test_paid_without_any_advance_has_no_advance_line(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 100)
+    p = shown(world)
+    assert words(p) == ("paid", D(100), D(0), D(0))
+    assert p["all_paid"]
+
+
+def test_advance_equal_to_earned_is_paid(world):
+    hours(world, "ana", MON, 10)
+    advance(world, "ana", MON, 100)
+    p = shown(world)
+    assert words(p) == ("paid", D(100), D(100), D(0))
+    assert p["all_paid"]
+
+
+def test_advance_over_earned_is_paid_and_names_the_excess(world):
+    hours(world, "ana", MON, "6.4")
+    advance(world, "ana", MON, 450)
+    p = shown(world)
+    assert words(p) == ("paid", D(64), D(64), D(386))
+    assert (p["all_paid"], p["ahead"]) == (True, D(386))
+
+
+def test_owner_case_other_weeks_paid_after_a_big_advance(world):
+    """Доска #72: аванс 450 € при заработке 64 €, остальные недели выплачены."""
+    hours(world, "ana", PREV, 50)          # 500
+    hours(world, "ana", MON, "6.4")        # 64
+    advance(world, "ana", MON, 450)
+    payout(world, "ana", 114)
+    data, _ = weeks(world, "ana")
+    assert data["owed"] == D(0)
+    assert words(svc.person_week(data, MON)) == ("paid", D(64), D(64), D(386))
+    # Остаток аванса пошёл в прошлую неделю: там он тоже назван.
+    assert words(svc.person_week(data, PREV)) == ("paid", D(500), D(386), D(0))
+    assert svc.person_week(data, MON)["all_paid"]
+    assert [(c["state"], c["sum"]) for c in svc.calendar_of([data])] == [
+        ("paid", D(500)), ("paid", D(64))]
+
+
+def test_week_covered_only_by_an_earlier_advance_is_paid(world):
+    advance(world, "ana", PREV, 150)
+    hours(world, "ana", MON, 10)
+    data, _ = weeks(world, "ana")
+    assert words(svc.person_week(data, MON)) == ("paid", D(100), D(100), D(0))
+    # Неделя без часов: выдали один аванс.
+    assert words(svc.person_week(data, PREV)) == ("paid", D(150), D(0), D(150))
+
+
+def test_advance_after_the_payment_keeps_the_week_paid(world):
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 100)
+    advance(world, "ana", MON, 30)
+    p = shown(world)
+    # Счёт вычитает аванс из заработка своей недели первым: вперёд ушли 30 из выплаты.
+    assert words(p) == ("paid", D(100), D(30), D(0))
+    assert (p["all_paid"], p["ahead"]) == (True, D(30))
+
+
+def test_part_paid_with_advance_is_still_to_give(world):
+    hours(world, "ana", MON, 10)
+    advance(world, "ana", MON, 20)
+    payout(world, "ana", 50)
+    p = shown(world)
+    assert words(p)[:2] == ("due", D(30))
+    assert not p["all_paid"]
+
+
+def test_paid_week_with_an_older_week_still_due_is_not_all_paid(world):
+    hours(world, "ana", PREV, 10)
+    hours(world, "ana", MON, 10)
+    advance(world, "ana", MON, 100)
+    p = shown(world)
+    assert p["state"] == "paid" and not p["all_paid"]
+
+
+def test_closed_but_not_given_is_not_all_paid(world):
+    """Расчёт закрыт без «Выплачено»: деньги ещё не отданы, что бы ни говорил счёт."""
+    hours(world, "ana", MON, 10)
+    payout(world, "ana", 100, paid=False)
+    p = shown(world)
+    assert p["state"] == "settled" and not p["all_paid"]
+
+
+def test_nothing_recorded_is_not_marked_all_paid(world):
+    db = SessionLocal()
+    try:
+        data = svc.weekly_by_user(db, MON, 0, [world["ana"]])
+    finally:
+        db.close()
+    assert not data
+    assert not svc.person_week(svc._empty_weekly(MON), MON)["all_paid"]
+
+
+def test_api_says_all_paid_to_manager_and_worker_and_cancel_takes_it_back(client, world):
+    cur = svc.week_start_of(api_today())
+    hours(world, "ana", cur - timedelta(days=7), 10)
+    hours(world, "ana", cur, 4)
+    boss = init_for(world["boss"])
+    me = {"X-Telegram-Init-Data": make_init_data(TG_ANA)}
+    ana = str(world["ana"])
+
+    def views():
+        body = client.get("/api/payroll/weeks", headers=boss).json()
+        row = next(x for x in body["rows"] if x["user_id"] == world["ana"])
+        row["calendar"] = body["calendar"]
+        mine = client.get("/api/me/money", headers=me).json()["week"]
+        card = client.get(f"/api/users/{ana}/summary", headers=boss).json()["week"]
+        return row, mine, card
+
+    r = client.post("/api/payroll/advances", headers=boss, json={
+        "user_id": world["ana"], "amount": "150", "date": cur.isoformat(),
+        "created_by": world["boss"]["id"]})
+    assert r.status_code in (200, 201), r.text
+    for view in views():
+        assert (view["state"], view["all_paid"]) == ("paid", True)
+        assert D(view["over"]) == D(view["advances"]) - D(view["by_advance"])
+        assert {c["state"] for c in view["calendar"]} == {"paid"}
+    client.post(f"/api/payroll/advances/{r.json()['id']}/cancel", headers=boss)
+    for view in views():
+        assert (view["state"], view["all_paid"]) == ("due", False)
+
+
+def test_api_hours_without_rate_are_not_all_paid(client, world):
+    cur = svc.week_start_of(api_today())
+    hours(world, "ana", cur, 4)
+    hours(world, "ana", cur - timedelta(days=1), 3, 0)
+    payout(world, "ana", 40, day=api_today())
+    boss = init_for(world["boss"])
+    row = next(x for x in client.get("/api/payroll/weeks", headers=boss).json()["rows"]
+               if x["user_id"] == world["ana"])
+    mine = client.get("/api/me/money",
+                      headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
+    assert (row["all_paid"], mine["all_paid"]) == (False, False)

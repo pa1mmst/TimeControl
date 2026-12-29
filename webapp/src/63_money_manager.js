@@ -33,6 +33,7 @@
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             (other > 0 ? '<span class="pay-person__sub warn-text" data-testid="pay-other">' +
                 escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</span>' : '') +
+            advanceLinesHtml(r, 'span', 'pay-person__sub muted') +
             (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
                 escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
@@ -89,6 +90,7 @@
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
         }
         html += pay.week + pay.rest;
+        if (r.all_paid) html += allPaidHtml('pay-all-paid');
         html += '<button type="button" class="btn btn--ghost btn--block" data-action="pay-person"' + user + '>' +
             escapeHtml(t('openCard')) + '</button>' + sheetExitHtml('close');
         openSheet(html);
@@ -451,13 +453,18 @@
             // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
+            const owedRow = sheet.querySelector('[data-testid="person-owed"]');
             sheet.querySelector('[data-testid="person-rate"]').textContent =
                 (s.rate_missing && !s.is_manager
                     ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
-            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
-                fmtMoneyShort(s.to_pay_period);
+            // Выдано вперёд — это не долг с минусом (доска #72).
+            if (s.week.all_paid) owedRow.outerHTML = allPaidHtml('person-owed');
+            else {
+                owedRow.querySelector('.pay-row__sum').textContent =
+                    fmtMoneyShort(Math.max(num(s.to_pay_period), 0));
+            }
         } catch (err) {
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
         }

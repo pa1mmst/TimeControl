@@ -320,9 +320,9 @@ const scenarios = {
     expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
       'после выплаты осталась кнопка');
     expect(await page.locator('#screenMoney [data-testid="pay-unpaid"]').count() === 0,
-      'выплаченное показано как «не отдано»');
+      'выплаченное показано как «не выплачено»');
     const body = norm(await text(page, '[data-testid="pay-list"]'));
-    expect((body.match(/✓ отдано/g) || []).length === 2, 'у людей нет статуса «отдано»: ' + body);
+    expect((body.match(/✓ выплачено/g) || []).length === 2, 'у людей нет статуса «выплачено»: ' + body);
     await openPerson(page, SEED.worker.id);
     expect(/выплачено \d{1,2} [а-я]+/.test(await text(page, '.sheet [data-testid="pay-last"]')), 'нет даты выплаты');
     expect(await page.locator('.sheet [data-action="pay-one"], .sheet [data-action="pay-everything"]').count() === 0,

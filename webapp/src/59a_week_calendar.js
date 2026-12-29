@@ -71,8 +71,8 @@
             return { text: mine ? t('calOwedMe') : (past ? t('calNotGiven') : t('calDue')),
                 cls: past ? 'warn' : 'due' };
         }
-        if (entry.state === 'paid') return { text: mine ? t('calGot') : t('calGiven'), cls: 'ok' };
-        if (entry.state === 'advance') return { text: t('calAdvance'), cls: 'ok' };
+        // Отдавать нечего — «выплачено» у всех, был аванс или нет (доска #72).
+        if (entry.state === 'paid') return { text: t('calPaid'), cls: 'ok' };
         return { text: t('calSettled'), cls: 'muted' };
     }
 
@@ -156,8 +156,7 @@
     // Подпись крупной суммы показанной недели.
     function weekSumLabel(state, mine) {
         if (state === 'due') return mine ? t('sumOwedMe') : t('sumDue');
-        if (state === 'paid') return t('sumPaid');
-        return state === 'advance' ? t('sumAdvance') : t('sumSettled');
+        return state === 'paid' ? t('sumPaid') : t('sumSettled');
     }
 
     // «Эта неделя: 21 – 27 декабря» и самая крупная сумма — только за эту неделю.
@@ -180,10 +179,24 @@
         else if (wk.state === 'paid') {
             text = wk.paid_on ? t('weekStatusPaid', { d: fmtDayMonth(wk.paid_on) }) : t('stPaidNoDate');
             cls = 'ok';
-        } else if (wk.state === 'advance') { text = t('stAdvance'); cls = 'ok'; }
-        else if (wk.state === 'settled') text = t('stSettled');
+        } else if (wk.state === 'settled') text = t('stSettled');
         return text ? '<p class="week-head__status week-head__status--' + cls + '" data-testid="pay-last">' +
-            escapeHtml(text) + '</p>' : '';
+            escapeHtml(text) + '</p>' + advanceLinesHtml(wk, 'p', 'week-head__note muted') : '';
+    }
+
+    // Аванс у выплаченной недели — подробность под «выплачено» (доска #72): сколько из
+    // заработка им закрыто и, если аванс больше заработанного, на сколько.
+    function advanceLinesHtml(wk, tag, cls) {
+        if (wk.state !== 'paid') return '';
+        const lines = [];
+        if (num(wk.by_advance) > 0) lines.push(t('weekByAdvance', { sum: fmtMoneyShort(wk.by_advance) }));
+        if (num(wk.over) > 0) {
+            lines.push(t('weekAdvanceOver', {
+                sum: fmtMoneyShort(wk.advances), over: fmtMoneyShort(wk.over)
+            }));
+        }
+        return lines.map((line) => '<' + tag + ' class="' + cls + '" data-testid="pay-advance-line">' +
+            escapeHtml(line) + '</' + tag + '>').join('');
     }
 
     // Часы, заработок, аванс недели одного человека — каждое число со словом.
@@ -201,6 +214,11 @@
                 ? row('advances', mine ? t('factAdvanceMine') : t('factAdvance'), fmtMoneyShort(wk.advances)) : '') +
             (given > 0 ? row('given', mine ? t('factGivenMine') : t('factGiven'), fmtMoneyShort(given)) : '') +
             '</div>';
+    }
+
+    // Ни за одну неделю ничего не должны — сказано прямо (доска #72).
+    function allPaidHtml(testid) {
+        return '<p class="all-paid" data-testid="' + testid + '">' + escapeHtml(t('allPaid')) + '</p>';
     }
 
     // Нажали на строку календаря или листнули месяц.

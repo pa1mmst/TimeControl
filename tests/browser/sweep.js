@@ -620,7 +620,7 @@ module.exports = (SEED) => {
       expect(calls === 1, 'подтверждение закрытия показано ' + calls + ' раз');
       const body = await text(page, '#payTable');
       data.body = body;
-      expect(body.includes('✓ отдано'), 'у людей нет статуса «отдано»: ' + body);
+      expect(body.includes('✓ выплачено'), 'у людей нет статуса «выплачено»: ' + body);
       expect(await page.locator('#screenMoney [data-action="pay-all"]').count() === 0,
         'после выплаты осталась кнопка');
     },
