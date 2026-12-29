@@ -7,13 +7,14 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.db import SessionLocal
-from app.models import AuditLog, DayAssignment, Task, TaskStatus, WorkEntry
+from app.models import Advance, AuditLog, DayAssignment, Task, TaskStatus, WorkEntry
 from app.services import payroll as svc
 from tests import test_weekly_pay
 from tests.conftest import init_for, make_init_data
 from tests.test_weekly_pay import (
     MON,
     TG_ANA,
+    TODAY,
     D,
     advance,
     api_today,
@@ -24,6 +25,19 @@ from tests.test_weekly_pay import (
 
 world = test_weekly_pay.world  # фикстура
 PREV = MON - timedelta(days=7)
+
+
+def advance_later(w, day, amount):
+    """Аванс, записанный после выплаты: порядок записи берётся из журнала."""
+    db = SessionLocal()
+    row = Advance(user_id=w["ana"], date=day, amount=D(amount), created_by=w["boss"]["id"])
+    db.add(row)
+    db.flush()
+    db.add(AuditLog(actor_id=w["boss"]["id"], entity="advances", entity_id=row.id,
+                    field="created", created_at=datetime.combine(max(day, TODAY), datetime.min.time())
+                    + timedelta(hours=18)))
+    db.commit()
+    db.close()
 
 
 def shown(w, start=MON):
@@ -104,7 +118,7 @@ def test_week_covered_only_by_an_earlier_advance_is_paid(world):
 def test_advance_after_the_payment_keeps_the_week_paid(world):
     hours(world, "ana", MON, 10)
     payout(world, "ana", 100, for_week=MON)
-    advance(world, "ana", MON, 30)
+    advance_later(world, MON, 30)
     p = shown(world)
     # Неделю уже отдали деньгами: поздний аванс её не оплачивал, он весь вперёд.
     assert words(p) == ("paid", D(100), D(0), D(0))
@@ -114,7 +128,7 @@ def test_advance_after_the_payment_keeps_the_week_paid(world):
 def test_big_advance_after_the_week_was_paid_does_not_claim_the_week(world):
     hours(world, "ana", MON, 10)
     payout(world, "ana", 100, for_week=MON)
-    advance(world, "ana", MON, 150)
+    advance_later(world, MON, 150)
     p = shown(world)
     assert words(p) == ("paid", D(100), D(0), D(50))
     assert p["ahead"] == D(150)
@@ -123,7 +137,7 @@ def test_big_advance_after_the_week_was_paid_does_not_claim_the_week(world):
 def test_advance_after_part_of_the_week_was_paid_covers_only_the_rest(world):
     hours(world, "ana", MON, 10)
     payout(world, "ana", 50, for_week=MON)
-    advance(world, "ana", MON, 80)
+    advance_later(world, MON, 80)
     assert words(shown(world)) == ("paid", D(100), D(50), D(0))
 
 
@@ -135,7 +149,7 @@ def test_week_start_change_does_not_turn_paid_money_into_advance(world):
     friday = MON + timedelta(days=4)
     hours(world, "ana", friday, 10)
     payout(world, "ana", 100, day=friday, for_week=MON)
-    advance(world, "ana", friday, 30)
+    advance_later(world, friday, 30)
     _, by = weeks(world, "ana", today=MON + timedelta(days=6), ws=THU)
     assert by[MON + timedelta(days=3)]["by_advance"] == D(0)
 
@@ -379,3 +393,26 @@ def test_hours_corrected_on_a_paid_day_get_the_advance_not_a_later_cash_week(cli
     db.commit()
     db.close()
     assert by_advance(client, world, starts) == [10, 0, 0]
+
+
+def test_hours_corrected_down_keep_the_earlier_advance_line(client, world):
+    """Аванс 40 €, за неделю отдали 60 €, потом часы 10 → 5: из 50 € авансом всё те же 40 €."""
+    cur = svc.week_start_of(api_today())
+    start = cur - timedelta(days=7)
+    hours(world, "ana", start, 10)
+    give(client, world, "40", start)
+    r = client.post("/api/payroll/pay", headers=init_for(world["boss"]), json={
+        "amounts": {str(world["ana"]): "60"}, "expected": {str(world["ana"]): "60.00"},
+        "week": start.isoformat()})
+    assert r.status_code == 200, r.text
+    db = SessionLocal()
+    entry = db.query(WorkEntry).one()
+    entry.hours = D(5)
+    db.add(AuditLog(actor_id=world["boss"]["id"], entity="work_entries", entity_id=entry.id,
+                    field="hours", old_value="10.00", new_value="5.00",
+                    created_at=datetime.combine(api_today() + timedelta(days=1),
+                                                datetime.min.time())))
+    db.commit()
+    db.close()
+    p = api_week(client, world, start)
+    assert (p["state"], D(p["amount"]), D(p["by_advance"])) == ("paid", D(50), D(40))
