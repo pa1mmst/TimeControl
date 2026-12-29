@@ -104,6 +104,41 @@ module.exports = (SEED) => {
       expect(last === 'person-restore', '«Вернуть» не в конце: ' + last);
     },
 
+    // Часы в строке темы — по дням; последний день из пяти записей мог войти не весь, его
+    // не складываем. «Всё выплачено» не умалчивает о днях без часов.
+    async t73_summaries(data) {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await teamCard(page, SEED.worker.id);
+      data.cut = await sum(page, 'card.hours');
+      expect(data.cut === 'Сегодня 6 ч · вчера 3 ч', 'по дням: ' + data.cut);
+      await teamCard(page, SEED.worker3.id);
+      data.one = await sum(page, 'card.hours');
+      expect(/^Последняя запись: /.test(data.one), 'пять записей за день: ' + data.one);
+      await teamCard(page, SEED.worker2.id);
+      await openTopic(page, 'card.money');
+      await page.click(CARD + ' [data-action="pay-one"]');
+      await page.click('[data-testid="pay-give"]');
+      await waitSum(page, 'card.money', 'Всё выплачено');
+      expect(await page.locator('[data-topic="card.money"] .topic__warn').isVisible(),
+        'не сказано про дни без часов: ' + await sum(page, 'card.money'));
+    },
+
+    // «Сохранить» из «О заказчике» при ошибке в свёрнутых «Полях» не молчит: тема раскрывается.
+    async t73_hidden_error() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await page.click('.bottom-nav__item[data-nav-target="team"]');
+      await page.click('#teamSegment [data-team-tab="clients"]');
+      await page.click('#clientsList [data-client-id]');
+      await page.click('#ceLocations .loc:has-text("Поле 2") [data-loc-open]');
+      await page.click('#ceLocations [data-loc-rename]');
+      await page.fill('#ceFieldName', '');
+      await page.click('[data-topic="client.fields"] > summary');
+      await openTopic(page, 'client.about');
+      await page.click('#clientEditForm button[type="submit"]');
+      await page.waitForSelector('[data-topic="client.fields"][open] #ceLocError:not([hidden])',
+        { timeout: 6000 });
+    },
+
     // Заказчик и предмет инвентаря: первая тема раскрыта, «Закрыть» и «Удалить» — под темами.
     async t73_sheets(data) {
       const { page } = await openApp(SEED.manager.tg_id);

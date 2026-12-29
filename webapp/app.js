@@ -6027,9 +6027,15 @@
         const hideErr = () => {
             sheet.querySelectorAll('#ceError, #ceLocError').forEach((el) => { el.hidden = true; });
         };
+        // Свёрнутая тема прятала бы ошибку и неотправленное: «Сохранить» как будто молчит.
+        const reveal = (el) => {
+            const topic = el.closest('details');
+            if (topic) topic.open = true;
+        };
         // Ошибка открытого поля — у самого поля: низ длинной карточки не виден.
         const showErr = (msg) => {
             const el = locBox.querySelector('#ceLocError') || errEl;
+            reveal(el);
             el.textContent = msg;
             el.hidden = false;
             el.scrollIntoView({ block: 'nearest' });
@@ -6305,9 +6311,8 @@
             const name = sheet.querySelector('#ceName').value.trim();
             if (!name) { sheet.querySelector('#ceName').focus(); return; }
             // набранное название поля или пометка: «Сохранить» внизу их не теряет
-            if (!(await saveLoc())) return;
             // и с голосовым: идущая запись сначала сохраняется
-            if (!(await voiceFinish())) return;
+            if (!(await saveLoc()) || !(await voiceFinish())) { reveal(locBox); return; }
             try {
                 const changed = { name: name, notes: sheet.querySelector('#ceNotes').value.trim() || null };
                 await api.updateClient(c.id, changed);
@@ -9731,7 +9736,7 @@
         const wk = s.week;
         if (wk.all_paid) {
             return escapeHtml(t('allPaid')) + (wk.unrecorded
-                ? ' <span class="warn-text">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
+                ? '<span class="warn-text topic__warn">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
         }
         return escapeHtml(t('personOwedNow')) + ': <b>' +
             escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</b>';

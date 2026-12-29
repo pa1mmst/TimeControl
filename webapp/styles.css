@@ -1650,11 +1650,13 @@ button.cal__row { cursor: pointer; }
 .topic__sum { display: block; font-size: 16px; color: var(--muted); }
 .topic__sum--clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .topic__sum b { color: var(--text); white-space: nowrap; }
+.topic__warn { display: block; }
 .topic__body { padding: 12px; }
 .topic__body > :first-child { margin-top: 0; }
 .topic__body > :last-child { margin-bottom: 0; }
 .topic__body > .btn--block:not(:first-child) { margin-top: 8px; }
 /* рамка уже есть у темы — вторых рамок и плашек внутри нет */
-.topic__body .cal { border: 0; padding: 0; }
+.topic__body .cal { border: 0; padding: 0; margin-left: -8px; margin-right: -8px; }
+.topic__body .cal__head { overflow-wrap: normal; } /* «‹ сентябрь» не рвётся посреди слова */
 .topic__body .week-facts { background: none; padding: 0; }
 

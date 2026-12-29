@@ -86,7 +86,7 @@
         const wk = s.week;
         if (wk.all_paid) {
             return escapeHtml(t('allPaid')) + (wk.unrecorded
-                ? ' <span class="warn-text">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
+                ? '<span class="warn-text topic__warn">' + escapeHtml(t('allPaidNoHours')) + '</span>' : '');
         }
         return escapeHtml(t('personOwedNow')) + ': <b>' +
             escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</b>';
