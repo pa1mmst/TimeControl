@@ -2,7 +2,7 @@
 // Подключаются из scenarios.js; данные перед сценарием готовит pytest (tests/test_browser.py).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, openPerson, openCard, pickWeek, expect, openTopic } = require('./harness');
+const { openApp, text, norm, openPerson, openCard, pickWeek, expect, openTopic, openJob } = require('./harness');
 
 const MONEY = '#screenMoney';
 const ALL = MONEY + ' [data-action="pay-all"]';
@@ -170,6 +170,7 @@ module.exports = (SEED) => {
       });
       await page.click(DASH + ' [data-action="day-add-one"]');
       await leaves(page, 'добавить на работу', 'Отмена');
+      await openJob(page, DASH + ' [data-testid="day-job"]');
       await page.click(DASH + ' [data-action="day-person"]');
       await page.waitForSelector('#sheetRoot [data-testid="day-chips"]');
       await leaves(page, 'часы человеку', 'Отмена');

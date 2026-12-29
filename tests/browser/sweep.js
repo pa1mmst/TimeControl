@@ -47,14 +47,9 @@ async function tgBack(page) {
 // Весь видимый текст приложения: открытый экран, шторка, нижняя навигация, тосты.
 async function pageText(page) {
   const s = await page.evaluate(() => {
-    // инициалы в аватарках («ПС») — не текст интерфейса
-    const av = Array.from(document.querySelectorAll('.avatar'));
-    av.forEach((a) => { a.dataset.d = a.style.display; a.style.display = 'none'; });
     const sels = ['.screen:not([hidden])', '#sheetRoot', '#bottomNav:not([hidden])', '#toastRoot'];
-    const out = sels.map((q) => Array.from(document.querySelectorAll(q))
+    return sels.map((q) => Array.from(document.querySelectorAll(q))
       .map((e) => e.innerText || '').join('\n')).join('\n');
-    av.forEach((a) => { a.style.display = a.dataset.d; });
-    return out;
   });
   return norm(s.replace(/\n+/g, ' \n '));
 }

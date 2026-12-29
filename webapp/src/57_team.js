@@ -70,7 +70,7 @@
 
     function personRowHtml(u) {
         return '<div class="card card--tap person-row" data-user-id="' + u.id + '" role="button" tabindex="0">' +
-            '<div class="row-line">' + avatarHtml(u.id, u.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(u.name) +
             (u.is_manager ? '<span class="person-row__role">' + escapeHtml(t('role.manager')) + '</span>' : '') +
             (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
@@ -320,7 +320,7 @@
         const forAll = s.rate_today_from === 'all';
         const fromValue = forAll ? '' : (s.rate_today_from || today);
         const sheet = openSheet(
-            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span></div>' +
             '<form id="userEditForm" class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +

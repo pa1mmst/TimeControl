@@ -36,7 +36,7 @@
                 if (options.blob && response.ok) return await response.blob();
                 text = await response.text();
             } catch (err) {
-                if (!options.quiet) toast(t('network.error'), 'error');
+                if (!options.quiet) toastNetwork();
                 throw new Error(t('network.error'));
             } finally {
                 if (timer) clearTimeout(timer);

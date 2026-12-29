@@ -58,7 +58,7 @@
         matrixTaskId: null, // задание открытой матрицы
         summaryUserId: null, // человек открытой карточки
         summary: null,      // его данные (/users/{id}/summary) — для кнопок карточки
-        topics: {},         // какие темы раскрыты («card.money»: true), см. topicHtml
+        topics: {},         // какие темы раскрыты («card.money»: true), см. topicHtml и foldHtml
         usersInactive: null, // кто больше не работает (внизу «Людей»)
         teamTab: 'people',  // активный сегмент вкладки «Люди»
         teamQuery: '', clientsQuery: '', invQuery: '', // поле «Найти…» над списками
@@ -70,7 +70,6 @@
         dayAt: null,        // доска #46: какого числа загружен день руководителя
         dayPast: null,      // доска #61: открытый прошлый день (раньше вчера)
         dayLateAll: false,  //   показаны все дни без часов, а не только последние
-        dayPastOpen: new Set(), // «дата:работа» — вчерашние карточки, где показаны все люди (доска #71)
         meTodayAt: null,    //   и «Сегодня» работника
         sessionExpired: false,
         watching: false,    // подписки на возврат в приложение уже стоят
@@ -384,7 +383,6 @@
             "jobsOne": "{n} работа",
             "jobsFew": "{n} работы",
             "jobsMany": "{n} работ",
-            "dayShowAll": "Показать всех ({n})",
             "dayEmptyTitle": "На сегодня работа ещё не назначена",
             "dayAssign": "Назначить работу",
             "dayAtWork": "на работе",
@@ -1026,7 +1024,6 @@
             "jobsOne": "{n} робота",
             "jobsFew": "{n} роботи",
             "jobsMany": "{n} робіт",
-            "dayShowAll": "Показати всіх ({n})",
             "dayEmptyTitle": "На сьогодні роботу ще не призначено",
             "dayAssign": "Призначити роботу",
             "dayAtWork": "на роботі",
@@ -1668,7 +1665,6 @@
             "jobsOne": "{n} trabajo",
             "jobsFew": "{n} trabajos",
             "jobsMany": "{n} trabajos",
-            "dayShowAll": "Ver todos ({n})",
             "dayEmptyTitle": "Hoy todavía no hay trabajo asignado",
             "dayAssign": "Asignar trabajo",
             "dayAtWork": "trabajando",
@@ -2138,22 +2134,6 @@
         return '';
     }
 
-    function initials(name) {
-        const parts = String(name || '?').trim().split(/\s+/);
-        let s = parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '');
-        return s.toUpperCase();
-    }
-
-    const AVATAR_COLORS = ['#4ADE80', '#60A5FA', '#FBBF24', '#F472B6', '#A78BFA', '#34D399', '#FB923C'];
-    function avatarColor(id) {
-        return AVATAR_COLORS[Math.abs(id || 0) % AVATAR_COLORS.length];
-    }
-
-    function avatarHtml(id, name) {
-        return '<span class="avatar" style="background:' + avatarColor(id) + '">' +
-            escapeHtml(initials(name)) + '</span>';
-    }
-
     /* ========================================================
      * Тёмная тема Telegram + подсказки первого запуска
      * ======================================================== */
@@ -2176,9 +2156,11 @@
     }
     function mixRgb(a, b, k) { return a.map((v, i) => v + (b[i] - v) * k); }
 
-    const THEME_VARS = ['--bg', '--surface', '--surface-2', '--text', '--muted', '--accent', '--accent-ink'];
+    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--tap', '--text', '--muted'];
+    const TAP_GREEN = [0x4A, 0xDE, 0x80]; // --accent тёмной темы
 
     // Цвета из tg.themeParams поверх тёмной палитры; слабые по контрасту — отбрасываем.
+    // Цвет кнопок Telegram не берём: зелёное у нас значит «можно нажать» (docs/design/look.md).
     function applyTheme() {
         const root = document.documentElement;
         THEME_VARS.forEach((v) => root.style.removeProperty(v));
@@ -2193,7 +2175,13 @@
             if (!bg || relLum(bg) > 0.2) bg = null;
             const eff = bg || base.bg;
             const set = (name, c) => root.style.setProperty(name, rgbToHex(c));
-            if (bg) set('--bg', bg);
+            let tap = [0x21, 0x47, 0x3A];
+            if (bg) {
+                tap = mixRgb(bg, TAP_GREEN, 0.2);
+                set('--bg', bg);
+                set('--band', mixRgb(bg, [0, 0, 0], 0.35));
+                set('--tap', tap);
+            }
             let text = hexToRgb(p.text_color);
             if (text && contrastOf(text, eff) >= 7) set('--text', text); else text = base.text;
             let surf = hexToRgb(p.secondary_bg_color);
@@ -2207,16 +2195,15 @@
             const hint = hexToRgb(p.hint_color);
             const s2 = bg ? surf2 : [0x2A, 0x3A, 0x4B];
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5) set('--muted', hint);
-            const btn = hexToRgb(p.button_color);
-            const btnInk = hexToRgb(p.button_text_color);
-            if (btn && btnInk && contrastOf(btn, eff) >= 4.5 && contrastOf(btn, s2) >= 4.5 &&
-                contrastOf(btnInk, btn) >= 4.5) {
-                set('--accent', btn); set('--accent-ink', btnInk);
-            }
+                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, tap) >= 4.5) set('--muted', hint);
+        }
+        // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
+        const band = getComputedStyle(root).getPropertyValue('--band').trim();
+        if (tg && tg.setHeaderColor && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
+            try { tg.setHeaderColor(band); } catch (e) { /* клиент без своего цвета */ }
         }
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#FFFFFF');
+        if (meta) meta.setAttribute('content', band || '#E3EAE5');
     }
 
     const hintsSeenMem = {};
@@ -2239,24 +2226,61 @@
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }
 
-    // Всплывающее сообщение (тост). Автоскрытие через 3.5с.
+    // Сообщение внизу экрана, над кнопками (доска #74). Ошибку видно дольше, касание убирает
+    // любое. Телефон вибрирует: «получилось» и «не получилось» — по-разному.
+    const TOAST_MS = 3500;
+    const TOAST_ERROR_MS = 7000;
     let toastTimer = null;
+    let toastSeq = 0; // номер показанного: отложенное сообщение не закрывает более новое
     function toast(message, kind) {
-        const root = $('#toastRoot');
+        toastSeq++;
         let el = document.getElementById('toast');
         if (!el) {
             el = document.createElement('div');
             el.id = 'toast';
-            el.className = 'toast';
-            root.appendChild(el);
+            el.addEventListener('click', () => { el.hidden = true; });
+            $('#toastRoot').appendChild(el);
         }
         el.textContent = message;
         el.className = 'toast' + (kind ? ' toast--' + kind : '');
+        el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
         el.hidden = false;
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+        toastPlace(el);
+        if (kind) haptic(kind);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, kind === 'error' ? TOAST_ERROR_MS : TOAST_MS);
     }
 
+    // Над нижней кнопкой экрана или вкладками; при открытой шторке — вверху, чтобы не
+    // закрыть её кнопки.
+    function toastPlace(el) {
+        const sheet = !!$('#sheetRoot').innerHTML || !!fieldMap;
+        const bars = sheet ? [] : Array.from(document.querySelectorAll(
+            '.screen:not([hidden]) .day-sticky, .screen:not([hidden]) .he-sticky, #bottomNav'));
+        const top = bars.map((b) => b.getBoundingClientRect())
+            .filter((r) => r.height && r.bottom > window.innerHeight / 2)
+            .reduce((min, r) => Math.min(min, r.top), window.innerHeight);
+        el.style.top = sheet ? 'calc(12px + env(safe-area-inset-top))' : 'auto';
+        el.style.bottom = sheet ? 'auto' : (window.innerHeight - top + 10) + 'px';
+    }
+
+    function haptic(kind) {
+        if (!tg || !tg.HapticFeedback || !tg.isVersionAtLeast || !tg.isVersionAtLeast('6.1')) return;
+        try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) { /* телефон не умеет */ }
+    }
+
+    // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
+    // сообщение поверх не нужно.
+    function toastNetwork() {
+        const seq = toastSeq;
+        setTimeout(() => {
+            if (toastSeq !== seq) return;
+            const text = t('network.error');
+            const said = Array.from(document.querySelectorAll(
+                '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
+            if (said) haptic('error'); else toast(text, 'error');
+        }, 60);
+    }
     /* ========================================================
      * 5c. Доска #46: часы руководителя сначала кладутся в телефон, потом
      *     отправляются. Нет связи или устарел вход — ждут и уходят сами; повтор
@@ -2780,8 +2804,8 @@
     function closeSheet() {
         const root = $('#sheetRoot');
         root.innerHTML = '';
-        // Закрытое окно откроется как в первый раз; темы карточки под ним остаются.
-        Object.keys(state.topics).forEach((k) => { if (k.indexOf('card.') !== 0) delete state.topics[k]; });
+        // Закрытое окно откроется как в первый раз; раскрытое на экране под ним остаётся.
+        Object.keys(state.topics).forEach((k) => { if (!/^(card|day)\./.test(k)) delete state.topics[k]; });
         const cb = state._sheetClose;
         state._sheetClose = null;
         navSync();
@@ -2858,7 +2882,7 @@
                 if (options.blob && response.ok) return await response.blob();
                 text = await response.text();
             } catch (err) {
-                if (!options.quiet) toast(t('network.error'), 'error');
+                if (!options.quiet) toastNetwork();
                 throw new Error(t('network.error'));
             } finally {
                 if (timer) clearTimeout(timer);
@@ -3267,10 +3291,11 @@
                 : '<div class="card-sub"><span class="muted">' + escapeHtml(t('notEnteredToday')) + '</span></div>')
             : '';
         const enterBtn = canEnter
-            ? '<button class="btn btn--primary btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
+            ? '<button class="btn btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
               escapeHtml(t('enterHours')) + '</button>'
             : '';
-        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+        return '<div class="card card--tap ' + jobCls(task.title) + '" data-task-id="' + task.id +
+            '" role="button" tabindex="0">' + jobArtHtml(task.title) + GO_ICON +
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             (sub ? '<div class="card-sub"><span>' + sub + '</span></div>' : '') +
             (workers ? '<div class="card-sub"><span>' + workers + '</span></div>' : '') +
@@ -3306,7 +3331,8 @@
     function doneCardHtml(task) {
         const line = (html, cls) => (html
             ? '<div class="' + (cls || 'card-sub') + '"><span>' + html + '</span></div>' : '');
-        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+        return '<div class="card card--tap ' + jobCls(task.title) + '" data-task-id="' + task.id +
+            '" role="button" tabindex="0">' + jobArtHtml(task.title) + GO_ICON +
             line(escapeHtml(task.location_names.join(', ')), 'card-title card-field') +
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             line(escapeHtml(jobWhen(task)), 'card-sub card-when') +
@@ -3346,6 +3372,37 @@
             '<div class="topic__body">' + o.body + '</div></details>';
     }
 
+    // Строка, которая раскрывается на месте (доска #74): в ней главное, внутри — люди.
+    // key и open — как у topicHtml; head и body — готовый HTML; under — кнопка или строка,
+    // видная и у свёрнутой; attrs — атрибуты всего блока; job — название работы, если строка о ней.
+    function foldHtml(o) {
+        const open = o.key in state.topics ? state.topics[o.key] : !!o.open;
+        return '<div class="fold' + (open ? ' is-open' : '') + '" ' + o.attrs + '>' +
+            '<button type="button" class="fold__head' + (o.job ? ' ' + jobCls(o.job) : '') +
+            '" data-action="fold" data-fold="' + o.key + '" aria-expanded="' + open + '">' +
+            (o.job ? jobArtHtml(o.job) : '') + '<span class="fold__main">' + o.head + '</span>' +
+            (o.job ? GO_ICON : '<span class="chev" aria-hidden="true">›</span>') + '</button>' + (o.under || '') +
+            '<div class="fold__body"' + (open ? '' : ' hidden') + '>' + o.body + '</div></div>';
+    }
+
+    // Стрелка на блоке своего цвета: зелёная плашка — «нажимается».
+    const GO_ICON = '<span class="go" aria-hidden="true"><span class="chev"></span></span>';
+
+    // Раскрыть или свернуть, не перерисовывая экран: место и прокрутка остаются.
+    function toggleFold(btn) {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        state.topics[btn.getAttribute('data-fold')] = open;
+        btn.setAttribute('aria-expanded', open);
+        btn.parentElement.classList.toggle('is-open', open);
+        btn.parentElement.querySelector('.fold__body').hidden = !open;
+    }
+
+    // Значки на двух главных кнопках «Сегодня» — в стиле нижней панели.
+    const btnIcon = (paths) => '<svg class="btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+    const PLUS_ICON = btnIcon('<path d="M12 5v14M5 12h14"/>');
+    const CLOCK_ICON = btnIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>');
+
     /* ========================================================
      * 9b. Возврат на «домашний» экран по роли
      * ======================================================== */
@@ -3360,6 +3417,84 @@
             '</span><span class="stat__label">' + escapeHtml(label) + '</span></div>';
     }
 
+    /* ========================================================
+     * 9c. ВИД РАБОТЫ (доска #74): свой спокойный цвет и негромкий рисунок.
+     *     И то и другое берётся из названия, поэтому на всех экранах и в любой день работа
+     *     выглядит одинаково. Видов работ больше, чем рисунков: незнакомой достаётся общий
+     *     («поле») и цвет по названию. Цвета — .job--* в styles.css, правила —
+     *     docs/design/look.md.
+     * ======================================================== */
+    const JOB_COLORS = ['apricot', 'clay', 'rose', 'mauve', 'lavender', 'blue', 'sand', 'stone'];
+    const JOB_ART = {
+        citrus: '<circle cx="27" cy="38" r="17"/><path d="M27 21c1-10 9-14 19-13 0 9-8 14-19 13z"/>' +
+            '<path d="M46 33a13 13 0 1 1-4 22"/>',
+        round: '<circle cx="32" cy="37" r="20"/><path d="M32 22c-6 0-10-3-12-7 6-1 9 0 12 3 3-3 6-4 12-3-2 4-6 7-12 7z"/>' +
+            '<path d="M32 18v-7"/>',
+        kiwi: '<ellipse cx="32" cy="34" rx="25" ry="20"/><ellipse cx="32" cy="34" rx="7" ry="5"/>' +
+            '<path d="M32 23v-3M32 48v-3M17 34h-3M50 34h-3M21 26l-2-2M45 44l-2-2M43 26l2-2M21 42l-2 2"/>',
+        avocado: '<path d="M32 6c8 0 10 10 14 19 5 12 2 33-14 33S13 37 18 25C22 16 24 6 32 6z"/><circle cx="32" cy="41" r="8"/>',
+        grapes: '<circle cx="21" cy="28" r="6.5"/><circle cx="34" cy="28" r="6.5"/><circle cx="47" cy="28" r="6.5"/>' +
+            '<circle cx="27.500" cy="39" r="6.5"/><circle cx="40.500" cy="39" r="6.5"/><circle cx="34" cy="50" r="6.5"/><path d="M34 21V8c5-3 10-2 13 2-4 4-9 4-13 2"/>',
+        olive: '<path d="M8 54C20 46 38 30 54 8"/><ellipse cx="40" cy="42" rx="6" ry="9"/><ellipse cx="24" cy="54" rx="5" ry="8"/>' +
+            '<path d="M36 28c-9 1-15-3-17-11 9-2 15 2 17 11zM21 42c-8 1-13-3-15-9 8-2 13 1 15 9z"/>',
+        basket: '<path d="M8 32h48l-6 24H14z"/><path d="M15 32c0-13 7-21 17-21s17 8 17 21"/><path d="M11 40h42M13 48h38M24 32l2 24M40 32l-2 24"/>',
+        shears: '<circle cx="17" cy="49" r="8"/><circle cx="45" cy="49" r="8"/><path d="M22 43 44 8M40 43 19 8"/>',
+        branch: '<path d="M10 58C20 44 30 26 34 6"/><path d="M29 24c10 2 17-2 20-11-10-3-18 1-20 11zM22 40c10 3 18 0 22-8-9-4-18-1-22 8zM27 30C18 29 13 24 13 15c9 0 14 5 14 15z"/>',
+        drop: '<path d="M26 8c9 12 16 20 16 30a16 16 0 0 1-32 0C10 28 17 20 26 8z"/><path d="M50 30c4 6 7 10 7 14a7 7 0 0 1-9 7"/><path d="M18 39a8 8 0 0 0 7 8"/>',
+        sprout: '<path d="M32 56V28"/><path d="M32 32C31 19 22 12 8 13c0 13 9 20 24 19zM32 26c0-10 7-17 23-17 0 12-8 19-23 17z"/><path d="M8 56h48"/>',
+        spray: '<rect x="10" y="22" width="24" height="34" rx="5"/><path d="M16 22v-8h12v8M34 32c8 0 6-16 14-16"/><path d="M52 10l4-3M54 17h5M52 24l4 3"/>',
+        crate: '<path d="M8 22h48v34H8zM8 33h48M8 45h48M17 22v34M47 22v34"/><path d="M18 22c0-6 4-9 8-9s6 3 7 9c1-6 4-9 7-9s7 3 7 9"/>',
+        tractor: '<circle cx="18" cy="44" r="13"/><circle cx="18" cy="44" r="4"/><circle cx="50" cy="50" r="7"/><path d="M16 31V10h17l4 20h17v14M31 46h12M44 30V17"/>',
+        field: '<circle cx="47" cy="17" r="8"/><path d="M4 40c14-9 40-9 56 0M10 57c3-9 8-15 14-19M32 57V34M54 57c-3-9-8-15-14-19"/><path d="M4 57h56"/>'
+    };
+    // Слова на трёх языках -> рисунок и, у плодов, цвет. Первое подошедшее: плод важнее дела
+    // («Обрезка мандаринов» — это мандарины).
+    const JOB_KINDS = [
+        [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin/, 'citrus', 'apricot'],
+        [/хурм|kaki|caqui|гранат|granad/, 'round', 'clay'],
+        [/помидор|томат|помідор|tomate|яблок|яблук|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
+        [/киви|ківі|kiwi/, 'kiwi', 'sand'],
+        [/авокадо|aguacat/, 'avocado', 'stone'],
+        [/виноград|\buvas?\b|vendimia|viñ/, 'grapes', 'mauve'],
+        [/(^|\s)олив|маслин|aceitun|\boliv/, 'olive', 'lavender'], // не «полив»
+        [/полив|зрош|орош|\brieg|\bregar/, 'drop', 'blue'],
+        [/обрез|обріз|подрез|\bpoda/, 'shears'],
+        [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
+        [/прополк|сорняк|бур.?ян|посад|посев|посів|сажа|deshierb|escard|maleza|plant|siembr/, 'sprout'],
+        [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
+        [/погруз|разгруз|завантаж|розвантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
+        [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|labran|transport/, 'tractor'],
+        [/сбор|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
+    ];
+
+    function jobLook(title) {
+        const s = String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const kind = JOB_KINDS.find((k) => k[0].test(s)) || [null, 'field'];
+        let h = 7;
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return { art: kind[1], color: kind[2] || JOB_COLORS[((h ^ (h >>> 9)) >>> 0) % JOB_COLORS.length] };
+    }
+
+    function jobSvg(cls, art) {
+        return '<svg class="' + cls + '" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" ' +
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + JOB_ART[art] + '</svg>';
+    }
+
+    // Класс блока работы (фон её цвета) и рисунок в его углу — ставятся вместе.
+    function jobCls(title) { return 'job job--' + jobLook(title).color; }
+    function jobArtHtml(title) { return jobSvg('job__art', jobLook(title).art); }
+
+    // Где места мало (строка, кнопка выбора): маленькая плашка того же цвета с тем же рисунком.
+    function jobMark(title) {
+        const look = jobLook(title);
+        return '<span class="job-mark job--' + look.color + '" aria-hidden="true">' + jobSvg('job-mark__art', look.art) + '</span>';
+    }
+
+    // Шапка экрана одной работы: что и где. html — готовые строки под названием.
+    function jobHeadHtml(title, html) {
+        return '<div class="' + jobCls(title) + ' job-head">' + jobArtHtml(title) +
+            '<div class="job-head__title">' + escapeHtml(title) + '</div>' + (html || '') + '</div>';
+    }
     /* ========================================================
      * 10. Список заданий (вкладка руководителя)
      * ======================================================== */
@@ -3505,7 +3640,7 @@
             const workers = (task.assignments || []).map((a) => {
                 const su = summary && summary.by_user.find(
                     (u) => u.user_id === a.user.id);
-                return '<div class="row-line">' + avatarHtml(a.user.id, a.user.name) +
+                return '<div class="row-line">' +
                     '<span class="row-line__name">' + escapeHtml(a.user.name) +
                     '</span>' +
                     (su ? '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(su.total_hours)) + '</span>' : '') +
@@ -3547,7 +3682,7 @@
             // Две темы (доска #73): кто работает и сколько — и сама работа. Что делается
             // со всей работой (завершить, изменить, удалить) — под ними.
             const html =
-                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+                jobHeadHtml(task.title) +
                 topicHtml({ key: 'job.crew', icon: 'people', title: t('topicCrew'), open: true,
                     sum: escapeHtml(peopleCount((task.assignments || []).length) +
                         (summary ? ' · ' + fmtHoursUnit(totalHours) : '')),
@@ -3820,7 +3955,7 @@
                 // доска #44: кому часы запишутся по 0 €
                 noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
             };
-            $('#heTaskTitle').textContent = task.title;
+            $('#heTaskTitle').innerHTML = jobHeadHtml(task.title);
             renderHoursEntry();
         } catch (err) {
             $('#heError').textContent = err.message;
@@ -3892,7 +4027,7 @@
                   (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
-            return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
+            return '<div class="row-line he-row">' +
                 '<span class="row-line__name">' + escapeHtml(u.name) + badge +
                 (ctx.noRate.has(u.id)
                     ? '<span class="badge badge--wait">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +
@@ -4245,7 +4380,7 @@
         const row = (j) => '<button type="button" class="day-check" role="checkbox" aria-checked="false" ' +
             'data-testid="ask-tick" data-ask-tick="' + j.task_id + '">' +
             '<span class="day-box" aria-hidden="true"></span>' +
-            '<span class="day-row__who"><b>' + name(j) + '</b>' +
+            jobMark(j.title) + '<span class="day-row__who"><b>' + name(j) + '</b>' +
             (sub(j) ? '<span>' + sub(j) + '</span>' : '') + noHours(j) + '</span></button>';
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +
@@ -4484,7 +4619,7 @@
         const n = state.dayNew;
         const chip = (value, label, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-action="day-title" data-testid="day-title" data-title="' +
-            escapeHtml(value) + '">' + escapeHtml(label) + '</button>';
+            escapeHtml(value) + '">' + (value ? jobMark(value) : '') + escapeHtml(label) + '</button>';
         const titles = state.day.recent_titles || [];
         $('#dnWhat').innerHTML =
             (titles.length ? '<div class="chip-row">' +
@@ -4897,7 +5032,7 @@
                         '<button type="button" class="row-line row-line--btn" data-action="rep-person"' +
                         ' data-user="' + p.user_id + '"><span class="rep-name">' + escapeHtml(p.name) +
                         '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(p.hours)) +
-                        ' ›</span></button>').join('') + '</div>'
+                        '</span><span class="chev" aria-hidden="true">›</span></button>').join('') + '</div>'
                     : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
                 (r.clients.length
@@ -4982,9 +5117,8 @@
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
         const shown = await renderPeriod(body, 'payouts',
-            '<div class="form-row">' +
-            '<button class="btn btn--primary" data-action="pay-preview">' + escapeHtml(t('payPreview')) + '</button>' +
-            '</div>' +
+            '<button class="btn btn--primary btn--block" data-action="pay-preview">' +
+            escapeHtml(t('payPreview')) + '</button>' +
             '<div id="payData"></div>');
         if (shown) await refreshPayPreview();
     }
@@ -5590,7 +5724,7 @@
 
     function personRowHtml(u) {
         return '<div class="card card--tap person-row" data-user-id="' + u.id + '" role="button" tabindex="0">' +
-            '<div class="row-line">' + avatarHtml(u.id, u.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(u.name) +
             (u.is_manager ? '<span class="person-row__role">' + escapeHtml(t('role.manager')) + '</span>' : '') +
             (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
@@ -5840,7 +5974,7 @@
         const forAll = s.rate_today_from === 'all';
         const fromValue = forAll ? '' : (s.rate_today_from || today);
         const sheet = openSheet(
-            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span></div>' +
             '<form id="userEditForm" class="form">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('workerName')) + '</span>' +
@@ -6823,7 +6957,7 @@
             (i.notes ? '<span class="inv-item__notes">' + escapeHtml(i.notes) + '</span>' : '') + '</span>' +
             '<span class="inv-item__btns">' +
             (i.stock > 0
-                ? '<button class="btn btn-small btn--primary" data-action="inv-give" data-id="' + i.id + '">' +
+                ? '<button class="btn btn-small" data-action="inv-give" data-id="' + i.id + '">' +
                   escapeHtml(t('invGiveShort')) + '</button>'
                 : '<button class="btn btn-small" data-action="inv-restock" data-id="' + i.id + '">' +
                   escapeHtml(t('invRestock')) + '</button>') +
@@ -6884,7 +7018,7 @@
                   '" data-user="' + userId + '">' + escapeHtml(t('invPassShort')) + '</button>' +
                   '<button class="btn btn-small" data-action="inv-return-all" data-id="' + item.id +
                   '" data-user="' + userId + '">' + escapeHtml(t('invToStock')) + '</button>'
-                : '<button class="btn btn-small btn--primary" data-action="inv-give" data-id="' + item.id + '">' +
+                : '<button class="btn btn-small" data-action="inv-give" data-id="' + item.id + '">' +
                   escapeHtml(t('invGiveShort')) + '</button>') +
             '</span></div></div>';
         const group = (title, n, rows) =>
@@ -6897,7 +7031,7 @@
             : '') +
             groups.map((g) => group(
                 '<button type="button" class="inv-group__who" data-action="inv-open-person" data-user="' +
-                g.id + '">' + avatarHtml(g.id, g.name) + '<span>' + escapeHtml(g.name) + '</span></button>',
+                g.id + '"><span>' + escapeHtml(g.name) + '</span></button>',
                 g.rows.reduce((s, r) => s + r.qty, 0),
                 g.rows.map((r) => row(r.item, r.qty, g.id)).join(''))).join('');
     }
@@ -6957,7 +7091,7 @@
         const who = holders.length
             ? '<div class="list">' + holders.map((h) =>
                 '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
-                '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
+                '" data-user="' + h.user_id + '">' +
                 '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
               ).join('') + '</div>' +
@@ -7056,7 +7190,7 @@
                 '<div class="list">' + people.map((u) =>
                     '<button class="row-line row-line--btn" data-action="inv-give-one" data-id="' + i.id +
                     '" data-user="' + u.id + '"' + (from ? ' data-from="' + from.user_id + '"' : '') + '>' +
-                    avatarHtml(u.id, u.name) + '<span class="row-line__name">' + escapeHtml(u.name) +
+                    '<span class="row-line__name">' + escapeHtml(u.name) +
                     '</span></button>').join('') + '</div>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(keepLabel) +
                 '</button></div>');
@@ -7770,6 +7904,11 @@
     }
 
     function wkCard(html) { return '<div class="card wk-card">' + html + '</div>'; }
+    // Работа — того же цвета и с тем же рисунком, что у руководителя (доска #74).
+    function wkJobCard(title, html) {
+        return '<div class="card wk-card ' + jobCls(title) + '">' + jobArtHtml(title) +
+            '<div class="wk-job">' + escapeHtml(title) + '</div>' + html + '</div>';
+    }
     function wkNote(text) { return wkCard('<div class="wk-note">' + escapeHtml(text) + '</div>'); }
     const WK_SKELETON = '<div class="skeleton skeleton--card"></div>';
 
@@ -7804,7 +7943,7 @@
                         (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
                         (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
-            return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+            return wkJobCard(tk.title,
                 // Часы, которые руководитель записал за сегодня (доска #30).
                 (num(tk.my_hours_today) > 0
                     ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
@@ -7829,7 +7968,8 @@
               escapeHtml(t('hoursChanged', {
                   was: fmtHoursUnit(r.hours_was), now: fmtHoursUnit(r.hours)
               })) + '</div>';
-        return '<div class="wk-row" data-testid="history-row"><div>' +
+        return '<div class="wk-row" data-testid="history-row">' +
+            (r.task_title ? jobMark(r.task_title) : '') + '<div class="wk-row__main">' +
             '<div class="wk-day">' + escapeHtml(fmtDayLong(r.date)) + '</div>' +
             '<div class="wk-place">' + escapeHtml(r.location || r.task_title || '') + '</div>' +
             changed + '</div>' +
@@ -8810,10 +8950,11 @@
         }
         state.dayPast = null;
         const td = dayOf('today');
-        // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Контурная,
-        // чтобы не спутать с залитой «Записать часы».
+        // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Не залита,
+        // чтобы не спутать с «Записать часы».
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
-            'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+        let hoursBtn = '';
         if (!td.jobs.length) {
             h += '<div class="card day-empty" data-testid="day-empty">' +
                 '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>';
@@ -8822,47 +8963,92 @@
             const jobsOf = dayJobsOf(td);
             const managersAtWork = (d.crew || []).filter((c) => c.is_manager && jobsOf[c.user_id]).length;
             const allHours = td.with_hours >= td.people_count;
-            h += '<div class="dash-tiles" data-testid="day-summary">' +
-                '<div class="dash-tile"><b data-testid="day-at-work">' +
+            h += '<div class="day-sum" data-testid="day-summary">' +
+                '<div><b data-testid="day-at-work">' +
                 escapeHtml(t('dashOfTotal', { b: td.people_count, a: workers.length + managersAtWork })) +
                 '</b><span>' + escapeHtml(t('dayAtWork')) + '</span></div>' +
-                '<div class="dash-tile"><b data-testid="day-hours-total">' +
+                '<div><b data-testid="day-hours-total">' +
                 escapeHtml(td.with_hours ? fmtHoursUnit(td.hours_total) : '—') + '</b><span>' +
                 escapeHtml(allHours ? t('dayHoursWritten')
                     : t('dayHoursWrittenOf', { b: td.with_hours, a: td.people_count })) +
                 '</span></div></div>';
-            h += td.jobs.map((j) => {
-                const usual = dayUsual(j);
-                return '<div class="card day-job" data-testid="day-job" data-job="' + j.task_id + '">' +
-                    '<div class="card-title">' + escapeHtml(j.title) + '</div>' +
-                    (dayWhere(j) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(j)) + '</span></div>' : '') +
-                    '<div class="day-rows">' + j.people.map((p) =>
-                        dayRow('today', j, p, usual, dayTotalSub(jobsOf[p.user_id], p.user_id))).join('') +
-                    '</div>' +
-                    // Завершённую работу сервер людьми не меняет.
-                    (dayFindJob(j.task_id) ? '<button type="button" class="day-link day-link--go" data-action="day-people" data-task="' +
-                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>'
-                        : dayClosedHtml(j)) +
-                    '</div>';
-            }).join('');
-            const off = workers.filter((w) => !jobsOf[w.user_id]);
-            if (off.length) {
-                h += '<div class="card day-off" data-testid="day-off"><b>' + escapeHtml(t('dayOff')) + '</b>' +
-                    '<div class="day-off__list">' + off.map((w) =>
-                        '<button type="button" class="chip" data-action="day-add-one" data-user="' + w.user_id + '">' +
-                        escapeHtml(w.name) + ' ＋</button>').join('') + '</div></div>';
-            }
-            h += '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
-                '" data-action="day-hours" data-testid="day-hours">' +
+            h += td.jobs.map((j) => dayTodayJobHtml(td, j, jobsOf)).join('');
+            h += dayOffHtml(workers.filter((w) => !jobsOf[w.user_id]));
+            hoursBtn = '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
+                '" data-action="day-hours" data-testid="day-hours">' + CLOCK_ICON +
                 escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>';
+            // Все часы записаны — кнопка больше не ждёт внизу экрана.
+            if (allHours) { h += hoursBtn; hoursBtn = ''; }
         }
         // Порядок всегда один: сегодня, забытые часы, вчера, вопросы о пустых работах.
         // Забытые часы — выше «Вчера»: по ним ещё не заплачено, а вчерашних работ бывает много.
         h += dayLateHtml();
         h += dayPastHtml(d);
         h += askCardsHtml(d);
+        // Последней: прилипает над вкладками и видна, пока листают (доска #74).
+        if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
+    }
+
+    const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу
+    const OFF_SHOWN = 4;    // столько «не на работе» видно без нажатия
+
+    function dayFoldOpen(day) {
+        return day.jobs.length === 1 && day.jobs[0].people.length <= FOLD_PEOPLE;
+    }
+
+    // Работа одной строкой (доска #74): что, где, сколько людей и часов. Людей бывает 30,
+    // а работ за день 8 — имена открываются нажатием.
+    // Предупреждения о людях — и у свёрнутой: иначе о них не узнать.
+    function dayJobFold(day, which, job, o) {
+        const usual = dayUsual(job);
+        const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
+        const warn = [job.people.some((p) => p.pending) ? t('notSentMark') : '',
+            noRate.length ? t('rateNoneShort') + ': ' + noRate.join(', ') : ''].filter(Boolean);
+        return foldHtml({
+            key: 'day.' + day.date + '.' + job.task_id, open: dayFoldOpen(day), attrs: o.attrs, under: o.under,
+            job: job.title,
+            head: '<span class="fold__title">' + escapeHtml(job.title) + '</span>' +
+                (dayWhere(job) ? '<span class="fold__where">' + escapeHtml(dayWhere(job)) + '</span>' : '') +
+                '<span class="fold__sum" data-testid="day-job-sum">' + escapeHtml(o.sum) + '</span>' +
+                warn.map((w) => '<span class="fold__warn" data-testid="day-job-warn">' + escapeHtml(w) + '</span>').join(''),
+            body: '<div class="day-rows">' + job.people.map((p) =>
+                dayRow(which, job, p, usual, o.sub ? o.sub(p) : '')).join('') + '</div>' + (o.after || '')
+        });
+    }
+
+    function dayTodayJobHtml(day, job, jobsOf) {
+        const n = job.people.length;
+        const written = job.people.filter((p) => num(p.hours) > 0).length;
+        const hours = job.people.reduce((sum, p) => sum + num(p.hours), 0);
+        // Завершённую работу сервер людьми не меняет.
+        const open = !!dayFindJob(job.task_id);
+        return dayJobFold(day, 'today', job, {
+            attrs: 'data-testid="day-job" data-job="' + job.task_id + '"',
+            sum: [peopleCount(n), !written ? t('dayNoHours')
+                : written < n ? t('dayHoursWrittenOf', { b: written, a: n }) : fmtHoursUnit(hours)].join(' · '),
+            sub: (p) => dayTotalSub(jobsOf[p.user_id], p.user_id),
+            under: open ? '' : dayClosedHtml(job),
+            after: open ? '<button type="button" class="day-link" data-action="day-people" data-task="' +
+                job.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>' : ''
+        });
+    }
+
+    // «Не на работе»: нажать на имя — поставить на работу. Много людей — одной строкой.
+    function dayOffHtml(off) {
+        if (!off.length) return '';
+        const chips = '<div class="day-off__list">' + off.map((w) =>
+            '<button type="button" class="chip" data-action="day-add-one" data-user="' + w.user_id + '">' +
+            escapeHtml(w.name) + ' ＋</button>').join('') + '</div>';
+        if (off.length <= OFF_SHOWN) {
+            return '<div class="card day-off" data-testid="day-off"><b>' + escapeHtml(t('dayOff')) + '</b>' + chips + '</div>';
+        }
+        return foldHtml({
+            key: 'day.off', attrs: 'data-testid="day-off"', body: chips,
+            head: '<span class="fold__title">' + escapeHtml(t('dayOff')) + ' ' + escapeHtml(peopleCount(off.length)) +
+                '</span><span class="fold__sum fold__clip">' + escapeHtml(off.map((w) => w.name).join(', ')) + '</span>'
+        });
     }
 
     // Почему у работы нет кнопки «туда же» или «Изменить людей».
@@ -8891,72 +9077,35 @@
             day.jobs.length > 1 ? jobsCount(day.jobs.length) : '',
             day.jobs.length ? peopleCount(dayHere(day.jobs)) : '',
             day.jobs.length ? fmtHoursUnit(day.hours_total) : ''].filter(Boolean).join(' · ');
-        let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
+        let h = '<section class="part"><div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
             '</h3><span data-testid="day-y-sum">' + escapeHtml(sum) + '</span></div>';
         if (older || !day.jobs.length) {
             h += '<p class="muted day-note" data-testid="day-y-nobody">' +
                 escapeHtml(t('dayYesterdayNobody')) + '</p>';
         }
-        if (!day.jobs.length) return h;
+        if (!day.jobs.length) return h + '</section>';
         return h + '<div data-testid="day-yesterday">' +
-            day.jobs.map((j) => dayPastJobHtml(d, which, j)).join('') + '</div>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
+            day.jobs.map((j) => dayPastJobHtml(d, day, which, j)).join('') + '</div>' +
+            (dayFoldOpen(day) ? '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>' : '') + '</section>';
     }
 
-    const PAST_ALL = 10;  // до стольких человек карточка прошлого дня показывает всех
-    const PAST_SHOWN = 6; // у большой бригады — столько строк, пока не нажали «Показать всех»
-
-    // Кого видно в свёрнутой карточке большой бригады: у кого часов нет или они не как у всех
-    // (не больше PAST_ALL), остальными по порядку имён добираем до PAST_SHOWN.
-    function dayPastShort(people, usual) {
-        const odd = people.filter((p) => !(num(p.hours) > 0) || (usual !== null && num(p.hours) !== usual))
-            .slice(0, PAST_ALL);
-        const rest = people.filter((p) => !odd.includes(p)).slice(0, Math.max(0, PAST_SHOWN - odd.length));
-        return people.filter((p) => odd.includes(p) || rest.includes(p));
-    }
-
-    // Ключ развёрнутой карточки: работа в конкретный день.
-    function dayPastKey(which, taskId) {
-        return dayOf(which).date + ':' + taskId;
-    }
-
-    // «Показать всех (24)» — карточка раскрывается на месте и остаётся такой.
-    function dayPastAll(taskId) {
-        const y = window.scrollY;
-        state.dayPastOpen.add(dayPastKey(dayPastWhich(state.day), taskId));
-        renderManagerDash();
-        window.scrollTo(0, y);
-    }
-
-    // Работа прошлого дня: что, где, сколько людей и часов, люди — и кнопка «туда же»
-    // (доска #57) либо почему её нет.
-    function dayPastJobHtml(d, which, job) {
-        const usual = dayUsual(job);
-        const here = dayHere([job]);
+    // Работа прошлого дня: что, где, сколько людей и часов — и кнопка «туда же» (доска #57)
+    // либо почему её нет. Кнопка видна и у свёрнутой.
+    function dayPastJobHtml(d, day, which, job) {
         const hours = job.people.reduce((sum, p) => sum + (p.off ? 0 : num(p.hours)), 0);
         // Где ещё никого сегодня и работа идёт — решил сервер (again).
         const again = d.again.jobs.some((j) => j.task_id === job.task_id);
         const onToday = d.today.jobs.some((j) => j.task_id === job.task_id);
-        const action = again
-            ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
-              job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
-            : onToday && !job.done
-                ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
-                : dayClosedHtml(job);
-        const people = job.people.length <= PAST_ALL || state.dayPastOpen.has(dayPastKey(which, job.task_id))
-            ? job.people : dayPastShort(job.people, usual);
-        return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
-            '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
-            (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
-            '<p class="day-past__sum">' + escapeHtml([peopleCount(here),
-                hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
-            // Кнопка — над людьми: при большой бригаде её не приходится искать под списком.
-            action + '<div class="day-rows">' + people.map((p) => dayRow(which, job, p, usual)).join('') +
-            '</div>' + (people.length < job.people.length
-                ? '<button type="button" class="day-link day-link--go" data-action="day-past-all" data-task="' +
-                  job.task_id + '" data-testid="day-past-all">' +
-                  escapeHtml(t('dayShowAll', { n: job.people.length })) + '</button>'
-                : '') + '</div>';
+        return dayJobFold(day, which, job, {
+            attrs: 'data-testid="day-past-job" data-job="' + job.task_id + '"',
+            sum: [peopleCount(dayHere([job])), hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · '),
+            under: again
+                ? '<button type="button" class="btn btn--outline btn--block" data-action="day-copy" data-task="' +
+                  job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
+                : onToday && !job.done
+                    ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
+                    : dayClosedHtml(job)
+        });
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */
@@ -8979,21 +9128,21 @@
         if (!days.length) return '';
         const shown = state.dayLateAll ? days : days.slice(0, LATE_SHOWN);
         const yesterday = state.day.yesterday.date;
-        return '<div class="card day-late" data-testid="day-late"><h3 class="warn-text">' +
+        return '<section class="part day-late" data-testid="day-late"><h3 class="warn-text">' +
             escapeHtml(t('dayLateTitle')) + '</h3>' + shown.map((day) =>
             '<div class="day-late__day" data-testid="day-late-day" data-date="' + day.date + '"><b>' +
             escapeHtml(day.date === yesterday ? t('dayYesterday') + ', ' + fmtDay(day.date)
                 : fmtDay(day.date, 'short')) + '</b>' +
-            day.jobs.map((j) => '<p>' + escapeHtml(t('dayLateJob',
-                { job: dayTitle(j), n: peopleCount(j.people.length) })) + '</p>').join('') +
+            day.jobs.map((j) => '<p class="with-mark">' + jobMark(j.title) + '<span>' + escapeHtml(t('dayLateJob',
+                { job: dayTitle(j), n: peopleCount(j.people.length) })) + '</span></p>').join('') +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-late" ' +
             'data-date="' + day.date + '" data-testid="day-late-go">' + escapeHtml(t('enterHours')) +
             '</button></div>').join('') +
             (days.length > shown.length
-                ? '<button type="button" class="day-link day-link--go" data-action="day-late-all" ' +
+                ? '<button type="button" class="day-link" data-action="day-late-all" ' +
                   'data-testid="day-late-all">' +
                   escapeHtml(t('dayLateMore', { n: daysCount(days.length - shown.length) })) + '</button>'
-                : '') + '</div>';
+                : '') + '</section>';
     }
 
     // Остальные дни — на том же месте экрана.
@@ -9107,7 +9256,8 @@
         const n = pick.picked.size;
         const label = n ? t('dayAssignN', { n: peopleCount(n) }) : pick.here ? t('dayUnplaceAll') : t('dayTickPeople');
         $('#dayPeopleBody').innerHTML =
-            '<p class="muted day-step">' + escapeHtml(job ? dayTitle(job) : '') + '</p>' +
+            (job ? jobHeadHtml(job.title, dayWhere(job)
+                ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') : '') +
             dayChecksHtml(pick.taskId) +
             '<div class="day-sticky"><button type="button" class="btn btn--primary btn--block btn--big" ' +
             'data-action="day-assign-ok" data-testid="day-assign-ok"' + (n || pick.here ? '' : ' disabled') + '>' +
@@ -9151,7 +9301,8 @@
         const d = state.day;
         const who = (d.crew || []).find((c) => c.user_id === userId);
         if (!who) return;
-        const card = (j) => '<button type="button" class="card card--tap day-pick" data-dj="' + j.task_id + '">' +
+        const card = (j) => '<button type="button" class="card card--tap day-pick ' + jobCls(j.title) +
+            '" data-dj="' + j.task_id + '">' + jobArtHtml(j.title) + GO_ICON +
             '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
             (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') + '</button>';
         const sheet = openSheet(
@@ -9222,10 +9373,9 @@
             (jobs.length ? jobs.map((j) => {
                 const c = dayCommonOf(j);
                 const done = j.people.every((p) => num(p.hours) > 0);
-                return '<div class="card day-job" data-testid="day-hours-job" data-job="' + j.task_id + '">' +
-                    '<div class="card-title">' + escapeHtml(j.title) + '</div>' +
-                    '<div class="card-sub"><span>' + escapeHtml([(j.location_names || []).join(', '),
-                        peopleCount(j.people.length)].filter(Boolean).join(' · ')) + '</span></div>' +
+                return '<div class="day-job" data-testid="day-hours-job" data-job="' + j.task_id + '">' +
+                    jobHeadHtml(j.title, '<div class="card-sub"><span>' + escapeHtml([(j.location_names || []).join(', '),
+                        peopleCount(j.people.length)].filter(Boolean).join(' · ')) + '</span></div>') +
                     (many ? '' : '<div class="day-stepper"><span>' + escapeHtml(t('dayAllBy')) + '</span>' +
                     '<button type="button" data-action="day-minus" data-task="' + j.task_id + '" aria-label="−1/2">−</button>' +
                     '<output data-testid="day-common">' + escapeHtml(fmtHoursUnit(c)) + '</output>' +
@@ -9427,8 +9577,8 @@
             // Предложенный 0 (день уже полон на других полях) никто не выбирал.
             const blank = !f.h && !f.set;
             return '<div class="split__field" data-testid="split-field" data-job="' + f.job.task_id + '">' +
-                '<div class="split__name"><b>' + escapeHtml(dayPlace(f.job)) + '</b>' +
-                (dayPlace(f.job) !== f.job.title ? '<span>' + escapeHtml(f.job.title) + '</span>' : '') + '</div>' +
+                '<div class="split__name with-mark">' + jobMark(f.job.title) + '<div><b>' + escapeHtml(dayPlace(f.job)) + '</b>' +
+                (dayPlace(f.job) !== f.job.title ? '<span>' + escapeHtml(f.job.title) + '</span>' : '') + '</div></div>' +
                 (f.fixed
                     ? '<div class="split__fixed"><b>' + escapeHtml(fmtHoursUnit(f.h)) + '</b><span>' +
                       escapeHtml(t('splitOwn')) + '</span></div>'
@@ -9609,8 +9759,7 @@
             escapeHtml(t(label)) + '</button>';
         const canEnter = until && (task.assignments || []).length;
         body.innerHTML =
-            '<p class="muted my-hours">' + escapeHtml(m.title) + '</p>' +
-            (where ? '<p class="muted">' + escapeHtml(where) + '</p>' : '') +
+            jobHeadHtml(m.title, where ? '<div class="card-sub"><span>' + escapeHtml(where) + '</span></div>' : '') +
             (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
                 ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
             table +
@@ -9699,7 +9848,7 @@
         const isSelf = state.user && state.user.id === s.id;
         const bot = (CONFIG.botUsername || 'agrofirmbot').replace('@', '');
         body.innerHTML =
-            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
@@ -9793,7 +9942,7 @@
         return '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
             ((s.last_entries || []).length
                 ? s.last_entries.map((e) =>
-                    '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
+                    '<div class="row-line">' + jobMark(e.task_title) + '<span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
                     escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')
@@ -10335,6 +10484,7 @@
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
                 else if (action === 'nav-back') navBack();
+                else if (action === 'fold') toggleFold(btn);
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
@@ -10580,8 +10730,7 @@
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
         else if (action === 'day-hours') openDayHours('today');
         else if (action === 'day-late') dayRun(() => openDayOn(btn.getAttribute('data-date')));
-        else if (action === 'day-past-all') dayPastAll(parseInt(btn.getAttribute('data-task'), 10));
-        else if (action === 'day-late-all') dayLateMore()
+        else if (action === 'day-late-all') dayLateMore();
         else if (action === 'day-split') openDaySplit(state.dayWhich);
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);

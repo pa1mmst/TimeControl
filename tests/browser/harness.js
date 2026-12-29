@@ -194,6 +194,13 @@ function expect(cond, message) {
   if (!cond) throw new Fail(message);
 }
 
+// Доска #74: работа — одна строка, люди открываются нажатием. sel — карточка работы.
+async function openJob(page, sel) {
+  const head = sel + ' [data-action="fold"]';
+  await page.waitForSelector(head);
+  if (await page.getAttribute(head, 'aria-expanded') !== 'true') await page.click(head);
+}
+
 // Запуск сценария: печатает одну строку JSON {ok, error?, data?, errors[]}.
 // JS-ошибки любой открытой страницы валят сценарий.
 async function run(fn) {
@@ -216,6 +223,6 @@ async function run(fn) {
 
 module.exports = {
   BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, openPerson, openCard, openTopic, openTopics,
-  pickWeek,
+  pickWeek, openJob,
   expect, run, Fail,
 };

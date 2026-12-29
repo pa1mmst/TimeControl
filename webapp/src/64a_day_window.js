@@ -51,8 +51,8 @@
             // Предложенный 0 (день уже полон на других полях) никто не выбирал.
             const blank = !f.h && !f.set;
             return '<div class="split__field" data-testid="split-field" data-job="' + f.job.task_id + '">' +
-                '<div class="split__name"><b>' + escapeHtml(dayPlace(f.job)) + '</b>' +
-                (dayPlace(f.job) !== f.job.title ? '<span>' + escapeHtml(f.job.title) + '</span>' : '') + '</div>' +
+                '<div class="split__name with-mark">' + jobMark(f.job.title) + '<div><b>' + escapeHtml(dayPlace(f.job)) + '</b>' +
+                (dayPlace(f.job) !== f.job.title ? '<span>' + escapeHtml(f.job.title) + '</span>' : '') + '</div></div>' +
                 (f.fixed
                     ? '<div class="split__fixed"><b>' + escapeHtml(fmtHoursUnit(f.h)) + '</b><span>' +
                       escapeHtml(t('splitOwn')) + '</span></div>'

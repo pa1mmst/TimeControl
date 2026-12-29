@@ -1,29 +1,43 @@
 /* ============================================================
  * Time Control — Telegram Mini App
- * File: webapp/styles.css  (v=13)
- * Светлая палитра (белый фон, тёмный текст), карточки без рамок,
- * кнопки 48px, радиусы 8/12/16, без теней, bottom sheet с затемнением,
- * toast / skeleton / empty.
+ * File: webapp/styles.css
+ * Общий вид (доска #74), правила — docs/design/look.md:
+ * — зелёное (заливка --accent или бледный фон --tap) — то, что нажимается, и только оно;
+ * — --band — спокойные полосы, которые делят экран на части;
+ * — у работы свой спокойный цвет и рисунок (.job--*), они не означают «нажми»;
+ * — важное выделено (сколько отдать, у кого нет часов), остальное обычного размера.
  * ============================================================ */
 
 :root {
     --bg: #FFFFFF;
-    --surface: #F6F7F8;
-    --surface-2: #ECEEF0;
-    --border: rgba(0, 0, 0, .08);
-    --topic-line: rgba(17, 24, 39, .22);
-    --accent: #15803D;
+    --band: #E3EAE5;
+    --surface: #F1F5F2;
+    --surface-2: #E4EAE6;
+    --border: rgba(16, 27, 21, .16);
+    --line: #6B7A71;
+    --accent: #12692F;
     --accent-ink: #FFFFFF;
-    --text: #111827;
-    --muted: #566070;
-    --danger: #C81E1E;
-    --warn: #B45309;
-    --info: #2563EB;
-    --backdrop: rgba(15, 23, 42, .32);
+    --tap: #DCEFE1;
+    --tap-ink: #0E5327;
+    --tap-line: #9CC5AA;
+    --tap-open: #C3DFCB;
+    --text: #101B15;
+    --muted: #4B5A51;
+    --danger: #B3181B;
+    --danger-bg: #FBE6E5;
+    --warn: #8F4300;
+    --backdrop: rgba(16, 27, 21, .45);
     --r-lg: 16px;
     --r-md: 12px;
     --r-sm: 8px;
     --pad: 16px;
+    --nav-h: 72px;
+    --fs-note: 15px;
+    --fs-body: 16px;
+    --fs-name: 17px;
+    --fs-head: 20px;
+    --fs-title: 25px;
+    --fs-sum: 44px;
     --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 
@@ -37,7 +51,7 @@ html { font-size: 16px; }
 body {
     margin: 0;
     font-family: -apple-system, "SF Pro Text", Inter, system-ui, sans-serif;
-    font-size: 16px;
+    font-size: var(--fs-body);
     line-height: 1.4;
     background: var(--bg);
     color: var(--text);
@@ -45,9 +59,9 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-h1, h2, h3 { font-weight: 700; line-height: 1.25; margin: 0; }
-h2 { font-size: 20px; margin: 6px 0 12px; }
-h3 { font-size: 16px; }
+h1, h2, h3 { font-weight: 800; line-height: 1.2; margin: 0; }
+h2 { font-size: var(--fs-title); letter-spacing: -.01em; margin: 0; overflow-wrap: break-word; }
+h3 { font-size: var(--fs-head); }
 
 #app {
     max-width: 640px;
@@ -60,11 +74,7 @@ h3 { font-size: 16px; }
 /* ============================================================
    БЕЗ ШАПКИ (доска #11, шаг 6): дата — под заголовком «Сегодня»
    ============================================================ */
-.screen-date {
-    font-size: 14px;
-    color: var(--muted);
-    margin: -4px 0 8px;
-}
+.screen-date { font-size: var(--fs-body); color: var(--muted); margin: 2px 0 0; }
 .screen-date:first-letter { text-transform: uppercase; }
 
 /* Язык на «Люди»: строка «Язык  [RU ES UK]» */
@@ -85,26 +95,18 @@ body.tg-back .btn-back { display: none; }
 /* Переключатель языка RU · ES · UK (доска #11): на виду в заголовке «Сегодня»
    у руководителя и работника, одним нажатием, текущий язык подсвечен */
 .screen-header > div:first-child { min-width: 0; }
-.lang-switch {
-    display: flex;
-    flex: none;
-    gap: 2px;
-    padding: 3px;
-    background: var(--surface);
-    border-radius: var(--r-md);
-}
+.lang-switch { display: flex; flex: none; gap: 4px; }
 .lang-switch__btn {
     min-width: 44px;
-    height: 44px;
-    padding: 0 8px;
+    height: 48px;
+    padding: 0 6px;
     border: none;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--muted);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: .02em;
     cursor: pointer;
 }
 .lang-switch__btn.is-active {
@@ -115,13 +117,10 @@ body.tg-back .btn-back { display: none; }
 /* ============================================================
    КАРТОЧКИ (без рамок)
    ============================================================ */
-.card {
-    background: var(--surface);
-    border-radius: var(--r-md);
-    padding: var(--pad);
-}
+.card { background: var(--surface); border-radius: var(--r-lg); padding: var(--pad); }
 
 .card--tap {
+    background: var(--tap);
     cursor: pointer;
     transition: transform .15s var(--ease-out);
     -webkit-user-select: none;
@@ -129,14 +128,15 @@ body.tg-back .btn-back { display: none; }
 }
 .card--tap:active { transform: scale(.98); }
 
-.card-title { font-weight: 600; margin-bottom: 4px; }
+.card-title { font-size: var(--fs-name); font-weight: 700; line-height: 1.3; margin-bottom: 4px; overflow-wrap: anywhere; }
 .card-sub {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
     align-items: center;
-    font-size: 14px;
+    font-size: 16px;
     color: var(--muted);
+    overflow-wrap: anywhere;
 }
 .card-hours {
     margin-left: auto;
@@ -150,24 +150,24 @@ body.tg-back .btn-back { display: none; }
    ЭКРАН РАБОТНИКА (доска #27): крупно, мало слов, одна колонка
    ============================================================ */
 .wk-screen { font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
-#screenToday .screen-date { font-size: 17px; margin: 0; }
-.wk-screen .screen-header { margin-bottom: 12px; }
+#screenToday .screen-date { font-size: 18px; }
 .wk-card { margin-bottom: 10px; overflow-wrap: anywhere; }
-.wk-job { font-size: 24px; font-weight: 700; line-height: 1.25; }
+.wk-job { font-size: 25px; font-weight: 800; line-height: 1.2; }
 .wk-fact { margin-top: 12px; }
-.wk-label { display: block; font-size: 16px; color: var(--muted); }
-.wk-strong { font-weight: 600; }
+.wk-label { display: block; font-size: 17px; color: var(--muted); }
+.wk-strong { font-size: 22px; font-weight: 700; }
 .wk-map {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 54px;
+    min-height: 64px;
     margin-top: 14px;
     border-radius: var(--r-md);
     background: var(--accent);
     color: var(--accent-ink);
-    font-weight: 700;
+    font-size: 21px;
+    font-weight: 800;
     text-decoration: none;
 }
 .wk-row {
@@ -175,14 +175,14 @@ body.tg-back .btn-back { display: none; }
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    padding: 9px 0;
+    padding: 12px 0;
 }
 .wk-row + .wk-row { border-top: 1px solid var(--border); }
-.wk-row > div:first-child { min-width: 0; }
+.wk-row__main { flex: 1; min-width: 0; }
 .wk-day { font-weight: 600; }
 .wk-day:first-letter { text-transform: uppercase; }
-.wk-place { font-size: 16px; color: var(--muted); }
-.wk-num { font-size: 24px; font-weight: 700; white-space: nowrap; }
+.wk-place { font-size: 17px; color: var(--muted); }
+.wk-num { font-size: 24px; font-weight: 800; white-space: nowrap; }
 .wk-num--sm { font-size: 21px; }
 .wk-changed {
     margin-top: 6px;
@@ -193,7 +193,7 @@ body.tg-back .btn-back { display: none; }
     font-size: 16px;
     font-weight: 600;
 }
-.wk-older { margin-top: 8px; min-height: 48px; }
+.wk-older { margin-top: 8px; }
 .wk-note { font-size: 17px; margin-top: 6px; }
 .wk-note:first-child { margin-top: 0; }
 
@@ -207,11 +207,11 @@ body.tg-back .btn-back { display: none; }
     flex-direction: column;
     gap: 8px;
     width: 100%;
-    margin-bottom: 12px;
+    margin: 8px 0;
     padding: 12px;
-    border: 1px solid var(--warn);
+    border: 2px solid var(--warn);
     border-radius: var(--r-md);
-    background: var(--surface);
+    background: var(--bg);
     color: var(--text);
     font: inherit;
     font-size: 16px;
@@ -241,28 +241,15 @@ body.tg-back .btn-back { display: none; }
     gap: 4px;
 }
 
-.stat__value {
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-}
+.stat__value { font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
-.stat__label {
-    font-size: 14px;
-    color: var(--muted);
-}
+.stat__label { font-size: 16px; color: var(--muted); }
 
 /* ============================================================
    БЕЙДЖИ СТАТУСОВ
    ============================================================ */
-.badge {
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--muted);
-}
-.badge--active, .badge--done { color: var(--accent); }
+.badge { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.badge--active, .badge--done { color: var(--text); }
 .badge--draft { color: var(--muted); }
 .badge--cancelled { color: var(--danger); }
 .badge--wait { color: var(--warn); }
@@ -274,109 +261,95 @@ body.tg-back .btn-back { display: none; }
 .matrix {
     border-collapse: collapse;
     width: 100%;
-    font-size: 14px;
+    font-size: 17px;
     font-variant-numeric: tabular-nums;
 }
 .matrix th, .matrix td {
-    border: 1px solid var(--border, rgba(0, 0, 0, .08));
-    padding: 6px 8px;
+    height: 48px;
+    border: 2px solid var(--bg);
+    padding: 4px 10px;
     text-align: center;
     white-space: nowrap;
 }
-.matrix thead th { font-weight: 600; color: var(--muted); }
-.matrix tbody th { font-weight: 500; text-align: left; }
-.matrix-cell--empty { color: var(--muted); opacity: .5; }
-.matrix-cell--tap { cursor: pointer; }
-.matrix-cell--tap:active { background: var(--border, rgba(0, 0, 0, .08)); }
+.matrix thead th { font-size: 15px; font-weight: 600; color: var(--muted); }
+.matrix tbody th { font-weight: 700; text-align: left; }
+.matrix-cell--empty { color: var(--muted); }
+.matrix-cell--tap { background: var(--tap); color: var(--tap-ink); font-weight: 700; cursor: pointer; }
+.matrix-cell--tap:active { background: var(--tap-line); }
 /* Таблица открывается с последних дней: имена остаются на месте (доска #50) */
 .matrix tbody th, .matrix thead th:first-child {
     position: sticky;
     left: 0;
-    z-index: 1; /* полупрозрачные пустые ячейки иначе рисуются поверх имён */
+    z-index: 1;
     background: var(--bg);
     max-width: 40vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.25;
 }
+.matrix thead th:first-child { z-index: 2; }
 
 /* Отчёты и «кто что менял»: длинное переносится, а не обрезается */
-.rep-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rep-note { display: block; font-size: 14px; }
+#reportsBody .form-row { margin-bottom: 12px; }
+#payData .card { margin-bottom: 10px; }
+.rep-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
+.rep-note { display: block; font-weight: 400; font-size: var(--fs-note); }
 .change__what { font-weight: 600; overflow-wrap: anywhere; }
-.change__detail { font-size: 14px; overflow-wrap: anywhere; }
+.change__detail { font-size: var(--fs-note); overflow-wrap: anywhere; }
 
 /* ============================================================
-   КНОПКИ (48px)
+   КНОПКИ: главная — залитая, одна на экран; остальные — на бледно-зелёном
    ============================================================ */
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    height: 48px;
-    padding: 0 20px;
+    gap: 10px;
+    min-height: 52px;
+    padding: 10px 18px;
     border: none;
-    border-radius: var(--r-sm);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
     cursor: pointer;
     transition: transform .15s var(--ease-out), opacity .15s;
     -webkit-user-select: none;
     user-select: none;
 }
 .btn:active { transform: scale(.97); }
-.btn:disabled { opacity: .5; pointer-events: none; }
+.btn:disabled { background: var(--surface-2); color: var(--muted); box-shadow: none; pointer-events: none; }
 
 .btn--primary {
     background: var(--accent);
     color: var(--accent-ink);
 }
 
-.btn--ghost {
-    background: var(--surface-2);
-    color: var(--text);
-}
+.btn--ghost { background: var(--tap); color: var(--tap-ink); }
 
-.btn--danger {
-    background: rgba(220, 38, 38, .10);
-    color: var(--danger);
-}
+.btn--danger { background: var(--danger-bg); color: var(--danger); }
 
 .btn--block { display: flex; width: 100%; }
 
-.btn-small {
-    min-height: 44px;
-    height: 44px;
-    padding: 0 14px;
-    font-size: 14px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--text);
-    border: none;
-    font-family: inherit;
-    font-weight: 600;
-    cursor: pointer;
-}
+.btn-small { min-height: 48px; padding: 8px 14px; font-size: 16px; }
 
 .btn-back {
+    min-height: 48px;
+    padding: 0;
     background: transparent;
-    color: var(--accent);
-    min-height: 44px;
-    height: auto;
-    padding: 6px 0;
+    color: var(--tap-ink);
     justify-content: flex-start;
 }
 
 /* ============================================================
    СПИСКИ И СТРОКИ
    ============================================================ */
-.list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
+.list { display: flex; flex-direction: column; gap: 6px; }
 
 .row-line {
     display: flex;
@@ -390,48 +363,31 @@ body.tg-back .btn-back { display: none; }
 }
 
 .row-line--btn {
-    background: var(--surface);
+    min-height: 60px;
+    background: var(--tap);
     border: none;
     border-radius: var(--r-md);
-    padding: 12px var(--pad);
+    padding: 10px 14px;
     cursor: pointer;
     transition: transform .15s var(--ease-out);
 }
 .row-line--btn:active { transform: scale(.98); }
 
 .row-line__name {
-    font-size: 16px;
-    font-weight: 600;
+    font-size: var(--fs-name);
+    font-weight: 700;
+    line-height: 1.25;
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
-.row-line__meta {
-    font-size: 14px;
-    color: var(--muted);
-    white-space: nowrap;
-    flex-shrink: 0;
-}
+.row-line__meta { font-size: 16px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 
-.avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    color: #FFFFFF;
-    font-size: 14px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
 
 .muted { color: var(--muted); }
 .my-hours {
-    font-size: 14px;
+    font-size: 16px;
     text-align: center;
     margin: 16px 0 0;
 }
@@ -466,15 +422,15 @@ body.tg-back .btn-back { display: none; }
 }
 
 .sheet__handle {
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--border);
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line);
     margin: 0 auto 12px;
 }
 
-.sheet__title { font-size: 18px; margin-bottom: 6px; }
-.sheet__h3 { margin: 14px 0 6px; font-size: 14px; color: var(--muted); }
+.sheet__title { font-size: 22px; line-height: 1.2; margin-bottom: 6px; }
+.sheet__h3 { margin: 20px 0 6px; font-size: var(--fs-name); color: var(--text); }
 
 .sheet__totals {
     border-top: 1px solid var(--border);
@@ -506,12 +462,7 @@ body.tg-back .btn-back { display: none; }
 
 .form-field { display: block; }
 
-.form-label {
-    display: block;
-    font-size: 14px;
-    color: var(--muted);
-    margin-bottom: 6px;
-}
+.form-label { display: block; font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
 
 .form input[type="text"],
 .form input[type="date"],
@@ -522,27 +473,28 @@ body.tg-back .btn-back { display: none; }
 .form select,
 .form-field select {
     width: 100%;
-    height: 48px;
+    height: 56px;
     padding: 0 14px;
-    background: var(--surface-2);
-    border: 2px solid transparent;
-    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
     color: var(--text);
     font-family: inherit;
-    font-size: 16px;
+    font-size: 18px;
     outline: none;
     transition: border-color .15s;
     -webkit-appearance: none;
     appearance: none;
 }
 
+::placeholder { color: var(--muted); opacity: 1; }
 .form textarea { height: auto; padding: 12px 14px; resize: vertical; }
 
 /* appearance: none убирает стрелку — без неё список не отличить от поля ввода */
 .form select,
 .form-field select {
     padding-right: 40px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7380' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7a71' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 14px center;
 }
@@ -553,29 +505,21 @@ body.tg-back .btn-back { display: none; }
 
 .form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
 
-.form-error {
-    color: var(--danger);
-    font-size: 14px;
-    margin: 0;
-}
+.form-error { color: var(--danger); font-size: var(--fs-body); font-weight: 600; margin: 0; }
 
 .check-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 2px;
-    font-size: 15px;
-    cursor: pointer;
+    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 2px; font-size: var(--fs-body); cursor: pointer;
 }
 .check-item input[type="checkbox"],
 .check-item input[type="radio"] {
     accent-color: var(--accent);
-    width: 18px;
-    height: 18px;
+    flex: none;
+    width: 26px;
+    height: 26px;
 }
 
 /* ============================================================
@@ -591,14 +535,16 @@ body.tg-back .btn-back { display: none; }
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 10px 14px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
+    min-height: 48px;
+    padding: 8px 14px;
+    border-radius: var(--r-md);
+    background: var(--tap);
     border: none;
-    color: var(--text);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
+    text-align: left;
     cursor: pointer;
     transition: background .15s, color .15s, transform .15s var(--ease-out);
     -webkit-user-select: none;
@@ -606,22 +552,18 @@ body.tg-back .btn-back { display: none; }
 }
 .chip:active { transform: scale(.97); }
 
-.chip--on {
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 600;
-}
+.chip--on { background: var(--accent); color: var(--accent-ink); }
 
 /* ============================================================
    v5: работник — один экран
    ============================================================ */
 .icon-btn {
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     border: none;
-    background: var(--surface-2);
+    background: var(--tap);
     border-radius: var(--r-md);
-    color: var(--text);
+    color: var(--tap-ink);
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
@@ -637,27 +579,22 @@ body.tg-back .btn-back { display: none; }
    ============================================================ */
 
 /* ============================================================
-   СЕГМЕНТЫ (вкладки отчётов) — pill 44px
+   СЕГМЕНТЫ: выбранная часть экрана залита
    ============================================================ */
-.segment {
-    display: flex;
-    gap: 6px;
-    background: var(--surface);
-    border-radius: var(--r-md);
-    padding: 4px;
-    margin-bottom: 12px;
-}
+.segment { display: flex; gap: 6px; margin-bottom: 12px; }
 
 .segment__btn {
     flex: 1;
-    height: 44px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px;
     border: none;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--muted);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     cursor: pointer;
     transition: background .15s, color .15s;
 }
@@ -672,25 +609,21 @@ body.tg-back .btn-back { display: none; }
    ============================================================ */
 .he-date {
     width: 100%;
-    height: 56px;
+    height: 60px;
     border: none;
     border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--text);
+    background: var(--tap);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 18px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 700;
     text-align: left;
     padding: 0 var(--pad);
     cursor: pointer;
 }
 
 .he-same {
-    background: var(--surface);
-    border-radius: var(--r-md);
-    padding: 14px;
-    font-size: 16px;
-    font-weight: 600;
+    background: var(--tap); border-radius: var(--r-md); padding: 12px 14px; font-size: var(--fs-name); font-weight: 700;
 }
 
 .he-quick {
@@ -698,6 +631,7 @@ body.tg-back .btn-back { display: none; }
     gap: 8px;
     flex-wrap: wrap;
 }
+.he-quick .chip { min-width: 52px; justify-content: center; }
 
 .he-row { padding: 10px 0; }
 /* Пометка «уже записано …» — своей строкой под именем, на узком экране не за краем */
@@ -718,19 +652,19 @@ body.tg-back .btn-back { display: none; }
     font-size: 28px;
     font-weight: 600;
     font-family: inherit;
-    background: var(--surface);
-    border: 2px solid transparent;
-    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
     color: var(--text);
     outline: none;
     -webkit-appearance: none;
     appearance: none;
 }
-.he-input:focus, .he-input--on { border-color: var(--accent); }
+.he-input:focus, .he-input--on { border-color: var(--accent); border-width: 3px; }
 .he-input--bad, .he-input--bad:focus { border-color: var(--danger); }
 
 .he-unit {
-    font-size: 14px;
+    font-size: 16px;
     color: var(--muted);
     align-self: flex-end;
     padding-bottom: 8px;
@@ -754,7 +688,7 @@ body.tg-back .btn-back { display: none; }
     margin-top: 12px;
 }
 
-.he-save { height: 56px; font-size: 17px; }
+.he-save { min-height: 64px; font-size: 20px; }
 
 /* ============================================================
    НИЖНЯЯ НАВИГАЦИЯ
@@ -767,9 +701,10 @@ body.tg-back .btn-back { display: none; }
     width: 100%;
     max-width: 640px;
     display: flex;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom);
+    gap: 4px;
+    background: var(--bg);
+    border-top: 2px solid var(--band);
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
     z-index: 10;
 }
 
@@ -780,24 +715,24 @@ body.tg-back .btn-back { display: none; }
     align-items: center;
     gap: 2px;
     justify-content: center;
-    min-height: 56px;
-    padding: 8px 2px;
+    min-width: 0;
+    min-height: 60px;
+    padding: 6px 2px;
     border: none;
+    border-radius: var(--r-md);
     background: transparent;
-    color: var(--muted);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 15px;
+    font-weight: 600;
     cursor: pointer;
     -webkit-user-select: none;
     user-select: none;
 }
 
-.bottom-nav__icon {
-    width: 24px;
-    height: 24px;
-}
+.bottom-nav__icon { width: 27px; height: 27px; }
 
-.bottom-nav__item.is-active { color: var(--accent); }
+.bottom-nav__item.is-active { background: var(--accent); color: var(--accent-ink); }
 
 /* ============================================================
    ПУСТОЕ СОСТОЯНИЕ
@@ -813,34 +748,32 @@ body.tg-back .btn-back { display: none; }
     color: var(--muted);
 }
 
-.empty__text { font-size: 14px; }
+.empty__text { font-size: var(--fs-name); }
 
 /* ============================================================
    TOAST
    ============================================================ */
 .toast {
     position: fixed;
-    top: calc(12px + env(safe-area-inset-top));
     left: 50%;
     transform: translateX(-50%);
-    max-width: calc(100% - 32px);
-    background: var(--surface-2);
-    color: var(--text);
-    border-radius: var(--r-sm);
-    padding: 12px 18px;
-    font-size: 14px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    width: max-content;
+    max-width: min(608px, calc(100% - 24px));
+    background: var(--text);
+    color: var(--bg);
+    border-radius: var(--r-md);
+    padding: 14px 18px;
+    font-size: var(--fs-name);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
     z-index: 50;
-    animation: toast-in .25s var(--ease-out);
+    animation: fade-in .2s var(--ease-out);
 }
+.toast--error { background: var(--danger); color: #FFFFFF; }
+:root[data-theme="dark"] .toast--error { background: #B3181B; }
 
-.toast--error { color: var(--danger); }
-.toast--success { color: var(--accent); }
-
-@keyframes toast-in {
-    from { opacity: 0; transform: translate(-50%, -12px); }
-    to   { opacity: 1; transform: translate(-50%, 0); }
-}
 
 /* ============================================================
    SKELETON (shimmer)
@@ -869,8 +802,8 @@ body.tg-back .btn-back { display: none; }
    ============================================================ */
 .app-content {
     flex: 1;
-    padding: var(--pad);
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    padding: 0 var(--pad);
+    padding-bottom: calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
 }
 
 .screen[hidden] { display: none; }
@@ -880,14 +813,20 @@ body.tg-back .btn-back { display: none; }
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    margin: 0 calc(-1 * var(--pad)) 16px;
+    padding: 14px var(--pad);
+    background: var(--band);
 }
-.screen-header h2 { margin: 6px 0; }
+.screen-header--page { display: block; }
+.screen-header .lang-switch__btn:not(.is-active) { background: var(--bg); }
+/* Часть экрана: спокойная полоса во всю ширину отделяет её от предыдущей */
+.part {
+    margin: 24px calc(-1 * var(--pad)) 0;
+    padding: 20px var(--pad) 0;
+    border-top: 12px solid var(--band);
+}
 
-.screen-message {
-    text-align: center;
-    color: var(--muted);
-    padding: 12px 8px;
-}
+.screen-message { text-align: center; font-size: var(--fs-name); color: var(--muted); padding: 12px 8px; }
 
 .loader {
     width: 32px;
@@ -908,17 +847,18 @@ body.tg-back .btn-back { display: none; }
     .stat-row--2 { grid-template-columns: repeat(2, 1fr); }
     .form-row { grid-template-columns: 1fr; }
     .card-sub { gap: 6px; }
+    .segment__btn { font-size: 15px; }
 }
 
 
 /* ТЗ 11.11 этап 0: Деньги руководителя */
 .money-period { margin-top: 4px; }
-.money-period__dates { font-size: 14px; margin: 0 0 10px; text-align: center; }
+.money-period__dates { font-size: 16px; margin: 0 0 10px; text-align: center; }
 .pay-table-wrap { overflow-x: auto; margin-bottom: 14px; }
 .pay-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: 16px;
 }
 .pay-table th, .pay-table td {
     padding: 8px 4px;
@@ -926,7 +866,7 @@ body.tg-back .btn-back { display: none; }
     border-bottom: 1px solid rgba(128, 128, 128, .25);
     vertical-align: top;
 }
-.pay-table th { color: var(--muted); font-weight: 600; font-size: 14px; }
+.pay-table th { color: var(--muted); font-weight: 600; font-size: 15px; }
 .pay-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pay-table tbody tr[data-action] { cursor: pointer; }
 .pay-table tfoot td { font-weight: 700; border-bottom: none; }
@@ -934,84 +874,160 @@ body.tg-back .btn-back { display: none; }
 
 /* ТЗ 11.11 этап 1: Сегодня и Задания руководителя */
 /* Доска #11, шаг 3: «Сегодня» руководителя — плитки и люди в каждом задании */
-.dash-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
-.dash-tile {
-    background: var(--surface);
+.day-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin: 20px 0 16px; }
+.day-sum > div { min-width: 0; }
+.day-sum > div + div { border-left: 2px solid var(--border); padding-left: 16px; }
+.day-sum b { display: block; font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.day-sum span { font-size: 16px; line-height: 1.25; color: var(--muted); }
+.pill { flex: none; font-size: 18px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* у человека не как у всех на работе (меньше или больше) */
+.pill--diff { color: var(--warn); }
+.pill--empty { color: var(--muted); font-size: 16px; font-weight: 600; }
+
+/* Доска #16: день руководителя — «Сегодня», «Какая работа?», «Кто едет?», «Часы за сегодня» */
+.btn--big { min-height: 60px; padding: 12px 18px; font-size: 18px; font-weight: 800; margin-top: 12px; }
+.btn--outline { background: var(--tap); color: var(--tap-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.btn__icon { width: 26px; height: 26px; flex: none; }
+.day-top { margin-top: 0; }
+.day-empty { margin-top: 20px; text-align: center; padding: 28px var(--pad); }
+.day-job, .day-off, .day-past, .day-empty, .day-pick { margin-bottom: 8px; }
+.day-empty__title { font-size: var(--fs-head); font-weight: 800; }
+/* «Закрыть?» — о работе, где никого не было (доска #52) */
+.ask-card { margin: 12px 0; }
+.ask-card p { margin: 0 0 12px; font-size: var(--fs-name); font-weight: 700; overflow-wrap: anywhere; }
+.ask-card .btn + .btn { margin-top: 8px; }
+.day-link {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    min-height: 52px;
+    padding: 10px 14px;
+    border: none;
     border-radius: var(--r-md);
-    padding: 12px 14px;
+    background: var(--tap);
+    color: var(--tap-ink);
+    font: inherit;
+    font-size: var(--fs-name);
+    font-weight: 700;
+    cursor: pointer;
+}
+/* Список людей или полей: один блок, строки разделены просветом */
+.day-rows, .day-checks {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 0;
+    margin-top: 8px;
+    border-radius: var(--r-md);
+    overflow: hidden;
 }
-.dash-tile b { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.dash-tile span { font-size: 14px; color: var(--muted); }
-.pill {
-    flex: none;
-    font-size: 16px;
-    font-weight: 700;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-.pill--ok { color: var(--accent); }
-/* у человека не как у всех на работе (меньше или больше) */
-.pill--diff { color: var(--warn); }
-.pill--empty { color: var(--muted); font-weight: 600; }
-
-/* Доска #16: день руководителя — «Сегодня», «Какая работа?», «Кто едет?», «Часы за сегодня» */
-.btn--big { height: auto; min-height: 56px; padding: 12px 20px; font-size: 17px; line-height: 1.25; margin-top: 12px; }
-.btn--outline { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
-.day-top { margin-bottom: 12px; }
-.day-empty { text-align: center; padding: 20px var(--pad); }
-.day-job, .day-off, .day-past, .day-empty, .day-pick { margin-bottom: 12px; }
-.day-empty__title { font-size: 18px; font-weight: 700; }
-/* «Закрыть?» — о работе, где никого не было (доска #52) */
-.ask-card { margin: 12px 0; }
-.ask-card p { margin: 0 0 12px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
-.ask-card .btn + .btn { margin-top: 8px; }
-.day-link {
-    display: inline-block;
-    margin-top: 14px;
-    min-height: 44px;
-    padding: 8px 12px;
-    border: none;
-    background: none;
-    color: var(--muted);
-    font: inherit;
-    font-size: 15px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-}
-.day-rows { margin-top: 6px; }
 .day-row, .day-check {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
     min-height: 56px;
-    padding: 8px 0;
+    padding: 8px 14px;
     border: none;
-    border-top: 1px solid var(--border);
-    background: none;
+    background: var(--tap);
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: var(--fs-name);
+    line-height: 1.25;
     text-align: left;
     cursor: pointer;
 }
-.day-rows .day-row:first-child { border-top: none; }
 .day-row { justify-content: space-between; }
 .day-row__who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .day-row__who b { overflow-wrap: anywhere; }
-.day-row__who span { font-size: 15px; color: var(--muted); }
-.day-off b { display: block; margin-bottom: 8px; }
+.day-row__who span { font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
+/* ============================================================
+   ВИД РАБОТЫ (доска #74): свой спокойный цвет и рисунок в углу (41_job_look.js).
+   Бледнее и другого оттенка, чем --tap: цвет работы не значит «нажми».
+   ============================================================ */
+.job--apricot { --job: #FBEEDF; --job-art: #ECD2B3; }
+.job--clay { --job: #F9E8E2; --job-art: #E9C9BD; }
+.job--rose { --job: #F8E8ED; --job-art: #E7C8D2; }
+.job--mauve { --job: #F2E9F5; --job-art: #DACAE1; }
+.job--lavender { --job: #EAEBF9; --job-art: #CBCEEA; }
+.job--blue { --job: #E3EEF9; --job-art: #BED5EB; }
+.job--sand { --job: #F5EFDA; --job-art: #E0D5AC; }
+.job--stone { --job: #EEECE8; --job-art: #D5D0C8; }
+[data-theme="dark"] .job--apricot { --job: #362C22; --job-art: #524030; }
+[data-theme="dark"] .job--clay { --job: #372925; --job-art: #543C35; }
+[data-theme="dark"] .job--rose { --job: #37272F; --job-art: #533844; }
+[data-theme="dark"] .job--mauve { --job: #32293A; --job-art: #4A3B56; }
+[data-theme="dark"] .job--lavender { --job: #292D44; --job-art: #3C4263; }
+[data-theme="dark"] .job--blue { --job: #1F3147; --job-art: #2E4763; }
+[data-theme="dark"] .job--sand { --job: #33301F; --job-art: #4C472F; }
+[data-theme="dark"] .job--stone { --job: #2E3134; --job-art: #44494E; }
+.job { position: relative; overflow: hidden; background: var(--job); }
+.job > * { position: relative; }
+.job > .job__art { position: absolute; right: 6px; bottom: -8px; width: 84px; height: 84px; color: var(--job-art); }
+/* Работник: рисунок рядом с названием, под ним «Как проехать» читается без помех */
+.wk-card.job > .job__art { top: 6px; bottom: auto; }
+.wk-card.job > .wk-job { padding-right: 76px; min-height: 60px; }
+.job-head { margin-bottom: 14px; padding: 14px 92px 14px 14px; min-height: 76px; border-radius: var(--r-md); }
+.job-head__title { font-size: 19px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.job-head .card-sub { margin-top: 2px; }
+.job-mark {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--job);
+}
+.job-mark__art { width: 24px; height: 24px; color: var(--muted); }
+.with-mark { display: flex; align-items: flex-start; gap: 10px; }
+.with-mark > :last-child { min-width: 0; overflow-wrap: anywhere; }
+/* Зелёная плашка со стрелкой: сам блок своего цвета, а «нажимается» всё равно зелёное */
+.go {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--tap);
+}
+.go .chev { margin: 0 4px 0 0; }
+.fold.is-open .go .chev { margin: -4px 0 0; }
+.card.job > .go { position: absolute; top: 12px; right: 12px; }
+.card.job > .card-title { padding-right: 44px; }
+.card--tap.job { background: var(--job); }
+/* Имён на карточке много: текст обтекает рисунок, а не идёт поверх */
+.card--tap.job > .job__art { position: relative; float: right; right: -4px; bottom: auto; width: 64px; height: 64px; margin: 42px 0 0 8px; }
+.card.job .card-sub:has(> span:only-child) { display: block; }
+.card.card--tap.job .btn:not(.btn--primary) { background: var(--tap); color: var(--tap-ink); }
+.fold__head.job { align-items: flex-start; background: var(--job); }
+
+/* Строка, которая раскрывается на месте: работа, «Не на работе» (foldHtml) */
+.fold { margin-bottom: 8px; }
+.fold__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 76px;
+    padding: 12px 14px;
+    border: none;
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.fold__main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.fold__title { display: block; font-size: 19px; font-weight: 800; line-height: 1.2; }
+.fold__where { display: block; margin-top: 2px; font-size: 16px; line-height: 1.3; color: var(--muted); }
+.fold__sum { display: block; margin-top: 4px; font-size: var(--fs-body); font-weight: 700; line-height: 1.3; }
+.fold__warn { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--warn); }
+.fold__clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 400; }
+.fold .chev { transition: transform .15s; }
+.fold.is-open .fold__head .chev { transform: rotate(135deg); }
+.fold.is-open .fold__head:not(.job) { background: var(--tap-open); }
+.fold > .btn { margin-top: 6px; }
+.fold.is-open, .fold:has(> .btn), .fold:has(> .day-state) { margin-bottom: 20px; }
+.day-off b { display: block; margin-bottom: 8px; font-size: var(--fs-name); }
 .day-off__list { display: flex; flex-wrap: wrap; gap: 8px; }
-.day-yhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 28px 0 8px; }
-.day-yhead h3 { margin: 0; font-size: 20px; }
-.day-yhead span { font-size: 14px; color: var(--muted); text-align: right; }
-.day-note { font-size: 15px; margin: 8px 0 12px; }
-.day-step { margin: -4px 0 12px; font-size: 16px; }
+.day-yhead {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 12px;
+}
+.day-yhead span { font-size: 16px; color: var(--muted); }
+.day-note { font-size: 16px; margin: 8px 0 12px; }
+.day-step { margin: 0 0 12px; font-size: var(--fs-name); }
 .day-pick {
     display: flex;
     flex-direction: column;
@@ -1023,66 +1039,63 @@ body.tg-back .btn-back { display: none; }
     font: inherit;
     text-align: left;
 }
-.day-pick .card-title { font-size: 17px; margin: 0; }
-.day-pick__count { font-weight: 600; color: var(--accent); font-size: 15px; }
+.day-pick .card-title { margin: 0; }
 .day-box {
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
-    border: 2px solid var(--muted);
+    border: 2px solid var(--accent);
+    background: var(--bg);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    font-size: 18px;
+    font-size: 20px;
 }
 .day-check.is-on .day-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.day-check--all {
-    border: none;
-    border-radius: var(--r-md);
-    background: rgba(22, 163, 74, .10);
-    color: var(--accent);
-    padding: 12px 16px;
-    margin-bottom: 4px;
-}
-.day-check--all .day-box { border-color: var(--accent); }
+.day-check--all { min-height: 64px; margin-bottom: 8px; border-radius: var(--r-md); color: var(--tap-ink); font-size: 20px; }
 .day-check__now { color: var(--warn) !important; }
-.day-checks { margin-bottom: 8px; }
 .day-sticky {
     position: sticky;
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    padding: 8px 0 4px;
-    background: linear-gradient(to bottom, transparent, var(--bg) 30%);
-}
-.day-stepper { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
-.day-stepper span { flex: 1; font-size: 16px; }
-.day-stepper button {
-    width: 52px;
-    height: 52px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--border);
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+    z-index: 4;
+    margin: 16px calc(-1 * var(--pad)) 0;
+    padding: 10px var(--pad);
     background: var(--bg);
-    color: var(--text);
+    border-top: 2px solid var(--band);
+}
+.day-sticky .btn { margin: 0; }
+.day-stepper { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
+.day-stepper span { flex: 1; font-size: var(--fs-name); font-weight: 700; }
+.day-stepper button {
+    width: 60px;
+    height: 60px;
+    flex: none;
+    border-radius: var(--r-md);
+    border: none;
+    background: var(--tap);
+    color: var(--tap-ink);
     font: inherit;
-    font-size: 24px;
+    font-size: 30px;
+    font-weight: 700;
     cursor: pointer;
 }
-.day-stepper output { min-width: 72px; text-align: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.day-stepper output { min-width: 76px; text-align: center; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .day-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
-.day-chips .chip { justify-content: center; min-height: 52px; font-size: 18px; font-weight: 700; }
+.day-chips .chip { justify-content: center; min-height: 60px; padding: 0; font-size: 22px; font-weight: 800; }
 .day-other { display: flex; gap: 8px; }
 .day-other input {
     flex: 1;
     min-width: 0;
-    height: 52px;
+    height: 56px;
     padding: 0 14px;
-    background: var(--surface-2);
-    border: 2px solid transparent;
-    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: 18px;
     outline: none;
 }
 .day-other input:focus { border-color: var(--accent); }
@@ -1096,7 +1109,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 #sheetRoot #efTasks { margin-bottom: 12px; }
 
 /* Карточка «К выплате сейчас»: за какой период суммы */
-.pay-period { font-size: 14px; margin: -2px 0 6px; }
+.pay-period { font-size: 16px; margin: -2px 0 6px; }
 
 /* Экран входа: три шага */
 .login-steps {
@@ -1114,22 +1127,24 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #17212B;
+    --band: #0E151C;
     --surface: #1F2C3A;
     --surface-2: #2A3A4B;
-    --border: rgba(255, 255, 255, .12);
-    --topic-line: rgba(255, 255, 255, .26);
+    --border: rgba(255, 255, 255, .18);
+    --line: #8496A8;
     --accent: #4ADE80;
     --accent-ink: #0B1F12;
+    --tap: #21473A;
+    --tap-ink: #97F0B8;
+    --tap-line: #3C7A5E;
+    --tap-open: #285444;
     --text: #F1F5F9;
-    --muted: #A3B1C2;
-    --danger: #F87171;
+    --muted: #B4C0CE;
+    --danger: #FFA3A3;
+    --danger-bg: #4A2329;
     --warn: #FBBF24;
-    --info: #7DB3FF;
-    --backdrop: rgba(0, 0, 0, .55);
+    --backdrop: rgba(0, 0, 0, .6);
 }
-:root[data-theme="dark"] .btn--danger { background: rgba(248, 113, 113, .16); }
-:root[data-theme="dark"] .avatar { color: #0B1220; }
-:root[data-theme="dark"] .day-check--all { background: rgba(74, 222, 128, .12); }
 
 /* ============================================================
    Подсказки первого запуска (inline, не перекрывают контент)
@@ -1138,16 +1153,15 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .hint {
     margin: 0;
     padding: 12px 14px;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
+    border-radius: var(--r-md);
+    background: var(--surface);
     color: var(--text);
-    font-size: 16px;
+    font-size: var(--fs-body);
     line-height: 1.4;
 }
 .hints .btn { align-self: stretch; }
-.hints--one { flex-direction: row; align-items: center; gap: 8px; margin: 4px 0 12px; }
-.hints--one .hint { flex: 1; min-width: 0; padding: 8px 12px; font-size: 15px; }
-.hints--one .hints__ok { align-self: center; flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; }
+.hints--one { margin: 12px 0 0; }
+.hints--one .hint { padding: 0 0 8px; background: none; }
 
 /* Доска #11, шаг 2: «Деньги» руководителя — список людей */
 .pay-list { margin-bottom: 12px; }
@@ -1155,7 +1169,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-all, .pay-done { margin-bottom: 12px; }
 .pay-all--off { visibility: hidden; }
 .pay-done { text-align: center; }
-.pay-done__title { font-weight: 700; color: var(--accent); }
+.pay-done__title { font-size: var(--fs-name); font-weight: 800; }
 .sheet__exit { margin-top: 8px; }
 .pay-person { text-align: left; }
 .pay-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -1166,17 +1180,17 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .given + .given { border-top: 1px solid var(--border); }
 .given__line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .given__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-.given__name { font-weight: 600; overflow-wrap: anywhere; }
-.given__what, .given__note { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-.given__sum { font-weight: 700; font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.given__name { font-size: var(--fs-name); font-weight: 700; overflow-wrap: anywhere; }
+.given__what, .given__note { font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
+.given__sum { font-weight: 800; font-size: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .given--off .given__sum { text-decoration: line-through; color: var(--muted); }
 .given__cancel { align-self: flex-start; }
-.pay-list .pay-item + .pay-item { margin-top: 16px; }
+.pay-list .pay-item + .pay-item { margin-top: 0; }
 .pay-person__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-.pay-person__sub { font-size: 14px; overflow-wrap: anywhere; }
+.pay-person__sub { font-size: 16px; overflow-wrap: anywhere; }
 .pay-person__net {
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 20px;
+    font-weight: 800;
     white-space: nowrap;
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
@@ -1184,17 +1198,22 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .pay-rest { margin-bottom: 12px; }
 .pay-rest > summary {
     cursor: pointer;
-    min-height: 44px;
+    min-height: 56px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
-    gap: 6px;
-    color: var(--muted);
-    font-size: 14px;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
+    font-size: var(--fs-name);
+    font-weight: 700;
     list-style: none;
 }
 .pay-rest > summary::-webkit-details-marker { display: none; }
-.pay-rest > summary::after { content: '›'; font-size: 18px; transition: transform .15s; }
-.pay-rest[open] > summary::after { transform: rotate(90deg); }
+.pay-rest[open] > summary, .team-inactive[open] > summary { margin-bottom: 6px; }
+.pay-rest[open] > summary::after { transform: rotate(135deg); }
 
 /* ============================================================
    ДОСКА #19: «Люди» · Заказчики · Инвентарь — проще для новичка
@@ -1202,15 +1221,15 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 /* «Найти…» над длинным списком */
 .search-field {
     width: 100%;
-    height: 44px;
+    height: 56px;
     margin: 0 0 10px;
     padding: 0 14px;
-    background: var(--surface-2);
-    border: 2px solid transparent;
-    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
     color: var(--text);
     font-family: inherit;
-    font-size: 16px;
+    font-size: 18px;
     outline: none;
     -webkit-appearance: none;
     appearance: none;
@@ -1218,29 +1237,40 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .search-field:focus { border-color: var(--accent); }
 
 /* Строка-ссылка: стрелка «›» справа — значит, нажимается */
-.chev { color: var(--muted); font-size: 22px; line-height: 1; flex: none; }
-.person-row { padding-top: 4px; padding-bottom: 4px; }
-.person-row__role { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.chev {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    margin: 0 3px 0 2px;
+    border: solid var(--tap-ink);
+    border-width: 3px 3px 0 0;
+    font-size: 0;
+    transform: rotate(45deg);
+}
+.person-row { padding: 4px 14px; }
+.person-row__role { display: block; font-size: 16px; font-weight: 400; color: var(--muted); }
 .client-row { padding: 0 0 2px; }
-.client-row .row-line__name { font-size: 16px; }
 
 .team-inactive { margin-top: 16px; }
 .team-inactive > summary {
     cursor: pointer;
-    min-height: 44px;
+    min-height: 56px;
+    padding: 10px 14px;
     display: flex;
     align-items: center;
-    gap: 6px;
-    color: var(--muted);
-    font-size: 15px;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
+    font-size: var(--fs-name);
+    font-weight: 700;
     list-style: none;
 }
 .team-inactive > summary::-webkit-details-marker { display: none; }
-.team-inactive > summary::after { content: '›'; font-size: 18px; transition: transform .15s; }
-.team-inactive[open] > summary::after { transform: rotate(90deg); }
-.team-inactive .person-row { opacity: .75; }
+.team-inactive[open] > summary::after { transform: rotate(135deg); }
 
-.form-hint { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.form-hint { display: block; margin-top: 6px; font-size: 16px; color: var(--muted); }
 /* Доска #44: «нет ставки» и часы по 0 € — цветной текст */
 .warn-text, .day-row__who span.warn-text { color: var(--warn); }
 .rate-notice { margin: 8px 0; }
@@ -1250,23 +1280,20 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 /* Карточка человека */
 .person-gone {
     margin: 8px 0;
-    padding: 10px 12px;
-    border-radius: var(--r-sm);
-    background: rgba(220, 38, 38, .10);
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    background: var(--danger-bg);
     color: var(--danger);
-    font-weight: 600;
+    font-weight: 700;
 }
 .person-end { margin-top: 32px; }
-.person-end.btn--danger { background: transparent; box-shadow: inset 0 0 0 2px var(--danger); }
-:root[data-theme="dark"] .person-end.btn--danger { background: transparent; }
 [data-testid="person-data"] .btn { margin-top: 8px; }
 [data-testid="person-data"] .row-line { justify-content: space-between; }
-[data-testid="person-inventory"] .row-line__name { font-size: 15px; font-weight: 500; }
 
 /* Участки заказчика: поле + «Добавить» в одну строку */
 .inline-add { display: flex; gap: 8px; align-items: center; }
 .inline-add input { flex: 1; min-width: 0; }
-.inline-add .btn { flex: none; height: 48px; }
+.inline-add .btn { flex: none; min-height: 56px; }
 
 /* «Деньги»: расчёт закрыт, деньги ещё не отданы (доска #27) */
 .pay-unpaid { margin-bottom: 12px; }
@@ -1279,24 +1306,25 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 #userSummaryBody [data-action="pay-everything"] { margin-bottom: 8px; }
 
 /* Поле заказчика в его шторке: название, адрес, кнопки (доска #27) */
-.loc { padding-bottom: 10px; overflow-wrap: anywhere; }
-.loc + .loc { border-top: 1px solid var(--border); }
+.loc { overflow-wrap: anywhere; }
+.loc + .loc { margin-top: 6px; }
+.loc--open { padding-bottom: 14px; }
 .row-line.loc__row { padding-bottom: 0; font-weight: 600; }
 /* строка поля свёрнута: название и где это; касание открывает остальное (доска #64) */
 .loc__head {
-    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 0 0;
-    background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px;
+    background: var(--tap); border: 0; border-radius: var(--r-md); color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .loc__main { display: block; flex: 1; min-width: 0; }
 .loc__main .row-line.loc__row { display: block; }
-.loc--open .loc__head .chev { transform: rotate(90deg); }
-.loc__where { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-top: 2px; }
+.loc--open .loc__head .chev { transform: rotate(135deg); }
+.loc__where { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--muted); margin-top: 2px; }
 /* значок «место» (вместо эмодзи): размер по тексту, цвет как у текста */
 .icon-pin { width: 1.2em; height: 1.2em; flex: none; }
 .loc .form-field { margin-top: 8px; }
 .loc .btn--block { margin-top: 8px; }
 .loc__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.loc__note { font-size: 15px; margin-top: 6px; white-space: pre-line; }
+.loc__note { font-size: 16px; margin-top: 6px; white-space: pre-line; }
 .loc__note .form-label { display: block; }
 .wk-howto { white-space: pre-line; }
 .voice { margin-top: 8px; }
@@ -1325,21 +1353,24 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     gap: 8px;
     padding: 8px var(--pad);
 }
-.fmap__title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmap__title {
+    font-size: var(--fs-name); font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .fmap__stage { position: relative; flex: 1; min-height: 140px; }
 .fmap__map { position: absolute; inset: 0; z-index: 0; background: var(--surface-2); }
 .fmap__tool {
     position: absolute;
     top: 10px;
     z-index: 1;
-    min-height: 44px;
+    min-height: 48px;
     padding: 8px 14px;
     border: 0;
-    border-radius: var(--r-sm);
-    background: var(--bg);
-    color: var(--text);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
+    font-weight: 700;
     cursor: pointer;
 }
 .fmap__tool:disabled { opacity: .5; }
@@ -1351,15 +1382,15 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     padding: 8px var(--pad);
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
-.fmap__msg { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
+.fmap__msg { font-size: 16px; color: var(--muted); margin: 0 0 8px; }
 .fmap__bottom textarea {
     display: block;
     width: 100%;
     margin-bottom: 8px;
     padding: 10px 12px;
-    border: 0;
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg);
     color: var(--text);
     font: inherit;
     resize: none;
@@ -1377,66 +1408,75 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     justify-content: space-between;
     gap: 8px;
     margin: 0 0 8px;
-    font-size: 15px;
+    font-size: var(--fs-name);
 }
 .inv-group__who {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
-    padding: 0;
+    min-height: 48px;
+    padding: 8px 14px;
     border: none;
-    background: none;
-    color: var(--text);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font-family: inherit;
-    font-size: 15px;
+    font-size: var(--fs-name);
     font-weight: 700;
     cursor: pointer;
     text-align: left;
 }
 .inv-group__stock { min-height: 44px; display: flex; align-items: center; font-weight: 700; }
-.inv-group__n { margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.inv-group__n { margin-left: 8px; color: var(--muted); font-size: 16px; font-weight: 600; }
 .inv-item { padding-top: 10px; padding-bottom: 10px; }
-.inv-item__line { display: flex; align-items: center; gap: 8px; }
-.inv-item__name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.inv-item__notes { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.inv-item__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inv-item__name { flex: 1 1 60%; min-width: 0; font-size: var(--fs-name); font-weight: 700; overflow-wrap: anywhere; }
+.inv-item__notes { display: block; font-size: 16px; font-weight: 400; color: var(--muted); }
 .inv-item__btns { display: flex; gap: 6px; flex: none; }
-.inv-item__btns .btn--primary { background: var(--accent); color: var(--accent-ink); }
 .inv-now { margin: 0 0 4px; }
 
 /* Инвентарь с количеством (доска #19): всего · на складе, у кого сколько */
 .inv-view { margin-bottom: 12px; }
-.inv-counts { margin-top: 4px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.inv-holders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 14px; }
+.inv-counts { margin-top: 4px; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inv-holders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 16px; }
 .inv-chip {
-    min-height: 36px;
-    padding: 4px 12px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text);
+    min-height: 48px;
+    padding: 6px 12px;
+    border-radius: var(--r-md);
+    border: none;
+    background: var(--tap);
+    color: var(--tap-ink);
     font: inherit;
-    font-size: 14px;
+    font-size: 16px;
+    font-weight: 600;
     cursor: pointer;
 }
+.card--tap .inv-chip, .card--tap .btn:not(.btn--primary) { background: var(--bg); }
 .inv-chip b { margin-left: 2px; }
 .inv-qty { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .inv-item__tap {
-    min-height: 44px;
-    padding: 0;
+    min-height: 48px;
+    padding: 8px 12px;
     border: none;
-    background: none;
-    color: var(--text);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font: inherit;
-    font-weight: 600;
+    font-size: var(--fs-name);
+    font-weight: 700;
     text-align: left;
     cursor: pointer;
 }
 .inv-stepper input {
-    width: 96px;
-    height: 52px;
+    width: 104px;
+    height: 60px;
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
+    color: var(--text);
     text-align: center;
-    font-size: 22px;
+    font: inherit;
+    font-size: 26px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
@@ -1446,7 +1486,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     margin: 0 calc(-1 * var(--pad));
     padding: 8px var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
     background: var(--bg);
-    border-top: 1px solid var(--border);
+    border-top: 2px solid var(--band);
 }
 #invGroups .day-check { margin-bottom: 6px; }
 .inv-stepper input::-webkit-outer-spin-button,
@@ -1462,8 +1502,10 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .invite-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .invite-ways .btn { height: auto; min-height: 48px; padding: 8px 10px; line-height: 1.2; text-align: center; }
 .invite-ways--three { grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
-.invite-ways--three .btn { font-size: 14px; }
-.invite-link { margin: 8px 0 0; font-size: 13px; color: var(--muted); word-break: break-all; user-select: all; -webkit-user-select: all; }
+.invite-ways--three .btn { font-size: 15px; padding: 8px 4px; }
+.invite-link {
+    margin: 8px 0 0; font-size: var(--fs-note); color: var(--muted); word-break: break-all; user-select: all; -webkit-user-select: all;
+}
 [data-testid="invite-sheet"] > .btn--block { margin-top: 8px; }
 
 /* --- Доска #29: деньги по неделям --- */
@@ -1471,83 +1513,82 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 
 /* Доска #60: календарь недель и показанная неделя. Колонка денег фиксирована, чтобы числа
    стояли в столбик; дни сжимаются (на 320px по ~27px). */
-.cal {
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    padding: 6px 2px;
-    margin-bottom: 14px;
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
-}
-.cal__head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
-.cal__title { font-size: 17px; font-weight: 800; text-align: center; }
+.cal { margin: 0 -8px 16px; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.cal__head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; padding: 0 8px; }
+.cal__title { font-size: var(--fs-head); font-weight: 800; text-align: center; }
 .cal__right { text-align: right; }
 .cal__nav {
-    min-height: 44px;
-    padding: 0 6px;
+    min-height: 48px;
+    padding: 0 8px;
     border: 0;
-    background: transparent;
-    color: var(--accent);
+    border-radius: var(--r-md);
+    background: var(--tap);
+    color: var(--tap-ink);
     font: inherit;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 15px;
+    white-space: nowrap;
+    font-weight: 700;
     cursor: pointer;
 }
 .cal__row {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr)) 84px;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) 94px;
     align-items: center;
     width: 100%;
-    min-height: 48px;
-    padding: 0 3px;
-    border: 2px solid transparent;
+    min-height: 54px;
+    margin-bottom: 4px;
+    padding: 0 8px 0 3px;
+    border: 0;
     border-radius: var(--r-md);
     background: transparent;
     color: var(--text);
     font: inherit;
     text-align: center;
 }
-button.cal__row { cursor: pointer; }
-.cal__days { min-height: 28px; font-size: 13px; color: var(--muted); }
-.cal__row--on { border-color: var(--accent); background: rgba(21, 128, 61, .1); font-weight: 700; }
-:root[data-theme="dark"] .cal__row--on { background: rgba(74, 222, 128, .14); }
+button.cal__row { background: var(--tap); font-weight: 600; cursor: pointer; }
+.cal__days { min-height: 28px; margin: 6px 0 2px; font-size: var(--fs-note); color: var(--muted); }
 .cal__row--none, .cal__day--off { color: var(--muted); }
-.cal__row--none .cal__day { opacity: .6; }
 .cal__day--today {
     justify-self: center;
     width: 26px;
     height: 26px;
     line-height: 26px;
     border-radius: 50%;
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--text);
+    color: var(--bg);
     font-weight: 700;
 }
 .cal__money { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; line-height: 1.15; }
-.cal__money b { font-size: 15px; white-space: nowrap; }
-.cal__money small { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cal__money b { font-size: var(--fs-body); font-weight: 800; white-space: nowrap; }
+.cal__money small { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .cal__money--due { color: var(--text); }
 .cal__money--warn { color: var(--warn); }
-.cal__money--ok { color: var(--accent); }
+.cal__money--ok { color: var(--muted); }
 .cal__money--muted { color: var(--muted); }
+/* выбранная неделя залита, как любая выбранная кнопка */
+button.cal__row--on { background: var(--accent); }
+.cal__row--on, .cal__row--on .cal__day, .cal__row--on .cal__money { color: var(--accent-ink); }
+.cal__row--on .cal__day--today { background: var(--accent-ink); color: var(--accent); }
 
 .week-head { text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
-.week-head__title { font-size: 20px; font-weight: 800; line-height: 1.3; }
-.week-head__label { margin-top: 6px; font-size: 16px; color: var(--muted); }
-.week-head__big { font-size: 44px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.week-head__status { font-size: 17px; font-weight: 700; }
+.week-head__title { font-size: var(--fs-head); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.week-head__label { margin-top: 6px; font-size: var(--fs-name); color: var(--muted); }
+.week-head__big {
+    font-size: var(--fs-sum); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+}
+.week-head__status { margin: 4px 0 0; font-size: 20px; font-weight: 800; }
 .week-head__status--warn { color: var(--warn); }
-.week-head__status--ok { color: var(--accent); }
+.week-head__status--ok { color: var(--text); }
 .week-head__status--muted { color: var(--muted); }
-.week-head__note { font-size: 16px; }
-.all-paid { margin: 0 0 12px; text-align: center; font-size: 20px; font-weight: 800; color: var(--accent); }
+.week-head__note { margin: 4px 0 0; font-size: var(--fs-body); }
+.all-paid { margin: 0 0 12px; text-align: center; font-size: var(--fs-head); font-weight: 800; }
 .all-paid__note { margin: -6px 0 12px; text-align: center; font-size: 16px; }
 .week-facts {
     background: var(--surface);
     border-radius: var(--r-md);
-    padding: 6px var(--pad);
+    padding: 8px var(--pad);
     margin-bottom: 12px;
-    font-size: 16px;
+    font-size: var(--fs-name);
 }
 .week-facts__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; }
 .week-facts__row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1564,60 +1605,59 @@ button.cal__row { cursor: pointer; }
 }
 .week-total--due { border-color: var(--warn); }
 .week-total b { font-size: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.week-other { margin: 0 0 12px; text-align: center; font-size: 16px; font-weight: 600; }
+.week-other { margin: 0 0 12px; text-align: center; font-size: var(--fs-body); font-weight: 700; }
 .pay-person__net { display: flex; flex-direction: column; align-items: flex-end; }
-.pay-person__state { font-size: 12px; font-weight: 600; }
-.pay-person__go { color: var(--muted); font-size: 20px; flex-shrink: 0; }
+.pay-person__state { font-size: var(--fs-note); font-weight: 600; }
+.day-row::after, .pay-rest > summary::after, .team-inactive > summary::after { content: ""; }
+.day-row::after, .pay-rest > summary::after, .team-inactive > summary::after,
+.pay-person__go {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    margin: 0 3px 0 2px;
+    border: solid var(--tap-ink);
+    border-width: 3px 3px 0 0;
+    font-size: 0;
+    transform: rotate(45deg);
+}
 .sheet .btn--block + .btn--block { margin-top: 8px; }
 #payTable[aria-busy="true"], #userSummaryBody[aria-busy="true"] { opacity: .6; pointer-events: none; }
 
 /* Доска #57: «Работа на сегодня», новое поле в шторке, окошко «Часы по полям» */
-.dn-title { margin: 22px 0 10px; font-size: 18px; }
-.dn-title .muted { font-size: 15px; font-weight: 400; }
+.dn-title { margin: 28px 0 10px; font-size: var(--fs-head); }
+.dn-title .muted { font-size: 16px; font-weight: 400; }
 #dnWhat .form-field, #dnFields .chip-row { margin-top: 10px; }
-#dnWhat .chip, #dnFields .chip, #fieldNewForm .chip { min-height: 48px; font-size: 16px; text-align: left; }
 #dnWhat input {
     width: 100%;
-    height: 52px;
+    height: 56px;
     padding: 0 14px;
-    background: var(--surface-2);
-    border: 2px solid transparent;
-    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: var(--r-md);
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: 18px;
     outline: none;
 }
 #dnWhat input:focus { border-color: var(--accent); }
 .day-box--round { border-radius: 50%; }
 .day-check.is-on .day-box--round { background: var(--bg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 20px var(--accent); }
-.day-check:first-child { border-top: none; }
-.day-link--go { margin-top: 4px; padding-left: 0; color: var(--accent); font-weight: 600; text-decoration: none; }
-/* Доска #71: люди вчерашней работы — по двое в ряд, чтобы 30 человек не стали простынёй */
-.day-past__sum { margin: 6px 0 0; font-size: 16px; font-weight: 700; }
-.day-past .day-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-.day-past .day-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 48px; padding: 5px 0; }
-.day-past .day-rows .day-row:nth-child(2) { border-top: none; }
-.day-past .day-row__who { flex: none; max-width: 100%; }
-.day-past .btn { margin-top: 10px; }
-.day-state { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.day-state { margin: 6px 14px 0; font-size: 16px; color: var(--muted); }
 #fieldNewForm .btn--outline { margin-top: 8px; }
 .nf-same { margin-top: 4px; }
-.nf-same .day-link { display: block; width: 100%; margin-top: 0; text-align: left; color: var(--accent); }
+.nf-same .day-link { font-size: 16px; text-align: left; }
 #nfClientNew:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
 .split { padding: 12px 0; border-top: 1px solid var(--border); }
-.split__who { margin: 0 0 4px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.split__who { margin: 0 0 4px; font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
 .split__field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }
-.split__name { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; }
-.split__name b { font-size: 17px; overflow-wrap: anywhere; }
-.split__name span, .split__fixed span { font-size: 14px; color: var(--muted); }
+.split__name { flex: 1 1 170px; }
+.split__name b { display: block; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.split__name div > span, .split__fixed span { font-size: 16px; color: var(--muted); }
 .split__field .day-stepper { margin: 0; gap: 6px; }
 .split__field .day-stepper button:disabled { opacity: .35; }
-.split__fixed { display: flex; flex-direction: column; align-items: flex-end; font-size: 18px; }
-.split__sum { margin: 4px 0 0; font-weight: 700; text-align: right; }
-.day-late { margin-top: 12px; }
-.day-late h3 { margin: 0; font-size: 18px; }
-.day-late__day { padding: 12px 0; }
+.split__fixed { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; font-size: 24px; }
+.split__sum { margin: 4px 0 0; font-size: var(--fs-name); font-weight: 700; text-align: right; }
+.day-late__day { padding: 12px 0; font-size: var(--fs-name); }
 .day-late__day + .day-late__day { border-top: 1px solid var(--border); }
 .day-late__day p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .day-late__day .btn { margin-top: 10px; }
@@ -1626,15 +1666,15 @@ button.cal__row { cursor: pointer; }
    ТЕМЫ там, где на одном экране их несколько (доска #73).
    Правила — docs/design/sections.md, разметка — topicHtml в 40_components.js.
    ============================================================ */
-.topic { margin-top: 12px; border: 2px solid var(--topic-line); border-radius: var(--r-lg); overflow-wrap: anywhere; }
+.topic { margin-top: 8px; border: 2px solid var(--tap-line); border-radius: var(--r-lg); overflow-wrap: anywhere; }
 .form > .topic { margin-top: 0; }
 .topic__head {
     display: flex;
     align-items: center;
     gap: 14px;
-    min-height: 76px;
+    min-height: 80px;
     padding: 12px 14px;
-    background: var(--surface);
+    background: var(--tap);
     border-radius: 14px; /* внутри рамки 16px */
     list-style: none;
     cursor: pointer;
@@ -1642,12 +1682,12 @@ button.cal__row { cursor: pointer; }
     user-select: none;
 }
 .topic__head::-webkit-details-marker { display: none; }
-.topic[open] > .topic__head { border-bottom: 2px solid var(--topic-line); border-radius: 14px 14px 0 0; }
-.topic[open] > .topic__head .chev { transform: rotate(90deg); }
-.topic__icon { width: 28px; height: 28px; flex: none; }
+.topic[open] > .topic__head { border-bottom: 2px solid var(--tap-line); border-radius: 14px 14px 0 0; }
+.topic[open] > .topic__head .chev { transform: rotate(135deg); }
+.topic__icon { width: 32px; height: 32px; flex: none; color: var(--tap-ink); }
 .topic__main { flex: 1; min-width: 0; }
-.topic__title { display: block; font-size: 22px; font-weight: 800; line-height: 1.25; }
-.topic__sum { display: block; font-size: 16px; color: var(--muted); }
+.topic__title { display: block; font-size: 20px; font-weight: 800; line-height: 1.2; }
+.topic__sum { display: block; margin-top: 2px; font-size: var(--fs-body); line-height: 1.3; color: var(--muted); }
 .topic__sum--clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .topic__sum b { color: var(--text); white-space: nowrap; }
 .topic__warn { display: block; }
@@ -1656,7 +1696,7 @@ button.cal__row { cursor: pointer; }
 .topic__body > :last-child { margin-bottom: 0; }
 .topic__body > .btn--block:not(:first-child) { margin-top: 8px; }
 /* рамка уже есть у темы — вторых рамок и плашек внутри нет */
-.topic__body .cal { border: 0; padding: 0; margin-left: -8px; margin-right: -8px; }
+.topic__body .cal { margin-left: -6px; margin-right: -6px; }
 .topic__body .cal__head { overflow-wrap: normal; } /* «‹ сентябрь» не рвётся посреди слова */
 .topic__body .week-facts { background: none; padding: 0; }
 

@@ -91,7 +91,7 @@
         const n = state.dayNew;
         const chip = (value, label, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-action="day-title" data-testid="day-title" data-title="' +
-            escapeHtml(value) + '">' + escapeHtml(label) + '</button>';
+            escapeHtml(value) + '">' + (value ? jobMark(value) : '') + escapeHtml(label) + '</button>';
         const titles = state.day.recent_titles || [];
         $('#dnWhat').innerHTML =
             (titles.length ? '<div class="chip-row">' +

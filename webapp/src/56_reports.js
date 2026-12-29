@@ -81,7 +81,7 @@
                         '<button type="button" class="row-line row-line--btn" data-action="rep-person"' +
                         ' data-user="' + p.user_id + '"><span class="rep-name">' + escapeHtml(p.name) +
                         '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(p.hours)) +
-                        ' ›</span></button>').join('') + '</div>'
+                        '</span><span class="chev" aria-hidden="true">›</span></button>').join('') + '</div>'
                     : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
                 (r.clients.length
@@ -166,9 +166,8 @@
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
         const shown = await renderPeriod(body, 'payouts',
-            '<div class="form-row">' +
-            '<button class="btn btn--primary" data-action="pay-preview">' + escapeHtml(t('payPreview')) + '</button>' +
-            '</div>' +
+            '<button class="btn btn--primary btn--block" data-action="pay-preview">' +
+            escapeHtml(t('payPreview')) + '</button>' +
             '<div id="payData"></div>');
         if (shown) await refreshPayPreview();
     }

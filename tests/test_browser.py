@@ -667,7 +667,6 @@ def test_day_yesterday_thirty(app):
     crew += [r[0] for r in app.query(
         "SELECT id FROM users WHERE name LIKE 'Работников Константин %' ORDER BY name")]
     big, small = crew[:24], crew[24:]
-    # по порядку имён последний из 24 в свёрнутую карточку не попадает
     names = dict(app.query("SELECT id, name FROM users"))
     by_name = sorted(big, key=lambda uid: names[uid].lower())
     s["hidden"] = by_name[-1]
@@ -683,6 +682,37 @@ def test_day_yesterday_thirty(app):
     app.run("day_yesterday_thirty")
     assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=date(?, '-1 day')",
                      s["hidden"], s["today"]) == [(6,)]
+
+
+def test_job_look(app):
+    """Доска #74: цвет и рисунок работы одинаковы на «Сегодня», в выборе, в «Заданиях» и внутри."""
+    _day_setup(app, yesterday=True, placed=True)
+    app.run("job_look")
+
+
+def test_day_busy(app):
+    """Доска #74: сегодня 6 работ, на одной 30 человек, у одного нет ставки."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 28):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', ?, 0, 1, CURRENT_TIMESTAMP)",
+                    f"Работников Константин {n:02}", "0" if n == 1 else "10.00")
+    crew += [r[0] for r in app.query("SELECT id FROM users WHERE name LIKE 'Работников %' ORDER BY id")]
+    tasks = [s["task_harvest"], s["task_water"]]
+    for n in range(4):
+        app.execute("INSERT INTO tasks (id, title, client_id, status, date_start, created_by, created_at)"
+                    " SELECT ?, ?, client_id, 'active', date_start, created_by, created_at FROM tasks WHERE id=?",
+                    900 + n, f"Обрезка и вынос веток {n}", s["task_harvest"])
+        tasks.append(900 + n)
+    for k, task in enumerate(tasks):
+        for uid in crew if k == 0 else crew[k * 4 + 1:k * 4 + 5]:
+            app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                        " VALUES (?, ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+    app.run("day_busy")
+    assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=?",
+                     s["worker2"]["id"], s["today"]) == [(6,)]
 
 
 def test_day_job_not_today(app):

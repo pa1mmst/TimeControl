@@ -49,7 +49,7 @@
         const isSelf = state.user && state.user.id === s.id;
         const bot = (CONFIG.botUsername || 'agrofirmbot').replace('@', '');
         body.innerHTML =
-            '<div class="row-line">' + avatarHtml(s.id, s.name) +
+            '<div class="row-line">' +
             '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
@@ -143,7 +143,7 @@
         return '<h3 class="sheet__h3">' + escapeHtml(t('sumLastEntries')) + '</h3>' +
             ((s.last_entries || []).length
                 ? s.last_entries.map((e) =>
-                    '<div class="row-line"><span>' + escapeHtml(e.task_title || '—') +
+                    '<div class="row-line">' + jobMark(e.task_title) + '<span>' + escapeHtml(e.task_title || '—') +
                     (e.location ? ' · ' + escapeHtml(e.location) : '') + '</span>' +
                     '<span class="row-line__meta">' + escapeHtml(fmtDateHuman(e.date)) + ' · ' +
                     escapeHtml(fmtHoursNum(e.hours)) + ' ' + escapeHtml(t('hoursUnit')) + '</span></div>').join('')

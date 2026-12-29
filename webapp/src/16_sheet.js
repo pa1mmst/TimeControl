@@ -17,8 +17,8 @@
     function closeSheet() {
         const root = $('#sheetRoot');
         root.innerHTML = '';
-        // Закрытое окно откроется как в первый раз; темы карточки под ним остаются.
-        Object.keys(state.topics).forEach((k) => { if (k.indexOf('card.') !== 0) delete state.topics[k]; });
+        // Закрытое окно откроется как в первый раз; раскрытое на экране под ним остаётся.
+        Object.keys(state.topics).forEach((k) => { if (!/^(card|day)\./.test(k)) delete state.topics[k]; });
         const cb = state._sheetClose;
         state._sheetClose = null;
         navSync();

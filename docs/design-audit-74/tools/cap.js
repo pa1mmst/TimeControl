@@ -1,0 +1,66 @@
+const {chromium,open,measure,fs}=require('./lib');
+// node cap.js <имя базы> <порт> <ширина> <язык> <light|dark> [regex экранов]; снимки и замеры — в AUDIT_OUT.
+// Нужен npm-пакет playwright (NODE_PATH). Части ('^m0', '^m1', '^m2', '^(m3|w|l|i|x)') можно запускать одновременно.
+const S=process.env.AUDIT_OUT,[,,name,port,wArg,lang,scheme,only]=process.argv;const w=+wArg,base='http://127.0.0.1:'+port;
+const seed=JSON.parse(fs.readFileSync(S+'/'+name+'.json','utf8').trim().split('\n').pop());
+const tag=[name,w,lang,scheme].join('-'),dir=S+'/shots/'+tag;fs.mkdirSync(dir,{recursive:true});
+const res={};
+(async()=>{const br=await chromium.launch();let page;
+ const snap=async(id,full=true)=>{await page.waitForTimeout(150);await page.waitForFunction(()=>!document.querySelector('.skeleton'),null,{timeout:4000}).catch(()=>{});
+  res[id]=await page.evaluate(measure);const sh=res[id].sheet;await page.screenshot({path:dir+'/'+id+'.png',fullPage:full&&!sh});
+  if(sh){const m=await page.evaluate(()=>{const s=document.querySelector('.sheet');return [s.scrollHeight,s.clientHeight]});if(m[0]>m[1]+4){res[id].sheetScroll=m;}}};
+ const step=async(id,fn,full)=>{if(only&&!id.match(only))return;try{await fn();await snap(id,full);}catch(e){res[id]={error:e.message.split('\n')[0]};}};
+ const act=(a,extra='')=>page.locator(`[data-action="${a}"]${extra}:visible`).first().click();
+ const tab=async t=>{await page.evaluate(()=>{const c=document.querySelector('.sheet [data-action="close-sheet"]');if(c)c.click();});await page.waitForTimeout(80);await page.click(`.bottom-nav__item[data-nav-target="${t}"]`);await page.waitForTimeout(250);};
+ const seg=async t=>{await tab('team');await page.click(`#teamSegment [data-team-tab="${t}"]`);await page.waitForTimeout(400);};
+ let o=await open(br,base,seed.manager.tg_id,{w,lang,scheme});page=o.page;
+ await step('m01-today',async()=>{});
+ await step('m02-assign',async()=>{await tab('manager-dash');await act('day-assign');await page.waitForTimeout(500);});
+ await step('m02b-assign-field',async()=>{await tab('manager-dash');await act('day-assign');await page.waitForTimeout(500);await page.locator('[data-action="day-title"]:visible').first().click();await page.locator('[data-action="day-field"]:visible').nth(1).click();});
+ await step('m03-field-new',async()=>{await tab('manager-dash');await act('day-assign');await page.waitForTimeout(400);await act('day-field-new');});
+ const fold=async()=>{await page.waitForSelector('#screenManagerDash:not([hidden]) [data-testid="day-job"]');const f=page.locator('[data-testid="day-job"] .fold__head[aria-expanded="false"]:visible').first();if(await f.count())await f.click();};
+ await step('m01b-today-open',async()=>{await tab('manager-dash');await fold();});
+ await step('m04-day-people',async()=>{await tab('manager-dash');await fold();await act('day-people');});
+ await step('m05-day-hours',async()=>{await tab('manager-dash');await act('day-hours');});
+ await step('m06-day-person',async()=>{await tab('manager-dash');await fold();await act('day-person');});
+ await step('m07-tasks',async()=>{await tab('tasks');});
+ await step('m08-tasks-done',async()=>{await tab('tasks');await page.click('[data-tasks-seg="done"]');});
+ await step('m09-task',async()=>{await tab('tasks');await page.click('[data-tasks-seg="active"]');await page.waitForTimeout(300);await page.locator('[data-task-id]:visible').first().click();});
+ await step('m10-task-edit',async()=>{await tab('tasks');await page.locator('[data-task-id]:visible').first().click();await page.waitForTimeout(400);await act('edit-task');});
+ await step('m11-task-people',async()=>{await tab('tasks');await page.locator('[data-task-id]:visible').first().click();await page.waitForTimeout(400);await act('mx-people');});
+ await step('m12-hours-entry',async()=>{await tab('tasks');await page.locator('[data-task-id]:visible').first().click();await page.waitForTimeout(400);await page.locator('[data-action="mx-enter-hours"]:visible,[data-action="enter-hours"]:visible').first().click();});
+ await step('m13-money',async()=>{await tab('money');});
+ await step('m14-money-person',async()=>{await tab('money');await act('pay-week-person');});
+ await step('m15-pay-one',async()=>{await tab('money');await act('pay-week-person');await page.waitForTimeout(300);await page.locator('.sheet [data-action="pay-one"],.sheet [data-action="pay-everything"]').first().click();});
+ await step('m16-advance',async()=>{await tab('money');await act('pay-advance-open');});
+ await step('m17-given',async()=>{await tab('money');await act('given-open');});
+ await step('m18-reports',async()=>{await tab('money');await act('open-reports');});
+ await step('m19-reports-sum',async()=>{await tab('money');await act('open-reports');await page.waitForTimeout(300);await page.click('[data-reports-tab="summary"]');});
+ await step('m20-changes',async()=>{await tab('money');await act('open-reports');await page.waitForTimeout(300);await page.click('[data-reports-tab="changes"]');});
+ await step('m21-people',async()=>{await seg('people');});
+ const card=async()=>{await seg('people');await page.locator(`[data-user-id="${seed.worker.id}"]:visible`).first().click();await page.waitForTimeout(500);};
+ await step('m22-card',card);
+ await step('m23-card-edit',async()=>{await card();await page.click('[data-topic="card.data"] > summary');await act('person-edit');});
+ await step('m24-card-give',async()=>{await card();await page.click('[data-topic="card.stuff"] > summary');await act('person-give');});
+ await step('m25-add-person',async()=>{await seg('people');await page.click('#btnAddWorker');});
+ await step('m26-clients',async()=>{await seg('clients');});
+ await step('m27-client',async()=>{await seg('clients');await page.locator('[data-client-id]:visible').nth(2).click();});
+ await step('m28-add-client',async()=>{await seg('clients');await page.click('#btnAddClient');});
+ await step('m29-inventory',async()=>{await seg('inventory');});
+ await step('m30-inv-people',async()=>{await seg('inventory');await page.locator('[data-action="inv-view"]:visible').nth(1).click();});
+ await step('m31-item',async()=>{await seg('inventory');await page.locator('[data-action="inv-view"]:visible').first().click();await page.locator('[data-item-id]:visible').first().click();});
+ await step('m32-search-none',async()=>{await seg('people');await page.fill('#teamSearch','ййй');});
+ await step('m33-toast',async()=>{await tab('money');await act('pay-advance-open');await page.waitForTimeout(200);await act('pay-advance');},false);
+ await o.ctx.close();
+ for(const [k,who] of [['w',seed.worker],['l',seed.worker_long],['i',seed.worker_idle]]){if(!who)continue;
+  o=await open(br,base,who.tg_id,{w,lang,scheme});page=o.page;
+    await step(k+'1-today',async()=>{});await step(k+'2-hours',async()=>{await tab('my-hours')});await step(k+'3-money',async()=>{await tab('my-money')});await step(k+'4-items',async()=>{await tab('my-items')});
+  if(k==='w'){await step('w5-offline',async()=>{await o.ctx.setOffline(true);await tab('my-money');});await o.ctx.setOffline(false);}
+  await o.ctx.close();}
+ // manager offline & first-run hint
+ o=await open(br,base,seed.manager.tg_id,{w,lang,scheme,hints:false});page=o.page;
+ await step('x1-hint',async()=>{});await step('x2-offline',async()=>{await o.ctx.setOffline(true);await tab('money');});
+ await o.ctx.setOffline(false);await o.ctx.close();
+ o=await open(br,base,999999,{w,lang,scheme});page=o.page;await step('x3-stranger',async()=>{});await o.ctx.close();
+ fs.writeFileSync(S+'/res-'+tag+(only?'-'+only.replace(/[^a-z0-9]/g,''):'')+'.json',JSON.stringify(res));
+ const bad=Object.entries(res).filter(([,v])=>v.error).map(([k,v])=>k+': '+v.error);console.log(tag,Object.keys(res).length,'screens; failed:',bad);await br.close();})();

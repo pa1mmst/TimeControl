@@ -115,6 +115,11 @@
     }
 
     function wkCard(html) { return '<div class="card wk-card">' + html + '</div>'; }
+    // Работа — того же цвета и с тем же рисунком, что у руководителя (доска #74).
+    function wkJobCard(title, html) {
+        return '<div class="card wk-card ' + jobCls(title) + '">' + jobArtHtml(title) +
+            '<div class="wk-job">' + escapeHtml(title) + '</div>' + html + '</div>';
+    }
     function wkNote(text) { return wkCard('<div class="wk-note">' + escapeHtml(text) + '</div>'); }
     const WK_SKELETON = '<div class="skeleton skeleton--card"></div>';
 
@@ -149,7 +154,7 @@
                         (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
                         (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
             }).join('');
-            return wkCard('<div class="wk-job">' + escapeHtml(tk.title) + '</div>' +
+            return wkJobCard(tk.title,
                 // Часы, которые руководитель записал за сегодня (доска #30).
                 (num(tk.my_hours_today) > 0
                     ? '<div class="wk-fact" data-testid="today-hours"><span class="wk-label">' +
@@ -174,7 +179,8 @@
               escapeHtml(t('hoursChanged', {
                   was: fmtHoursUnit(r.hours_was), now: fmtHoursUnit(r.hours)
               })) + '</div>';
-        return '<div class="wk-row" data-testid="history-row"><div>' +
+        return '<div class="wk-row" data-testid="history-row">' +
+            (r.task_title ? jobMark(r.task_title) : '') + '<div class="wk-row__main">' +
             '<div class="wk-day">' + escapeHtml(fmtDayLong(r.date)) + '</div>' +
             '<div class="wk-place">' + escapeHtml(r.location || r.task_title || '') + '</div>' +
             changed + '</div>' +

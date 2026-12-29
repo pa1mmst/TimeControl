@@ -119,7 +119,7 @@
         const row = (j) => '<button type="button" class="day-check" role="checkbox" aria-checked="false" ' +
             'data-testid="ask-tick" data-ask-tick="' + j.task_id + '">' +
             '<span class="day-box" aria-hidden="true"></span>' +
-            '<span class="day-row__who"><b>' + name(j) + '</b>' +
+            jobMark(j.title) + '<span class="day-row__who"><b>' + name(j) + '</b>' +
             (sub(j) ? '<span>' + sub(j) + '</span>' : '') + noHours(j) + '</span></button>';
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +

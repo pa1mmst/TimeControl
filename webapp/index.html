@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AgroManager</title>
-    <meta name="theme-color" content="#FFFFFF">
+    <meta name="theme-color" content="#E3EAE5">
 
     <!-- Telegram Mini App SDK (обязательный скрипт для работы внутри Telegram) -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=59">
+    <link rel="stylesheet" href="/app/static/styles.css?v=60">
 </head>
 <body>
 
@@ -41,7 +41,7 @@
 
             <!-- Экран: авторизация / вход -->
             <section class="screen" id="screenLogin" data-screen-name="login" hidden>
-                <h2 data-i18n="loginTitle">Вход</h2>
+                <div class="screen-header"><h2 data-i18n="loginTitle">Вход</h2></div>
                 <p data-i18n="loginSubtitle">Проверка данных пользователя...</p>
                 <ol class="login-steps" data-testid="login-steps" id="loginSteps" hidden>
                     <li id="loginStep1"></li>
@@ -53,7 +53,7 @@
 
             <!-- Экран: вход по приглашению (доска #24) — человек ещё не в системе -->
             <section class="screen" id="screenInvite" data-screen-name="invite" hidden>
-                <h2 data-i18n="joinTitle">Вас пригласили</h2>
+                <div class="screen-header"><h2 data-i18n="joinTitle">Вас пригласили</h2></div>
                 <p class="screen-message join-text" id="joinText"></p>
                 <button class="btn btn--primary btn--block btn--big" id="btnJoinShare" data-i18n="joinShare" hidden>Поделиться</button>
                 <button class="btn btn--outline btn--block btn--big" id="btnJoinBot" data-i18n="open_bot_btn" hidden>Открыть бота</button>
@@ -61,7 +61,7 @@
 
             <!-- Экран: ошибка загрузки (сеть/сервер) -->
             <section class="screen" id="screenError" data-screen-name="error" hidden>
-                <h2 data-i18n="errorTitle">Не удалось загрузить</h2>
+                <div class="screen-header"><h2 data-i18n="errorTitle">Не удалось загрузить</h2></div>
                 <p id="errorMessage"></p>
                 <button class="btn btn--primary" id="btnRetry" data-i18n="retry">Повторить</button>
             </section>
@@ -203,44 +203,56 @@
 
             <!-- Доска #57: что делаем, какое поле, кто едет — одним экраном -->
             <section class="screen" id="screenDayNew" data-screen-name="day-new" hidden>
-                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
-                <h2 data-i18n="dayNewTitle">Работа на сегодня</h2>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                    <h2 data-i18n="dayNewTitle">Работа на сегодня</h2>
+                </div>
                 <div id="dayNewBody"></div>
             </section>
 
             <!-- Кто едет сегодня на работу, которая уже есть -->
             <section class="screen" id="screenDayPeople" data-screen-name="day-people" hidden>
-                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
-                <h2 data-i18n="dayPeopleTitle">Кто едет?</h2>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                    <h2 data-i18n="dayPeopleTitle">Кто едет?</h2>
+                </div>
                 <div id="dayPeopleBody"></div>
             </section>
 
             <!-- Доска #16: вечер — часы за сегодня -->
             <section class="screen" id="screenDayHours" data-screen-name="day-hours" hidden>
-                <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
-                <h2 id="dayHoursTitle">Часы за сегодня</h2>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" data-action="nav-back" data-i18n="back">← Назад</button>
+                    <h2 id="dayHoursTitle">Часы за сегодня</h2>
+                </div>
                 <div id="dayHoursBody"></div>
             </section>
 
             <!-- Экран: матрица задания (v4, руководитель) -->
             <section class="screen" id="screenMatrix" data-screen-name="matrix" hidden>
-                <button class="btn btn-back" id="btnBackMatrix" data-i18n="back">← Назад</button>
-                <h2 data-i18n="matrixTitle">Часы по дням</h2>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" id="btnBackMatrix" data-i18n="back">← Назад</button>
+                    <h2 data-i18n="matrixTitle">Часы по дням</h2>
+                </div>
                 <div id="matrixBody"></div>
             </section>
 
             <!-- Экран: карточка сотрудника (v4, руководитель) -->
             <section class="screen" id="screenUserSummary" data-screen-name="user-summary" hidden>
-                <button class="btn btn-back" id="btnBackSummary" data-i18n="back">← Назад</button>
-                <h2 data-i18n="sumTitle">Карточка работника</h2>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" id="btnBackSummary" data-i18n="back">← Назад</button>
+                    <h2 data-i18n="sumTitle">Карточка работника</h2>
+                </div>
                 <div id="userSummaryBody"></div>
             </section>
 
             <!-- Экран: ввод часов (полноэкранный, открывается из задания) -->
             <section class="screen" id="screenHoursEntry" data-screen-name="hours-entry" hidden>
-                <button class="btn btn-back" id="btnBackHoursEntry" data-i18n="back">← Назад</button>
-                <h2 data-i18n="hoursEntryTitle">Часы за работу</h2>
-                <p class="screen-message" id="heTaskTitle"></p>
+                <div class="screen-header screen-header--page">
+                    <button class="btn btn-back" id="btnBackHoursEntry" data-i18n="back">← Назад</button>
+                    <h2 data-i18n="hoursEntryTitle">Часы за работу</h2>
+                </div>
+                <div id="heTaskTitle"></div>
                 <div class="form">
                     <button type="button" class="he-date" id="heDateBtn"></button>
                     <input type="date" id="heDate" hidden>
@@ -322,10 +334,10 @@
 
     <!-- Базовая инициализация Telegram Mini App. Отдельным файлом: CSP
          (app/headers.py) встроенные скрипты не выполняет. -->
-    <script src="/app/static/boot.js?v=59"></script>
+    <script src="/app/static/boot.js?v=60"></script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=59"></script>
+    <script src="/app/static/app.js?v=60"></script>
 
 </body>
 </html>

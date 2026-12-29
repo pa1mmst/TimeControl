@@ -3,7 +3,7 @@
 // перед сценарием готовит pytest (tests/test_browser.py, раздел «Доска #57»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, text, norm, expect, openJob } = require('./harness');
 
 const DASH = '#screenManagerDash';
 const NEW = '#screenDayNew';
@@ -77,19 +77,22 @@ module.exports = (SEED) => {
       const cards = await page.$$eval(DASH + ' [data-testid="day-job"]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
       data.cards = cards;
       expect(cards[0].includes('Поле 1') && cards[1].includes('Поле 2') &&
-        cards.every((c) => c.startsWith('Сбор урожая — томаты') && c.includes('Иван Петров')), 'карточки: ' + cards);
+        cards.every((c) => c.startsWith('Сбор урожая — томаты') && c.includes('3 человека · нет часов')), 'карточки: ' + cards);
       expect(await text(page, DASH + ' [data-testid="day-at-work"]') === '3 из 3', 'на работе не 3 из 3');
       await shot(page, '2-today');
 
-      await page.click(DASH + ' [data-testid="day-job"]:has-text("Поле 2") [data-testid="day-people"]');
+      const second = DASH + ' [data-testid="day-job"]:has-text("Поле 2")';
+      await openJob(page, second);
+      expect((await text(page, second)).includes('Иван Петров'), 'люди второй работы не раскрылись');
+      await page.click(second + ' [data-testid="day-people"]');
       await page.waitForSelector('#screenDayPeople:not([hidden])');
       await page.click(person('worker3', '#screenDayPeople'));
       await page.click('#screenDayPeople [data-testid="day-assign-ok"]');
       await page.waitForFunction((s) => {
         const e = document.querySelectorAll(s)[1];
-        return e && !e.innerText.includes('Иван Петров');
+        return e && !e.textContent.includes('Иван Петров');
       }, DASH + ':not([hidden]) [data-testid="day-job"]');
-      expect((await flat(page, DASH + ' [data-testid="day-job"]')).includes('Иван Петров'), 'Ивана сняли и с первого поля');
+      expect((await page.locator(DASH + ' [data-testid="day-job"]').first().textContent()).includes('Иван Петров'), 'Ивана сняли и с первого поля');
     },
 
     // pytest: Пётр и Олег на двух полях, Иван только на «Поливе». Одно окошко на всё.
@@ -124,6 +127,7 @@ module.exports = (SEED) => {
       data.total = await flat(page, DASH + ' [data-testid="day-summary"]');
       expect(data.total === '3 из 3 на работе 25 ч часы записаны', 'плитки: ' + data.total);
       // одному — отдельно; остальных это не трогает
+      await openJob(page, DASH + ' [data-testid="day-job"][data-job="' + a + '"]');
       const petr = DASH + ' [data-testid="day-job"][data-job="' + a + '"] [data-user="' + SEED.worker.id + '"]';
       expect((await flat(page, petr)).includes('всего за день: 8,5 ч'), 'нет суммы дня: ' + await flat(page, petr));
       await page.click(petr);

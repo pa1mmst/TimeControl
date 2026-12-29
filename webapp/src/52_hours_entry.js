@@ -33,7 +33,7 @@
                 // доска #44: кому часы запишутся по 0 €
                 noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
             };
-            $('#heTaskTitle').textContent = task.title;
+            $('#heTaskTitle').innerHTML = jobHeadHtml(task.title);
             renderHoursEntry();
         } catch (err) {
             $('#heError').textContent = err.message;
@@ -105,7 +105,7 @@
                   (ctx.sel === u.id ? ' he-input--on' : '') + '" inputmode="decimal" ' +
                   'data-user="' + u.id + '" data-was="' + (has ? existing[u.id] : '') + '" ' +
                   'value="' + escapeHtml(typed[u.id] || '') + '" placeholder="—"><span class="he-unit">' + escapeHtml(t('hoursUnit')) + '</span></div>';
-            return '<div class="row-line he-row">' + avatarHtml(u.id, u.name) +
+            return '<div class="row-line he-row">' +
                 '<span class="row-line__name">' + escapeHtml(u.name) + badge +
                 (ctx.noRate.has(u.id)
                     ? '<span class="badge badge--wait">' + escapeHtml(t('rateNoneShort')) + '</span>' : '') +

@@ -21,7 +21,7 @@
             const workers = (task.assignments || []).map((a) => {
                 const su = summary && summary.by_user.find(
                     (u) => u.user_id === a.user.id);
-                return '<div class="row-line">' + avatarHtml(a.user.id, a.user.name) +
+                return '<div class="row-line">' +
                     '<span class="row-line__name">' + escapeHtml(a.user.name) +
                     '</span>' +
                     (su ? '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(su.total_hours)) + '</span>' : '') +
@@ -63,7 +63,7 @@
             // Две темы (доска #73): кто работает и сколько — и сама работа. Что делается
             // со всей работой (завершить, изменить, удалить) — под ними.
             const html =
-                '<div class="card-title sheet__title">' + escapeHtml(task.title) + '</div>' +
+                jobHeadHtml(task.title) +
                 topicHtml({ key: 'job.crew', icon: 'people', title: t('topicCrew'), open: true,
                     sum: escapeHtml(peopleCount((task.assignments || []).length) +
                         (summary ? ' · ' + fmtHoursUnit(totalHours) : '')),
