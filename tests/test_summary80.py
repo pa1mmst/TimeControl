@@ -46,6 +46,7 @@ def sent(world, monkeypatch):
     out = []
 
     def deliver(chat_id, text, reply_markup=None):
+        assert reply_markup["inline_keyboard"][0][0]["web_app"]["url"] == "https://x.example/app"
         out.append(text)
         return True
 
@@ -172,6 +173,8 @@ def test_sent_once_and_a_day_without_work_is_silent(world, sent, monkeypatch):
         db.query(Setting).delete()
         db.commit()
     _job(world, "Once", [_person("Once")], "8")
+    notif.remind_managers(EVENING - timedelta(minutes=1))
+    assert sent == []  # ещё рано
     notif.remind_managers(EVENING)
     monkeypatch.setattr(notif, "_reminded", set())  # перезапуск сервера
     notif.remind_managers(EVENING + timedelta(minutes=5))
