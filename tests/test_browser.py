@@ -544,6 +544,14 @@ def _week_of_days(app):
     app.execute(
         "INSERT INTO advances (user_id, amount, date, created_by) VALUES (?, '25.00', ?, ?)",
         s["worker2"]["id"], (monday + timedelta(days=1)).isoformat(), s["manager"]["id"])
+    # Ивану — часы по 0 € и аванс в ту же неделю.
+    app.execute(
+        "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+        " entered_by) VALUES (?, ?, ?, '3.50', '0.00', 'hourly', ?)",
+        s["worker3"]["id"], s["task_harvest"], monday.isoformat(), s["manager"]["id"])
+    app.execute(
+        "INSERT INTO advances (user_id, amount, date, created_by) VALUES (?, '300.00', ?, ?)",
+        s["worker3"]["id"], monday.isoformat(), s["manager"]["id"])
 
 
 def test_money_week_by_days(app):

@@ -883,6 +883,10 @@ def _new_week(start: date) -> dict:
         # Только для слов (доска #72): сколько из заработка недели закрыто авансом и на
         # сколько аванс недели больше заработанного за неё.
         "by_advance": ZERO, "over": ZERO,
+        # Для строки «Аванс» под крупной суммой (доска #77): сколько авансы взяли из
+        # заработка дней этой недели. advances бывает больше: туда показан и остаток
+        # аванса, деньги которого ушли на другие дни.
+        "advance_netted": ZERO,
     }
 
 
@@ -1287,6 +1291,7 @@ def weekly_by_user(
                     left -= take
                     netted = d
                     week_of(uid, d)["advances"] += take
+                    week_of(uid, d)["advance_netted"] += take
             if left:  # остаток показываем там же, где вычли остальное
                 week_of(uid, netted or day)["advances"] += left
                 credit += left
@@ -1473,6 +1478,7 @@ def person_week(data: dict, start: date) -> dict:
         "hours": shown["hours"], "gross": shown["gross"], "advances": shown["advances"],
         "net": shown["net"], "remaining": shown["remaining"], "debt_before": debt,
         "by_advance": shown["by_advance"], "over": shown["over"],
+        "advance_netted": shown["advance_netted"],
         "all_paid": _nothing_owed(data), "unrecorded": False,
         "to_pay": to_pay,
         "week_pay": min(shown["remaining"], limit) if shown["status"] == "waiting" else ZERO,

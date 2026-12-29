@@ -269,14 +269,14 @@
         // Выплачено — список кончается на «Заработано»: чем заплачено, сказано выше (#72).
         const cents = (v) => Math.round(num(v) * 100);
         const settled = wk.state === 'settled' && num(wk.net) > 0;
+        const line = (k, label, sum) => row(k, ' week-facts__row--sum', cell('span', label) + cell('b', sum));
         if (wk.state === 'due' || settled) {
-            const line = (k, label, sum) => row(k, ' week-facts__row--sum', cell('span', label) + cell('b', sum));
-            const given = wk.state === 'due'
-                ? cents(wk.gross) - cents(wk.advances) - cents(wk.amount) : 0;
+            // Долг: из этих дней вычтено только то, что аванс из них взял. Посчитано без
+            // отметки: крупная сумма — заработок без всего аванса недели.
+            const advance = settled ? wk.advances : wk.advance_netted;
+            const given = settled ? 0 : cents(wk.gross) - cents(advance) - cents(wk.amount);
             let rest = '';
-            if (num(wk.advances)) {
-                rest += line('advances', t('factAdvance'), '− ' + fmtMoneyShort(wk.advances));
-            }
+            if (num(advance)) rest += line('advances', t('factAdvance'), '− ' + fmtMoneyShort(advance));
             if (given > 0) {
                 rest += line('given', mine ? t('factGivenMine') : t('factGiven'),
                     '− ' + fmtMoneyShort(given / 100));
@@ -288,6 +288,9 @@
                 html += rest + row('left', ' week-facts__row--sum week-facts__row--left',
                     cell('span', label) + cell('b', fmtMoneyShort(wk.amount)));
             }
+        } else if (!num(wk.gross) && num(wk.advances)) {
+            // Часы без ставки и аванс: крупная сумма — сам аванс.
+            html += line('advances', t('factAdvance'), fmtMoneyShort(wk.advances));
         }
         return '<div class="week-facts" data-testid="week-facts"' + (state.topics[days] ? '' : ' hidden') +
             '>' + html + '</div>';

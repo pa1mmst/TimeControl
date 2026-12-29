@@ -56,7 +56,7 @@ const scenarios = {
         tab + ': вкладка не подсвечена');
       const body = await text(page, screen);
       expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
-      expect(await page.locator(screen + ' button:not([data-lang]):not(.cal__row):not(.cal__nav):visible').count() === 0,
+      expect(await page.locator(screen + ' button:not([data-lang]):not(.cal__row):not(.cal__nav):not(.week-sum):visible').count() === 0,
         tab + ': есть кнопки, кроме языка');
       expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
         tab + ': горизонтальная прокрутка');

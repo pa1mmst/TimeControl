@@ -1200,3 +1200,25 @@ def test_week_days_in_api_each_person_gets_their_own(client, world):
     empty = client.get(f"/api/payroll/weeks?week={last - timedelta(days=7)}",
                        headers=boss).json()["rows"]
     assert all(x["days"] == [] for x in empty)
+
+
+def test_week_advance_line_takes_only_what_came_out_of_its_days(monday_again):
+    """Первый день недели сменили после аванса: его остаток показан у новой недели, но из
+    её дней не вычтен — строки «аванс» и «отдали» не должны выдумывать долг."""
+    w = monday_again
+    old_day, new_day = date(2026, 11, 20), date(2026, 11, 29)   # пт и вс
+    hours(w, "ana", old_day, 8)
+    hours(w, "ana", new_day, 8)
+    advance(w, "ana", date(2026, 11, 30), 50)
+    db = SessionLocal()
+    svc.set_week_start(db, 6, w["boss"]["id"])
+    data = svc.weekly_by_user(db, date(2026, 12, 2), 6, [w["ana"]])[w["ana"]]
+    db.close()
+    for start in (date(2026, 11, 15), new_day):
+        wk = svc.person_week(data, start)
+        given = wk["gross"] - wk["advance_netted"] - wk["amount"]
+        assert wk["state"] == "due" and given >= 0, (start, wk)
+    wk = svc.person_week(data, new_day)
+    assert (wk["gross"], wk["advance_netted"], wk["amount"]) == (80, 0, 80)
+    assert wk["advances"] == 50   # остаток по-прежнему числится за этой неделей
+

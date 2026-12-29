@@ -224,6 +224,14 @@ module.exports = (SEED) => ({
     await page.waitForSelector('#userSummaryBody [data-testid="week-sum"]', { timeout: 6000 });
     const card = await read(page, '#userSummaryBody');
     expect(card.big === 18164 && card.day.join() === first.day.join(), 'карточка: ' + card.text);
+    // Часы без ставки и аванс: крупная сумма — сам аванс, и список кончается на ней.
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForSelector('#screenMoney [data-testid="pay-row"]', { timeout: 6000 });
+    await openPerson(page, SEED.worker3.id);
+    await page.click('.sheet [data-testid="week-sum"]');
+    const unpriced = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    expect(unpriced.includes('Заработано 3,5 ч 0 €') && unpriced.endsWith('Аванс 300 €') &&
+      norm(await text(page, '.sheet .week-head__big')) === '300 €', 'без ставки и аванс: ' + unpriced);
 
     const worker = (await openApp(SEED.worker2.tg_id)).page;
     await worker.setViewportSize({ width: 320, height: 700 });
@@ -233,6 +241,20 @@ module.exports = (SEED) => ({
     const mine = await read(worker, '#todayPayCard');
     expect(mine.big === 18164 && mine.text.includes('Уже получили') &&
       mine.text.includes('Осталось получить'), 'у работника: ' + mine.text);
+    // Неделю выплатили целиком — список кончается на «Заработано».
+    await page.click('.sheet [data-action="close-sheet"]');
+    await openPerson(page, SEED.worker2.id);
+    await page.click('.sheet [data-action="pay-one"]');
+    await page.click('[data-testid="pay-give"]');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.sheet [data-testid="pay-last"]');
+      return el && el.textContent.includes('выплачено');
+    }, null, { timeout: 6000 });
+    if (await page.locator('.sheet [data-testid="week-facts"]').isHidden()) {
+      await page.click('.sheet [data-testid="week-sum"]');
+    }
+    const paid = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    expect(paid.endsWith('Заработано 28,25 ч 246,64 €'), 'выплаченная неделя: ' + paid);
   },
 
   // Доска #72: у Олега аванс 450 € при заработке 60 € — везде «выплачено», аванс строкой ниже.
