@@ -86,10 +86,11 @@
         const user = ' data-user="' + escapeHtml(r.user_id) + '"';
         const pay = payButtons(r.user_id, r, w.week_start, w.start_day);
         const entry = r.state === 'none' ? null : { state: r.state, sum: r.amount };
+        const days = daysKey('pay', w, r, r.user_id);
         let html = '<div class="week-head" data-testid="week-person">' +
             '<h3 class="sheet__title">' + escapeHtml(r.name) + '</h3>' +
-            weekHeadHtml(w, entry, false) +
-            weekStatusHtml(r) + '</div>' + weekFactsHtml(r, false);
+            weekHeadHtml(w, entry, false, days) +
+            weekStatusHtml(r) + '</div>' + weekFactsHtml(r, false, days);
         if (num(r.ahead) > 0) {
             html += '<p class="pay-note muted" data-testid="pay-ahead">' +
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';

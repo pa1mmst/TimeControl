@@ -65,8 +65,11 @@ module.exports = (SEED) => ({
     expect(prev.includes('20 €') && prev.includes('не выплачено'), 'Олег за прошлую: ' + prev);
     // «Выплатить» за прошлую неделю платит только её 20 €.
     await openPerson(page, SEED.worker2.id);
+    // Доска #77: дни открываются нажатием на сумму.
+    expect(await page.locator('.sheet [data-testid="week-facts"]').isHidden(), 'дни видны до нажатия');
+    await page.click('.sheet [data-testid="week-sum"]');
     const facts = norm(await text(page, '.sheet [data-testid="week-facts"]'));
-    expect(facts.includes('Отработано часов') && facts.includes('Заработано') && facts.includes('20 €'),
+    expect(facts.includes('2 ч') && facts.includes('Заработано') && facts.includes('20 €'),
       'неделя человека: ' + facts);
     await page.click('.sheet [data-action="pay-one"]');
     expect((await page.inputValue('#payAmount')) === '20.00', 'сумма за прошлую неделю: ' + await page.inputValue('#payAmount'));
@@ -158,6 +161,120 @@ module.exports = (SEED) => ({
     expect((await head()).startsWith('Прошлая неделя: ') && (await head()).includes('20 €'),
       'прошлая неделя: ' + await head());
     expect(norm(await text(page, '#todayPayCard [data-testid="pay-owed"]')).includes('80 €'), 'весь долг изменился');
+  },
+
+  // Доска #77: прошлая неделя Олега (см. _week_of_days) — по нажатию на сумму дни, и строки
+  // складываются в крупную сумму на всех трёх экранах, после части выплаты тоже. На 320 px.
+  async money_days(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const euro = (s) => Math.round(parseFloat(s.replace(/[^0-9,]/g, '').replace(',', '.')) * 100);
+    // Крупная сумма, дни и строки под ними; суммы — в копейках.
+    const read = async (p, root) => {
+      const facts = root + ' [data-testid="week-facts"]';
+      expect(await p.locator(facts).isHidden(), 'дни видны до нажатия: ' + root);
+      await p.click(root + ' [data-testid="week-sum"]');
+      return shown(p, root);
+    };
+    const shown = async (p, root) => {
+      const facts = root + ' [data-testid="week-facts"]';
+      await p.waitForSelector(facts, { state: 'visible', timeout: 6000 });
+      const wide = await p.evaluate(() => [document.documentElement].concat(
+        Array.from(document.querySelectorAll('.week-facts__row')))
+        .filter((e) => e.scrollWidth > (e === document.documentElement ? window.innerWidth : e.clientWidth))
+        .map((e) => (e.textContent || '').slice(0, 80) + ' ' + e.scrollWidth + '>' + e.clientWidth));
+      expect(!wide.length, 'не помещается на 320 px: ' + root + ' ' + wide.join(' | '));
+      const sums = async (k) => (await p.$$eval(facts + ' [data-testid="pay-' + k + '"] b',
+        (els) => els.map((e) => e.textContent))).map(euro);
+      const big = euro(await text(p, root + ' [data-testid="week-sum"] .week-head__big'));
+      const res = { big: big, text: norm(await text(p, facts)) };
+      for (const k of ['day', 'earned', 'advances', 'given', 'left']) res[k] = await sums(k);
+      const total = res.day.reduce((a, b) => a + b, 0);
+      expect(total === res.earned[0], 'дни не дают «заработано»: ' + res.text);
+      const rest = res.earned[0] - (res.advances[0] || 0) - (res.given[0] || 0);
+      expect(rest === big, 'строки не дают крупную сумму ' + big + ': ' + res.text);
+      if (res.left.length) expect(res.left[0] === big, 'остаток не равен крупной: ' + res.text);
+      return res;
+    };
+
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForSelector('#screenMoney [data-testid="pay-row"]', { timeout: 6000 });
+    expect(!(await page.locator('#screenMoney [data-testid="week-sum"]').count()),
+      'общая сумма всех людей не раскрывается');
+    await pickWeek(page, '#screenMoney', 1);
+    await openPerson(page, SEED.worker2.id);
+    const first = await read(page, '.sheet');
+    data.first = first;
+    expect(first.big === 22164 && first.day.join() === '9664,8000,7000,0', 'дни: ' + first.text);
+    expect(first.text.includes('Сбор урожая — томаты 4 ч · Полив 3 ч · по 10 €/ч') &&
+      first.text.includes('по 13,33 €/ч') && first.text.includes('без ставки') &&
+      first.text.includes('28,25 ч') && first.text.includes('Осталось выплатить'), 'подписи: ' + first.text);
+    // Часть отдали — окно человека перерисовано, дни остаются раскрытыми.
+    await page.click('.sheet [data-action="pay-one"]');
+    await page.fill('#payAmount', '40');
+    await page.click('[data-testid="pay-give"]');
+    await page.waitForSelector('.sheet [data-testid="pay-given"]', { state: 'visible', timeout: 6000 });
+    const part = await shown(page, '.sheet');
+    expect(part.big === 18164 && part.given[0] === 4000, 'после части: ' + part.text);
+    // Свернуть тем же нажатием.
+    await page.click('.sheet [data-testid="week-sum"]');
+    expect(await page.locator('.sheet [data-testid="week-facts"]').isHidden(), 'дни не свернулись');
+
+    await page.click('.sheet [data-action="pay-person"]');
+    await page.waitForSelector('#userSummaryBody [data-testid="week-sum"]', { timeout: 6000 });
+    const card = await read(page, '#userSummaryBody');
+    expect(card.big === 18164 && card.day.join() === first.day.join(), 'карточка: ' + card.text);
+    // Часы без ставки и аванс: крупная сумма — сам аванс, и список кончается на ней.
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForSelector('#screenMoney [data-testid="pay-row"]', { timeout: 6000 });
+    await openPerson(page, SEED.worker3.id);
+    await page.click('.sheet [data-testid="week-sum"]');
+    const unpriced = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    expect(unpriced.includes('Заработано 3,5 ч 0 €') && unpriced.endsWith('Аванс 300 €') &&
+      norm(await text(page, '.sheet .week-head__big')) === '300 €', 'без ставки и аванс: ' + unpriced);
+
+    const worker = (await openApp(SEED.worker2.tg_id)).page;
+    await worker.setViewportSize({ width: 320, height: 700 });
+    await workerTab(worker, 'my-money');
+    await worker.waitForSelector('#todayPayCard [data-testid="calendar"]', { timeout: 6000 });
+    await pickWeek(worker, '#todayPayCard', 1);
+    const mine = await read(worker, '#todayPayCard');
+    expect(mine.big === 18164 && mine.text.includes('Уже получили') &&
+      mine.text.includes('Осталось получить'), 'у работника: ' + mine.text);
+    // Неделю выплатили целиком — список кончается на «Заработано».
+    await page.click('.sheet [data-action="close-sheet"]');
+    await openPerson(page, SEED.worker2.id);
+    await page.click('.sheet [data-action="pay-one"]');
+    await page.click('[data-testid="pay-give"]');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.sheet [data-testid="pay-last"]');
+      return el && el.textContent.includes('выплачено');
+    }, null, { timeout: 6000 });
+    if (await page.locator('.sheet [data-testid="week-facts"]').isHidden()) {
+      await page.click('.sheet [data-testid="week-sum"]');
+    }
+    const paid = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    expect(paid.endsWith('Заработано 28,25 ч 246,64 €'), 'выплаченная неделя: ' + paid);
+  },
+
+  // Доска #77: первый день недели сменили после аванса — его остаток числится за новой
+  // неделей, но из её дней не вычтен: ни строки «аванс», ни выдуманного долга.
+  async money_days_switch(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForSelector('#weekStart', { timeout: 6000 });
+    await page.selectOption('#weekStart', '6');
+    await page.waitForFunction(() => document.getElementById('weekStart') &&
+      document.getElementById('weekStart').value === '6' && !document.querySelector('#payTable .skeleton'),
+      null, { timeout: 6000 });
+    // Неделя с прошлого воскресенья (если сегодня воскресенье — прошлая).
+    if (new Date(SEED.today + 'T00:00:00Z').getUTCDay() === 0) await pickWeek(page, '#screenMoney', 1);
+    await openPerson(page, SEED.worker3.id);
+    await page.click('.sheet [data-testid="week-sum"]');
+    const lines = norm(await text(page, '.sheet [data-testid="week-facts"]')).replace(/\s+/g, ' ');
+    data.lines = lines;
+    expect(norm(await text(page, '.sheet .week-head__big')) === '88 €' &&
+      lines.endsWith('Заработано 8 ч 88 €'), 'после смены начала недели: ' + lines);
   },
 
   // Доска #72: у Олега аванс 450 € при заработке 60 € — везде «выплачено», аванс строкой ниже.

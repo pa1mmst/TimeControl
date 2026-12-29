@@ -10,10 +10,12 @@ from app.models import (
     AuditLog,
     Client,
     DayAssignment,
+    Location,
     Payout,
     PayoutStatus,
     Setting,
     Task,
+    TaskLocation,
     TaskStatus,
     User,
     WorkEntry,
@@ -35,7 +37,8 @@ def D(x) -> Decimal:
 @pytest.fixture()
 def world(client, fresh_db):
     db = SessionLocal()
-    for model in (Setting, AuditLog, Payout, Advance, WorkEntry, DayAssignment, Task, Client, User):
+    for model in (Setting, AuditLog, Payout, Advance, WorkEntry, DayAssignment, TaskLocation,
+                  Task, Location, Client, User):
         db.query(model).delete()
     db.commit()
     db.close()
@@ -1095,3 +1098,127 @@ def test_week_says_hours_of_a_person_with_no_rate_at_all(client, world):
     db.close()
     hours(world, "bob", today, 8, rate=0)
     assert _week(client, world)["zero_rate"]
+
+
+# ---------- Дни, из которых сложилась неделя (доска #77) ----------
+
+# Неделя на стыке месяцев, целиком в прошлом: пн 30.11 — вс 6.12.2026.
+SPLIT = date(2026, 11, 30)
+
+
+def _job(w, title, field=None):
+    """Ещё одна работа (с полем); возвращает world с этой работой вместо прежней."""
+    db = SessionLocal()
+    client_id = db.query(Client.id).limit(1).scalar()
+    task = Task(title=title, client_id=client_id, created_by=w["boss"]["id"])
+    if field:
+        task.locations.append(Location(client_id=client_id, name=field))
+    db.add(task)
+    db.commit()
+    other = dict(w, task=task.id)
+    db.close()
+    return other
+
+
+def _ana_week(w, day):
+    db = SessionLocal()
+    try:
+        return svc.worker_weeks(db, w["ana"], day)
+    finally:
+        db.close()
+
+
+def test_week_days_add_up_to_the_cent(world):
+    """7,25 ч × 13,33 €: по отдельности дни дали бы 289,92, а неделя — 289,93."""
+    for i in (0, 1, 2):
+        hours(world, "ana", SPLIT + timedelta(days=i), "7.25", "13.33")
+    wk = _ana_week(world, SPLIT)
+    assert [d["date"] for d in wk["days"]] == [SPLIT + timedelta(days=i) for i in (0, 1, 2)]
+    assert [d["sum"] for d in wk["days"]] == [D("96.64"), D("96.64"), D("96.65")]
+    assert sum(d["sum"] for d in wk["days"]) == wk["gross"] == D("289.93")
+    assert sum(d["hours"] for d in wk["days"]) == wk["hours"] == D("21.75")
+    assert wk["amount"] == D("289.93")
+
+
+def test_week_days_jobs_rates_month_boundary_and_leftover(world):
+    watering = _job(world, "Riego", "Campo 3")
+    hours(world, "ana", SPLIT, 8)                          # пн 30.11
+    hours(world, "ana", SPLIT + timedelta(days=2), 4, 9)   # ср 2.12, две работы
+    hours(watering, "ana", SPLIT + timedelta(days=2), "3.25", 9)
+    hours(world, "ana", SPLIT + timedelta(days=5), 6, 0)   # сб: без ставки
+    hours(world, "ana", SPLIT + timedelta(days=4), 0)      # «не был» — дня нет
+    hours(world, "bob", SPLIT, 5)                          # чужое не попадает
+    advance(world, "ana", SPLIT + timedelta(days=1), 50)
+    payout(world, "ana", 40, day=SPLIT + timedelta(days=6), for_week=SPLIT)
+    wk = _ana_week(world, SPLIT + timedelta(days=6))
+    assert [(d["date"].isoformat(), d["hours"], d["sum"]) for d in wk["days"]] == [
+        ("2026-11-30", D(8), D(80)), ("2026-12-02", D("7.25"), D("65.25")),
+        ("2026-12-05", D(6), D(0))]
+    assert wk["days"][1]["parts"] == [
+        {"title": "Poda", "place": None, "hours": D(4), "rate": D(9)},
+        {"title": "Riego", "place": "Campo 3", "hours": D("3.25"), "rate": D(9)}]
+    assert [p["rate"] for p in wk["days"][2]["parts"]] == [D(0)]
+    assert sum(d["sum"] for d in wk["days"]) == wk["gross"] == D("145.25")
+    # строки на экране: заработано − аванс − уже отдали = крупная сумма
+    assert wk["gross"] - wk["advances"] - 40 == wk["amount"] == D("55.25")
+
+
+def test_week_days_of_a_week_starting_on_sunday(world):
+    db = SessionLocal()
+    svc.set_week_start(db, 6, world["boss"]["id"])
+    db.close()
+    sunday = SPLIT - timedelta(days=1)
+    hours(world, "ana", sunday, 2)
+    hours(world, "ana", sunday + timedelta(days=6), 3)   # суббота той же недели
+    hours(world, "ana", sunday + timedelta(days=7), 4)   # уже следующая
+    wk = _ana_week(world, SPLIT)
+    assert wk["week_start"] == sunday
+    assert [(d["date"], d["hours"]) for d in wk["days"]] == [
+        (sunday, D(2)), (sunday + timedelta(days=6), D(3))]
+    assert sum(d["sum"] for d in wk["days"]) == wk["gross"] == D(50)
+
+
+def test_week_days_in_api_each_person_gets_their_own(client, world):
+    cur = svc.week_start_of(api_today())
+    last = cur - timedelta(days=7)
+    hours(world, "ana", last, 8)
+    hours(_job(world, "Secreto"), "bob", last, 5)
+    mine = client.get(f"/api/me/money?week={last}",
+                      headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
+    assert [(d["date"], D(d["hours"]), D(d["sum"])) for d in mine["days"]] == [
+        (last.isoformat(), 8, 80)]
+    assert [p["title"] for d in mine["days"] for p in d["parts"]] == ["Poda"]
+    boss = init_for(world["boss"])
+    rows = {x["user_id"]: x for x in
+            client.get(f"/api/payroll/weeks?week={last}", headers=boss).json()["rows"]}
+    assert [D(d["sum"]) for d in rows[world["ana"]]["days"]] == [80]
+    assert [p["title"] for d in rows[world["bob"]]["days"] for p in d["parts"]] == ["Secreto"]
+    assert rows[world["boss"]["id"]]["days"] == []
+    card = client.get(f"/api/users/{world['ana']}/summary?week={last}", headers=boss).json()
+    assert [(d["date"], D(d["sum"])) for d in card["week"]["days"]] == [(last.isoformat(), 80)]
+    # в пустой неделе дней нет
+    empty = client.get(f"/api/payroll/weeks?week={last - timedelta(days=7)}",
+                       headers=boss).json()["rows"]
+    assert all(x["days"] == [] for x in empty)
+
+
+def test_week_advance_line_takes_only_what_came_out_of_its_days(monday_again):
+    """Первый день недели сменили после аванса: его остаток показан у новой недели, но из
+    её дней не вычтен — строки «аванс» и «отдали» не должны выдумывать долг."""
+    w = monday_again
+    old_day, new_day = date(2026, 11, 20), date(2026, 11, 29)   # пт и вс
+    hours(w, "ana", old_day, 8)
+    hours(w, "ana", new_day, 8)
+    advance(w, "ana", date(2026, 11, 30), 50)
+    db = SessionLocal()
+    svc.set_week_start(db, 6, w["boss"]["id"])
+    data = svc.weekly_by_user(db, date(2026, 12, 2), 6, [w["ana"]])[w["ana"]]
+    db.close()
+    for start in (date(2026, 11, 15), new_day):
+        wk = svc.person_week(data, start)
+        given = wk["gross"] - wk["advance_netted"] - wk["amount"]
+        assert wk["state"] == "due" and given >= 0, (start, wk)
+    wk = svc.person_week(data, new_day)
+    assert (wk["gross"], wk["advance_netted"], wk["amount"]) == (80, 0, 80)
+    assert wk["advances"] == 50   # остаток по-прежнему числится за этой неделей
+
