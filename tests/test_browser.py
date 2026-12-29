@@ -639,7 +639,46 @@ def test_day_yesterday_all_jobs(app):
             " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
             uid, task, s["today"], hours, s["manager"]["id"])
     app.execute("UPDATE tasks SET status='done'")
+    # и забытые часы за прошлую неделю — они выше «Вчера»
+    app.execute("UPDATE tasks SET date_start=date(?, '-30 day')", s["today"])
+    _forgotten(app, 6, "worker", "task_harvest")
     app.run("day_yesterday_all")
+
+
+def test_day_yesterday_thirty(app):
+    """Доска #71: 30 человек с длинными именами на двух работах — не простыня."""
+    _day_setup(app)
+    s = app.seed
+    crew = [s["worker"]["id"], s["worker2"]["id"], s["worker3"]["id"]]
+    for n in range(1, 28):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Работников Константин {n:02}")
+    crew += [r[0] for r in app.query(
+        "SELECT id FROM users WHERE name LIKE 'Работников Константин %' ORDER BY name")]
+    big, small = crew[:24], crew[24:]
+    # по порядку имён последний из 24 в свёрнутую карточку не попадает
+    names = dict(app.query("SELECT id, name FROM users"))
+    by_name = sorted(big, key=lambda uid: names[uid].lower())
+    s["hidden"] = by_name[-1]
+    empty, short = by_name[10:12], by_name[15]
+    for uid, task in [(u, s["task_harvest"]) for u in big] + [(u, s["task_water"]) for u in small]:
+        app.execute("INSERT INTO day_assignments (work_date, user_id, task_id, created_by)"
+                    " VALUES (date(?, '-1 day'), ?, ?, ?)", s["today"], uid, task, s["manager"]["id"])
+        if uid not in empty:
+            app.execute(
+                "INSERT INTO work_entries (user_id, task_id, work_date, hours, rate_snapshot, pay_type,"
+                " entered_by) VALUES (?, ?, date(?, '-1 day'), ?, '10.00', 'hourly', ?)",
+                uid, task, s["today"], "4.00" if uid == short else "8.00", s["manager"]["id"])
+    app.run("day_yesterday_thirty")
+    assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=date(?, '-1 day')",
+                     s["hidden"], s["today"]) == [(6,)]
+
+
+def test_day_job_not_today(app):
+    _day_setup(app, yesterday=True)
+    app.execute("UPDATE tasks SET date_end=date(?, '-1 day') WHERE id=?",
+                app.seed["today"], app.seed["task_harvest"])
+    app.run("day_job_not_today")
 
 
 def test_day_finish_marks_cards(app):

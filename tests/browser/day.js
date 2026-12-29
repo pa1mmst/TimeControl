@@ -92,6 +92,12 @@ module.exports = (SEED) => ({
     expect(water && water.people === 1 && water.text.includes('Поле 2') &&
       water.text.includes('1 человек · 8 ч Работа закончена'), 'полив: ' + JSON.stringify(water));
     expect(await page.locator(DASH + ' [data-testid="day-copy"]').count() === 0, '«туда же» у законченной');
+    data.head = norm(await text(page, DASH + ' [data-testid="day-y-sum"]'));
+    expect(data.head.endsWith('2 работы · 11 человек · 72 ч'), 'шапка: ' + data.head);
+    // Забытые часы — выше «Вчера» и на первом экране: по ним ещё не заплачено.
+    const top = (sel) => page.$eval(DASH + ' ' + sel, (e) => e.getBoundingClientRect().top + scrollY);
+    data.late = await top('[data-testid="day-late"]');
+    expect(data.late < await top('.day-yhead') && data.late < 640, 'забытые часы: ' + data.late);
     // Маленький телефон: по двое в ряд, ничего не уезжает вбок, одно нажатие на человека.
     for (const width of [390, 320]) {
       await page.setViewportSize({ width: width, height: 640 });
@@ -103,6 +109,57 @@ module.exports = (SEED) => ({
     }
     await page.click(block + ' [data-testid="day-row"][data-user="' + SEED.worker2.id + '"]');
     await page.waitForSelector('.sheet [data-testid="day-chips"]');
+  },
+
+  // Большая бригада: в карточке — кто не как все, остальные по кнопке (доска #71).
+  // pytest: вчера 24 человека на «Сборе урожая» (двое без часов, один 4 ч) и 6 на «Поливе».
+  async day_yesterday_thirty(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const block = DASH + ' [data-testid="day-yesterday"]';
+    await page.waitForSelector(block);
+    const job = (id) => block + ' [data-testid="day-past-job"][data-job="' + id + '"]';
+    const big = job(SEED.task_harvest);
+    const small = job(SEED.task_water);
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width: width, height: 640 });
+      const box = await page.evaluate((s) => ({
+        height: document.querySelector('.day-yhead').getBoundingClientRect().height +
+          document.querySelector(s).getBoundingClientRect().height,
+        wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }), block);
+      data['box' + width] = box;
+      expect(box.wide <= 0, 'прокрутка вбок на ' + width + ': ' + box.wide);
+      if (width === 360) expect(box.height <= 1100, 'простыня: ' + box.height);
+    }
+    data.head = norm(await text(page, DASH + ' [data-testid="day-y-sum"]'));
+    expect(data.head.includes('2 работы · 30 человек'), 'шапка: ' + data.head);
+    data.short = await rows(page, big);
+    expect(data.short.length === 6 && data.short.filter((r) => r.endsWith('нет часов')).length === 2 &&
+      data.short.filter((r) => r.endsWith(' 4 ч')).length === 1, 'свёрнуто: ' + JSON.stringify(data.short));
+    expect((await rows(page, small)).length === 6 &&
+      await page.locator(small + ' [data-testid="day-past-all"]').count() === 0, 'малая бригада свёрнута');
+    const more = big + ' [data-testid="day-past-all"]';
+    expect(norm(await text(page, more)) === 'Показать всех (24)', 'кнопка: ' + await text(page, more));
+    await page.locator(more).scrollIntoViewIfNeeded();
+    const at = await page.evaluate(() => scrollY);
+    await page.click(more);
+    expect((await rows(page, big)).length === 24, 'раскрыто не всех');
+    expect(Math.abs(await page.evaluate(() => scrollY) - at) <= 1, 'прокрутка потерялась');
+    // Человек из тех, кого не было видно: одно нажатие — правка, карточка остаётся раскрытой.
+    const row = big + ' [data-testid="day-row"][data-user="' + SEED.hidden + '"]';
+    await page.click(row);
+    await page.click('.sheet [data-dh="6"]');
+    await page.waitForFunction((s) => /6\sч/.test(document.querySelector(s).innerText), row, { timeout: 6000 });
+    expect((await rows(page, big)).length === 24, 'после правки свернулась');
+  },
+
+  // Работа не закончена, но сегодня уже не идёт: вместо кнопки — почему.
+  async day_job_not_today(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const card = DASH + ' [data-testid="day-past-job"]';
+    await page.waitForSelector(card);
+    data.state = norm(await text(page, card + ' [data-testid="day-state"]'));
+    expect(data.state === 'Сегодня эта работа не идёт', 'строка: ' + data.state);
+    expect(await page.locator(card + ' [data-testid="day-copy"]').count() === 0, '«туда же» у неидущей');
   },
 
   // Сегодняшнюю работу уже закончили: людей не меняют — и видно почему (доска #71).

@@ -4,8 +4,9 @@
      * продолжают «Сегодня туда же».
      * Полей за день бывает несколько (доска #57). Вечером — «Записать часы»: на одном
      * поле всем по N ч одной кнопкой, на нескольких — окошком (64a_day_window.js);
-     * у кого иначе — нажать на человека. Ниже — «Вчера»: все работы этого дня, по карточке
-     * на каждую (доска #71); не работали вчера — последний рабочий день.
+     * у кого иначе — нажать на человека. Ниже — забытые часы (доска #61), за ними «Вчера»:
+     * все работы этого дня, по карточке на каждую (доска #71); не работали вчера — последний
+     * рабочий день.
      * API: /api/day (app/routers/day.py).
      * ======================================================== */
     function sortTasksByTitle(tasks) {
@@ -32,6 +33,14 @@
         if (form === 'one') return t('peopleOne', { n: n });
         if (form === 'few') return t('peopleFew', { n: n });
         return t('peopleMany', { n: n });
+    }
+
+    // «1 работа», «2 работы», «5 работ».
+    function jobsCount(n) {
+        const form = pluralForm(n);
+        if (form === 'one') return t('jobsOne', { n: n });
+        if (form === 'few') return t('jobsFew', { n: n });
+        return t('jobsMany', { n: n });
     }
 
     // Число часов для кнопок: «7,5».
@@ -210,9 +219,10 @@
                 '" data-action="day-hours" data-testid="day-hours">' +
                 escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>';
         }
-        // Порядок всегда один: сегодня, вчера, забытые часы, вопросы о пустых работах.
-        h += dayPastHtml(d);
+        // Порядок всегда один: сегодня, забытые часы, вчера, вопросы о пустых работах.
+        // Забытые часы — выше «Вчера»: по ним ещё не заплачено, а вчерашних работ бывает много.
         h += dayLateHtml();
+        h += dayPastHtml(d);
         h += askCardsHtml(d);
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
@@ -239,11 +249,13 @@
         const which = dayPastWhich(d);
         const day = dayOf(which);
         const older = which !== 'yesterday';
+        // Работ несколько — их число в шапке: о второй видно, не долистывая до неё.
+        const sum = [fmtDay(day.date, 'short'),
+            day.jobs.length > 1 ? jobsCount(day.jobs.length) : '',
+            day.jobs.length ? peopleCount(dayHere(day.jobs)) : '',
+            day.jobs.length ? fmtHoursUnit(day.hours_total) : ''].filter(Boolean).join(' · ');
         let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
-            '</h3><span data-testid="day-y-sum">' +
-            escapeHtml(day.jobs.length
-                ? [fmtDay(day.date, 'short'), peopleCount(dayHere(day.jobs)), fmtHoursUnit(day.hours_total)].join(' · ')
-                : fmtDay(day.date, 'short')) + '</span></div>';
+            '</h3><span data-testid="day-y-sum">' + escapeHtml(sum) + '</span></div>';
         if (older || !day.jobs.length) {
             h += '<p class="muted day-note" data-testid="day-y-nobody">' +
                 escapeHtml(t('dayYesterdayNobody')) + '</p>';
@@ -252,6 +264,31 @@
         return h + '<div data-testid="day-yesterday">' +
             day.jobs.map((j) => dayPastJobHtml(d, which, j)).join('') + '</div>' +
             '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
+    }
+
+    const PAST_ALL = 10;  // до стольких человек карточка прошлого дня показывает всех
+    const PAST_SHOWN = 6; // у большой бригады — столько строк, пока не нажали «Показать всех»
+
+    // Кого видно в свёрнутой карточке большой бригады: у кого часов нет или они не как у всех
+    // (не больше PAST_ALL), остальными по порядку имён добираем до PAST_SHOWN.
+    function dayPastShort(people, usual) {
+        const odd = people.filter((p) => !(num(p.hours) > 0) || (usual !== null && num(p.hours) !== usual))
+            .slice(0, PAST_ALL);
+        const rest = people.filter((p) => !odd.includes(p)).slice(0, Math.max(0, PAST_SHOWN - odd.length));
+        return people.filter((p) => odd.includes(p) || rest.includes(p));
+    }
+
+    // Ключ развёрнутой карточки: работа в конкретный день.
+    function dayPastKey(which, taskId) {
+        return dayOf(which).date + ':' + taskId;
+    }
+
+    // «Показать всех (24)» — карточка раскрывается на месте и остаётся такой.
+    function dayPastAll(taskId) {
+        const y = window.scrollY;
+        state.dayPastOpen.add(dayPastKey(dayPastWhich(state.day), taskId));
+        renderManagerDash();
+        window.scrollTo(0, y);
     }
 
     // Работа прошлого дня: что, где, сколько людей и часов, люди — и кнопка «туда же»
@@ -269,14 +306,20 @@
             : onToday && !job.done
                 ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
                 : dayClosedHtml(job);
+        const people = job.people.length <= PAST_ALL || state.dayPastOpen.has(dayPastKey(which, job.task_id))
+            ? job.people : dayPastShort(job.people, usual);
         return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
             '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
             (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
             '<p class="day-past__sum">' + escapeHtml([peopleCount(here),
                 hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
             // Кнопка — над людьми: при большой бригаде её не приходится искать под списком.
-            action + '<div class="day-rows">' + job.people.map((p) => dayRow(which, job, p, usual)).join('') +
-            '</div></div>';
+            action + '<div class="day-rows">' + people.map((p) => dayRow(which, job, p, usual)).join('') +
+            '</div>' + (people.length < job.people.length
+                ? '<button type="button" class="day-link day-link--go" data-action="day-past-all" data-task="' +
+                  job.task_id + '" data-testid="day-past-all">' +
+                  escapeHtml(t('dayShowAll', { n: job.people.length })) + '</button>'
+                : '') + '</div>';
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */

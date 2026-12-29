@@ -313,6 +313,7 @@
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
         else if (action === 'day-hours') openDayHours('today');
         else if (action === 'day-late') dayRun(() => openDayOn(btn.getAttribute('data-date')));
+        else if (action === 'day-past-all') dayPastAll(parseInt(btn.getAttribute('data-task'), 10));
         else if (action === 'day-late-all') dayLateMore()
         else if (action === 'day-split') openDaySplit(state.dayWhich);
         else if (action === 'day-minus') dayStep(task, -0.5);

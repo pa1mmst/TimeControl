@@ -48,10 +48,11 @@ module.exports = (SEED) => {
       expect(data.days[0].text.includes('Сбор урожая — томаты · Поле 1 (север): нет часов, 2 человека') &&
         data.days[0].text.includes('Полив · Поле 2: нет часов, 1 человек'), 'два поля: ' + data.days[0].text);
       expect(await page.locator(DASH + ' [data-testid="ask-card"]').count() === 0, 'предлагает закрыть работу с людьми без часов');
-      // Сегодняшнее — выше забытого.
+      // Сегодняшнее — выше забытого, забытое — выше «Вчера» (доска #71).
       const y = (sel) => page.$eval(DASH + ' ' + sel, (e) => e.getBoundingClientRect().top);
       expect(await y('[data-testid="day-assign"]') < await y('[data-testid="day-late"]') &&
-        await y('[data-testid="day-copy"]') < await y('[data-testid="day-late"]'), 'забытое закрыло сегодняшнее');
+        await y('[data-testid="day-empty"]') < await y('[data-testid="day-late"]'), 'забытое закрыло сегодняшнее');
+      expect(await y('[data-testid="day-late"]') < await y('[data-testid="day-yesterday"]'), 'забытое под «Вчера»');
       expect(await flat(page, DASH + ' [data-testid="day-late-all"]') === 'Показать ещё 2 дня', 'сколько ещё');
       await page.click(DASH + ' [data-testid="day-late-all"]');
       expect((await lateDays(page)).length === 5, 'не все дни');

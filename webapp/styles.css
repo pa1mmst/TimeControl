@@ -1006,7 +1006,7 @@ body.tg-back .btn-back { display: none; }
 .day-row__who span { font-size: 15px; color: var(--muted); }
 .day-off b { display: block; margin-bottom: 8px; }
 .day-off__list { display: flex; flex-wrap: wrap; gap: 8px; }
-.day-yhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 28px 0 8px; }
+.day-yhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 28px 0 8px; }
 .day-yhead h3 { margin: 0; font-size: 20px; }
 .day-yhead span { font-size: 14px; color: var(--muted); text-align: right; }
 .day-note { font-size: 15px; margin: 8px 0 12px; }
