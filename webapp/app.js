@@ -8293,7 +8293,9 @@
             const active = rows.filter((r) => r.state !== 'none' || num(r.hours) || num(r.zero_hours));
             const rest = rows.filter((r) => active.indexOf(r) === -1);
             // Крупное число выплаченной недели — вместе с авансом: сколько его там, строкой ниже.
-            const byAdvance = entry && entry.state === 'paid' ? sumOf(rows, 'by_advance') : 0;
+            // У кого за неделю нет часов, всё крупное число — сам аванс.
+            const byAdvance = entry && entry.state === 'paid' ? sumOf(rows.filter((r) => r.state === 'paid')
+                .map((r) => ({ v: num(r.gross) ? r.by_advance : r.amount })), 'v') : 0;
             let html = calendarHtml('pay', w, state.payMonth) +
                 '<div class="week-head" data-testid="pay-total">' + weekHeadHtml(w, entry, false) +
                 (byAdvance > 0 ? '<p class="week-head__note muted" data-testid="pay-advance-line">' +

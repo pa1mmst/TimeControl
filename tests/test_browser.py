@@ -275,8 +275,10 @@ def test_money_advance_paid(app):
     """Доска #72: аванс больше заработка — «выплачено», а не «авансом»."""
     s = app.seed
     app.execute("DELETE FROM advances")
-    app.execute("INSERT INTO advances (user_id, date, amount, created_by) VALUES (?, ?, 450, ?)",
-                s["worker2"]["id"], s["today"], s["manager"]["id"])
+    ivan = app.query("SELECT id FROM users WHERE name=?", "Иван Петров")[0][0]
+    for user, amount in ((s["worker2"]["id"], 450), (s["worker"]["id"], 50), (ivan, 150)):
+        app.execute("INSERT INTO advances (user_id, date, amount, created_by) VALUES (?, ?, ?, ?)",
+                    user, s["today"], amount, s["manager"]["id"])
     app.run("money_advance_paid")
 
 

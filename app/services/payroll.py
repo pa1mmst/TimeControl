@@ -1070,6 +1070,7 @@ def weekly_by_user(
             need[max(earned)] += _q(gross_total.get(uid)) - sum(need.values(), ZERO)
         for day, amount in need.items():
             week_of(uid, day)["gross"] += amount
+        earned_by_day = dict(need)
         # Авансы — из дней своей недели. Сверх их заработка остаётся credit.
         credit = ZERO
         changed = hours_changed.get(uid, {})
@@ -1095,7 +1096,6 @@ def weekly_by_user(
         # Отрезок денег: [вид, сколько осталось, дата выплаты, порядок].
         queue: list[list] = []
         targeted: list[tuple[date, datetime | None, list]] = []
-        money_for: dict[date, Decimal] = {}  # что отдали деньгами именно за эту неделю
         for p in payouts.get(uid, []):
             net = _q(p.net)
             if net > 0:
@@ -1103,8 +1103,6 @@ def weekly_by_user(
                 day = p.paid_at.date() if paid and p.paid_at else None
                 seg = ["settled" if not paid and p.id in waiting else "paid", net, day, p.id]
                 if p.for_week:
-                    start = week_start_of(p.for_week, week_start)
-                    money_for[start] = money_for.get(start, ZERO) + net
                     targeted.append((p.for_week, paid_entered.get(p.id) or p.paid_at, seg))
                 else:
                     queue.append(seg)
@@ -1115,11 +1113,21 @@ def weekly_by_user(
             need[oldest] = need.get(oldest, ZERO) - credit
             credit = ZERO
         used: dict[date, list[list]] = {}
+        # Что отдали деньгами за каждый день: только для слов об авансе (доска #72).
+        money: dict[date, Decimal] = {}
 
         for for_week, paid_at, seg in targeted:
             window = [for_week + timedelta(days=i) for i in range(7)]
             for day in _late_last(window, changed, paid_at):
-                _cover(need, used, day, week_start_of(day, week_start), seg)
+                take = _cover(need, used, day, week_start_of(day, week_start), seg)
+                money[day] = money.get(day, ZERO) + take
+            # Дни, которые потом закрыл аванс, этими деньгами всё равно уже отданы.
+            spare = seg[1]
+            for day in window:
+                extra = min(spare, earned_by_day.get(day, ZERO) - money.get(day, ZERO))
+                if extra > 0:
+                    money[day] = money.get(day, ZERO) + extra
+                    spare -= extra
             if seg[1] > 0:  # часы убавили или аванс выдали позже — лишнее идёт дальше
                 queue.append(seg)
         queue.sort(key=lambda seg: seg[3])
@@ -1134,6 +1142,10 @@ def weekly_by_user(
                     weeks[start]["by_advance"] += take
                 if queue[0][1] == 0:
                     queue.pop(0)
+        money_for: dict[date, Decimal] = {}
+        for day, amount in money.items():
+            start = week_start_of(day, week_start)
+            money_for[start] = money_for.get(start, ZERO) + amount
         left: dict[date, Decimal] = {}
         for day, amount in need.items():
             start = week_start_of(day, week_start)

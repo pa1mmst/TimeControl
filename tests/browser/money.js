@@ -177,6 +177,9 @@ module.exports = (SEED) => ({
     await page.click('.bottom-nav__item[data-nav-target="money"]');
     const row = '#screenMoney [data-testid="pay-row"][data-user="' + SEED.worker2.id + '"]';
     await page.waitForSelector(row, { timeout: 6000 });
+    // Итог недели: 60 € Олега, 50 € Петра и 150 € Ивану без часов — всё это авансы.
+    const total = norm(await text(page, '#screenMoney [data-testid="pay-total"]'));
+    expect(total.includes('260 €') && total.includes('из них авансом 260 €'), 'итог: ' + total);
     expect((await check(page, row, 'строка')).includes('✓ выплачено'), 'нет «выплачено» в строке');
     await openPerson(page, SEED.worker2.id);
     const win = await check(page, '.sheet', 'окно');

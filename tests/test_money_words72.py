@@ -125,6 +125,31 @@ def test_advance_after_part_of_the_week_was_paid_covers_only_the_rest(world):
     assert words(shown(world)) == ("paid", D(100), D(50), D(0))
 
 
+THU = 3  # первый день недели — четверг
+
+
+def test_week_start_change_does_not_turn_paid_money_into_advance(world):
+    """Выплата за неделю пн–вс, потом неделя с четверга: деньги остаются у своих дней."""
+    friday = MON + timedelta(days=4)
+    hours(world, "ana", friday, 10)
+    payout(world, "ana", 100, day=friday, for_week=MON)
+    advance(world, "ana", friday, 30)
+    _, by = weeks(world, "ana", today=MON + timedelta(days=6), ws=THU)
+    assert by[MON + timedelta(days=3)]["by_advance"] == D(0)
+
+
+def test_week_start_change_keeps_the_advance_line_on_its_days(world):
+    """Вторник закрыт авансом, пятница — деньгами: после смены это разные недели."""
+    tuesday, friday = MON + timedelta(days=1), MON + timedelta(days=4)
+    hours(world, "ana", tuesday, 10)
+    hours(world, "ana", friday, 10)
+    advance(world, "ana", tuesday, 100)
+    payout(world, "ana", 100, day=friday, for_week=MON)
+    _, by = weeks(world, "ana", today=MON + timedelta(days=6), ws=THU)
+    assert by[MON - timedelta(days=4)]["by_advance"] == D(100)
+    assert by[MON + timedelta(days=3)]["by_advance"] == D(0)
+
+
 def test_old_close_that_could_not_be_marked_reads_as_paid(world):
     """Расчёты до доски #27 «Деньги» не числят неотданными — и неделя не «не отмечена»."""
     hours(world, "ana", PREV - timedelta(days=35), 10)
