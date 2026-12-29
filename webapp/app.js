@@ -691,20 +691,20 @@
             "weeksAgoMany": "{n} недель назад",
             "weekTitle": "{name}: {days}",
             "calDue": "отдать",
-            "calNotGiven": "не отдано",
-            "calGiven": "✓ отдано",
+            "calNotGiven": "не выплачено",
+            "calPaid": "✓ выплачено",
+            "allPaid": "Всё выплачено",
+            "allPaidNoHours": "Часы записаны не за все дни.",
+            "weekByAdvance": "из них авансом {sum}",
+            "weekAdvanceOver": "Аванс {sum}: на {over} больше, чем заработано за неделю",
             "calOwedMe": "вам должны",
-            "calGot": "✓ получено",
             "calSettled": "посчитано",
-            "calAdvance": "✓ авансом",
             "sumDue": "Отдать за эту неделю",
             "sumOwedMe": "Вам должны за эту неделю",
             "sumPaid": "Выплачено за эту неделю",
             "sumSettled": "Посчитано за эту неделю",
-            "sumAdvance": "Закрыто авансом за эту неделю",
             "stNotPaid": "ещё не выплачено",
             "stPaidNoDate": "выплачено",
-            "stAdvance": "взято авансом",
             "stSettled": "выплата ещё не отмечена",
             "factHours": "Отработано часов",
             "factHoursMine": "Отработали часов",
@@ -714,7 +714,7 @@
             "factGiven": "Уже отдано",
             "factGivenMine": "Уже получили",
             "owedMeNow": "Всего вам должны сейчас",
-            "otherWeeksDue": "За другие недели ещё не отдано: {sum}",
+            "otherWeeksDue": "За другие недели ещё не выплачено: {sum}",
             "openCard": "Открыть карточку человека"
         },
         "uk": {
@@ -1324,20 +1324,20 @@
             "weeksAgoMany": "{n} тижнів тому",
             "weekTitle": "{name}: {days}",
             "calDue": "віддати",
-            "calNotGiven": "не віддано",
-            "calGiven": "✓ віддано",
+            "calNotGiven": "не виплачено",
+            "calPaid": "✓ виплачено",
+            "allPaid": "Усе виплачено",
+            "allPaidNoHours": "Години записані не за всі дні.",
+            "weekByAdvance": "з них авансом {sum}",
+            "weekAdvanceOver": "Аванс {sum}: на {over} більше, ніж зароблено за тиждень",
             "calOwedMe": "вам винні",
-            "calGot": "✓ отримано",
             "calSettled": "пораховано",
-            "calAdvance": "✓ авансом",
             "sumDue": "Віддати за цей тиждень",
             "sumOwedMe": "Вам винні за цей тиждень",
             "sumPaid": "Виплачено за цей тиждень",
             "sumSettled": "Пораховано за цей тиждень",
-            "sumAdvance": "Закрито авансом за цей тиждень",
             "stNotPaid": "ще не виплачено",
             "stPaidNoDate": "виплачено",
-            "stAdvance": "взято авансом",
             "stSettled": "виплату ще не позначено",
             "factHours": "Відпрацьовано годин",
             "factHoursMine": "Відпрацювали годин",
@@ -1347,7 +1347,7 @@
             "factGiven": "Вже віддано",
             "factGivenMine": "Вже отримали",
             "owedMeNow": "Усього вам винні зараз",
-            "otherWeeksDue": "За інші тижні ще не віддано: {sum}",
+            "otherWeeksDue": "За інші тижні ще не виплачено: {sum}",
             "openCard": "Відкрити картку людини"
         },
         "es": {
@@ -1958,19 +1958,19 @@
             "weekTitle": "{name}: {days}",
             "calDue": "por pagar",
             "calNotGiven": "sin pagar",
-            "calGiven": "✓ pagado",
+            "calPaid": "✓ pagado",
+            "allPaid": "Todo pagado",
+            "allPaidNoHours": "Faltan horas de algunos días.",
+            "weekByAdvance": "de ello, {sum} como adelanto",
+            "weekAdvanceOver": "Adelanto de {sum}: {over} más de lo ganado en la semana",
             "calOwedMe": "le deben",
-            "calGot": "✓ cobrado",
             "calSettled": "calculado",
-            "calAdvance": "✓ adelanto",
             "sumDue": "Por pagar de esta semana",
             "sumOwedMe": "Le deben por esta semana",
             "sumPaid": "Pagado de esta semana",
             "sumSettled": "Calculado de esta semana",
-            "sumAdvance": "Cubierto con adelanto esta semana",
             "stNotPaid": "aún sin pagar",
             "stPaidNoDate": "pagado",
-            "stAdvance": "cubierto con adelanto",
             "stSettled": "pago aún sin marcar",
             "factHours": "Horas trabajadas",
             "factHoursMine": "Horas trabajadas",
@@ -7359,8 +7359,8 @@
             return { text: mine ? t('calOwedMe') : (past ? t('calNotGiven') : t('calDue')),
                 cls: past ? 'warn' : 'due' };
         }
-        if (entry.state === 'paid') return { text: mine ? t('calGot') : t('calGiven'), cls: 'ok' };
-        if (entry.state === 'advance') return { text: t('calAdvance'), cls: 'ok' };
+        // Отдавать нечего — «выплачено» у всех, был аванс или нет (доска #72).
+        if (entry.state === 'paid') return { text: t('calPaid'), cls: 'ok' };
         return { text: t('calSettled'), cls: 'muted' };
     }
 
@@ -7444,8 +7444,7 @@
     // Подпись крупной суммы показанной недели.
     function weekSumLabel(state, mine) {
         if (state === 'due') return mine ? t('sumOwedMe') : t('sumDue');
-        if (state === 'paid') return t('sumPaid');
-        return state === 'advance' ? t('sumAdvance') : t('sumSettled');
+        return state === 'paid' ? t('sumPaid') : t('sumSettled');
     }
 
     // «Эта неделя: 21 – 27 декабря» и самая крупная сумма — только за эту неделю.
@@ -7468,10 +7467,24 @@
         else if (wk.state === 'paid') {
             text = wk.paid_on ? t('weekStatusPaid', { d: fmtDayMonth(wk.paid_on) }) : t('stPaidNoDate');
             cls = 'ok';
-        } else if (wk.state === 'advance') { text = t('stAdvance'); cls = 'ok'; }
-        else if (wk.state === 'settled') text = t('stSettled');
+        } else if (wk.state === 'settled') text = t('stSettled');
         return text ? '<p class="week-head__status week-head__status--' + cls + '" data-testid="pay-last">' +
-            escapeHtml(text) + '</p>' : '';
+            escapeHtml(text) + '</p>' + advanceLinesHtml(wk, 'p', 'week-head__note muted') : '';
+    }
+
+    // Аванс у выплаченной недели — подробность под «выплачено» (доска #72): сколько из
+    // заработка им закрыто и, если аванс больше заработанного, на сколько.
+    function advanceLinesHtml(wk, tag, cls) {
+        if (wk.state !== 'paid') return '';
+        const lines = [];
+        if (num(wk.by_advance) > 0) lines.push(t('weekByAdvance', { sum: fmtMoneyShort(wk.by_advance) }));
+        if (num(wk.over) > 0) {
+            lines.push(t('weekAdvanceOver', {
+                sum: fmtMoneyShort(wk.advances), over: fmtMoneyShort(wk.over)
+            }));
+        }
+        return lines.map((line) => '<' + tag + ' class="' + cls + '" data-testid="pay-advance-line">' +
+            escapeHtml(line) + '</' + tag + '>').join('');
     }
 
     // Часы, заработок, аванс недели одного человека — каждое число со словом.
@@ -7489,6 +7502,14 @@
                 ? row('advances', mine ? t('factAdvanceMine') : t('factAdvance'), fmtMoneyShort(wk.advances)) : '') +
             (given > 0 ? row('given', mine ? t('factGivenMine') : t('factGiven'), fmtMoneyShort(given)) : '') +
             '</div>';
+    }
+
+    // Ни за одну неделю ничего не должны — сказано прямо (доска #72). Рядом — то, что в
+    // это не вошло.
+    function allPaidHtml(testid, wk) {
+        return '<p class="all-paid" data-testid="' + testid + '">' + escapeHtml(t('allPaid')) + '</p>' +
+            (wk.unrecorded ? '<p class="all-paid__note warn-text" data-testid="all-paid-note">' +
+                escapeHtml(t('allPaidNoHours')) + '</p>' : '');
     }
 
     // Нажали на строку календаря или листнули месяц.
@@ -7758,9 +7779,10 @@
         slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
             '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
-            '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') + '" data-testid="pay-owed">' +
-            '<span>' + escapeHtml(t('owedMeNow')) + '</span><b>' + escapeHtml(fmtMoneyShort(owed)) +
-            '</b></div>' +
+            (wk.all_paid ? allPaidHtml('pay-owed', wk)
+                : '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') +
+                  '" data-testid="pay-owed"><span>' + escapeHtml(t('owedMeNow')) + '</span><b>' +
+                  escapeHtml(fmtMoneyShort(owed)) + '</b></div>') +
             (num(wk.ahead) > 0
                 ? '<p class="wk-note" data-testid="pay-ahead">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'
@@ -7956,6 +7978,7 @@
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             (other > 0 ? '<span class="pay-person__sub warn-text" data-testid="pay-other">' +
                 escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</span>' : '') +
+            advanceLinesHtml(r, 'span', 'pay-person__sub muted') +
             (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
                 escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
@@ -8012,6 +8035,7 @@
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
         }
         html += pay.week + pay.rest;
+        if (r.all_paid) html += allPaidHtml('pay-all-paid', r);
         html += '<button type="button" class="btn btn--ghost btn--block" data-action="pay-person"' + user + '>' +
             escapeHtml(t('openCard')) + '</button>' + sheetExitHtml('close');
         openSheet(html);
@@ -8299,8 +8323,14 @@
                 (c) => c.state === 'due' && c.week_start !== w.week_start), 'sum');
             const active = rows.filter((r) => r.state !== 'none' || num(r.hours) || num(r.zero_hours));
             const rest = rows.filter((r) => active.indexOf(r) === -1);
+            // Крупное число выплаченной недели — вместе с авансом: сколько его там, строкой ниже.
+            // У кого за неделю нет часов, всё крупное число — сам аванс.
+            const byAdvance = entry && entry.state === 'paid' ? sumOf(rows.filter((r) => r.state === 'paid')
+                .map((r) => ({ v: num(r.gross) ? r.by_advance : r.amount })), 'v') : 0;
             let html = calendarHtml('pay', w, state.payMonth) +
                 '<div class="week-head" data-testid="pay-total">' + weekHeadHtml(w, entry, false) +
+                (byAdvance > 0 ? '<p class="week-head__note muted" data-testid="pay-advance-line">' +
+                    escapeHtml(t('weekByAdvance', { sum: fmtMoneyShort(byAdvance) })) + '</p>' : '') +
                 '</div>' + payAllHtml(w) +
                 (other > 0 ? '<p class="week-other warn-text" data-testid="pay-debt-total">' +
                     escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>' : '');
@@ -8374,13 +8404,22 @@
             // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
+            const owedRow = sheet.querySelector('[data-testid="person-owed"]');
             sheet.querySelector('[data-testid="person-rate"]').textContent =
                 (s.rate_missing && !s.is_manager
                     ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
-            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
-                fmtMoneyShort(s.to_pay_period);
+            // Выдано вперёд — это не долг с минусом (доска #72), но видно до нового аванса.
+            if (num(s.week.ahead) > 0) {
+                owedRow.insertAdjacentHTML('afterend', '<p class="pay-note muted" data-testid="person-ahead">' +
+                    escapeHtml(t('weekAhead', { sum: fmtMoneyShort(s.week.ahead) })) + '</p>');
+            }
+            if (s.week.all_paid) owedRow.outerHTML = allPaidHtml('person-owed', s.week);
+            else {
+                owedRow.querySelector('.pay-row__sum').textContent =
+                    fmtMoneyShort(Math.max(num(s.to_pay_period), 0));
+            }
         } catch (err) {
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
         }
@@ -9627,9 +9666,11 @@
         return calendarHtml('card', wk, state.cardMonth) +
             '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
             weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
-            '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
-            escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
-            escapeHtml(fmtMoneyShort(s.to_pay_period)) + '</span></div>' + pay.rest +
+            (wk.all_paid ? allPaidHtml('summary-owed', wk)
+                : '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
+                  escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
+                  escapeHtml(fmtMoneyShort(Math.max(num(s.to_pay_period), 0))) + '</span></div>') +
+            pay.rest +
             (num(wk.ahead) > 0
                 ? '<p class="pay-note muted">' +
                   escapeHtml(t('weekAhead', { sum: fmtMoneyShort(wk.ahead) })) + '</p>'

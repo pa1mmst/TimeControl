@@ -33,6 +33,7 @@
             '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
             (other > 0 ? '<span class="pay-person__sub warn-text" data-testid="pay-other">' +
                 escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</span>' : '') +
+            advanceLinesHtml(r, 'span', 'pay-person__sub muted') +
             (warn ? '<span class="pay-person__sub warn-text" data-testid="pay-norate">' +
                 escapeHtml(warn) + '</span>' : '') + '</span>' +
             '<span class="pay-person__net">' +
@@ -89,6 +90,7 @@
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
         }
         html += pay.week + pay.rest;
+        if (r.all_paid) html += allPaidHtml('pay-all-paid', r);
         html += '<button type="button" class="btn btn--ghost btn--block" data-action="pay-person"' + user + '>' +
             escapeHtml(t('openCard')) + '</button>' + sheetExitHtml('close');
         openSheet(html);
@@ -376,8 +378,14 @@
                 (c) => c.state === 'due' && c.week_start !== w.week_start), 'sum');
             const active = rows.filter((r) => r.state !== 'none' || num(r.hours) || num(r.zero_hours));
             const rest = rows.filter((r) => active.indexOf(r) === -1);
+            // Крупное число выплаченной недели — вместе с авансом: сколько его там, строкой ниже.
+            // У кого за неделю нет часов, всё крупное число — сам аванс.
+            const byAdvance = entry && entry.state === 'paid' ? sumOf(rows.filter((r) => r.state === 'paid')
+                .map((r) => ({ v: num(r.gross) ? r.by_advance : r.amount })), 'v') : 0;
             let html = calendarHtml('pay', w, state.payMonth) +
                 '<div class="week-head" data-testid="pay-total">' + weekHeadHtml(w, entry, false) +
+                (byAdvance > 0 ? '<p class="week-head__note muted" data-testid="pay-advance-line">' +
+                    escapeHtml(t('weekByAdvance', { sum: fmtMoneyShort(byAdvance) })) + '</p>' : '') +
                 '</div>' + payAllHtml(w) +
                 (other > 0 ? '<p class="week-other warn-text" data-testid="pay-debt-total">' +
                     escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>' : '');
@@ -451,13 +459,22 @@
             // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
+            const owedRow = sheet.querySelector('[data-testid="person-owed"]');
             sheet.querySelector('[data-testid="person-rate"]').textContent =
                 (s.rate_missing && !s.is_manager
                     ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
                 ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
                     s.inventory.map(invLine).join(', ') : '');
-            sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent =
-                fmtMoneyShort(s.to_pay_period);
+            // Выдано вперёд — это не долг с минусом (доска #72), но видно до нового аванса.
+            if (num(s.week.ahead) > 0) {
+                owedRow.insertAdjacentHTML('afterend', '<p class="pay-note muted" data-testid="person-ahead">' +
+                    escapeHtml(t('weekAhead', { sum: fmtMoneyShort(s.week.ahead) })) + '</p>');
+            }
+            if (s.week.all_paid) owedRow.outerHTML = allPaidHtml('person-owed', s.week);
+            else {
+                owedRow.querySelector('.pay-row__sum').textContent =
+                    fmtMoneyShort(Math.max(num(s.to_pay_period), 0));
+            }
         } catch (err) {
             sheet.querySelector('[data-testid="person-owed"] .pay-row__sum').textContent = '—';
         }
