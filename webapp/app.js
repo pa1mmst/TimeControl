@@ -2514,7 +2514,7 @@
             total += num(p.hours);
             filled[p.user_id] = filled[p.user_id] !== false && num(p.hours) > 0;
         }));
-        return Object.assign({}, day, { jobs: jobs, hours_total: total,
+        return Object.assign({}, day, { jobs: jobs, hours_total: total, people_count: Object.keys(filled).length,
             with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 
@@ -3468,7 +3468,7 @@
     const JOB_KINDS = [
         [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin|клементин/, 'citrus', 'apricot'],
         [/хурм|kaki|caqui|гранат|granad/, 'round', 'clay'],
-        [/помидор|томат|помідор|tomate|ябло[кн]|яблу[кн]|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
+        [/помидор|(^|[^в])томат|помідор|tomate|ябло[кн]|яблу[кн]|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'], // не «автомат»
         [/киви|ківі|kiwi/, 'kiwi', 'sand'],
         [/авокадо|aguacat/, 'avocado', 'stone'],
         [/виноград|\buvas?\b|vendimia|viñ/, 'grapes', 'mauve'],
@@ -3476,11 +3476,11 @@
         [/(^|[^а-яёіїєґ])(полив|зрош|орош)|автополив|\brieg|\brega[rd]/, 'drop', 'blue'],
         [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|садін|садит|рас+ад|розсад|deshierb|desbroc|escard|maleza|plant|siembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саджа|садін|садит|рас+ад|розсад|(^|\s)полоть|deshierb|desbro[cz]|escard|maleza|plant|siembr|sembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
-        [/(^|\s)(по|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
+        [/(^|\s)(по|за|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
         [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
-        [/сбор(?!к)|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
+        [/сбор(?!к)|собир|собра(?!н)|урож|збір|збир|зібра(?!н)|врож|recog|recolec|cosech/, 'basket']
     ];
 
     function jobLook(title) {
@@ -9008,6 +9008,7 @@
         if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
+        toastMove(); // сообщение с другого экрана не закрывает кнопку внизу
     }
 
     const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу
@@ -9039,9 +9040,11 @@
     }
 
     function dayTodayJobHtml(day, job, jobsOf) {
-        const n = job.people.length;
-        const written = job.people.filter((p) => num(p.hours) > 0).length;
-        const hours = job.people.reduce((sum, p) => sum + num(p.hours), 0);
+        // «Не работал(а)», пока не отправлено, ещё в списке, но часов от него не ждут.
+        const here = job.people.filter((p) => !p.off);
+        const n = here.length;
+        const written = here.filter((p) => num(p.hours) > 0).length;
+        const hours = here.reduce((sum, p) => sum + num(p.hours), 0);
         // Завершённую работу сервер людьми не меняет.
         const open = !!dayFindJob(job.task_id);
         return dayJobFold(day, 'today', job, {

@@ -220,7 +220,7 @@
             total += num(p.hours);
             filled[p.user_id] = filled[p.user_id] !== false && num(p.hours) > 0;
         }));
-        return Object.assign({}, day, { jobs: jobs, hours_total: total,
+        return Object.assign({}, day, { jobs: jobs, hours_total: total, people_count: Object.keys(filled).length,
             with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 

@@ -263,6 +263,69 @@ module.exports = (SEED) => ({
     expect(box[0][1] <= box[1][0], 'сообщение закрывает кнопку: ' + JSON.stringify(box));
   },
 
+  // Доска #74: много людей не на работе — одной строкой; нажали, выбрали человека и работу.
+  async day_off_many(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const off = DASH + ' [data-testid="day-off"]';
+    const chip = off + ' [data-action="day-add-one"][data-user="' + SEED.off + '"]';
+    await page.waitForSelector(off + ' [data-action="fold"]');
+    expect(await page.locator(off + ' [data-action="day-add-one"]:visible').count() === 0, 'раскрыто сразу');
+    await openJob(page, off);
+    await page.click(chip);
+    await page.click('.sheet [data-dj="' + SEED.task_harvest + '"]');
+    await page.waitForSelector(chip, { state: 'detached' });
+    data.left = await page.locator(off + ' [data-action="day-add-one"]:visible').count();
+    expect(data.left === 5, 'после назначения видно: ' + data.left);
+    await page.setViewportSize({ width: 320, height: 640 });
+    // Сообщение с другого экрана ещё видно, а человек уже на «Сегодня»: кнопку часов оно не закрывает.
+    await page.click('.bottom-nav__item[data-nav-target="tasks"]');
+    await page.click('#tasksList [data-task-id="' + SEED.task_water + '"]');
+    await page.click('#screenMatrix [data-action="mx-finish"]');
+    await page.waitForSelector('#toast.toast--success:not([hidden])');
+    await page.click('.bottom-nav__item[data-nav-target="manager-dash"]');
+    await page.waitForSelector(DASH + ':not([hidden]) .day-sticky');
+    data.moved = await page.evaluate(() => ['#toast', '#screenManagerDash [data-testid="day-hours"]']
+      .map((q) => document.querySelector(q).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
+    expect(data.moved[0][1] > 0 && data.moved[0][1] <= data.moved[1][0],
+      'сообщение с другого экрана закрывает кнопку: ' + JSON.stringify(data.moved));
+  },
+
+  // Доска #74: на 320 px подписи вкладок помещаются в свои кнопки, у работника самая длинная — «Инвентарь».
+  async tabs_fit_320(data) {
+    for (const who of [SEED.manager, SEED.worker]) {
+      const { page } = await openApp(who.tg_id);
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.waitForSelector('.bottom-nav__item:visible');
+      const tabs = await page.$$eval('.bottom-nav__item', (els) => els.filter((e) => e.offsetWidth).map((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return [e.innerText.trim(), Math.ceil(range.getBoundingClientRect().width), e.clientWidth];
+      }));
+      data[who.name] = tabs;
+      expect(tabs.length >= 3 && tabs.every((x) => x[1] <= x[2]), 'подпись шире вкладки: ' + JSON.stringify(tabs));
+    }
+  },
+
+  // Доска #74: без связи «Не работал(а)» и часы остальным — часов больше не ждут ни строка, ни кнопка.
+  async day_absent_offline(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const job = DASH + ' [data-testid="day-job"][data-job="' + SEED.task_harvest + '"]';
+    await openJob(page, job);
+    await page.context().setOffline(true);
+    await page.click(job + ' [data-user="' + SEED.worker3.id + '"]');
+    await page.click('.sheet [data-testid="day-not-worked"]');
+    await waitText(page, job + ' [data-testid="day-job-sum"]', '2 человека · нет часов');
+    for (const w of [SEED.worker, SEED.worker2]) {
+      await page.click(job + ' [data-user="' + w.id + '"]');
+      await page.click('.sheet [data-dh="8"]');
+      await waitText(page, job + ' [data-user="' + w.id + '"]', '8 ч');
+    }
+    data.sum = norm(await text(page, job + ' [data-testid="day-job-sum"]'));
+    data.button = norm(await text(page, DASH + ' [data-testid="day-hours"]'));
+    expect(data.sum === '2 человека · 16 ч', 'строка работы: ' + data.sum);
+    expect(data.button === 'Изменить часы за сегодня', 'кнопка: ' + data.button);
+  },
+
   // Работа не закончена, но сегодня уже не идёт: вместо кнопки — почему.
   async day_job_not_today(data) {
     const { page } = await openApp(SEED.manager.tg_id);

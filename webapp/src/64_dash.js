@@ -220,6 +220,7 @@
         if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
+        toastMove(); // сообщение с другого экрана не закрывает кнопку внизу
     }
 
     const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу
@@ -251,9 +252,11 @@
     }
 
     function dayTodayJobHtml(day, job, jobsOf) {
-        const n = job.people.length;
-        const written = job.people.filter((p) => num(p.hours) > 0).length;
-        const hours = job.people.reduce((sum, p) => sum + num(p.hours), 0);
+        // «Не работал(а)», пока не отправлено, ещё в списке, но часов от него не ждут.
+        const here = job.people.filter((p) => !p.off);
+        const n = here.length;
+        const written = here.filter((p) => num(p.hours) > 0).length;
+        const hours = here.reduce((sum, p) => sum + num(p.hours), 0);
         // Завершённую работу сервер людьми не меняет.
         const open = !!dayFindJob(job.task_id);
         return dayJobFold(day, 'today', job, {

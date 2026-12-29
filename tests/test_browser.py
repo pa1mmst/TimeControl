@@ -705,6 +705,9 @@ JOB_LOOKS = {
     "Desbroce": "sprout", "Навантаження": "crate", "Погрузка": "crate", "Labrar": "tractor",
     "Збір урожаю": "basket", "Сборка теплицы": "field", "Автополив": "drop",
     "Капельный-полив": "drop", "Збирання врожаю в саді": "basket", "Ремонт забора": "field", "": "field",
+    "Автоматический полив": "drop", "Автоматичний полив": "drop", "Томаты": "round", "Сбор томатов": "round",
+    "Собрать урожай": "basket", "Зібрати врожай": "basket", "Загрузка": "crate", "Саджання": "sprout",
+    "Полоть грядки": "sprout", "Sembrar": "sprout", "Desbrozar": "sprout", "Собрание": "field",
 }
 
 
@@ -743,6 +746,26 @@ def test_day_busy(app):
     app.run("day_busy")
     assert app.query("SELECT hours FROM work_entries WHERE user_id=? AND work_date=?",
                      s["worker2"]["id"], s["today"]) == [(6,)]
+
+
+def test_day_off_many(app):
+    """Доска #74: шестеро не на работе — свёрнуты в строку, поставить можно любого."""
+    _day_setup(app, placed=True)
+    for n in range(1, 7):
+        app.execute("INSERT INTO users (name, lang, hourly_rate, is_manager, is_active, created_at)"
+                    " VALUES (?, 'ru', '10.00', 0, 1, CURRENT_TIMESTAMP)", f"Свободный Номер {n}")
+    [(app.seed["off"],)] = app.query("SELECT id FROM users WHERE name='Свободный Номер 3'")
+    app.run("day_off_many")
+    assert (app.seed["off"], app.seed["task_harvest"]) in _placed_today(app)
+
+
+def test_tabs_fit_320(app):
+    app.run("tabs_fit_320")
+
+
+def test_day_absent_offline(app):
+    _day_setup(app, placed=True)
+    app.run("day_absent_offline")
 
 
 def test_day_job_not_today(app):

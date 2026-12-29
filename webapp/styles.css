@@ -853,6 +853,7 @@ button.app-bar { background: var(--tap); }
     .form-row { grid-template-columns: 1fr; }
     .card-sub { gap: 6px; }
     .segment__btn { font-size: 15px; }
+    .bottom-nav { gap: 0; padding-left: 0; padding-right: 0; } /* «Инвентарь» шире кнопки */
 }
 
 
