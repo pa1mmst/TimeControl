@@ -286,9 +286,10 @@ module.exports = (SEED) => {
       await openTopics(page, '#userSummaryBody');
       await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
       expect(await page.locator('.sheet').count() === 0, 'перед карточкой открылась шторка');
+      await page.click('#userSummaryBody [data-testid="week-sum"]'); // дни и итоги (доска #77)
       const card = norm(await text(page, '#userSummaryBody')).replace(/\s+/g, ' ');
       data.card = card;
-      for (const s of ['Пётр Сидоров', 'Отработано часов 4', 'Заработано 50 €', '12,50 €/ч', 'Секатор №3',
+      for (const s of ['Пётр Сидоров', 'Заработано 4 ч 50 €', '12,50 €/ч', 'Секатор №3',
         'Полив · Поле 2']) {
         expect(card.includes(s), 'в карточке работника нет «' + s + '»: ' + card);
       }

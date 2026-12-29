@@ -714,13 +714,16 @@
             "stNotPaid": "ещё не выплачено",
             "stPaidNoDate": "выплачено",
             "stSettled": "выплата ещё не отмечена",
-            "factHours": "Отработано часов",
-            "factHoursMine": "Отработали часов",
-            "factEarnedMine": "Заработали",
-            "factAdvance": "Взято авансом",
-            "factAdvanceMine": "Взяли авансом",
-            "factGiven": "Уже отдано",
+            "factAdvance": "Аванс",
+            "factGiven": "Уже выплачено",
             "factGivenMine": "Уже получили",
+            "daysShow": "Показать по дням",
+            "daysHide": "Скрыть дни",
+            "daysLeft": "Осталось выплатить",
+            "daysLeftMine": "Осталось получить",
+            "daysOwedBefore": "Долг с прошлых расчётов",
+            "dayRate": "по {rate}/ч",
+            "dayRateNone": "без ставки",
             "owedMeNow": "Всего вам должны сейчас",
             "otherWeeksDue": "За другие недели ещё не выплачено: {sum}",
             "openCard": "Открыть карточку человека",
@@ -1403,13 +1406,16 @@
             "stNotPaid": "ще не виплачено",
             "stPaidNoDate": "виплачено",
             "stSettled": "виплату ще не позначено",
-            "factHours": "Відпрацьовано годин",
-            "factHoursMine": "Відпрацювали годин",
-            "factEarnedMine": "Заробили",
-            "factAdvance": "Взято авансом",
-            "factAdvanceMine": "Взяли авансом",
-            "factGiven": "Вже віддано",
+            "factAdvance": "Аванс",
+            "factGiven": "Вже виплачено",
             "factGivenMine": "Вже отримали",
+            "daysShow": "Показати по днях",
+            "daysHide": "Сховати дні",
+            "daysLeft": "Залишилося виплатити",
+            "daysLeftMine": "Залишилося отримати",
+            "daysOwedBefore": "Борг з минулих розрахунків",
+            "dayRate": "по {rate}/год",
+            "dayRateNone": "без ставки",
             "owedMeNow": "Усього вам винні зараз",
             "otherWeeksDue": "За інші тижні ще не виплачено: {sum}",
             "openCard": "Відкрити картку людини",
@@ -2092,13 +2098,16 @@
             "stNotPaid": "aún sin pagar",
             "stPaidNoDate": "pagado",
             "stSettled": "pago aún sin marcar",
-            "factHours": "Horas trabajadas",
-            "factHoursMine": "Horas trabajadas",
-            "factEarnedMine": "Ha ganado",
-            "factAdvance": "Tomado como adelanto",
-            "factAdvanceMine": "Ha tomado como adelanto",
+            "factAdvance": "Adelanto",
             "factGiven": "Ya pagado",
             "factGivenMine": "Ya ha cobrado",
+            "daysShow": "Ver por días",
+            "daysHide": "Ocultar los días",
+            "daysLeft": "Falta por pagar",
+            "daysLeftMine": "Le falta cobrar",
+            "daysOwedBefore": "Deuda de cuentas anteriores",
+            "dayRate": "a {rate}/h",
+            "dayRateNone": "sin tarifa",
             "owedMeNow": "En total le deben ahora",
             "otherWeeksDue": "De otras semanas falta pagar: {sum}",
             "openCard": "Abrir la ficha",
@@ -2959,7 +2968,7 @@
         const root = $('#sheetRoot');
         root.innerHTML = '';
         // Закрытое окно откроется как в первый раз; раскрытое на экране под ним остаётся.
-        Object.keys(state.topics).forEach((k) => { if (!/^(card|day)\./.test(k)) delete state.topics[k]; });
+        Object.keys(state.topics).forEach((k) => { if (!/^(card|day|my)\./.test(k)) delete state.topics[k]; });
         const cb = state._sheetClose;
         state._sheetClose = null;
         navSync();
@@ -8347,16 +8356,40 @@
         return state === 'paid' ? t('sumPaid') : t('sumSettled');
     }
 
-    // «Эта неделя: 21 – 27 декабря» и самая крупная сумма — только за эту неделю.
-    function weekHeadHtml(wk, entry, mine) {
-        return '<h3 class="week-head__title" data-testid="pay-period">' +
+    // Где помнить, раскрыты ли дни: place — 'my', 'pay' (окно человека) или 'card'. Пустая
+    // строка — дней нет, и на сумму не нажимают.
+    function daysKey(place, wk, person, userId) {
+        return (person.days || []).length ? place + '.days.' + userId + '.' + wk.week_start : '';
+    }
+
+    // «Эта неделя: 21 – 27 декабря» и самая крупная сумма — только за эту неделю. С ключом
+    // days сумма — кнопка: под ней раскрывается, из каких дней она сложилась (доска #77).
+    function weekHeadHtml(wk, entry, mine, days) {
+        const sum = (tag) => '<' + tag + ' class="week-head__label">' +
+            escapeHtml(weekSumLabel(entry.state, mine)) + '</' + tag + '>' +
+            '<' + tag + ' class="week-head__big">' + escapeHtml(fmtMoneyShort(entry.sum)) + '</' + tag + '>';
+        let html = '<h3 class="week-head__title" data-testid="pay-period">' +
             escapeHtml(weekTitle(wk.week_start, wk.start_day)) + '</h3>' +
-            (entry
-                ? '<div class="week-head__label">' + escapeHtml(weekSumLabel(entry.state, mine)) + '</div>' +
-                  '<div class="week-head__big">' + escapeHtml(fmtMoneyShort(entry.sum)) + '</div>'
-                : '<p class="week-head__label" data-testid="week-nothing">' +
-                  // Часы без ставки: денег нет, но сказать «ничего нет» нельзя.
-                  escapeHtml(num(wk.hours) || wk.zero_rate ? t('weekPaidNoRate') : t('weekNothing')) + '</p>');
+            (entry ? '' : '<p class="week-head__label" data-testid="week-nothing">' +
+                // Часы без ставки: денег нет, но сказать «ничего нет» нельзя.
+                escapeHtml(num(wk.hours) || wk.zero_rate ? t('weekPaidNoRate') : t('weekNothing')) + '</p>');
+        if (!days) return html + (entry ? sum('div') : '');
+        const open = !!state.topics[days];
+        return html + '<button type="button" class="week-sum" data-action="week-days" data-days="' +
+            escapeHtml(days) + '" aria-expanded="' + open + '" data-testid="week-sum">' +
+            (entry ? sum('span') : '') +
+            '<span class="week-sum__more"><span class="week-sum__word">' +
+            escapeHtml(open ? t('daysHide') : t('daysShow')) +
+            '</span><span class="chev" aria-hidden="true"></span></span></button>';
+    }
+
+    // Раскрыть или свернуть дни, не перерисовывая экран.
+    function toggleWeekDays(btn) {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        state.topics[btn.getAttribute('data-days')] = open;
+        btn.setAttribute('aria-expanded', open);
+        btn.querySelector('.week-sum__word').textContent = open ? t('daysHide') : t('daysShow');
+        btn.closest('.week-head').nextElementSibling.hidden = !open;
     }
 
     // Статус недели одного человека словами.
@@ -8387,21 +8420,77 @@
             escapeHtml(line) + '</' + tag + '>').join('');
     }
 
-    // Часы, заработок, аванс недели одного человека — каждое число со словом.
-    function weekFactsHtml(wk, mine) {
-        if (!num(wk.hours) && !num(wk.gross) && !num(wk.advances)) return '';
-        const row = (k, label, value) => '<div class="week-facts__row" data-testid="pay-' + k + '"><span>' +
-            escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b></div>';
-        // Отдали часть: сколько уже на руках из заработанного за эту неделю.
-        const given = wk.state === 'due'
-            ? Math.round((Math.max(num(wk.net), 0) - num(wk.remaining)) * 100) / 100 : 0;
-        return '<div class="week-facts" data-testid="week-facts">' +
-            row('hours', mine ? t('factHoursMine') : t('factHours'), fmtHoursNum(wk.hours)) +
-            row('earned', mine ? t('factEarnedMine') : t('moneyEarned'), fmtMoneyShort(wk.gross)) +
-            (num(wk.advances)
-                ? row('advances', mine ? t('factAdvanceMine') : t('factAdvance'), fmtMoneyShort(wk.advances)) : '') +
-            (given > 0 ? row('given', mine ? t('factGivenMine') : t('factGiven'), fmtMoneyShort(given)) : '') +
-            '</div>';
+    // «Пн 21».
+    function fmtWeekdayNum(iso) {
+        const d = dateOf(iso);
+        const name = d.toLocaleDateString(localeTag(), { weekday: 'short' });
+        return name.charAt(0).toUpperCase() + name.slice(1) + ' ' + d.getDate();
+    }
+
+    // Мелко под днём: какие работы, если их несколько, и по какой ставке, если за неделю
+    // ставки разные или часы без ставки.
+    function dayNote(day, ratesDiffer) {
+        const rate = (p) => num(p.rate)
+            ? t('dayRate', { rate: fmtMoneyShort(p.rate) }) : t('dayRateNone');
+        const parts = day.parts || [];
+        if (!parts.length) return '';
+        const sameRate = parts.every((p) => num(p.rate) === num(parts[0].rate));
+        const texts = parts.length < 2 ? [] : parts.map((p) => {
+            const twin = parts.filter((x) => x.title === p.title).length > 1;
+            return p.title + (twin && p.place ? ' (' + p.place + ')' : '') + ' ' + fmtHoursUnit(p.hours) +
+                (sameRate ? '' : ' ' + rate(p));
+        });
+        if (sameRate && (ratesDiffer || !num(parts[0].rate))) texts.push(rate(parts[0]));
+        return texts.join(' · ');
+    }
+
+    // Из чего сложилась крупная сумма (доска #77): дни, «Заработано», а пока неделя не
+    // выплачена — аванс, что уже отдали и остаток. Последняя строка равна крупной сумме.
+    // Деньги дней считает сервер; здесь только копейки строк «аванс» и «отдали». Закрыто,
+    // пока не нажали на сумму (days — тот же ключ, что у кнопки).
+    function weekFactsHtml(wk, mine, days) {
+        if (!days) return '';
+        const row = (k, cls, cells) => '<div class="week-facts__row' + cls + '" data-testid="pay-' + k + '">' +
+            cells + '</div>';
+        const cell = (tag, text) => '<' + tag + '>' + escapeHtml(text) + '</' + tag + '>';
+        const rates = new Set();
+        wk.days.forEach((d) => (d.parts || []).forEach((p) => rates.add(num(p.rate))));
+        let html = wk.days.map((d) => {
+            const note = dayNote(d, rates.size > 1);
+            return row('day', '', cell('span', fmtWeekdayNum(d.date)) + cell('span', fmtHoursUnit(d.hours)) +
+                cell('b', fmtMoneyShort(d.sum)) + (note ? cell('small', note) : ''));
+        }).join('');
+        html += row('earned', ' week-facts__row--total', cell('span', t('moneyEarned')) +
+            cell('span', fmtHoursUnit(wk.hours)) + cell('b', fmtMoneyShort(wk.gross)));
+
+        // Выплачено — список кончается на «Заработано»: чем заплачено, сказано выше (#72).
+        const cents = (v) => Math.round(num(v) * 100);
+        const settled = wk.state === 'settled' && num(wk.net) > 0;
+        const line = (k, label, sum) => row(k, ' week-facts__row--sum', cell('span', label) + cell('b', sum));
+        if (wk.state === 'due' || settled) {
+            // Долг: из этих дней вычтено только то, что аванс из них взял. Посчитано без
+            // отметки: крупная сумма — заработок без всего аванса недели.
+            const advance = settled ? wk.advances : wk.advance_netted;
+            const given = settled ? 0 : cents(wk.gross) - cents(advance) - cents(wk.amount);
+            let rest = '';
+            if (num(advance)) rest += line('advances', t('factAdvance'), '− ' + fmtMoneyShort(advance));
+            if (given > 0) {
+                rest += line('given', mine ? t('factGivenMine') : t('factGiven'),
+                    '− ' + fmtMoneyShort(given / 100));
+            } else if (given < 0) {
+                rest += line('before', t('daysOwedBefore'), '+ ' + fmtMoneyShort(-given / 100));
+            }
+            if (rest) {
+                const label = settled ? t('sumSettled') : mine ? t('daysLeftMine') : t('daysLeft');
+                html += rest + row('left', ' week-facts__row--sum week-facts__row--left',
+                    cell('span', label) + cell('b', fmtMoneyShort(wk.amount)));
+            }
+        } else if (!num(wk.gross) && num(wk.advances)) {
+            // Часы без ставки и аванс: крупная сумма — сам аванс.
+            html += line('advances', t('factAdvance'), fmtMoneyShort(wk.advances));
+        }
+        return '<div class="week-facts" data-testid="week-facts"' + (state.topics[days] ? '' : ' hidden') +
+            '>' + html + '</div>';
     }
 
     // Ни за одну неделю ничего не должны — сказано прямо (доска #72). Рядом — то, что в
@@ -8682,9 +8771,10 @@
         const wk = m.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
         const owed = Math.max(num(wk.owed_now), 0);
+        const days = daysKey('my', wk, wk, 'me');
         slot.innerHTML = calendarHtml('my', wk, state.myMonth) +
-            '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true) +
-            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true) +
+            '<div class="week-head" data-testid="pay-topay">' + weekHeadHtml(wk, entry, true, days) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, true, days) +
             (wk.all_paid ? allPaidHtml('pay-owed', wk)
                 : '<div class="week-total' + (owed > 0 ? ' week-total--due' : '') +
                   '" data-testid="pay-owed"><span>' + escapeHtml(t('owedMeNow')) + '</span><b>' +
@@ -8932,10 +9022,11 @@
         const user = ' data-user="' + escapeHtml(r.user_id) + '"';
         const pay = payButtons(r.user_id, r, w.week_start, w.start_day);
         const entry = r.state === 'none' ? null : { state: r.state, sum: r.amount };
+        const days = daysKey('pay', w, r, r.user_id);
         let html = '<div class="week-head" data-testid="week-person">' +
             '<h3 class="sheet__title">' + escapeHtml(r.name) + '</h3>' +
-            weekHeadHtml(w, entry, false) +
-            weekStatusHtml(r) + '</div>' + weekFactsHtml(r, false);
+            weekHeadHtml(w, entry, false, days) +
+            weekStatusHtml(r) + '</div>' + weekFactsHtml(r, false, days);
         if (num(r.ahead) > 0) {
             html += '<p class="pay-note muted" data-testid="pay-ahead">' +
                 escapeHtml(t('weekAhead', { sum: fmtMoneyShort(r.ahead) })) + '</p>';
@@ -10646,9 +10737,10 @@
         const wk = s.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
         const pay = payButtons(s.id, wk, wk.week_start, wk.start_day);
+        const days = daysKey('card', wk, wk, s.id);
         return calendarHtml('card', wk, state.cardMonth) +
-            '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
-            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
+            '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false, days) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false, days) + pay.week +
             (wk.all_paid ? allPaidHtml('summary-owed', wk)
                 : '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
                   escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +
@@ -11160,6 +11252,7 @@
                 }
                 else if (action === 'nav-back') navBack();
                 else if (action === 'fold') toggleFold(btn);
+                else if (action === 'week-days') toggleWeekDays(btn);
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);

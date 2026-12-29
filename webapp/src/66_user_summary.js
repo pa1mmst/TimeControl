@@ -172,9 +172,10 @@
         const wk = s.week;
         const entry = wk.state === 'none' ? null : { state: wk.state, sum: wk.amount };
         const pay = payButtons(s.id, wk, wk.week_start, wk.start_day);
+        const days = daysKey('card', wk, wk, s.id);
         return calendarHtml('card', wk, state.cardMonth) +
-            '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false) +
-            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false) + pay.week +
+            '<div class="week-head" data-testid="summary-week">' + weekHeadHtml(wk, entry, false, days) +
+            weekStatusHtml(wk) + '</div>' + weekFactsHtml(wk, false, days) + pay.week +
             (wk.all_paid ? allPaidHtml('summary-owed', wk)
                 : '<div class="pay-row" data-testid="summary-owed"><span class="pay-row__label">' +
                   escapeHtml(t('personOwedNow')) + '</span><span class="pay-row__sum">' +

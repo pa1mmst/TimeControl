@@ -56,7 +56,7 @@ const scenarios = {
         tab + ': вкладка не подсвечена');
       const body = await text(page, screen);
       expect(!/С вами|Записать часы|Олег|Иван/.test(body), tab + ': лишнее ' + body.slice(0, 600));
-      expect(await page.locator(screen + ' button:not([data-lang]):not(.cal__row):not(.cal__nav):visible').count() === 0,
+      expect(await page.locator(screen + ' button:not([data-lang]):not(.cal__row):not(.cal__nav):not(.week-sum):visible').count() === 0,
         tab + ': есть кнопки, кроме языка');
       expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
         tab + ': горизонтальная прокрутка');
@@ -243,8 +243,9 @@ const scenarios = {
     const allBtn = norm(await text(page, '#screenMoney [data-action="pay-all"]'));
     expect(allBtn === 'Отметить: всем выплачено', 'кнопка «всем»: ' + allBtn);
     await openPerson(page, SEED.worker.id);
+    await page.click('.sheet [data-testid="week-sum"]'); // дни и итоги (доска #77)
     const week = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
-    for (const s of ['Отработано часов 4', 'Заработано 50 €', 'Взято авансом 20 €', 'ещё не выплачено']) {
+    for (const s of ['Заработано 4 ч 50 €', 'Аванс − 20 €', 'Осталось выплатить 30 €', 'ещё не выплачено']) {
       expect(week.includes(s), 'неделя Петра без «' + s + '»: ' + week);
     }
     expect(norm(await text(page, '.sheet [data-action="pay-one"]')) === 'Выплачено', 'кнопка недели: ' + week);
@@ -293,9 +294,10 @@ const scenarios = {
       return el && /15\s€/.test(el.textContent);
     }, row, { timeout: 5000 });
     await openPerson(page, SEED.worker.id);
+    await page.click('.sheet [data-testid="week-sum"]');
     const p = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
     data.p = p;
-    expect(p.includes('Взято авансом 35 €'), 'после аванса у Петра авансы не 35 €: ' + p);
+    expect(p.includes('Аванс − 35 €'), 'после аванса у Петра авансы не 35 €: ' + p);
     expect(p.includes('Отдать за эту неделю 15 €'), 'после аванса Петру должны не 15 €: ' + p);
   },
 
@@ -356,9 +358,10 @@ const scenarios = {
     const worker = (await openApp(SEED.worker.tg_id)).page;
     await workerTab(worker, 'my-money');
     await worker.waitForSelector('[data-testid="pay-last"]', { timeout: 6000 });
+    await worker.click('#todayPayCard [data-testid="week-sum"]');
     const card = norm(await text(worker, '#todayPayCard')).replace(/\s+/g, ' ');
     data.card = card;
-    expect(card.includes('Вам должны за эту неделю 20 €') && card.includes('Уже получили 10 €'),
+    expect(card.includes('Вам должны за эту неделю 20 €') && card.includes('Уже получили − 10 €'),
       'остаток у работника: ' + card);
     expect((await text(worker, '#todayPayCard [data-testid="pay-period"]')).startsWith('Эта неделя: '),
       'нет подписи недели: ' + card);
