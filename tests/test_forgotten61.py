@@ -1,5 +1,5 @@
 """Забытые часы (доска #61): видны, пока их не запишут; «часы записаны» — только у всех;
-вечернее напоминание руководителю."""
+отправка вечернего сообщения руководителю (что в нём написано — test_summary80)."""
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -8,7 +8,7 @@ import pytest
 import app.bot.notifications as notif
 from app.db import SessionLocal
 from app.limits import MAX_BACKDATE_DAYS
-from app.models import Client, Location, Setting, Task, TaskLocation, TaskStatus, User
+from app.models import Client, Setting, TaskStatus, User
 from app.tz import TZ
 from tests.conftest import seed_manager
 from tests.test_ended import TODAY, _backdate, _entry, _hours, _person, _place, _req, _task, ago
@@ -175,7 +175,7 @@ def test_ask_tells_about_older_days_too(client, world):
     assert _asked(client, world, (job, 0)) == {job: (ago(3).isoformat(), who)}
 
 
-# ---------- Е. Вечернее напоминание ----------
+# ---------- Е. Вечернее сообщение ----------
 
 EVENING = datetime.combine(TODAY, time(20, 0), tzinfo=TZ)
 
@@ -184,7 +184,7 @@ EVENING = datetime.combine(TODAY, time(20, 0), tzinfo=TZ)
 def evening(client, world, monkeypatch):
     """Только люди и работы этого теста; sent — что дошло, down — Telegram недоступен."""
     with SessionLocal() as db:
-        for model in (notif.DayAssignment, Setting):
+        for model in (notif.DayAssignment, notif.WorkEntry, Setting):
             db.query(model).delete()
         db.query(User).filter(User.id != world["boss"]["id"]).update({"is_manager": False})
         db.commit()
@@ -208,30 +208,6 @@ def restart(monkeypatch):
 
 def _remind(minutes=0):
     notif.remind_managers(EVENING + timedelta(minutes=minutes))
-
-
-def _with_field(job, name):
-    with SessionLocal() as db:
-        loc = Location(client_id=db.get(Task, job).client_id, name=name)
-        db.add(loc)
-        db.flush()
-        db.add(TaskLocation(task_id=job, location_id=loc.id))
-        db.commit()
-
-
-def test_reminder_says_where_and_how_many(client, world, evening):
-    one, (ana, _, _) = _crew(world, "Poda", 0, n=3)
-    _with_field(one, "Campo <3>")
-    two = _task(world, "Riego", people=[ana])
-    _place(world, two, ana, 0)
-    _remind(-1)
-    assert evening["sent"] == []  # ещё рано
-    _remind()
-    ((chat, text, keyboard),) = evening["sent"]
-    assert chat == 100000 + world["boss"]["id"]
-    assert text == ("🕒 Часы за сегодня записаны не всем. Нет часов: 3 чел.\n"
-                    "• Campo &lt;3&gt; (Poda): 3 чел.\n• Riego: 1 чел.")
-    assert keyboard["inline_keyboard"][0][0]["web_app"]["url"] == "https://x.example/app"
 
 
 def test_reminder_once_a_day_also_after_restart(client, world, evening, monkeypatch):
@@ -274,20 +250,11 @@ def test_reminder_sent_but_mark_failed_is_not_repeated(client, world, evening, m
     assert len(evening["sent"]) == 1
 
 
-def test_no_reminder_when_nothing_is_missing(client, world, evening):
+def test_nothing_is_sent_about_a_day_without_work(client, world, evening):
     _remind()  # никого не назначали
     assert evening["sent"] == []
-    with SessionLocal() as db:
-        db.query(Setting).delete()
-        db.commit()
-    job, who = _crew(world, "Written", 0, 3)  # забытое три дня назад — не «сегодня»
-    for uid in who:
-        _entry(world, job, uid, 0)
-    notif._reminded.clear()
-    _remind(1)
-    assert evening["sent"] == []
     # проверяем один раз за вечер: назначили позже — сразу не дёргаем
-    _place(world, job, _person("Tarde"), 0)
+    _crew(world, "Tarde", 0, n=1)
     _remind(60)
     assert evening["sent"] == []
 
@@ -303,23 +270,13 @@ def test_reminder_goes_to_active_managers_in_their_language(client, world, eveni
     _remind()
     sent = {chat - 100000: text for chat, text, _ in evening["sent"]}
     assert set(sent) == {world["boss"]["id"], es, uk}
-    assert sent[es].startswith("🕒 Faltan horas de hoy") and "Lang: 1 pers." in sent[es]
-    assert sent[uk].startswith("🕒 Години за сьогодні") and "Lang: 1 чол." in sent[uk]
+    assert sent[es].startswith("📋 <b>Resumen del día") and "🕒 <b>Sin horas: 1 pers." in sent[es]
+    assert sent[uk].startswith("📋 <b>Підсумок дня") and "🕒 <b>Немає годин: 1 чол." in sent[uk]
 
 
 def test_reminder_time_setting():
     assert [notif._evening(v) for v in (None, "", "20.30", "вечером", "8:00", "19:30")] == [
         time(20), time(20), time(20), time(20), time(8), time(19, 30)]
-
-
-def test_reminder_fits_one_message(client, world, evening):
-    ana = _person("Many")
-    for i in range(40):
-        job = _task(world, f"{i} " + "ж" * 190, people=[ana])
-        _place(world, job, ana, 0)
-    _remind()
-    ((_, text, _),) = evening["sent"]
-    assert len(text) <= notif.TEXT_LIMIT and text.endswith("…")
 
 
 @pytest.mark.parametrize("answer,again", [
