@@ -131,7 +131,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
       if (who === 'manager') {
         const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
         data.tabs = tabs;
-        expect(tabs.join('|') === 'Сегодня|Задания|Деньги|Люди', 'вкладки: ' + tabs);
+        expect(tabs.join('|') === 'Сегодня|Работы|Деньги|Люди', 'вкладки: ' + tabs);
         expect(await page.isVisible('#screenTeam [data-lang-switch]'), 'на «Люди» нет выбора языка');
       } else {
         const tabs = await page.$$eval('.bottom-nav__item:not([hidden])', (els) => els.map((e) => e.innerText.trim()));
@@ -270,7 +270,10 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     const opened = await visibleScreens(page);
     expect(opened.includes('screenMatrix'), 'карточка задания не открыла экран задания: ' + opened);
     const mt = await text(page, '#screenMatrix');
-    expect(mt.includes('Часы по дням'), 'экран задания без заголовка «Часы по дням»');
+    // Доска #75: вверху экрана работы — её название, один раз.
+    const title = (await text(page, '#screenMatrix h2')).trim();
+    expect(title === 'Полив', 'в заголовке экрана работы не её название: ' + title);
+    expect(mt.split('Полив').length === 2, 'название работы повторяется: ' + mt);
     await gotoTab(page, 'tasks');
     const nb = page.locator('#screenTasks .btn--primary.tasks-new:visible');
     expect(await nb.count() === 1, 'на «Заданиях» нет кнопки «Назначить работу»');
@@ -287,7 +290,7 @@ module.exports = (SEED) => (SEED_REF = SEED, {
     await page.waitForTimeout(700);
     const list = await text(page, '#tasksList');
     data.list = list;
-    expect(/Заданий нет/.test(list), 'пустой список без «Заданий нет»: ' + list);
+    expect(/Работ нет/.test(list), 'пустой список без «Работ нет»: ' + list);
     expect(await page.locator('#tasksList [data-action="day-assign"]').count() === 1, 'в пустом списке нет «Назначить работу»');
   },
 

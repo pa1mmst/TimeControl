@@ -51,7 +51,7 @@ module.exports = (SEED) => ({
     const thisWeek = await label();
     expect(thisWeek.startsWith('Эта неделя: '), 'подпись: ' + thisWeek);
     // Крупно — только эта неделя (30 + 60 €); долг за прошлую (20 €) — отдельной строкой.
-    expect((await total()).includes('Отдать за эту неделю 90 €') || (await total()).includes('90 €'),
+    expect((await total()).includes('К выплате за эту неделю 90 €') || (await total()).includes('90 €'),
       'итог: ' + await total());
     const debt = norm(await text(page, '#screenMoney [data-testid="pay-debt-total"]'));
     expect(debt === 'За другие недели ещё не выплачено: 20 €', 'долг отдельно: ' + debt);

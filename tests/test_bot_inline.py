@@ -94,7 +94,7 @@ def test_callback_creates_entry_once(client, fake_telegram, world):
 def test_callback_foreign_task(client, fake_telegram, world):
     client.post("/bot/webhook", json=_cb(f"h:{world['foreign']}:8"), headers=H)
     assert _count(world["uid"], world["foreign"]) == 0
-    assert "недоступно" in fake_telegram.sent[-1][1]
+    assert "недоступна" in fake_telegram.sent[-1][1]
     client.post("/bot/webhook", json=_cb("h:abc:8"), headers=H)
     client.post("/bot/webhook", json=_cb(f"h:{world['t2']}:99"), headers=H)
     assert _count(world["uid"], world["t2"]) == 0

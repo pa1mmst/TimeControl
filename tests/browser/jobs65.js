@@ -73,7 +73,7 @@ module.exports = (SEED) => {
       await page.fill('[data-testid="tasks-search"]', '');
       await page.waitForTimeout(600);
       expect(await page.isVisible('[data-testid="tasks-search"]'), 'поле поиска пропало, пока стирали');
-      expect(!(await text(page, '#tasksList')).includes('Заданий нет'), 'пока идёт ответ, сказано «нет»');
+      expect(!(await text(page, '#tasksList')).includes('Работ нет'), 'пока идёт ответ, сказано «нет»');
       await page.waitForFunction(() => document.querySelectorAll('#tasksList .card').length === 30);
       await page.unroute('**/api/tasks/finished*');
       await page.fill('[data-testid="tasks-search"]', 'солнечная виноград');

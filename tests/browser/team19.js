@@ -122,7 +122,9 @@ module.exports = (SEED) => ({
     await page.waitForFunction(() => document.documentElement.lang === 'es', null, { timeout: 4000 });
     await waitVisible(page, '#userSummaryBody [data-plang="es"].is-active');
     data.title = norm(await text(page, '#screenUserSummary h2'));
-    expect(data.title !== 'Карточка работника', 'экран остался русским: ' + data.title);
+    // Доска #75: вверху карточки — имя человека; перевод виден по роли под ним.
+    const role = norm(await text(page, '#userSummaryBody .person-role'));
+    expect(role === 'Gerente', 'экран остался русским: ' + role);
   },
 
   // Карточка -> «Изменить»: ставка 13, телефон; карточка показывает новое (базу проверяет pytest).
@@ -136,7 +138,7 @@ module.exports = (SEED) => ({
     await page.fill('#uePhone', '+34 600 111 222');
     await page.click('#userEditForm button[type="submit"]');
     await waitNoSheet(page);
-    await waitText(page, '#userSummaryBody', '13,00 €/ч');
+    await waitText(page, '#userSummaryBody', '13 €/ч');
     await waitText(page, '#userSummaryBody', '+34 600 111 222');
     data.card = norm(await text(page, '#userSummaryBody [data-testid="person-data"]'));
   },
@@ -146,12 +148,15 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page);
     await openCard(page, SEED.worker.id);
+    data.title0 = norm(await text(page, '#screenUserSummary h2'));
+    expect(data.title0 === 'Пётр Сидоров', 'в заголовке не имя: ' + data.title0);
     await page.click('#userSummaryBody [data-action="person-lang"][data-plang="es"]');
     await page.waitForSelector('#userSummaryBody [data-plang="es"].is-active', { timeout: 4000 });
     // свой язык приложения не поменялся
-    const own = norm(await text(page, '#screenUserSummary h2'));
+    const own = norm(await text(page, '#userSummaryBody .person-role'));
     data.own = own;
-    expect(own === 'Карточка работника', 'поменялся язык руководителя: ' + own);
+    expect(own === 'Работник', 'поменялся язык руководителя: ' + own);
+    expect(norm(await text(page, '#screenUserSummary h2')) === data.title0, 'заголовок не имя человека');
   },
 
   // «Больше не работает» (с вопросом) -> пропал из списка, виден в «Больше не работают»,

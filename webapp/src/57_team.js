@@ -76,10 +76,12 @@
             (isWaiting(u) ? '<span class="person-row__role" data-testid="person-waiting">' +
                 escapeHtml(t('inviteState.' + u.invite_state)) + '</span>' : '') +
             '</span>' +
-            (!num(u.hourly_rate) && !u.is_manager
-                ? '<span class="row-line__meta warn-text" data-testid="person-norate-mark">' +
-                  escapeHtml(t('rateNoneShort')) + '</span>'
-                : '<span class="row-line__meta">' + escapeHtml(fmtMoney(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>') +
+            // Руководителю без ставки «0 €/ч» не пишем (доска #75): он себе часы не считает.
+            (num(u.hourly_rate)
+                ? '<span class="row-line__meta">' + escapeHtml(fmtMoneyShort(u.hourly_rate) + '/' + t('hoursUnit')) + '</span>'
+                : u.is_manager ? ''
+                    : '<span class="row-line__meta warn-text" data-testid="person-norate-mark">' +
+                      escapeHtml(t('rateNoneShort')) + '</span>') +
             '<span class="chev" aria-hidden="true">›</span>' +
             '</div></div>';
     }
@@ -213,7 +215,7 @@
         box.innerHTML =
             line(t('personLeftOffer', { name: person.name })) +
             (person.is_manager ? line(t('personLeftManager')) : '') +
-            (newRate ? line(t('personLeftRate', { sum: fmtMoney(newRate) + '/' + t('hoursUnit') })) : '') +
+            (newRate ? line(t('personLeftRate', { sum: fmtMoneyShort(newRate) + '/' + t('hoursUnit') })) : '') +
             '<button type="button" class="btn btn--primary btn--block" id="twRestore">' +
             escapeHtml(t('personLeftRestore')) + '</button>' +
             '<button type="button" class="btn btn--ghost btn--block" id="twAnyway">' +
@@ -372,7 +374,7 @@
             // чтобы случайное касание поля не поменяло ставку прошлых дней.
             const move = rate === hadRate && dateTouched && !!hadRate && !!from &&
                 (await askConfirm(t('rateMoveConfirm', {
-                    sum: fmtMoney(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
+                    sum: fmtMoneyShort(rate) + '/' + t('hoursUnit'), date: fmtDateHuman(from)
                 })));
             if (rate && (rate !== hadRate || move)) {
                 body.hourly_rate = rate;

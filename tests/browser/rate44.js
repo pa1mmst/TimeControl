@@ -42,14 +42,14 @@ module.exports = (SEED) => {
       await page.click('#userEditForm button[type="submit"]');
       await page.waitForSelector(notice + ' [data-action="person-recalc"]', { timeout: 6000 });
       const offer = await text(page, notice);
-      expect(offer.includes('по 0 €: 8') && offer.includes('96,00 €'), 'цифры: ' + offer);
+      expect(offer.includes('по 0 €: 8') && offer.includes('96 €'), 'цифры: ' + offer);
       await shot(page, '4-card-recalc');
       await answer(page, false);
       await page.click(notice + ' [data-action="person-recalc"]');
       await page.waitForTimeout(500);
       expect(await page.locator(notice).count() === 1, '«нет» всё равно пересчитало');
       const asked = (await confirms(page)).pop().replace(/[\u00a0\u202f]/g, ' ');
-      expect(asked.includes('Иван Петров') && asked.includes('96,00 €'), 'вопрос: ' + asked);
+      expect(asked.includes('Иван Петров') && asked.includes('96 €'), 'вопрос: ' + asked);
       await answer(page, true);
       await page.click(notice + ' [data-action="person-recalc"]');
       await toast(page, 'Пересчитано');

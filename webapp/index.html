@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=61">
+    <link rel="stylesheet" href="/app/static/styles.css?v=63">
 </head>
 <body>
 
@@ -69,7 +69,7 @@
             <!-- Экран: список заданий -->
             <section class="screen" id="screenTasks" data-screen-name="tasks" hidden>
                 <div class="screen-header">
-                    <h2 data-i18n="tasksTitle">Задания</h2>
+                    <h2 data-i18n="tasksTitle">Работы</h2>
                 </div>
                 <div class="segment" id="tasksSegment">
                     <button class="segment__btn is-active" data-tasks-seg="active" data-i18n="segActive">Активные</button>
@@ -89,7 +89,7 @@
                 </div>
                 <div class="segment" id="reportsSegment">
                     <button class="segment__btn is-active" data-reports-tab="payouts" data-i18n="tabPayouts">Выплаты</button>
-                    <button class="segment__btn" data-reports-tab="summary" data-i18n="tabReports">Отчёты</button>
+                    <button class="segment__btn" data-reports-tab="summary" data-i18n="tabReports">Итоги</button>
                     <button class="segment__btn" data-reports-tab="changes" data-i18n="tabChanges">Изменения</button>
                 </div>
                 <div id="reportsBody"></div>
@@ -232,7 +232,7 @@
             <section class="screen" id="screenMatrix" data-screen-name="matrix" hidden>
                 <div class="screen-header screen-header--page">
                     <button class="btn btn-back" id="btnBackMatrix" data-i18n="back">← Назад</button>
-                    <h2 data-i18n="matrixTitle">Часы по дням</h2>
+                    <h2 id="matrixTitle" class="with-mark"></h2>
                 </div>
                 <div id="matrixBody"></div>
             </section>
@@ -241,7 +241,7 @@
             <section class="screen" id="screenUserSummary" data-screen-name="user-summary" hidden>
                 <div class="screen-header screen-header--page">
                     <button class="btn btn-back" id="btnBackSummary" data-i18n="back">← Назад</button>
-                    <h2 data-i18n="sumTitle">Карточка работника</h2>
+                    <h2 id="summaryTitle"></h2>
                 </div>
                 <div id="userSummaryBody"></div>
             </section>
@@ -296,7 +296,7 @@
             </button>
             <button class="bottom-nav__item" data-nav-target="tasks" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-                <span class="nav-label" data-i18n="navTasks">Задания</span>
+                <span class="nav-label" data-i18n="navTasks">Работы</span>
             </button>
             <button class="bottom-nav__item" data-nav-target="money" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/></svg>
@@ -334,10 +334,10 @@
 
     <!-- Базовая инициализация Telegram Mini App. Отдельным файлом: CSP
          (app/headers.py) встроенные скрипты не выполняет. -->
-    <script src="/app/static/boot.js?v=61"></script>
+    <script src="/app/static/boot.js?v=63"></script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=61"></script>
+    <script src="/app/static/app.js?v=63"></script>
 
 </body>
 </html>

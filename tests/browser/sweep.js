@@ -103,8 +103,8 @@ async function closeAnySheet(page) {
 }
 
 const EXPECT = {
-  uk: { hours: 'Години', tasks: 'Завдання' },
-  es: { hours: 'Horas', tasks: 'Tareas' },
+  uk: { hours: 'Години', tasks: 'Роботи' },
+  es: { hours: 'Horas', tasks: 'Trabajos' },
 };
 
 module.exports = (SEED) => {

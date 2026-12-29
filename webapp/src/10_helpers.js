@@ -51,13 +51,6 @@
         return state.lang === 'uk' ? 'uk-UA' : state.lang === 'es' ? 'es-ES' : 'ru-RU';
     }
 
-    // Деньги для показа: «1 234,50 €» (разделители по языку интерфейса).
-    function fmtMoney(v) {
-        return num(v).toLocaleString(localeTag(), {
-            minimumFractionDigits: 2, maximumFractionDigits: 2
-        }) + ' €';
-    }
-
     // Часы для показа: «8», «7,5» — одним видом на всех экранах (доска #50).
     function fmtHoursNum(v) {
         return num(v).toLocaleString(localeTag(), { maximumFractionDigits: 2 });

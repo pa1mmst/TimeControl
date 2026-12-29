@@ -479,11 +479,14 @@
                 '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
                 '<span class="day-row__who"><b>' + escapeHtml(c.name) + '</b>' + sub + '</span></button>';
         };
-        return '<button type="button" class="day-check day-check--all' + (all ? ' is-on' : '') + '" role="checkbox" ' +
-            'aria-checked="' + all + '" data-testid="day-all" data-action="day-all">' +
-            '<span class="day-box" aria-hidden="true">' + (all ? '✓' : '') + '</span>' +
-            '<b>' + escapeHtml(t('dayAll', { n: peopleCount(workers.length) })) + '</b></button>' +
-            '<div class="day-checks">' + workers.map(row).join('') + managers.map(row).join('') + '</div>';
+        // Когда работник один, «Все 1 человек» — та же галочка, что и его строка (доска #75).
+        const everyone = workers.length > 1
+            ? '<button type="button" class="day-check day-check--all' + (all ? ' is-on' : '') + '" role="checkbox" ' +
+              'aria-checked="' + all + '" data-testid="day-all" data-action="day-all">' +
+              '<span class="day-box" aria-hidden="true">' + (all ? '✓' : '') + '</span>' +
+              '<b>' + escapeHtml(t('dayAll', { n: peopleCount(workers.length) })) + '</b></button>'
+            : '';
+        return everyone + '<div class="day-checks">' + workers.map(row).join('') + managers.map(row).join('') + '</div>';
     }
 
     function renderDayPeople() {

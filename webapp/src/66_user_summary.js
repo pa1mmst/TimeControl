@@ -12,6 +12,7 @@
         state.cardMonth = null;
         const body = $('#userSummaryBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
+        $('#summaryTitle').textContent = ''; // имя прошлого человека под новым не остаётся
         showScreen('user-summary');
         if (money) state.topics['card.money'] = true;
         await refreshUserSummary();
@@ -48,10 +49,9 @@
         const body = $('#userSummaryBody');
         const isSelf = state.user && state.user.id === s.id;
         const bot = (CONFIG.botUsername || 'agrofirmbot').replace('@', '');
+        $('#summaryTitle').textContent = s.name; // имя — в заголовке, ниже не повторяется (доска #75)
         body.innerHTML =
-            '<div class="row-line">' +
-            '<span class="row-line__name">' + escapeHtml(s.name) + '</span>' +
-            '<span class="row-line__meta">' + escapeHtml(roleLabel(s)) + '</span></div>' +
+            '<p class="muted person-role">' + escapeHtml(roleLabel(s)) + '</p>' +
             (s.is_active ? '' : '<p class="person-gone" data-testid="person-gone">' +
                 escapeHtml(t('personGoneNote')) + '</p>') +
             rateNoticeHtml(s) +
@@ -71,7 +71,7 @@
                 sum: escapeHtml(hoursSumText(s.last_entries || [])), body: lastEntriesHtml(s) }) +
             topicHtml({ key: 'card.data', icon: 'people', title: t('topicData'),
                 sum: escapeHtml([s.rate_missing ? t('moneyRate') + ': ' + t('rateNotSet')
-                    : fmtMoney(s.rate) + '/' + t('hoursUnit'), s.phone].filter(Boolean).join(' · ')),
+                    : fmtMoneyShort(s.rate) + '/' + t('hoursUnit'), s.phone].filter(Boolean).join(' · ')),
                 body: personDataHtml(s, isSelf, bot) }) +
             // Опасное — отдельно, в самом конце. Уволить нельзя себя (сервер тоже не даст)
             (s.is_active
@@ -155,7 +155,7 @@
         const row = (label, value, attr) => '<div class="row-line"><span>' + escapeHtml(label) + '</span>' +
             '<span class="row-line__meta"' + (attr || '') + '>' + escapeHtml(value) + '</span></div>';
         return '<div data-testid="person-data">' +
-            row(t('moneyRate'), s.rate_missing ? t('rateNotSet') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
+            row(t('moneyRate'), s.rate_missing ? t('rateNotSet') : fmtMoneyShort(s.rate) + '/' + t('hoursUnit')) +
             row(t('workerPhone'), s.phone || t('personNoPhone')) +
             row(t('profile.status'), s.is_active ? t('profile.active') : t('profile.inactive')) +
             row('Telegram', telegramStateText(s), ' data-testid="person-tg-state"') +
@@ -202,7 +202,7 @@
         if (!zero || s.zero_amount === null) return '';
         return '<div class="card rate-notice" data-testid="rate-notice">' +
             '<p>' + escapeHtml(t('zeroHoursSum', {
-                h: fmtHoursNum(s.zero_hours), sum: fmtMoney(s.zero_amount)
+                h: fmtHoursNum(s.zero_hours), sum: fmtMoneyShort(s.zero_amount)
             })) + '</p>' + button('person-recalc', 'btn--outline', t('zeroRecalc')) + '</div>';
     }
 
@@ -271,7 +271,7 @@
                     'success');
                 await refreshUserSummary();
             } else if (action === 'person-recalc') {
-                const sum = fmtMoney(s.zero_amount);
+                const sum = fmtMoneyShort(s.zero_amount);
                 const ask = t('zeroConfirm', { name: s.name, h: fmtHoursUnit(s.zero_hours), sum: sum });
                 if (!(await askConfirm(ask))) return;
                 try {

@@ -113,9 +113,12 @@ module.exports = (SEED) => {
       await contains(page, row('worker2'), '✓ выплачено');
       await page.click('[data-action="open-reports"]');
       await contains(page, '#payData', 'Олег Иванов');
-      const card = norm(await page.locator('#payData .card', { hasText: 'Олег Иванов' }).innerText())
-        .replace(/\s+/g, ' ');
-      expect(/Выплачено 60,00 €/.test(card) && /К выплате сейчас 0,00 €/.test(card),
+      // Доска #75: у человека одна строка, остальное по нажатию.
+      const item = page.locator('#payData [data-testid="rep-pay"]', { hasText: 'Олег Иванов' });
+      expect(await item.locator('.week-facts').isHidden(), 'строка отчёта раскрыта без нажатия');
+      await item.locator('[data-action="fold"]').click();
+      const card = norm(await item.innerText()).replace(/\s+/g, ' ');
+      expect(/Выплачено 60 €/.test(card) && /К выплате сейчас 0 €/.test(card),
         'отчёт: ' + card);
     },
   };
