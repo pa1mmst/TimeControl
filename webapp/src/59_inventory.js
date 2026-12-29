@@ -74,7 +74,8 @@
                 : '<button class="btn btn-small" data-action="inv-restock" data-id="' + i.id + '">' +
                   escapeHtml(t('invRestock')) + '</button>') +
             '</span></div>' +
-            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) + '</div>' +
+            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) +
+            '<span class="chev" aria-hidden="true"></span></div>' +
             (holders.length
                 ? '<div class="inv-holders">' + holders.map((h) =>
                     '<button type="button" class="inv-chip" data-action="inv-holding" data-id="' + i.id +

@@ -31,21 +31,21 @@
     // Слова на трёх языках -> рисунок и, у плодов, цвет. Первое подошедшее: плод важнее дела
     // («Обрезка мандаринов» — это мандарины).
     const JOB_KINDS = [
-        [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin/, 'citrus', 'apricot'],
+        [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin|клементин/, 'citrus', 'apricot'],
         [/хурм|kaki|caqui|гранат|granad/, 'round', 'clay'],
-        [/помидор|томат|помідор|tomate|яблок|яблук|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
+        [/помидор|томат|помідор|tomate|ябло[кн]|яблу[кн]|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
         [/киви|ківі|kiwi/, 'kiwi', 'sand'],
         [/авокадо|aguacat/, 'avocado', 'stone'],
         [/виноград|\buvas?\b|vendimia|viñ/, 'grapes', 'mauve'],
         [/(^|\s)олив|маслин|aceitun|\boliv/, 'olive', 'lavender'], // не «полив»
-        [/полив|зрош|орош|\brieg|\bregar/, 'drop', 'blue'],
-        [/обрез|обріз|подрез|\bpoda/, 'shears'],
+        [/(^|\s)(полив|зрош|орош)|\brieg|\brega[rd]/, 'drop', 'blue'],
+        [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/прополк|сорняк|бур.?ян|посад|посев|посів|сажа|deshierb|escard|maleza|plant|siembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саді|рас+ад|розсад|deshierb|desbroc|escard|maleza|plant|siembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
-        [/погруз|разгруз|завантаж|розвантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
-        [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|labran|transport/, 'tractor'],
-        [/сбор|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
+        [/(^|\s)(по|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
+        [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
+        [/сбор(?!к)|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
     ];
 
     function jobLook(title) {

@@ -124,8 +124,8 @@
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +
             '<h3 class="sheet__title">' + escapeHtml(title) + '</h3>' +
-            (many ? '' : '<p><b>' + name(jobs[0]) + '</b>' +
-                (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</p>') +
+            (many ? '' : '<p class="with-mark">' + jobMark(jobs[0].title) + '<span><b>' + name(jobs[0]) + '</b>' +
+                (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</span></p>') +
             '<p class="muted">' + escapeHtml(saved) + '</p>' +
             (many || !late.length ? '' : '<p>' + noHours(jobs[0]) + '</p>') +
             (many ? '<div class="day-checks">' + jobs.map(row).join('') + '</div>' : '') +
@@ -222,7 +222,8 @@
                 cls + '" data-action="' + action + '" data-task="' + j.task_id + '" data-testid="' +
                 action + '">' + escapeHtml(key) + '</button>';
             return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
-                '<p>' + escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</p>' +
+                '<p class="with-mark">' + jobMark(j.title) + '<span>' +
+                escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</span></p>' +
                 button('btn--primary', 'day-close-yes', t('askYes')) +
                 button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
         }).join('');

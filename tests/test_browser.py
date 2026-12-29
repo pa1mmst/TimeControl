@@ -690,6 +690,35 @@ def test_job_look(app):
     app.run("job_look")
 
 
+def test_no_network_said_once(app):
+    _day_setup(app, placed=True)
+    app.run("no_network_said_once")
+
+
+# Рисунок и цвет по названию (webapp/src/41_job_look.js): слова на трёх языках.
+JOB_LOOKS = {
+    "Сбор мандаринов": "citrus", "Recogida de naranjas": "citrus", "Сбор хурмы": "round",
+    "Сбор киви": "kiwi", "Полив": "drop", "Крапельний полив": "drop", "Зрошення": "drop", "Riego": "drop",
+    "Сбор горошка": "basket", "Обработка порошком": "field", "Сбор оливок": "olive",
+    "Обрезка деревьев": "shears", "Підрізання дерев": "shears", "Poda": "shears", "Уборка веток": "branch",
+    "Прополка": "sprout", "Прополювання": "sprout", "Садіння": "sprout", "Высадка рассады": "sprout",
+    "Desbroce": "sprout", "Навантаження": "crate", "Погрузка": "crate", "Labrar": "tractor",
+    "Збір урожаю": "basket", "Сборка теплицы": "field", "Ремонт забора": "field", "": "field",
+}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="нужен node")
+def test_job_look_by_title():
+    src = (Path(__file__).resolve().parent.parent / "webapp" / "src" / "41_job_look.js").read_text("utf-8")
+    code = (src + ";const T=" + json.dumps(list(JOB_LOOKS)) + ";process.stdout.write(JSON.stringify("
+            "[T.map((x)=>jobLook(x)),jobLook(null),JOB_COLORS,Object.keys(JOB_ART)]))")
+    out = subprocess.run(["node", "-e", code], capture_output=True, encoding="utf-8", check=True)
+    looks, empty, colors, arts = json.loads(out.stdout)
+    assert {t: x["art"] for t, x in zip(JOB_LOOKS, looks)} == JOB_LOOKS
+    assert empty["art"] == "field"
+    assert all(x["color"] in colors and x["art"] in arts for x in looks + [empty])
+
+
 def test_day_busy(app):
     """Доска #74: сегодня 6 работ, на одной 30 человек, у одного нет ставки."""
     _day_setup(app)

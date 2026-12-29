@@ -236,7 +236,8 @@
         const usual = dayUsual(job);
         const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
         const warn = [job.people.some((p) => p.pending) ? t('notSentMark') : '',
-            noRate.length ? t('rateNoneShort') + ': ' + noRate.join(', ') : ''].filter(Boolean);
+            noRate.length ? t('rateNoneShort') + ': ' + (noRate.length > 3 ? peopleCount(noRate.length)
+                : noRate.join(', ')) : ''].filter(Boolean);
         return foldHtml({
             key: 'day.' + day.date + '.' + job.task_id, open: dayFoldOpen(day), attrs: o.attrs, under: o.under,
             job: job.title,
@@ -695,7 +696,7 @@
             : which === 'yesterday' ? t('dayPersonYesterday', when) : when.d + ' · ' + when.job;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(p.name) + '</h3>' +
-            '<p class="muted">' + escapeHtml(sub) + '</p>' +
+            '<p class="muted with-mark">' + jobMark(job.title) + '<span>' + escapeHtml(sub) + '</span></p>' +
             (dayNoRate(userId) ? '<p class="warn-text" data-testid="day-norate">' + escapeHtml(t('rateNone')) + '</p>' : '') +
             '<div class="day-chips" data-testid="day-chips">' + chips.map((v) =>
                 '<button type="button" class="chip' + (cur === v ? ' chip--on' : '') + '" data-dh="' + v + '">' +

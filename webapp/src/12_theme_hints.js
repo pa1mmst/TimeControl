@@ -67,7 +67,7 @@
             try { tg.setHeaderColor(band); } catch (e) { /* клиент без своего цвета */ }
         }
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', band || '#E3EAE5');
+        if (meta) meta.setAttribute('content', band || '#E8E8E4');
     }
 
     const hintsSeenMem = {};
@@ -128,20 +128,27 @@
         el.style.bottom = sheet ? 'auto' : (window.innerHeight - top + 10) + 'px';
     }
 
+    function toastMove() {
+        const el = document.getElementById('toast');
+        if (el && !el.hidden) toastPlace(el);
+    }
+
     function haptic(kind) {
         if (!tg || !tg.HapticFeedback || !tg.isVersionAtLeast || !tg.isVersionAtLeast('6.1')) return;
         try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) { /* телефон не умеет */ }
     }
 
     // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
-    // сообщение поверх не нужно.
+    // сообщение поверх не нужно. Если это было написано ещё до нажатия — нужно: иначе новое
+    // нажатие как будто молчит.
     function toastNetwork() {
         const seq = toastSeq;
+        const text = t('network.error');
+        const said = () => Array.from(document.querySelectorAll(
+            '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
+        const before = said();
         setTimeout(() => {
             if (toastSeq !== seq) return;
-            const text = t('network.error');
-            const said = Array.from(document.querySelectorAll(
-                '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
-            if (said) haptic('error'); else toast(text, 'error');
+            if (!before && said()) haptic('error'); else toast(text, 'error');
         }, 60);
     }

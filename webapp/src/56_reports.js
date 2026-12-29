@@ -50,8 +50,8 @@
     }
 
     // Строка «название — часы»; длинное название переносится, а не обрезается.
-    function repLineHtml(name, note, hours) {
-        return '<div class="row-line"><span class="rep-name">' + escapeHtml(name) +
+    function repLineHtml(name, note, hours, job) {
+        return '<div class="row-line">' + (job ? jobMark(job) : '') + '<span class="rep-name">' + escapeHtml(name) +
             (note ? '<span class="rep-note muted">' + escapeHtml(note) + '</span>' : '') + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(hours)) + '</span></div>';
     }
@@ -116,7 +116,7 @@
                     fmtHoursUnit(r.total_hours)) + '</p>' +
                 (days.length
                     ? days.map((d) => repLineHtml(fmtDateHuman(d.date) + ' · ' + d.task,
-                        d.location || '', d.hours)).join('')
+                        d.location || '', d.hours, d.task)).join('')
                     : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
                 close + '</div>';
         } catch (err) {

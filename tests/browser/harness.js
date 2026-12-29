@@ -59,7 +59,7 @@ function tgStub(initData, user, colorScheme) {
       viewportHeight: 780, viewportStableHeight: 780, isExpanded: true,
       platform: 'web', version: '7.0',
       BackButton: btn('BackButton'), MainButton: btn('MainButton'), SecondaryButton: btn('SecondaryButton'),
-      HapticFeedback: { impactOccurred() {}, notificationOccurred() {}, selectionChanged() {} },
+      HapticFeedback: { impactOccurred() {}, notificationOccurred(k) { log('haptic', [k]); }, selectionChanged() {} },
       ready() { log('ready'); }, expand() { log('expand'); }, close() { log('close'); },
       setHeaderColor() {}, setBackgroundColor() {}, enableClosingConfirmation() {}, disableClosingConfirmation() {},
       onEvent(ev, fn) { (handlers['ev:' + ev] = handlers['ev:' + ev] || []).push(fn); },

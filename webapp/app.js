@@ -2203,7 +2203,7 @@
             try { tg.setHeaderColor(band); } catch (e) { /* клиент без своего цвета */ }
         }
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', band || '#E3EAE5');
+        if (meta) meta.setAttribute('content', band || '#E8E8E4');
     }
 
     const hintsSeenMem = {};
@@ -2264,21 +2264,28 @@
         el.style.bottom = sheet ? 'auto' : (window.innerHeight - top + 10) + 'px';
     }
 
+    function toastMove() {
+        const el = document.getElementById('toast');
+        if (el && !el.hidden) toastPlace(el);
+    }
+
     function haptic(kind) {
         if (!tg || !tg.HapticFeedback || !tg.isVersionAtLeast || !tg.isVersionAtLeast('6.1')) return;
         try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) { /* телефон не умеет */ }
     }
 
     // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
-    // сообщение поверх не нужно.
+    // сообщение поверх не нужно. Если это было написано ещё до нажатия — нужно: иначе новое
+    // нажатие как будто молчит.
     function toastNetwork() {
         const seq = toastSeq;
+        const text = t('network.error');
+        const said = () => Array.from(document.querySelectorAll(
+            '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
+        const before = said();
         setTimeout(() => {
             if (toastSeq !== seq) return;
-            const text = t('network.error');
-            const said = Array.from(document.querySelectorAll(
-                '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
-            if (said) haptic('error'); else toast(text, 'error');
+            if (!before && said()) haptic('error'); else toast(text, 'error');
         }, 60);
     }
     /* ========================================================
@@ -2558,8 +2565,8 @@
             const l = it.label || {};
             return '<div class="outbox-row" data-testid="outbox-row">' +
                 '<b>' + escapeHtml([l.who || t('outboxAll'), fmtHoursUnit(l.h)].join(' — ')) + '</b>' +
-                '<span class="muted">' + escapeHtml([l.job, fmtDateHuman(it.body.work_date)]
-                    .filter(Boolean).join(' · ')) + '</span>' +
+                '<span class="muted with-mark">' + (l.job ? jobMark(l.job) : '') + '<span>' +
+                escapeHtml([l.job, fmtDateHuman(it.body.work_date)].filter(Boolean).join(' · ')) + '</span></span>' +
                 (it.error
                     ? '<span class="warn-text">' + escapeHtml(t('outboxRefused', { why: it.error })) + '</span>'
                     : it.note
@@ -2797,6 +2804,7 @@
         const backdrop = root.querySelector('.sheet__backdrop');
         backdrop.addEventListener('click', closeSheet);
         state._sheetClose = onClose || null;
+        toastMove(); // сообщение, показанное до окна, не закрывает его кнопки
         navSync();
         return root.querySelector('.sheet');
     }
@@ -3208,7 +3216,11 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
-        if (name !== state.view) state.topics = {}; // новый экран — темы как в первый раз
+        if (name !== state.view) {
+            // Новый экран — темы как в первый раз. Раскрытые работы «Сегодня» остаются: изменили
+            // людей, вернулись — та же работа раскрыта.
+            Object.keys(state.topics).forEach((k) => { if (k.indexOf('day.') !== 0) delete state.topics[k]; });
+        }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
@@ -3450,21 +3462,21 @@
     // Слова на трёх языках -> рисунок и, у плодов, цвет. Первое подошедшее: плод важнее дела
     // («Обрезка мандаринов» — это мандарины).
     const JOB_KINDS = [
-        [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin/, 'citrus', 'apricot'],
+        [/мандарин|апельсин|лимон|цитрус|mandarin|naranj|lim[oó]n|c[ií]tric|clementin|клементин/, 'citrus', 'apricot'],
         [/хурм|kaki|caqui|гранат|granad/, 'round', 'clay'],
-        [/помидор|томат|помідор|tomate|яблок|яблук|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
+        [/помидор|томат|помідор|tomate|ябло[кн]|яблу[кн]|manzan|персик|melocot|вишн|черешн|cerez/, 'round', 'rose'],
         [/киви|ківі|kiwi/, 'kiwi', 'sand'],
         [/авокадо|aguacat/, 'avocado', 'stone'],
         [/виноград|\buvas?\b|vendimia|viñ/, 'grapes', 'mauve'],
         [/(^|\s)олив|маслин|aceitun|\boliv/, 'olive', 'lavender'], // не «полив»
-        [/полив|зрош|орош|\brieg|\bregar/, 'drop', 'blue'],
-        [/обрез|обріз|подрез|\bpoda/, 'shears'],
+        [/(^|\s)(полив|зрош|орош)|\brieg|\brega[rd]/, 'drop', 'blue'],
+        [/обрез|обріз|подрез|підріз|\bpoda/, 'shears'],
         [/ветк|ветв|веток|гілк|гілок|\brama/, 'branch'],
-        [/прополк|сорняк|бур.?ян|посад|посев|посів|сажа|deshierb|escard|maleza|plant|siembr/, 'sprout'],
+        [/пропол|сорняк|бур.?ян|[пв][оиы]сад|посев|посів|сажа|саді|рас+ад|розсад|deshierb|desbroc|escard|maleza|plant|siembr/, 'sprout'],
         [/опрыск|обприск|удобр|добрив|fumig|pulveriz|tratamient|abon/, 'spray'],
-        [/погруз|разгруз|завантаж|розвантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
-        [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|labran|transport/, 'tractor'],
-        [/сбор|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
+        [/(^|\s)(по|раз|вы)груз|вантаж|упаков|пакуван|ящик|\bcarga|descarg|envas|\bcajas?\b/, 'crate'],
+        [/трактор|вспаш|пахот|оранк|культив|перевоз|перевез|tractor|\barar|\blabra|transport/, 'tractor'],
+        [/сбор(?!к)|собир|урож|збір|збир|врож|recog|recolec|cosech/, 'basket']
     ];
 
     function jobLook(title) {
@@ -4385,8 +4397,8 @@
         const sheet = openSheet(
             '<div data-testid="ask-sheet">' +
             '<h3 class="sheet__title">' + escapeHtml(title) + '</h3>' +
-            (many ? '' : '<p><b>' + name(jobs[0]) + '</b>' +
-                (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</p>') +
+            (many ? '' : '<p class="with-mark">' + jobMark(jobs[0].title) + '<span><b>' + name(jobs[0]) + '</b>' +
+                (sub(jobs[0]) ? ' · ' + sub(jobs[0]) : '') + '</span></p>') +
             '<p class="muted">' + escapeHtml(saved) + '</p>' +
             (many || !late.length ? '' : '<p>' + noHours(jobs[0]) + '</p>') +
             (many ? '<div class="day-checks">' + jobs.map(row).join('') + '</div>' : '') +
@@ -4483,7 +4495,8 @@
                 cls + '" data-action="' + action + '" data-task="' + j.task_id + '" data-testid="' +
                 action + '">' + escapeHtml(key) + '</button>';
             return '<div class="card ask-card" data-testid="ask-card" data-task="' + j.task_id + '">' +
-                '<p>' + escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</p>' +
+                '<p class="with-mark">' + jobMark(j.title) + '<span>' +
+                escapeHtml(t('askQuiet', { job: job, days: daysCount(j.quiet_days) })) + '</span></p>' +
                 button('btn--primary', 'day-close-yes', t('askYes')) +
                 button('btn--outline', 'day-close-no', t('askNo')) + '</div>';
         }).join('');
@@ -5001,8 +5014,8 @@
     }
 
     // Строка «название — часы»; длинное название переносится, а не обрезается.
-    function repLineHtml(name, note, hours) {
-        return '<div class="row-line"><span class="rep-name">' + escapeHtml(name) +
+    function repLineHtml(name, note, hours, job) {
+        return '<div class="row-line">' + (job ? jobMark(job) : '') + '<span class="rep-name">' + escapeHtml(name) +
             (note ? '<span class="rep-note muted">' + escapeHtml(note) + '</span>' : '') + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(hours)) + '</span></div>';
     }
@@ -5067,7 +5080,7 @@
                     fmtHoursUnit(r.total_hours)) + '</p>' +
                 (days.length
                     ? days.map((d) => repLineHtml(fmtDateHuman(d.date) + ' · ' + d.task,
-                        d.location || '', d.hours)).join('')
+                        d.location || '', d.hours, d.task)).join('')
                     : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
                 close + '</div>';
         } catch (err) {
@@ -6962,7 +6975,8 @@
                 : '<button class="btn btn-small" data-action="inv-restock" data-id="' + i.id + '">' +
                   escapeHtml(t('invRestock')) + '</button>') +
             '</span></div>' +
-            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) + '</div>' +
+            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) +
+            '<span class="chev" aria-hidden="true"></span></div>' +
             (holders.length
                 ? '<div class="inv-holders">' + holders.map((h) =>
                     '<button type="button" class="inv-chip" data-action="inv-holding" data-id="' + i.id +
@@ -9005,7 +9019,8 @@
         const usual = dayUsual(job);
         const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
         const warn = [job.people.some((p) => p.pending) ? t('notSentMark') : '',
-            noRate.length ? t('rateNoneShort') + ': ' + noRate.join(', ') : ''].filter(Boolean);
+            noRate.length ? t('rateNoneShort') + ': ' + (noRate.length > 3 ? peopleCount(noRate.length)
+                : noRate.join(', ')) : ''].filter(Boolean);
         return foldHtml({
             key: 'day.' + day.date + '.' + job.task_id, open: dayFoldOpen(day), attrs: o.attrs, under: o.under,
             job: job.title,
@@ -9464,7 +9479,7 @@
             : which === 'yesterday' ? t('dayPersonYesterday', when) : when.d + ' · ' + when.job;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(p.name) + '</h3>' +
-            '<p class="muted">' + escapeHtml(sub) + '</p>' +
+            '<p class="muted with-mark">' + jobMark(job.title) + '<span>' + escapeHtml(sub) + '</span></p>' +
             (dayNoRate(userId) ? '<p class="warn-text" data-testid="day-norate">' + escapeHtml(t('rateNone')) + '</p>' : '') +
             '<div class="day-chips" data-testid="day-chips">' + chips.map((v) =>
                 '<button type="button" class="chip' + (cur === v ? ' chip--on' : '') + '" data-dh="' + v + '">' +

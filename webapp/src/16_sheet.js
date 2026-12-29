@@ -10,6 +10,7 @@
         const backdrop = root.querySelector('.sheet__backdrop');
         backdrop.addEventListener('click', closeSheet);
         state._sheetClose = onClose || null;
+        toastMove(); // сообщение, показанное до окна, не закрывает его кнопки
         navSync();
         return root.querySelector('.sheet');
     }

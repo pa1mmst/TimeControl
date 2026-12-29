@@ -156,6 +156,33 @@ module.exports = (SEED) => ({
     expect(await page.locator(big + ' [data-testid="day-row"]:visible').count() === 0, 'не свернулась');
   },
 
+  // Доска #74: нет связи. Экран сам пишет об этом — второго сообщения нет; действие, которое
+  // не дошло, — сообщение об ошибке над кнопкой часов, оно держится дольше обычного.
+  async no_network_said_once(data) {
+    const { page } = await openApp(SEED.manager.tg_id);
+    const job = DASH + ' [data-testid="day-job"]';
+    await openJob(page, job);
+    await page.click(job + ' [data-testid="day-people"]');
+    await page.route(/\/api\//, (route) => route.abort());
+    await page.click('#screenDayPeople [data-testid="day-all"]');
+    await page.click('#screenDayPeople [data-testid="day-all"]');
+    await page.click('#screenDayPeople [data-testid="day-assign-ok"]');
+    await page.waitForSelector('#toast.toast--error:not([hidden])');
+    await page.waitForTimeout(4500);
+    const box = await page.evaluate(() => ['#toast', '#screenDayPeople .day-sticky']
+      .map((q) => document.querySelector(q).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
+    data.box = box;
+    expect(box[0][1] > 0 && box[0][1] <= box[1][0], 'ошибка исчезла рано или закрывает кнопку: ' + JSON.stringify(box));
+    await page.click('#toast');
+    expect(await page.locator('#toast:visible').count() === 0, 'касание не убрало сообщение');
+    await page.click('.bottom-nav__item[data-nav-target="money"]');
+    await page.waitForFunction(() => /Ошибка сети/.test(document.querySelector('.screen:not([hidden])').innerText));
+    await page.waitForTimeout(400);
+    expect(await page.locator('#toast:visible').count() === 0, 'второе сообщение о связи');
+    data.haptic = await page.evaluate(() => window.__tgCalls.filter((c) => c.name === 'haptic').map((c) => c.args[0]));
+    expect(data.haptic.length >= 2 && data.haptic.every((k) => k === 'error'), 'вибрация: ' + data.haptic);
+  },
+
   // Доска #74: у работы свой цвет и рисунок — одни и те же на всех экранах; это не цвет «нажми».
   async job_look(data) {
     const { page } = await openApp(SEED.manager.tg_id);
@@ -207,13 +234,18 @@ module.exports = (SEED) => ({
     expect(await page.locator(job + ' [data-testid="day-row"]:visible').count() === 0, 'имена видны сразу');
     data.warn = norm(await text(page, big + ' [data-testid="day-job-warn"]'));
     expect(data.warn === 'нет ставки: Работников Константин 01', 'предупреждение: ' + data.warn);
-    // Раскрытая работа остаётся раскрытой после окна «Кто едет» и возврата.
+    // Раскрытая работа остаётся раскрытой после часов человека и после экрана «Кто едет».
     await openJob(page, big);
     expect(await page.locator(big + ' [data-testid="day-row"]:visible').count() === 30, 'раскрыты не все');
     await page.click(big + ' [data-testid="day-row"][data-user="' + SEED.worker2.id + '"]');
     await page.click('.sheet [data-dh="6"]');
     await waitText(page, big + ' [data-user="' + SEED.worker2.id + '"]', '6 ч');
     expect(await page.locator(big + ' [data-testid="day-row"]:visible').count() === 30, 'после часов свернулась');
+    await page.click(big + ' [data-testid="day-people"]');
+    await page.waitForSelector('#screenDayPeople:not([hidden])');
+    await page.evaluate(() => window.__tgPress('BackButton'));
+    await page.waitForSelector(DASH + ':not([hidden])');
+    expect(await page.locator(big + ' [data-testid="day-row"]:visible').count() === 30, 'после «Кто едет» свернулась');
     // Сообщение — над кнопкой часов, не поверх неё.
     const box = await page.evaluate(() => ['#toast', '#screenManagerDash [data-testid="day-hours"]']
       .map((q) => document.querySelector(q).getBoundingClientRect()).map((b) => [b.top, b.bottom]));
@@ -277,6 +309,17 @@ module.exports = (SEED) => ({
     let r = await rows(page, job);
     expect(r.every((x) => x.endsWith('8 ч')), 'после «всем»: ' + JSON.stringify(r));
     // доска #52: сегодняшние часы — спрашивает, закончили ли
+    await page.waitForSelector('.sheet [data-testid="ask-no"]');
+    // Сообщение ещё видно, но кнопки вопроса не закрывает; телефон завибрировал (доска #74).
+    const over = await page.evaluate(() => {
+      const a = document.querySelector('#toast').getBoundingClientRect();
+      const b = document.querySelector('.sheet [data-testid="ask-yes"]').getBoundingClientRect();
+      return { toast: [a.top, a.bottom], yes: [b.top, b.bottom],
+        haptic: window.__tgCalls.filter((c) => c.name === 'haptic').map((c) => c.args[0]).join() };
+    });
+    data.over = over;
+    expect(over.toast[1] > 0 && over.toast[1] <= over.yes[0], 'сообщение закрывает «Да, закончили»: ' + JSON.stringify(over));
+    expect(over.haptic === 'success', 'вибрация: ' + over.haptic);
     await page.click('.sheet [data-testid="ask-no"]');
     // Иван: меньше — одно нажатие на него и на «6».
     await page.click(job + ' [data-testid="day-row"][data-user="' + SEED.worker3.id + '"]');

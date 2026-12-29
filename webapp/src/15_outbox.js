@@ -275,8 +275,8 @@
             const l = it.label || {};
             return '<div class="outbox-row" data-testid="outbox-row">' +
                 '<b>' + escapeHtml([l.who || t('outboxAll'), fmtHoursUnit(l.h)].join(' — ')) + '</b>' +
-                '<span class="muted">' + escapeHtml([l.job, fmtDateHuman(it.body.work_date)]
-                    .filter(Boolean).join(' · ')) + '</span>' +
+                '<span class="muted with-mark">' + (l.job ? jobMark(l.job) : '') + '<span>' +
+                escapeHtml([l.job, fmtDateHuman(it.body.work_date)].filter(Boolean).join(' · ')) + '</span></span>' +
                 (it.error
                     ? '<span class="warn-text">' + escapeHtml(t('outboxRefused', { why: it.error })) + '</span>'
                     : it.note

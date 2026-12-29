@@ -10,9 +10,9 @@
 
 :root {
     --bg: #FFFFFF;
-    --band: #E3EAE5;
-    --surface: #F1F5F2;
-    --surface-2: #E4EAE6;
+    --band: #E8E8E4;
+    --surface: #F4F4F1;
+    --surface-2: #E6E6E2;
     --border: rgba(16, 27, 21, .16);
     --line: #6B7A71;
     --accent: #12692F;
@@ -36,7 +36,7 @@
     --fs-body: 16px;
     --fs-name: 17px;
     --fs-head: 20px;
-    --fs-title: 25px;
+    --fs-title: 24px;
     --fs-sum: 44px;
     --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
@@ -217,6 +217,7 @@ body.tg-back .btn-back { display: none; }
     font-size: 16px;
     text-align: left;
 }
+button.app-bar { background: var(--tap); }
 .app-bar[hidden] { display: none; }
 .app-bar--warn { color: var(--warn); }
 .outbox-row { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }
@@ -312,7 +313,7 @@ body.tg-back .btn-back { display: none; }
     background: var(--tap);
     color: var(--tap-ink);
     font-family: inherit;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     line-height: 1.2;
     text-align: center;
@@ -542,7 +543,7 @@ body.tg-back .btn-back { display: none; }
     border: none;
     color: var(--tap-ink);
     font-family: inherit;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
@@ -682,9 +683,10 @@ body.tg-back .btn-back { display: none; }
 
 .he-sticky {
     position: sticky;
-    bottom: 0;
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); /* над вкладками, а не под ними */
+    z-index: 4;
     background: var(--bg);
-    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    padding: 12px 0;
     margin-top: 12px;
 }
 
@@ -988,6 +990,8 @@ body.tg-back .btn-back { display: none; }
 .card--tap.job { background: var(--job); }
 /* Имён на карточке много: текст обтекает рисунок, а не идёт поверх */
 .card--tap.job > .job__art { position: relative; float: right; right: -4px; bottom: auto; width: 64px; height: 64px; margin: 42px 0 0 8px; }
+.day-pick.job > .job__art { position: absolute; float: none; right: 6px; top: auto; bottom: -6px; margin: 0; }
+.day-pick.job { padding-right: 84px; }
 .card.job .card-sub:has(> span:only-child) { display: block; }
 .card.card--tap.job .btn:not(.btn--primary) { background: var(--tap); color: var(--tap-ink); }
 .fold__head.job { align-items: flex-start; background: var(--job); }
@@ -1437,7 +1441,7 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 
 /* Инвентарь с количеством (доска #19): всего · на складе, у кого сколько */
 .inv-view { margin-bottom: 12px; }
-.inv-counts { margin-top: 4px; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inv-counts { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .inv-holders { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 16px; }
 .inv-chip {
     min-height: 48px;
