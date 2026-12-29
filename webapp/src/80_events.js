@@ -73,6 +73,7 @@
                     document.querySelectorAll('.hints').forEach((el) => el.remove());
                 }
                 else if (action === 'nav-back') navBack();
+                else if (action === 'fold') toggleFold(btn);
                 else if (action === 'outbox-open') openOutbox();
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
@@ -318,8 +319,7 @@
         else if (action === 'day-person') openDayPerson(btn.getAttribute('data-day'), task, user);
         else if (action === 'day-hours') openDayHours('today');
         else if (action === 'day-late') dayRun(() => openDayOn(btn.getAttribute('data-date')));
-        else if (action === 'day-past-all') dayPastAll(parseInt(btn.getAttribute('data-task'), 10));
-        else if (action === 'day-late-all') dayLateMore()
+        else if (action === 'day-late-all') dayLateMore();
         else if (action === 'day-split') openDaySplit(state.dayWhich);
         else if (action === 'day-minus') dayStep(task, -0.5);
         else if (action === 'day-plus') dayStep(task, 0.5);

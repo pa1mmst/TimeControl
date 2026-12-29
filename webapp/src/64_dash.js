@@ -181,10 +181,11 @@
         }
         state.dayPast = null;
         const td = dayOf('today');
-        // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Контурная,
-        // чтобы не спутать с залитой «Записать часы».
+        // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Не залита,
+        // чтобы не спутать с «Записать часы».
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
-            'data-testid="day-assign">' + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+        let hoursBtn = '';
         if (!td.jobs.length) {
             h += '<div class="card day-empty" data-testid="day-empty">' +
                 '<div class="day-empty__title">' + escapeHtml(t('dayEmptyTitle')) + '</div></div>';
@@ -193,47 +194,97 @@
             const jobsOf = dayJobsOf(td);
             const managersAtWork = (d.crew || []).filter((c) => c.is_manager && jobsOf[c.user_id]).length;
             const allHours = td.with_hours >= td.people_count;
-            h += '<div class="dash-tiles" data-testid="day-summary">' +
-                '<div class="dash-tile"><b data-testid="day-at-work">' +
+            h += '<div class="day-sum" data-testid="day-summary">' +
+                '<div><b data-testid="day-at-work">' +
                 escapeHtml(t('dashOfTotal', { b: td.people_count, a: workers.length + managersAtWork })) +
                 '</b><span>' + escapeHtml(t('dayAtWork')) + '</span></div>' +
-                '<div class="dash-tile"><b data-testid="day-hours-total">' +
+                '<div><b data-testid="day-hours-total">' +
                 escapeHtml(td.with_hours ? fmtHoursUnit(td.hours_total) : '—') + '</b><span>' +
-                escapeHtml(allHours ? t('dayHoursWritten')
+                // Все «не работали» и это ещё не отправлено: записывать нечего.
+                escapeHtml(!td.people_count ? t('dayNoHours') : allHours ? t('dayHoursWritten')
                     : t('dayHoursWrittenOf', { b: td.with_hours, a: td.people_count })) +
                 '</span></div></div>';
-            h += td.jobs.map((j) => {
-                const usual = dayUsual(j);
-                return '<div class="card day-job" data-testid="day-job" data-job="' + j.task_id + '">' +
-                    '<div class="card-title">' + escapeHtml(j.title) + '</div>' +
-                    (dayWhere(j) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(j)) + '</span></div>' : '') +
-                    '<div class="day-rows">' + j.people.map((p) =>
-                        dayRow('today', j, p, usual, dayTotalSub(jobsOf[p.user_id], p.user_id))).join('') +
-                    '</div>' +
-                    // Завершённую работу сервер людьми не меняет.
-                    (dayFindJob(j.task_id) ? '<button type="button" class="day-link day-link--go" data-action="day-people" data-task="' +
-                        j.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>'
-                        : dayClosedHtml(j)) +
-                    '</div>';
-            }).join('');
-            const off = workers.filter((w) => !jobsOf[w.user_id]);
-            if (off.length) {
-                h += '<div class="card day-off" data-testid="day-off"><b>' + escapeHtml(t('dayOff')) + '</b>' +
-                    '<div class="day-off__list">' + off.map((w) =>
-                        '<button type="button" class="chip" data-action="day-add-one" data-user="' + w.user_id + '">' +
-                        escapeHtml(w.name) + ' ＋</button>').join('') + '</div></div>';
-            }
-            h += '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
-                '" data-action="day-hours" data-testid="day-hours">' +
+            h += td.jobs.map((j) => dayTodayJobHtml(td, j, jobsOf)).join('');
+            h += dayOffHtml(workers.filter((w) => !jobsOf[w.user_id]));
+            hoursBtn = '<button type="button" class="btn btn--block btn--big ' + (allHours ? 'btn--ghost' : 'btn--primary') +
+                '" data-action="day-hours" data-testid="day-hours">' + CLOCK_ICON +
                 escapeHtml(allHours ? t('dayChangeHours') : t('dayWriteHours')) + '</button>';
+            // Все часы записаны — кнопка больше не ждёт внизу экрана.
+            if (allHours) { h += hoursBtn; hoursBtn = ''; }
         }
         // Порядок всегда один: сегодня, забытые часы, вчера, вопросы о пустых работах.
         // Забытые часы — выше «Вчера»: по ним ещё не заплачено, а вчерашних работ бывает много.
         h += dayLateHtml();
         h += dayPastHtml(d);
         h += askCardsHtml(d);
+        // Последней: прилипает над вкладками и видна, пока листают (доска #74).
+        if (hoursBtn) h += '<div class="day-sticky">' + hoursBtn + '</div>';
         body.innerHTML = h;
         if (state.view !== 'manager-dash') showScreen('manager-dash');
+        toastMove(); // экран был уже открыт, а кнопка внизу появилась только что
+    }
+
+    const FOLD_PEOPLE = 10; // единственная работа дня, где людей не больше, раскрыта сразу
+    const OFF_SHOWN = 4;    // столько «не на работе» видно без нажатия
+
+    function dayFoldOpen(day) {
+        return day.jobs.length === 1 && day.jobs[0].people.length <= FOLD_PEOPLE;
+    }
+
+    // Работа одной строкой (доска #74): что, где, сколько людей и часов. Людей бывает 30,
+    // а работ за день 8 — имена открываются нажатием.
+    // Предупреждения о людях — и у свёрнутой: иначе о них не узнать.
+    function dayJobFold(day, which, job, o) {
+        const usual = dayUsual(job);
+        const noRate = job.people.filter((p) => dayNoRate(p.user_id)).map((p) => p.name);
+        const warn = [job.people.some((p) => p.pending) ? t('notSentMark') : '',
+            noRate.length ? t('rateNoneShort') + ': ' + (noRate.length > 3 ? peopleCount(noRate.length)
+                : noRate.join(', ')) : ''].filter(Boolean);
+        return foldHtml({
+            key: 'day.' + day.date + '.' + job.task_id, open: dayFoldOpen(day), attrs: o.attrs, under: o.under,
+            job: job.title,
+            head: '<span class="fold__title">' + escapeHtml(job.title) + '</span>' +
+                (dayWhere(job) ? '<span class="fold__where">' + escapeHtml(dayWhere(job)) + '</span>' : '') +
+                '<span class="fold__sum" data-testid="day-job-sum">' + escapeHtml(o.sum) + '</span>' +
+                warn.map((w) => '<span class="fold__warn" data-testid="day-job-warn">' + escapeHtml(w) + '</span>').join(''),
+            body: '<div class="day-rows">' + job.people.map((p) =>
+                dayRow(which, job, p, usual, o.sub ? o.sub(p) : '')).join('') + '</div>' + (o.after || '')
+        });
+    }
+
+    function dayTodayJobHtml(day, job, jobsOf) {
+        // «Не работал(а)», пока не отправлено, ещё в списке, но часов от него не ждут.
+        const here = job.people.filter((p) => !p.off);
+        const n = here.length;
+        const written = here.filter((p) => num(p.hours) > 0).length;
+        const hours = here.reduce((sum, p) => sum + num(p.hours), 0);
+        // Завершённую работу сервер людьми не меняет.
+        const open = !!dayFindJob(job.task_id);
+        return dayJobFold(day, 'today', job, {
+            attrs: 'data-testid="day-job" data-job="' + job.task_id + '"',
+            sum: [peopleCount(n), !written ? t('dayNoHours')
+                : written < n ? t('dayHoursWrittenOf', { b: written, a: n }) : fmtHoursUnit(hours)].join(' · '),
+            sub: (p) => dayTotalSub(jobsOf[p.user_id], p.user_id),
+            under: open ? '' : dayClosedHtml(job),
+            after: open ? '<button type="button" class="day-link" data-action="day-people" data-task="' +
+                job.task_id + '" data-testid="day-people">' + escapeHtml(t('dayEditPeople')) + '</button>' : ''
+        });
+    }
+
+    // «Не на работе»: нажать на имя — поставить на работу. Много людей — одной строкой.
+    function dayOffHtml(off) {
+        if (!off.length) return '';
+        const chips = '<div class="day-off__list">' + off.map((w) =>
+            '<button type="button" class="chip" data-action="day-add-one" data-user="' + w.user_id + '">' +
+            escapeHtml(w.name) + ' ＋</button>').join('') + '</div>';
+        if (off.length <= OFF_SHOWN) {
+            return '<div class="card day-off" data-testid="day-off"><b>' + escapeHtml(t('dayOff')) + '</b>' + chips + '</div>';
+        }
+        return foldHtml({
+            key: 'day.off', attrs: 'data-testid="day-off"', body: chips,
+            head: '<span class="fold__title">' + escapeHtml(t('dayOff')) + ' ' + escapeHtml(peopleCount(off.length)) +
+                '</span><span class="fold__sum fold__clip">' + escapeHtml(off.map((w) => w.name).join(', ')) + '</span>'
+        });
     }
 
     // Почему у работы нет кнопки «туда же» или «Изменить людей».
@@ -262,72 +313,35 @@
             day.jobs.length > 1 ? jobsCount(day.jobs.length) : '',
             day.jobs.length ? peopleCount(dayHere(day.jobs)) : '',
             day.jobs.length ? fmtHoursUnit(day.hours_total) : ''].filter(Boolean).join(' · ');
-        let h = '<div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
+        let h = '<section class="part"><div class="day-yhead"><h3>' + escapeHtml(older ? t('dayLastTitle') : t('dayYesterday')) +
             '</h3><span data-testid="day-y-sum">' + escapeHtml(sum) + '</span></div>';
         if (older || !day.jobs.length) {
             h += '<p class="muted day-note" data-testid="day-y-nobody">' +
                 escapeHtml(t('dayYesterdayNobody')) + '</p>';
         }
-        if (!day.jobs.length) return h;
+        if (!day.jobs.length) return h + '</section>';
         return h + '<div data-testid="day-yesterday">' +
-            day.jobs.map((j) => dayPastJobHtml(d, which, j)).join('') + '</div>' +
-            '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>';
+            day.jobs.map((j) => dayPastJobHtml(d, day, which, j)).join('') + '</div>' +
+            (dayFoldOpen(day) ? '<p class="muted day-note">' + escapeHtml(t('dayTapPerson')) + '</p>' : '') + '</section>';
     }
 
-    const PAST_ALL = 10;  // до стольких человек карточка прошлого дня показывает всех
-    const PAST_SHOWN = 6; // у большой бригады — столько строк, пока не нажали «Показать всех»
-
-    // Кого видно в свёрнутой карточке большой бригады: у кого часов нет или они не как у всех
-    // (не больше PAST_ALL), остальными по порядку имён добираем до PAST_SHOWN.
-    function dayPastShort(people, usual) {
-        const odd = people.filter((p) => !(num(p.hours) > 0) || (usual !== null && num(p.hours) !== usual))
-            .slice(0, PAST_ALL);
-        const rest = people.filter((p) => !odd.includes(p)).slice(0, Math.max(0, PAST_SHOWN - odd.length));
-        return people.filter((p) => odd.includes(p) || rest.includes(p));
-    }
-
-    // Ключ развёрнутой карточки: работа в конкретный день.
-    function dayPastKey(which, taskId) {
-        return dayOf(which).date + ':' + taskId;
-    }
-
-    // «Показать всех (24)» — карточка раскрывается на месте и остаётся такой.
-    function dayPastAll(taskId) {
-        const y = window.scrollY;
-        state.dayPastOpen.add(dayPastKey(dayPastWhich(state.day), taskId));
-        renderManagerDash();
-        window.scrollTo(0, y);
-    }
-
-    // Работа прошлого дня: что, где, сколько людей и часов, люди — и кнопка «туда же»
-    // (доска #57) либо почему её нет.
-    function dayPastJobHtml(d, which, job) {
-        const usual = dayUsual(job);
-        const here = dayHere([job]);
+    // Работа прошлого дня: что, где, сколько людей и часов — и кнопка «туда же» (доска #57)
+    // либо почему её нет. Кнопка видна и у свёрнутой.
+    function dayPastJobHtml(d, day, which, job) {
         const hours = job.people.reduce((sum, p) => sum + (p.off ? 0 : num(p.hours)), 0);
         // Где ещё никого сегодня и работа идёт — решил сервер (again).
         const again = d.again.jobs.some((j) => j.task_id === job.task_id);
         const onToday = d.today.jobs.some((j) => j.task_id === job.task_id);
-        const action = again
-            ? '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-copy" data-task="' +
-              job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
-            : onToday && !job.done
-                ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
-                : dayClosedHtml(job);
-        const people = job.people.length <= PAST_ALL || state.dayPastOpen.has(dayPastKey(which, job.task_id))
-            ? job.people : dayPastShort(job.people, usual);
-        return '<div class="card day-past" data-testid="day-past-job" data-job="' + job.task_id + '">' +
-            '<div class="card-title">' + escapeHtml(job.title) + '</div>' +
-            (dayWhere(job) ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') +
-            '<p class="day-past__sum">' + escapeHtml([peopleCount(here),
-                hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · ')) + '</p>' +
-            // Кнопка — над людьми: при большой бригаде её не приходится искать под списком.
-            action + '<div class="day-rows">' + people.map((p) => dayRow(which, job, p, usual)).join('') +
-            '</div>' + (people.length < job.people.length
-                ? '<button type="button" class="day-link day-link--go" data-action="day-past-all" data-task="' +
-                  job.task_id + '" data-testid="day-past-all">' +
-                  escapeHtml(t('dayShowAll', { n: job.people.length })) + '</button>'
-                : '') + '</div>';
+        return dayJobFold(day, which, job, {
+            attrs: 'data-testid="day-past-job" data-job="' + job.task_id + '"',
+            sum: [peopleCount(dayHere([job])), hours ? fmtHoursUnit(hours) : t('dayNoHours')].join(' · '),
+            under: again
+                ? '<button type="button" class="btn btn--outline btn--block" data-action="day-copy" data-task="' +
+                  job.task_id + '" data-testid="day-copy">' + escapeHtml(t('dayTodaySame')) + '</button>'
+                : onToday && !job.done
+                    ? '<p class="day-state" data-testid="day-state">' + escapeHtml(t('dayJobToday')) + '</p>'
+                    : dayClosedHtml(job)
+        });
     }
 
     /* --- Забытые часы (доска #61): прошлые дни, где часы записаны не всем --- */
@@ -350,21 +364,21 @@
         if (!days.length) return '';
         const shown = state.dayLateAll ? days : days.slice(0, LATE_SHOWN);
         const yesterday = state.day.yesterday.date;
-        return '<div class="card day-late" data-testid="day-late"><h3 class="warn-text">' +
+        return '<section class="part day-late" data-testid="day-late"><h3 class="warn-text">' +
             escapeHtml(t('dayLateTitle')) + '</h3>' + shown.map((day) =>
             '<div class="day-late__day" data-testid="day-late-day" data-date="' + day.date + '"><b>' +
             escapeHtml(day.date === yesterday ? t('dayYesterday') + ', ' + fmtDay(day.date)
                 : fmtDay(day.date, 'short')) + '</b>' +
-            day.jobs.map((j) => '<p>' + escapeHtml(t('dayLateJob',
-                { job: dayTitle(j), n: peopleCount(j.people.length) })) + '</p>').join('') +
+            day.jobs.map((j) => '<p class="with-mark">' + jobMark(j.title) + '<span>' + escapeHtml(t('dayLateJob',
+                { job: dayTitle(j), n: peopleCount(j.people.length) })) + '</span></p>').join('') +
             '<button type="button" class="btn btn--outline btn--block btn--big" data-action="day-late" ' +
             'data-date="' + day.date + '" data-testid="day-late-go">' + escapeHtml(t('enterHours')) +
             '</button></div>').join('') +
             (days.length > shown.length
-                ? '<button type="button" class="day-link day-link--go" data-action="day-late-all" ' +
+                ? '<button type="button" class="day-link" data-action="day-late-all" ' +
                   'data-testid="day-late-all">' +
                   escapeHtml(t('dayLateMore', { n: daysCount(days.length - shown.length) })) + '</button>'
-                : '') + '</div>';
+                : '') + '</section>';
     }
 
     // Остальные дни — на том же месте экрана.
@@ -478,7 +492,8 @@
         const n = pick.picked.size;
         const label = n ? t('dayAssignN', { n: peopleCount(n) }) : pick.here ? t('dayUnplaceAll') : t('dayTickPeople');
         $('#dayPeopleBody').innerHTML =
-            '<p class="muted day-step">' + escapeHtml(job ? dayTitle(job) : '') + '</p>' +
+            (job ? jobHeadHtml(job.title, dayWhere(job)
+                ? '<div class="card-sub"><span>' + escapeHtml(dayWhere(job)) + '</span></div>' : '') : '') +
             dayChecksHtml(pick.taskId) +
             '<div class="day-sticky"><button type="button" class="btn btn--primary btn--block btn--big" ' +
             'data-action="day-assign-ok" data-testid="day-assign-ok"' + (n || pick.here ? '' : ' disabled') + '>' +
@@ -522,7 +537,8 @@
         const d = state.day;
         const who = (d.crew || []).find((c) => c.user_id === userId);
         if (!who) return;
-        const card = (j) => '<button type="button" class="card card--tap day-pick" data-dj="' + j.task_id + '">' +
+        const card = (j) => '<button type="button" class="card card--tap day-pick ' + jobCls(j.title) +
+            '" data-dj="' + j.task_id + '">' + jobArtHtml(j.title) + GO_ICON +
             '<span class="card-title">' + escapeHtml(j.title) + '</span>' +
             (dayWhere(j) ? '<span class="card-sub">' + escapeHtml(dayWhere(j)) + '</span>' : '') + '</button>';
         const sheet = openSheet(
@@ -593,10 +609,9 @@
             (jobs.length ? jobs.map((j) => {
                 const c = dayCommonOf(j);
                 const done = j.people.every((p) => num(p.hours) > 0);
-                return '<div class="card day-job" data-testid="day-hours-job" data-job="' + j.task_id + '">' +
-                    '<div class="card-title">' + escapeHtml(j.title) + '</div>' +
-                    '<div class="card-sub"><span>' + escapeHtml([(j.location_names || []).join(', '),
-                        peopleCount(j.people.length)].filter(Boolean).join(' · ')) + '</span></div>' +
+                return '<div class="day-job" data-testid="day-hours-job" data-job="' + j.task_id + '">' +
+                    jobHeadHtml(j.title, '<div class="card-sub"><span>' + escapeHtml([(j.location_names || []).join(', '),
+                        peopleCount(j.people.length)].filter(Boolean).join(' · ')) + '</span></div>') +
                     (many ? '' : '<div class="day-stepper"><span>' + escapeHtml(t('dayAllBy')) + '</span>' +
                     '<button type="button" data-action="day-minus" data-task="' + j.task_id + '" aria-label="−1/2">−</button>' +
                     '<output data-testid="day-common">' + escapeHtml(fmtHoursUnit(c)) + '</output>' +
@@ -685,7 +700,7 @@
             : which === 'yesterday' ? t('dayPersonYesterday', when) : when.d + ' · ' + when.job;
         const sheet = openSheet(
             '<h3 class="sheet__title">' + escapeHtml(p.name) + '</h3>' +
-            '<p class="muted">' + escapeHtml(sub) + '</p>' +
+            '<p class="muted with-mark">' + jobMark(job.title) + '<span>' + escapeHtml(sub) + '</span></p>' +
             (dayNoRate(userId) ? '<p class="warn-text" data-testid="day-norate">' + escapeHtml(t('rateNone')) + '</p>' : '') +
             '<div class="day-chips" data-testid="day-chips">' + chips.map((v) =>
                 '<button type="button" class="chip' + (cur === v ? ' chip--on' : '') + '" data-dh="' + v + '">' +

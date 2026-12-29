@@ -69,12 +69,13 @@
             (i.notes ? '<span class="inv-item__notes">' + escapeHtml(i.notes) + '</span>' : '') + '</span>' +
             '<span class="inv-item__btns">' +
             (i.stock > 0
-                ? '<button class="btn btn-small btn--primary" data-action="inv-give" data-id="' + i.id + '">' +
+                ? '<button class="btn btn-small" data-action="inv-give" data-id="' + i.id + '">' +
                   escapeHtml(t('invGiveShort')) + '</button>'
                 : '<button class="btn btn-small" data-action="inv-restock" data-id="' + i.id + '">' +
                   escapeHtml(t('invRestock')) + '</button>') +
             '</span></div>' +
-            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) + '</div>' +
+            '<div class="inv-counts" data-testid="inv-counts">' + escapeHtml(invCountsText(i)) +
+            '<span class="chev" aria-hidden="true"></span></div>' +
             (holders.length
                 ? '<div class="inv-holders">' + holders.map((h) =>
                     '<button type="button" class="inv-chip" data-action="inv-holding" data-id="' + i.id +
@@ -130,7 +131,7 @@
                   '" data-user="' + userId + '">' + escapeHtml(t('invPassShort')) + '</button>' +
                   '<button class="btn btn-small" data-action="inv-return-all" data-id="' + item.id +
                   '" data-user="' + userId + '">' + escapeHtml(t('invToStock')) + '</button>'
-                : '<button class="btn btn-small btn--primary" data-action="inv-give" data-id="' + item.id + '">' +
+                : '<button class="btn btn-small" data-action="inv-give" data-id="' + item.id + '">' +
                   escapeHtml(t('invGiveShort')) + '</button>') +
             '</span></div></div>';
         const group = (title, n, rows) =>
@@ -143,7 +144,7 @@
             : '') +
             groups.map((g) => group(
                 '<button type="button" class="inv-group__who" data-action="inv-open-person" data-user="' +
-                g.id + '">' + avatarHtml(g.id, g.name) + '<span>' + escapeHtml(g.name) + '</span></button>',
+                g.id + '"><span>' + escapeHtml(g.name) + '</span></button>',
                 g.rows.reduce((s, r) => s + r.qty, 0),
                 g.rows.map((r) => row(r.item, r.qty, g.id)).join(''))).join('');
     }
@@ -203,7 +204,7 @@
         const who = holders.length
             ? '<div class="list">' + holders.map((h) =>
                 '<button class="row-line row-line--btn" data-action="inv-holding" data-id="' + i.id +
-                '" data-user="' + h.user_id + '">' + avatarHtml(h.user_id, h.name) +
+                '" data-user="' + h.user_id + '">' +
                 '<span class="row-line__name">' + escapeHtml(h.name) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(t('invPcs', { n: h.qty })) + '</span></button>'
               ).join('') + '</div>' +
@@ -302,7 +303,7 @@
                 '<div class="list">' + people.map((u) =>
                     '<button class="row-line row-line--btn" data-action="inv-give-one" data-id="' + i.id +
                     '" data-user="' + u.id + '"' + (from ? ' data-from="' + from.user_id + '"' : '') + '>' +
-                    avatarHtml(u.id, u.name) + '<span class="row-line__name">' + escapeHtml(u.name) +
+                    '<span class="row-line__name">' + escapeHtml(u.name) +
                     '</span></button>').join('') + '</div>' +
                 '<button class="btn btn--ghost btn--block" data-action="close-sheet">' + escapeHtml(keepLabel) +
                 '</button></div>');
@@ -347,15 +348,15 @@
         const each = qtyValue($('#invEach'));
         const has = {};
         ((i && i.holders) || []).forEach((h) => { has[h.user_id] = h.qty; });
-        const tick = (on, attrs, label, sub, testid) =>
+        const tick = (on, attrs, label, sub, testid, job) =>
             '<button type="button" class="day-check' + (on ? ' is-on' : '') + '" role="checkbox" aria-checked="' +
             on + '" data-testid="' + testid + '" ' + attrs + '>' +
-            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+            '<span class="day-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' + (job ? jobMark(job) : '') +
             '<span class="day-row__who"><b>' + escapeHtml(label) + '</b>' +
             (sub ? '<span>' + escapeHtml(sub) + '</span>' : '') + '</span></button>';
         const allOf = (ids) => ids.length && ids.every((id) => g.picked.has(id));
         const quick = g.groups.map((x, k) => tick(allOf(x.ids), 'data-action="inv-pick-group" data-group="' + k + '"',
-            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group'));
+            t('invAllOnJob', { job: x.label, n: peopleCount(x.ids.length) }), '', 'give-group', x.label));
         if (g.groups.length > 1) {
             const today = Array.from(new Set([].concat.apply([], g.groups.map((x) => x.ids))));
             g.todayIds = today;

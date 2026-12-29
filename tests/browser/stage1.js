@@ -54,7 +54,7 @@ async function readabilityCheck(data, scheme) {
         const b = lum(bgOf(el));
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       };
-      const vis = (el) => el.offsetParent !== null && el.innerText.trim() !== '';
+      const vis = (el) => el.offsetParent !== null && (el.innerText || '').trim() !== '';
       const body = parseFloat(getComputedStyle(document.body).fontSize);
       const small = Array.from(document.querySelectorAll('#screenToday *'))
         .filter((e) => vis(e) && e.children.length === 0)

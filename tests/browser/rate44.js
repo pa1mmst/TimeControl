@@ -3,7 +3,7 @@
 // SHOTS=<папка> — снимки экранов для проверки глазами.
 'use strict';
 const path = require('path');
-const { openApp, text, expect, openCard, openTopic } = require('./harness');
+const { openApp, text, expect, openCard, openTopic, openJob } = require('./harness');
 
 module.exports = (SEED) => {
   const shot = async (page, name) => {
@@ -147,6 +147,10 @@ module.exports = (SEED) => {
     async rate44_day() {
       const { page } = await openApp(SEED.manager.tg_id);
       const row = '.day-row[data-user="' + SEED.worker3.id + '"]';
+      // Работ две, обе свёрнуты: о ставке сказано в строке работы, а не только внутри (доска #74).
+      const job = '#managerDashBody [data-testid="day-job"]:has(' + row + ')';
+      expect(await text(page, job + ' [data-testid="day-job-warn"]') === 'нет ставки: Иван Петров', 'в свёрнутой работе');
+      await openJob(page, job);
       await page.waitForSelector('#managerDashBody ' + row, { timeout: 6000 });
       expect((await text(page, '#managerDashBody ' + row)).includes('нет ставки'), 'на «Сегодня»');
       await page.click('[data-testid="day-hours"]');

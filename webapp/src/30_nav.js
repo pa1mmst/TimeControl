@@ -110,12 +110,17 @@
         document.querySelectorAll('.bottom-nav__item').forEach((b) => {
             b.classList.toggle('is-active', b.getAttribute('data-nav-target') === tab);
         });
-        if (name !== state.view) state.topics = {}; // новый экран — темы как в первый раз
+        if (name !== state.view) {
+            // Новый экран — темы как в первый раз. Раскрытые работы «Сегодня» остаются: изменили
+            // людей, вернулись — та же работа раскрыта.
+            Object.keys(state.topics).forEach((k) => { if (k.indexOf('day.') !== 0) delete state.topics[k]; });
+        }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
+        toastMove(); // сообщение с прошлого экрана не закрывает кнопку этого
         askOnScreen(name); // доска #52
     }
 

@@ -91,7 +91,7 @@
         const n = state.dayNew;
         const chip = (value, label, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-action="day-title" data-testid="day-title" data-title="' +
-            escapeHtml(value) + '">' + escapeHtml(label) + '</button>';
+            escapeHtml(value) + '">' + (value ? jobMark(value) : '') + escapeHtml(label) + '</button>';
         const titles = state.day.recent_titles || [];
         $('#dnWhat').innerHTML =
             (titles.length ? '<div class="chip-row">' +
@@ -354,14 +354,15 @@
         const save = () => {
             if (saving) return saving;
             const text = missing();
-            showErr(text);
-            if (text) return Promise.resolve(false);
+            if (text) { showErr(text); return Promise.resolve(false); }
+            // Прошлую ошибку убираем после ответа: без её строки «Готово» уезжает вверх, и второе
+            // касание попадает на «Закрыть».
             const busy = (on) => sheet.querySelectorAll('input, textarea').forEach((x) => {
                 x.readOnly = on || (x.id === 'nfClientName' && !!nf.made);
             });
             busy(true);
             el('nfDone').disabled = true;
-            const run = store().then(() => true, (err) => { showErr(err.message); return false; });
+            const run = store().then(() => { showErr(''); return true; }, (err) => { showErr(err.message); return false; });
             saving = run;
             return run.then((ok) => {
                 saving = null;

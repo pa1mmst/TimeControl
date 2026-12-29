@@ -20,9 +20,11 @@
     }
     function mixRgb(a, b, k) { return a.map((v, i) => v + (b[i] - v) * k); }
 
-    const THEME_VARS = ['--bg', '--surface', '--surface-2', '--text', '--muted', '--accent', '--accent-ink'];
+    const THEME_VARS = ['--bg', '--band', '--surface', '--surface-2', '--tap', '--text', '--muted'];
+    const TAP_GREEN = [0x4A, 0xDE, 0x80]; // --accent тёмной темы
 
     // Цвета из tg.themeParams поверх тёмной палитры; слабые по контрасту — отбрасываем.
+    // Цвет кнопок Telegram не берём: зелёное у нас значит «можно нажать» (docs/design/look.md).
     function applyTheme() {
         const root = document.documentElement;
         THEME_VARS.forEach((v) => root.style.removeProperty(v));
@@ -37,7 +39,13 @@
             if (!bg || relLum(bg) > 0.2) bg = null;
             const eff = bg || base.bg;
             const set = (name, c) => root.style.setProperty(name, rgbToHex(c));
-            if (bg) set('--bg', bg);
+            let tap = [0x21, 0x47, 0x3A];
+            if (bg) {
+                tap = mixRgb(bg, TAP_GREEN, 0.2);
+                set('--bg', bg);
+                set('--band', mixRgb(bg, [0, 0, 0], 0.35));
+                set('--tap', tap);
+            }
             let text = hexToRgb(p.text_color);
             if (text && contrastOf(text, eff) >= 7) set('--text', text); else text = base.text;
             let surf = hexToRgb(p.secondary_bg_color);
@@ -51,16 +59,15 @@
             const hint = hexToRgb(p.hint_color);
             const s2 = bg ? surf2 : [0x2A, 0x3A, 0x4B];
             if (hint && contrastOf(hint, eff) >= 4.5 && contrastOf(hint, surf) >= 4.5 &&
-                contrastOf(hint, s2) >= 4.5) set('--muted', hint);
-            const btn = hexToRgb(p.button_color);
-            const btnInk = hexToRgb(p.button_text_color);
-            if (btn && btnInk && contrastOf(btn, eff) >= 4.5 && contrastOf(btn, s2) >= 4.5 &&
-                contrastOf(btnInk, btn) >= 4.5) {
-                set('--accent', btn); set('--accent-ink', btnInk);
-            }
+                contrastOf(hint, s2) >= 4.5 && contrastOf(hint, tap) >= 4.5) set('--muted', hint);
+        }
+        // Полоса Telegram над приложением — того же цвета, что заголовок экрана под ней.
+        const band = getComputedStyle(root).getPropertyValue('--band').trim();
+        if (tg && tg.setHeaderColor && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')) {
+            try { tg.setHeaderColor(band); } catch (e) { /* клиент без своего цвета */ }
         }
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#FFFFFF');
+        if (meta) meta.setAttribute('content', band || '#E8E8E4');
     }
 
     const hintsSeenMem = {};
@@ -83,21 +90,69 @@
             escapeHtml(t('hint.dismiss')) + '</button></div>';
     }
 
-    // Всплывающее сообщение (тост). Автоскрытие через 3.5с.
+    // Сообщение внизу экрана, над кнопками (доска #74). Ошибку видно дольше, касание убирает
+    // любое. Телефон вибрирует: «получилось» и «не получилось» — по-разному.
+    const TOAST_MS = 3500;
+    const TOAST_ERROR_MS = 7000;
     let toastTimer = null;
+    let toastSeq = 0; // номер показанного: отложенное сообщение не закрывает более новое
     function toast(message, kind) {
-        const root = $('#toastRoot');
+        toastSeq++;
         let el = document.getElementById('toast');
         if (!el) {
             el = document.createElement('div');
             el.id = 'toast';
-            el.className = 'toast';
-            root.appendChild(el);
+            el.addEventListener('click', () => { el.hidden = true; });
+            $('#toastRoot').appendChild(el);
         }
         el.textContent = message;
         el.className = 'toast' + (kind ? ' toast--' + kind : '');
+        el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
         el.hidden = false;
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+        toastPlace(el);
+        if (kind) haptic(kind);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, kind === 'error' ? TOAST_ERROR_MS : TOAST_MS);
     }
 
+    // Над нижней кнопкой экрана или вкладками; при открытой шторке — вверху, чтобы не
+    // закрыть её кнопки.
+    function toastPlace(el) {
+        const sheet = !!$('#sheetRoot').innerHTML || !!fieldMap;
+        const bars = sheet ? [] : Array.from(document.querySelectorAll(
+            '.screen:not([hidden]) .day-sticky, .screen:not([hidden]) .he-sticky, ' +
+            '.screen:not([hidden]) [data-action="day-hours-done"], #bottomNav'));
+        const top = bars.map((b) => b.getBoundingClientRect())
+            .filter((r) => r.height && r.bottom > window.innerHeight / 2)
+            .reduce((min, r) => Math.min(min, r.top), window.innerHeight);
+        el.style.top = sheet ? 'calc(12px + env(safe-area-inset-top))' : 'auto';
+        el.style.bottom = sheet ? 'auto' : (window.innerHeight - top + 10) + 'px';
+    }
+
+    function toastMove() {
+        const el = document.getElementById('toast');
+        if (el && !el.hidden) toastPlace(el);
+    }
+
+    function haptic(kind) {
+        if (!tg || !tg.HapticFeedback || !tg.isVersionAtLeast || !tg.isVersionAtLeast('6.1')) return;
+        try { tg.HapticFeedback.notificationOccurred(kind); } catch (e) { /* телефон не умеет */ }
+    }
+
+    // «Нет связи»: экран, который из-за неё не открылся, сам пишет об этом — второе такое же
+    // сообщение поверх не нужно. Если это было написано ещё до нажатия — нужно: иначе новое
+    // нажатие как будто молчит.
+    // Экран шлёт несколько запросов сразу — их ошибки подряд считаются одной.
+    let netFailAt = 0;
+    function toastNetwork() {
+        const seq = toastSeq;
+        const text = t('network.error');
+        const said = () => Array.from(document.querySelectorAll(
+            '.screen:not([hidden]), #sheetRoot')).some((el) => el.innerText.indexOf(text) !== -1);
+        const before = Date.now() - netFailAt > 1500 && said();
+        netFailAt = Date.now();
+        setTimeout(() => {
+            if (toastSeq !== seq) return;
+            if (!before && said()) haptic('error'); else toast(text, 'error');
+        }, 60);
+    }

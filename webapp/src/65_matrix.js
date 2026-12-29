@@ -79,8 +79,7 @@
             escapeHtml(t(label)) + '</button>';
         const canEnter = until && (task.assignments || []).length;
         body.innerHTML =
-            '<p class="muted my-hours">' + escapeHtml(m.title) + '</p>' +
-            (where ? '<p class="muted">' + escapeHtml(where) + '</p>' : '') +
+            jobHeadHtml(m.title, where ? '<div class="card-sub"><span>' + escapeHtml(where) + '</span></div>' : '') +
             (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
                 ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
             table +

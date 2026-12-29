@@ -220,7 +220,7 @@
             total += num(p.hours);
             filled[p.user_id] = filled[p.user_id] !== false && num(p.hours) > 0;
         }));
-        return Object.assign({}, day, { jobs: jobs, hours_total: total,
+        return Object.assign({}, day, { jobs: jobs, hours_total: total, people_count: Object.keys(filled).length,
             with_hours: Object.keys(filled).filter((id) => filled[id]).length });
     }
 
@@ -275,8 +275,8 @@
             const l = it.label || {};
             return '<div class="outbox-row" data-testid="outbox-row">' +
                 '<b>' + escapeHtml([l.who || t('outboxAll'), fmtHoursUnit(l.h)].join(' — ')) + '</b>' +
-                '<span class="muted">' + escapeHtml([l.job, fmtDateHuman(it.body.work_date)]
-                    .filter(Boolean).join(' · ')) + '</span>' +
+                '<span class="muted with-mark">' + (l.job ? jobMark(l.job) : '') + '<span>' +
+                escapeHtml([l.job, fmtDateHuman(it.body.work_date)].filter(Boolean).join(' · ')) + '</span></span>' +
                 (it.error
                     ? '<span class="warn-text">' + escapeHtml(t('outboxRefused', { why: it.error })) + '</span>'
                     : it.note

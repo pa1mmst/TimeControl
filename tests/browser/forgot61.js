@@ -3,7 +3,7 @@
 // pytest (tests/test_browser.py, раздел «Доска #61»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openApp, text, norm, expect, openJob } = require('./harness');
 
 const DASH = '#screenManagerDash';
 const HOURS = '#screenDayHours';
@@ -150,6 +150,7 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       for (const id of [SEED.task_harvest, SEED.task_water]) {
         const mine = DASH + ' [data-testid="day-job"][data-job="' + id + '"] [data-user="' + SEED.worker.id + '"]';
+        await openJob(page, DASH + ' [data-testid="day-job"][data-job="' + id + '"]');
         await page.click(mine);
         await page.click('.sheet [data-dh="4"]');
         await page.waitForFunction((s) => !document.querySelector(s + ' .pill--empty'), mine);

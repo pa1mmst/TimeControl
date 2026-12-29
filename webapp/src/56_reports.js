@@ -50,8 +50,8 @@
     }
 
     // Строка «название — часы»; длинное название переносится, а не обрезается.
-    function repLineHtml(name, note, hours) {
-        return '<div class="row-line"><span class="rep-name">' + escapeHtml(name) +
+    function repLineHtml(name, note, hours, job) {
+        return '<div class="row-line">' + (job ? jobMark(job) : '') + '<span class="rep-name">' + escapeHtml(name) +
             (note ? '<span class="rep-note muted">' + escapeHtml(note) + '</span>' : '') + '</span>' +
             '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(hours)) + '</span></div>';
     }
@@ -81,7 +81,7 @@
                         '<button type="button" class="row-line row-line--btn" data-action="rep-person"' +
                         ' data-user="' + p.user_id + '"><span class="rep-name">' + escapeHtml(p.name) +
                         '</span><span class="row-line__meta">' + escapeHtml(fmtHoursUnit(p.hours)) +
-                        ' ›</span></button>').join('') + '</div>'
+                        '</span><span class="chev" aria-hidden="true">›</span></button>').join('') + '</div>'
                     : none) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByClient')) + '</h3>' +
                 (r.clients.length
@@ -116,7 +116,7 @@
                     fmtHoursUnit(r.total_hours)) + '</p>' +
                 (days.length
                     ? days.map((d) => repLineHtml(fmtDateHuman(d.date) + ' · ' + d.task,
-                        d.location || '', d.hours)).join('')
+                        d.location || '', d.hours, d.task)).join('')
                     : '<p class="screen-message">' + escapeHtml(t('repEmpty')) + '</p>') +
                 close + '</div>';
         } catch (err) {
@@ -166,9 +166,8 @@
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
         const shown = await renderPeriod(body, 'payouts',
-            '<div class="form-row">' +
-            '<button class="btn btn--primary" data-action="pay-preview">' + escapeHtml(t('payPreview')) + '</button>' +
-            '</div>' +
+            '<button class="btn btn--primary btn--block" data-action="pay-preview">' +
+            escapeHtml(t('payPreview')) + '</button>' +
             '<div id="payData"></div>');
         if (shown) await refreshPayPreview();
     }

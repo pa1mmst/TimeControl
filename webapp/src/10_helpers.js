@@ -103,19 +103,3 @@
         return '';
     }
 
-    function initials(name) {
-        const parts = String(name || '?').trim().split(/\s+/);
-        let s = parts[0].charAt(0) + (parts[1] ? parts[1].charAt(0) : '');
-        return s.toUpperCase();
-    }
-
-    const AVATAR_COLORS = ['#4ADE80', '#60A5FA', '#FBBF24', '#F472B6', '#A78BFA', '#34D399', '#FB923C'];
-    function avatarColor(id) {
-        return AVATAR_COLORS[Math.abs(id || 0) % AVATAR_COLORS.length];
-    }
-
-    function avatarHtml(id, name) {
-        return '<span class="avatar" style="background:' + avatarColor(id) + '">' +
-            escapeHtml(initials(name)) + '</span>';
-    }
-

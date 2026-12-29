@@ -26,10 +26,11 @@
                 : '<div class="card-sub"><span class="muted">' + escapeHtml(t('notEnteredToday')) + '</span></div>')
             : '';
         const enterBtn = canEnter
-            ? '<button class="btn btn--primary btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
+            ? '<button class="btn btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
               escapeHtml(t('enterHours')) + '</button>'
             : '';
-        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+        return '<div class="card card--tap ' + jobCls(task.title) + '" data-task-id="' + task.id +
+            '" role="button" tabindex="0">' + jobArtHtml(task.title) + GO_ICON +
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             (sub ? '<div class="card-sub"><span>' + sub + '</span></div>' : '') +
             (workers ? '<div class="card-sub"><span>' + workers + '</span></div>' : '') +
@@ -65,7 +66,8 @@
     function doneCardHtml(task) {
         const line = (html, cls) => (html
             ? '<div class="' + (cls || 'card-sub') + '"><span>' + html + '</span></div>' : '');
-        return '<div class="card card--tap" data-task-id="' + task.id + '" role="button" tabindex="0">' +
+        return '<div class="card card--tap ' + jobCls(task.title) + '" data-task-id="' + task.id +
+            '" role="button" tabindex="0">' + jobArtHtml(task.title) + GO_ICON +
             line(escapeHtml(task.location_names.join(', ')), 'card-title card-field') +
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             line(escapeHtml(jobWhen(task)), 'card-sub card-when') +
@@ -104,6 +106,37 @@
             '<span class="chev" aria-hidden="true">›</span></summary>' +
             '<div class="topic__body">' + o.body + '</div></details>';
     }
+
+    // Строка, которая раскрывается на месте (доска #74): в ней главное, внутри — люди.
+    // key и open — как у topicHtml; head и body — готовый HTML; under — кнопка или строка,
+    // видная и у свёрнутой; attrs — атрибуты всего блока; job — название работы, если строка о ней.
+    function foldHtml(o) {
+        const open = o.key in state.topics ? state.topics[o.key] : !!o.open;
+        return '<div class="fold' + (open ? ' is-open' : '') + '" ' + o.attrs + '>' +
+            '<button type="button" class="fold__head' + (o.job ? ' ' + jobCls(o.job) : '') +
+            '" data-action="fold" data-fold="' + o.key + '" aria-expanded="' + open + '">' +
+            (o.job ? jobArtHtml(o.job) : '') + '<span class="fold__main">' + o.head + '</span>' +
+            (o.job ? GO_ICON : '<span class="chev" aria-hidden="true">›</span>') + '</button>' + (o.under || '') +
+            '<div class="fold__body"' + (open ? '' : ' hidden') + '>' + o.body + '</div></div>';
+    }
+
+    // Стрелка на блоке своего цвета: зелёная плашка — «нажимается».
+    const GO_ICON = '<span class="go" aria-hidden="true"><span class="chev"></span></span>';
+
+    // Раскрыть или свернуть, не перерисовывая экран: место и прокрутка остаются.
+    function toggleFold(btn) {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        state.topics[btn.getAttribute('data-fold')] = open;
+        btn.setAttribute('aria-expanded', open);
+        btn.parentElement.classList.toggle('is-open', open);
+        btn.parentElement.querySelector('.fold__body').hidden = !open;
+    }
+
+    // Значки на двух главных кнопках «Сегодня» — в стиле нижней панели.
+    const btnIcon = (paths) => '<svg class="btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+    const PLUS_ICON = btnIcon('<path d="M12 5v14M5 12h14"/>');
+    const CLOCK_ICON = btnIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>');
 
     /* ========================================================
      * 9b. Возврат на «домашний» экран по роли
