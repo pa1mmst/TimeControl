@@ -14,14 +14,15 @@ async function gotoTab(page, tab, screen) {
   await page.waitForSelector(screen + ':not([hidden])', { timeout: 6000 });
 }
 
-// Фон шторки и фон кнопок/чипов в ней — разные цвета (п. 1: кнопки сливались со шторкой).
+// Кнопки и чипы не сливаются со шторкой (п. 1): у них своя рамка (доска #76).
 async function sheetVsControls(page) {
   return page.evaluate(() => {
     const bg = (sel) => {
       const el = document.querySelector(sel);
-      return el ? getComputedStyle(el).backgroundColor : null;
+      return el ? getComputedStyle(el) : null;
     };
-    return { sheet: bg('.sheet'), chip: bg('.sheet .chip:not(.chip--on)') };
+    const chip = bg('.sheet .chip:not(.chip--on)');
+    return { sheet: bg('.sheet').backgroundColor, chip: chip && chip.boxShadow };
   });
 }
 
@@ -50,7 +51,7 @@ module.exports = (SEED) => {
       const c = await sheetVsControls(page);
       data[scheme] = c;
       expect(c.sheet && c.chip, scheme + ': нет шторки или чипа: ' + JSON.stringify(c));
-      expect(c.sheet !== c.chip, scheme + ': фон чипа = фон шторки ' + c.sheet);
+      expect(c.chip !== 'none', scheme + ': чип без рамки сливается со шторкой ' + c.sheet);
     }
   },
 

@@ -151,7 +151,7 @@
                 : '') +
                 (l.note && !noting ? '<div class="loc__note"><span class="form-label">' +
                     escapeHtml(t('locNoteForWorker')) + '</span>' + escapeHtml(l.note) + '</div>' : '') +
-                button('btn--primary btn--block', 'data-loc-map="' + l.id + '"',
+                button('btn--outline btn--block', 'data-loc-map="' + l.id + '"',
                     PIN_ICON + escapeHtml(t('locSetPlace'))) +
                 voiceHtml(l) +
                 (noting

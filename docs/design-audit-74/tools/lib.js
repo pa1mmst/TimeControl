@@ -9,7 +9,7 @@ function stub(id,user,scheme){return `(()=>{const b=()=>({show(){},hide(){},onCl
  viewportHeight:780,viewportStableHeight:780,isExpanded:true,platform:'android',version:'9.1',BackButton:b(),MainButton:b(),SecondaryButton:b(),
  HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},ready(){},expand(){},close(){},setHeaderColor(){},setBackgroundColor(){},enableClosingConfirmation(){},disableClosingConfirmation(){},
  onEvent(){},offEvent(){},showConfirm(m,cb){setTimeout(()=>cb&&cb(false),0)},showAlert(m,cb){setTimeout(()=>cb&&cb(),0)},showPopup(p,cb){setTimeout(()=>cb&&cb(null),0)},openLink(){},openTelegramLink(){},isVersionAtLeast(){return true},requestContact(){}}}})()`;}
-async function open(browser,base,tg,{w=390,h=780,lang='ru',scheme='light',hints=true,css}={}){
+async function open(browser,base,tg,{w=390,h=780,lang='ru',scheme='light',hints=true,css=process.env.AUDIT_CSS}={}){
  const user={id:tg,first_name:'Test',language_code:lang};
  const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'Europe/Madrid'});
  await ctx.route('**/telegram-web-app.js',r=>r.fulfill({status:200,contentType:'application/javascript',body:'/**/'}));
