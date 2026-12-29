@@ -102,6 +102,8 @@ module.exports = (SEED) => {
       expect(data.stuff === 'Инвентаря на руках нет', 'инвентарь: ' + data.stuff);
       const last = await page.$eval(CARD, (el) => el.lastElementChild.getAttribute('data-action'));
       expect(last === 'person-restore', '«Вернуть» не в конце: ' + last);
+      // Залитая кнопка в карточке — только выплата (доска #76).
+      expect(await count(page, CARD + ' [data-action="person-restore"].btn--primary') === 0, '«Вернуть» залита');
     },
 
     // Часы в строке темы — по дням; последний день из пяти записей мог войти не весь, его

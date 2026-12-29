@@ -9899,7 +9899,7 @@
             (s.is_active
                 ? (isSelf ? '' : '<button type="button" class="btn btn--danger btn--block person-end" ' +
                     'data-action="person-deactivate">' + escapeHtml(t('personDeactivate')) + '</button>')
-                : '<button type="button" class="btn btn--primary btn--block person-end" ' +
+                : '<button type="button" class="btn btn--outline btn--block person-end" ' +
                   'data-action="person-restore">' + escapeHtml(t('personRestore')) + '</button>');
         loadPersonGiven(s.id);
     }
