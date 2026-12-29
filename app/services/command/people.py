@@ -7,7 +7,7 @@ from app.services import rates
 from app.services.command import draft as d
 from app.services.command.plan import Planner, Step, Thing, handles, same_text
 from app.services.inventory import held_by
-from app.services.invites import PHONE_DIGITS, phone_digits
+from app.services.invites import PHONE_DIGITS, international_digits, phone_digits
 from app.services.payroll import owed_by_user
 from app.services.returning import left_with_phone
 
@@ -25,10 +25,13 @@ def _same_name(p: Planner, s: Step, kind: str, name: str, but: int | str | None 
 def client_new(p: Planner, c: d.ClientNew, i: int) -> None:
     ref = f"$c{i}"
     name = p.text(i, "name", c.name, p.t("cmd_q_name_client"))
+    # «У Педро новое поле»: модель иногда заводит и самого Педро, хотя он в списке.
+    if old := next((x for x in p.all("client").values() if same_text(x.name, name)), None):
+        p.add("client", c.ref, old)
+        raise p.stop("cmd_note_same_client", name=name)
     p.add("client", c.ref, Thing(ref, name))
     s = p.step(i)
     s.row(name, note=c.note or "", big=True)
-    _same_name(p, s, "client", name)
     s.call("POST", "/api/clients", {"name": name, "notes": c.note, "request_id": p.sent(i)},
            save=ref)
 
@@ -93,12 +96,19 @@ def field_edit(p: Planner, c: d.FieldEdit, i: int) -> None:
 # ---------- люди ----------
 
 def _phone(p: Planner, i: int, said: str | None) -> str | None:
-    """Номер из фразы; услышали не весь — спросить. Не говорили — None."""
+    """Номер из фразы; услышали не весь или с лишней цифрой — спросить. Не говорили — None.
+
+    «…шесть семь восемь, девять евро»: распознавалка приклеивает ставку к номеру, и десятая
+    цифра без кода страны значит именно это. Поправленный человеком номер берём как в форме.
+    """
     if said is None and f"c{i}.phone" not in p.answers:
         return None
     phone = p.answers.get(f"c{i}.phone", said)
     digits = phone_digits(phone if isinstance(phone, str) else "")
-    if len(digits) < PHONE_DIGITS or len(digits) > 15:
+    whole = (f"c{i}.phone" in p.answers or len(digits) == PHONE_DIGITS
+             or len(digits) == PHONE_DIGITS + 1 and digits.startswith("0")
+             or bool(international_digits(phone)))
+    if not whole or not PHONE_DIGITS <= len(digits) <= 15:
         raise p.ask(f"c{i}.phone", i, "phone", p.t("cmd_q_phone"), value=digits)
     return ("+" if phone.strip().startswith("+") else "") + digits
 
@@ -137,7 +147,12 @@ def _per_hour(p: Planner, rate: Decimal) -> str:
 def person_new(p: Planner, c: d.PersonNew, i: int) -> None:
     ref = f"$c{i}"
     name = p.text(i, "name", c.name, p.t("cmd_q_name_person"))
-    phone, rate = _phone(p, i, c.phone), _rate(p, i, c.rate)
+    phone = _phone(p, i, c.phone)
+    # Ставку модель может не расслышать и промолчать: спросить, а не завести по 0 €.
+    rate = c.rate if c.manager and not c.rate else p.number(
+        i, "rate", c.rate or None, p.t("cmd_q_rate"), unit="€", zero=True)
+    if rate and rate > MAX_RATE:
+        raise p.stop("err_rate_range", max=int(MAX_RATE))
     p.add("person", c.ref, Thing(ref, name))
     s = p.step(i)
     s.row(p.t("cmd_name_person"), name, big=True)

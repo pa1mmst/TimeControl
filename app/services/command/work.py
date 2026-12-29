@@ -109,7 +109,7 @@ def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
 
 def _write(p: Planner, i: int, job: Thing, people: list[Thing], day: date, value: Decimal,
            *, everyone: bool) -> None:
-    s = p.step(i, f"{job.name}, {job.sub}")
+    s = p.step(i, job=job)
     s.notes.append(p.day_name(day))
     if not job.new and not takes_hours(p.db, job.row, day):
         s.stop = p.t("cmd_no_job_day", day=p.day_name(day))
@@ -167,16 +167,16 @@ def assign(p: Planner, c: d.Assign, i: int) -> None:
     s.notes.append(p.day_name(day))
     ids = [w.ref for w in people]
     if job is None:
-        s.sub = f"{title}, {field.name if field else client.name}"
         s.notes.append(p.t("cmd_note_new_job"))
         ref = f"$c{i}"
         job = Thing(ref, title, field.name if field else client.name)
+        s.at(job)
         s.call("POST", "/api/day/job", {
             "work_date": day.isoformat(), "title": title, "client_id": client.ref,
             "location_id": field.ref if field else None, "user_ids": ids},
             save=ref, field_="task_id")
     else:
-        s.sub = f"{job.name}, {job.sub}"
+        s.at(job)
         ids = [w for w in ids if job.ref not in {j.ref for j in p.jobs_of(w, day)}]
         if ids:
             s.call("POST", "/api/day/assign", {
@@ -240,7 +240,7 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
         named = p.people(c, i, lambda: [w for w in p.all("person").values() if w.ref in ids])
         if not named:
             raise p.stop("cmd_no_nobody_day", day=p.day_name(day))
-    s = p.step(i, f"{job.name}, {job.sub}" if job else "")
+    s = p.step(i, job=job)
     s.notes.append(p.day_name(day))
     for w in named:
         jobs = [j for j in p.jobs_of(w.ref, day)
@@ -276,7 +276,7 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
         people = day_service.last_people(p.db, day, job.ref)
         if not people:
             raise p.stop("err_nothing_to_copy")
-        s = p.step(i, f"{job.name}, {job.sub}")
+        s = p.step(i, job=job)
         s.notes.append(p.day_name(day))
         for u in people:
             there = job.ref in {j.ref for j in p.jobs_of(u.id, day)}
@@ -295,7 +295,7 @@ def job_edit(p: Planner, c: d.JobEdit, i: int) -> None:
     task: Task = job.row
     field = None if c.field is None else p.one("field", c.field, i)
     client = field.owner if field else None if c.client is None else p.one("client", c.client, i)
-    s = p.step(i, f"{job.name}, {job.sub}")
+    s = p.step(i, job=job)
     body: dict = {}
 
     def change(key: str, label: str, old, new, shown: str, was: str = "") -> None:

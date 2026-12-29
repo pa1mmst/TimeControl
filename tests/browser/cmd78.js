@@ -1,0 +1,192 @@
+// Доска #78: руководитель говорит, приложение спрашивает «Записать?». Сервер, проверка обычным
+// кодом и запись — настоящие; подменены распознавалка и модель (их ответ задаёт сценарий).
+'use strict';
+const { BASE, openApp, text, norm, expect } = require('./harness');
+
+module.exports = (SEED) => {
+  const MIC = { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] };
+  const id = (name) => '[data-testid="cmd-' + name + '"]';
+
+  // said — {text, commands, unknown}: что «услышали» и что «предложила модель».
+  // net: {off} — запрос на разбор не доходит; seen — что приложение прислало.
+  async function manager(said, net, seen, opts) {
+    return openApp(SEED.manager.tg_id, Object.assign({ launch: MIC }, opts, {
+      beforeGoto: async (page, ctx) => {
+        await ctx.grantPermissions(['microphone']);
+        await ctx.route('**/api/command', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+          body: JSON.stringify({ on: !net.absent }) }));
+        await ctx.route(/\/api\/command\/(listen|parse)$/, async (r) => {
+          if (net.off) { await r.abort(); return; }
+          const req = r.request();
+          seen.push({ path: new URL(req.url()).pathname.split('/').pop(), body: req.postDataBuffer() });
+          const headers = Object.assign({}, req.headers(), { 'content-type': 'application/json' });
+          delete headers['content-length'];
+          const res = await r.fetch({ url: BASE + '/api/command/check', method: 'POST', headers,
+            postData: JSON.stringify({ text: said.text, key: 'a1b2c3d4e5f60718', answers: {}, skip: [],
+              draft: { commands: said.commands, unknown: said.unknown || [] } }) });
+          await r.fulfill({ response: res });
+        });
+      },
+    }));
+  }
+
+  async function speak(page) {
+    await page.click(id('open'));
+    await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
+    await page.waitForTimeout(1200); // сказать хоть что-то: короче половины секунды не примут
+    await page.click(id('stop'));
+  }
+
+  async function type(page, phrase) {
+    await page.click(id('open'));
+    await page.click(id('edit'));
+    await page.fill(id('text'), phrase);
+    await page.click('[data-cmd="text"]');
+  }
+
+  const title = (page, want) => page.waitForFunction(([s, w]) => {
+    const e = document.querySelector(s);
+    return e && e.innerText.trim() === w;
+  }, [id('title'), want], { timeout: 6000 });
+
+  const scenarios = {
+    // На сервере голос не настроен — кнопки нет, остальное как было.
+    async cmd78_absent() {
+      const { page } = await manager({}, { absent: true }, []);
+      await page.waitForTimeout(500);
+      expect(await page.locator(id('open')).count() === 0, 'кнопка есть, хотя голос не настроен');
+      expect(await page.locator('#screenManagerDash button').count() > 0, 'экран «Сегодня» пуст');
+    },
+
+    // Голос → «Кто это?» → сумма крупно → «Да» → аванс записан. До «Да» ничего не пишется.
+    async cmd78_advance(data) {
+      const seen = [];
+      const posts = [];
+      const { page } = await manager({ text: 'Хосе аванс пятьдесят евро',
+        commands: [{ type: 'advance', people: [-1], amount: 50 }],
+        unknown: [{ ref: -1, kind: 'person', heard: 'Хосе', options: [] }] }, {}, seen);
+      page.on('request', (r) => { if (r.method() !== 'GET' && !/\/command\//.test(r.url())) posts.push(r.url()); });
+      await speak(page);
+      await page.waitForSelector(id('question'), { timeout: 6000 });
+      const wav = seen[0].body;
+      expect(seen[0].path === 'listen' && wav.slice(0, 4).toString() === 'RIFF', 'на сервер ушёл не WAV');
+      expect(wav.readUInt16LE(22) === 1 && wav.readUInt32LE(24) === 16000 && wav.readUInt16LE(34) === 16,
+        'WAV не 16 кГц моно 16 бит');
+      data.question = await text(page, id('question'));
+      expect(data.question.includes('Хосе'), 'в вопросе нет услышанного имени: ' + data.question);
+      await page.locator(id('option'), { hasText: 'Пётр Сидоров' }).click();
+      await title(page, 'Записать?');
+      data.step = await text(page, id('step'));
+      expect(/Пётр Сидоров/.test(data.step) && /50,00 €/.test(data.step), 'нет имени или суммы: ' + data.step);
+      const size = await page.locator('.cmd-row__value.is-big').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+      expect(size >= 20, 'сумма мелкая: ' + size);
+      expect(posts.length === 0, 'записали до «Да»: ' + posts);
+      await page.click(id('yes'));
+      await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+      expect(posts.length === 1, 'запросов не один: ' + posts);
+    },
+
+    // Несколько команд одной фразой: новый заказчик, его поле, работа; лишнее убрали.
+    async cmd78_chain(data) {
+      const { page } = await manager({ text: 'новый заказчик Хавьер, поле Монте, Пётр туда на обрезку, Олегу аванс двадцать',
+        commands: [{ type: 'client_new', ref: -1, name: 'Хавьер Мора' },
+          { type: 'field_new', ref: -2, client: -1, name: 'Монте Альто', note: 'за мостом направо' },
+          { type: 'assign', people: [SEED.worker.id], title: 'Обрезка', field: -2 },
+          { type: 'advance', people: [SEED.worker2.id], amount: 20 }] }, {}, []);
+      await type(page, 'набрано руками');
+      await title(page, 'Записать?');
+      expect(await page.locator(id('step')).count() === 4, 'шагов не четыре');
+      await page.locator(id('step') + '[data-type="advance"] ' + id('drop')).click();
+      await page.waitForFunction((s) => document.querySelectorAll(s).length === 3, id('step'), { timeout: 6000 });
+      data.steps = await page.$$eval(id('step'), (els) => els.map((e) => e.innerText));
+      await page.click(id('yes'));
+      await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+      // «Сегодня» под окном перечиталось само
+      await page.waitForFunction(() => document.getElementById('screenManagerDash').innerText.includes('Обрезка'),
+        null, { timeout: 6000 });
+    },
+
+    // Связь пропала после первой записи: видно, что записано; «Повторить» дописывает остаток.
+    async cmd78_lost() {
+      const { page } = await manager({ text: 'Петру аванс десять, Олегу двадцать',
+        commands: [{ type: 'advance', people: [SEED.worker.id], amount: 10 },
+          { type: 'advance', people: [SEED.worker2.id], amount: 20 }] }, {}, []);
+      let n = 0;
+      await page.route('**/api/payroll/advances', (r) => {
+        n += r.request().method() === 'POST';
+        return n === 2 ? r.abort() : r.continue();
+      });
+      await type(page, 'x');
+      await title(page, 'Записать?');
+      await page.click(id('yes'));
+      await title(page, 'Записалось не всё');
+      const states = await page.$$eval(id('state'), (els) => els.map((e) => e.innerText));
+      expect(states.length === 2 && states[0] === 'Записано', 'состояния: ' + states);
+      await page.click(id('yes'));
+      await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+      expect(n === 3, 'первый аванс отправлен дважды: ' + n);
+    },
+
+    // Нет связи при разборе: честно сказано, «Повторить» шлёт ту же запись; число переспрашивается.
+    async cmd78_offline(data) {
+      const net = { off: true };
+      const seen = [];
+      const { page } = await manager({ text: 'Петру аванс', commands: [{ type: 'advance', people: [SEED.worker.id] }] },
+        net, seen);
+      await speak(page);
+      await page.waitForSelector(id('error'), { timeout: 8000 });
+      data.error = await text(page, id('error'));
+      net.off = false;
+      await page.click(id('retry'));
+      await page.waitForSelector(id('value'), { timeout: 6000 });
+      await page.fill(id('value'), 'много');
+      await page.click(id('answer'));
+      await page.waitForSelector(id('bad'), { timeout: 6000 });
+      await page.fill(id('value'), '12,5');
+      await page.keyboard.press('Enter');
+      await title(page, 'Записать?');
+      expect(/12,50 €/.test(await text(page, id('step'))), 'сумма не та');
+      // закрыли без «Да» — ничего не записано (проверяет pytest)
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+    },
+
+    // 320 px и тёмная тема, на языке руководителя: ничего не вылезает, кнопки крупные.
+    async cmd78_look(data) {
+      const { page } = await manager({ text: 'новый работник, Ивану на урожае семь с половиной, Олегу отдай всё, ' + 'и ещё длинная фраза '.repeat(6).trim(),
+        commands: [{ type: 'person_new', ref: -1, name: 'Мухаммад Абдуррахман Эль-Идрисси', phone: '+34612345678', rate: 9.5 },
+          { type: 'hours', people: [SEED.worker3.id], job: SEED.task_harvest, hours: 7.5 },
+          { type: 'pay', people: [SEED.worker2.id] },
+          { type: 'person_off', person: -5 }],
+        unknown: [{ ref: -5, kind: 'person', heard: 'Мухаммадабдуррахманэльидрисси', options: [] }] }, {}, [],
+        { colorScheme: 'dark' });
+      await page.setViewportSize({ width: 320, height: 640 });
+      const fits = async (where) => {
+        const wide = await page.$$eval('.sheet, .sheet *', (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 &&
+          getComputedStyle(e).display !== 'inline' && e.clientWidth > 0 && !e.matches('input, .muted')).map((e) => e.className));
+        expect(wide.length === 0, where + ': не помещается ' + wide);
+        const low = await page.$$eval('.sheet__actions button', (els) => els.filter((e) => e.offsetHeight < 48).length);
+        expect(low === 0, where + ': мелкие кнопки');
+      };
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide <= 320, 'главный экран шире телефона: ' + wide);
+      await page.click(id('open'));
+      await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
+      await fits('запись');
+      await page.click(id('edit'));
+      await fits('текст');
+      await page.fill(id('text'), 'x');
+      await page.click('[data-cmd="text"]');
+      await page.waitForSelector(id('question'), { timeout: 6000 });
+      await fits('вопрос');
+      data.question = await text(page, id('sheet'));
+      await page.click(id('skip'));
+      await page.waitForSelector(id('question'), { state: 'detached', timeout: 6000 });
+      await page.waitForSelector(id('yes'), { timeout: 6000 });
+      await fits('проверка');
+      data.check = await text(page, id('sheet'));
+      expect(!/cmd_|cmd[A-Z]|undefined|null/.test(norm(data.question + data.check)), 'непереведённый текст');
+    },
+  };
+  return scenarios;
+};

@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 Ref = Annotated[int, Field(strict=True)]
 Text = Annotated[str, Field(min_length=1, max_length=1000)]
@@ -22,6 +22,12 @@ Lang = Literal["ru", "uk", "es"]
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _not_said(cls, data):
+        """"note":"" модель пишет вместо «не сказали»; фразу из-за этого не выбрасываем."""
+        return {k: v for k, v in data.items() if v != ""} if isinstance(data, dict) else data
 
 
 class _Crew(_Strict):

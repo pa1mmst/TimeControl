@@ -4,13 +4,13 @@
 попадает ни в телефон, ни в журнал. Предел расходов стоит в кабинете Anthropic, а здесь —
 предел фраз в день: кнопка, которую заело, не должна тратить деньги.
 """
+import importlib
 import logging
 import threading
 from datetime import date
 
-import anthropic
-
 from app.errors import AppError
+from app.services.command import prompt
 from app.services.speech import voice_dir
 from app.tz import today_local
 
@@ -20,6 +20,7 @@ MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 4000
 TIMEOUT = 20.0   # секунд на попытку
 MAX_PER_DAY = 300
+_warm = threading.Event()
 _count_lock = threading.Lock()
 _count: tuple[date, int] = (date.min, 0)
 
@@ -35,6 +36,13 @@ def available() -> bool:
     return _key() is not None
 
 
+def warm_up() -> None:
+    """Библиотека грузится секунды: при запуске сервера её не ждём, а первую фразу опережаем."""
+    if not _warm.is_set():
+        _warm.set()
+        threading.Thread(target=importlib.import_module, args=("anthropic",), daemon=True).start()
+
+
 def _count_one() -> None:
     global _count
     with _count_lock:
@@ -47,13 +55,15 @@ def _count_one() -> None:
 
 def propose(system: str, phrase: str) -> str:
     """Ответ модели как есть; разбирает и проверяет его draft.read."""
+    import anthropic  # не наверху файла: см. warm_up
+
     _count_one()
     try:
         with anthropic.Anthropic(api_key=_key(), timeout=TIMEOUT, max_retries=1) as client:
             answer = client.messages.create(
                 model=MODEL, max_tokens=MAX_TOKENS, system=system,
                 output_config={"effort": "low"},
-                messages=[{"role": "user", "content": phrase}])
+                messages=[{"role": "user", "content": prompt.phrase(phrase)}])
     except anthropic.AnthropicError as err:
         # Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
         log.error("voice: model failed: %s %s", type(err).__name__,

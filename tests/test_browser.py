@@ -1851,3 +1851,45 @@ def test_t73_sheets(app):
 @pytest.mark.parametrize("scenario", ["look76_light", "look76_dark", "look76_hint"])
 def test_look76(app, scenario):
     app.run(scenario)
+
+
+# ---------- Доска #78: руководитель говорит, приложение заполняет (tests/browser/cmd78.js) ----------
+
+def _new_advances(app):
+    return app.query("SELECT user_id, CAST(amount AS REAL) FROM advances"
+                     " WHERE comment IS NOT 'seed' ORDER BY id")
+
+
+def test_cmd78_absent(app):
+    app.run("cmd78_absent")
+
+
+def test_cmd78_advance(app):
+    app.run("cmd78_advance")
+    assert _new_advances(app) == [(app.seed["worker"]["id"], 50.0)]
+
+
+def test_cmd78_chain(app):
+    app.run("cmd78_chain")
+    assert app.query("SELECT l.name, l.note, c.name FROM locations l JOIN clients c ON c.id = l.client_id"
+                     " WHERE l.name = 'Монте Альто'") == [
+        ("Монте Альто", "за мостом направо", "Хавьер Мора")]
+    assert app.query("SELECT d.user_id, t.title FROM day_assignments d JOIN tasks t ON t.id = d.task_id"
+                     " WHERE t.title = 'Обрезка'") == [(app.seed["worker"]["id"], "Обрезка")]
+    assert _new_advances(app) == []
+
+
+def test_cmd78_lost(app):
+    app.run("cmd78_lost")
+    assert _new_advances(app) == [(app.seed["worker"]["id"], 10.0), (app.seed["worker2"]["id"], 20.0)]
+
+
+def test_cmd78_offline(app):
+    app.run("cmd78_offline")
+    assert _new_advances(app) == []
+
+
+@pytest.mark.parametrize("lang", ["ru", "uk", "es"])
+def test_cmd78_look(app, lang):
+    app.execute("UPDATE users SET lang = ? WHERE id = ?", lang, app.seed["manager"]["id"])
+    app.run("cmd78_look")

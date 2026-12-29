@@ -6,10 +6,13 @@
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import wave
 from datetime import timedelta
 from decimal import Decimal
 
+import anthropic
 import pytest
 
 from app.db import SessionLocal
@@ -298,6 +301,10 @@ def test_same_job_on_two_fields_is_narrowed_by_where_people_are(client, w):
     ("Youssef Amrani", "Юсефу три ведра", True), ("José Martínez", "Хосе шесть", True),
     ("Олена Коваленко", "a Olena seis horas", True), ("Поле 3", "на третьем поле", True),
     ("Fatima Zahra", "Антонио вернул", False), ("Ahmed", "Ах меду восемь", True),
+    ("Rachid Ouali", "Рашеду ставку", True), ("Youssef Amrani", "у Юсепа шесть", True),
+    # короткие слова и артикли — не имена
+    ("Поле 3", "всем по восемь", False), ("Поле 3", "новое поле у Педро", False),
+    ("Mohamed El Idrissi", "el adelanto de ayer", False), ("La Loma", "a la hora", False),
 ])
 def test_names_are_compared_by_sound(name, text, heard):
     assert (names.said(name, names.words(text)) > 0) is heard
@@ -340,7 +347,7 @@ def test_assign_finds_running_job_and_skips_who_is_there(client, w):
     plan = check(client, w, "Ахмеда и Хуана на Норте", [
         {"type": "assign", "people": [w["p"]["Ahmed Benali"], w["p"]["Juan García"]],
          "field": w["f"]["Huerta Norte"]}])
-    assert "Обрезка" in plan["steps"][0]["sub"] and rows(plan)["Juan García"]["off"]
+    assert plan["steps"][0]["job"] == "Обрезка" and rows(plan)["Juan García"]["off"]
     run(client, w, plan)
     db = SessionLocal()
     assert db.query(DayAssignment).count() == 2 and db.query(Task).count() == 3
@@ -416,7 +423,7 @@ def test_new_person_phone_by_digits_and_rate(client, w):
 
 def test_second_yes_does_not_make_a_second_person(client, w):
     plan = check(client, w, "новый Карим", [
-        {"type": "person_new", "ref": -1, "name": "Карим"},
+        {"type": "person_new", "ref": -1, "name": "Карим", "rate": 9},
         {"type": "advance", "people": [-1], "amount": 20}])
     run(client, w, plan)
     run(client, w, plan)
@@ -426,9 +433,42 @@ def test_second_yes_does_not_make_a_second_person(client, w):
     db.close()
 
 
+@pytest.mark.parametrize("phone,asked", [
+    ("6123456789", True),   # «…семь восемь, девять евро»: ставка приклеилась к номеру
+    ("612345678", False), ("0671234567", False), ("34612345678", False), ("+212612345678", False),
+])
+def test_phone_with_a_stray_digit_is_asked(client, w, phone, asked):
+    plan = check(client, w, "новый работник Карим", [
+        {"type": "person_new", "ref": -1, "name": "Карим", "phone": phone, "rate": 9}])
+    assert plan["status"] == ("ask" if asked else "check")
+    if asked:
+        assert (plan["questions"][0]["kind"], plan["questions"][0]["value"]) == ("phone", phone)
+
+
+def test_new_person_without_a_rate_is_asked(client, w):
+    new = [{"type": "person_new", "ref": -1, "name": "Карим"}]
+    (q,) = check(client, w, "новый работник Карим", new)["questions"]
+    assert (q["kind"], q["unit"]) == ("number", "€")
+    plan = check(client, w, "новый работник Карим", new, answers={q["id"]: "0"})
+    assert plan["status"] == "check" and any("0 €" in n for n in plan["steps"][0]["notes"])
+
+
+def test_known_client_is_not_created_twice(client, w):
+    plan = check(client, w, "у Педро Руиса новое поле Монте Альто", [
+        {"type": "client_new", "ref": -1, "name": "Pedro Ruiz"},
+        {"type": "field_new", "ref": -2, "client": -1, "name": "Монте Альто"}])
+    assert plan["steps"][0]["stop"] and not plan["steps"][0]["calls"]
+    assert f'/api/clients/{w["clients"]["pedro"]}/locations' == plan["steps"][1]["calls"][0]["path"]
+
+
+def test_empty_text_means_not_said():
+    got = drafts.read('{"commands":[{"type":"item_new","ref":-1,"name":"Бензопила","qty":2,"note":""}]}')
+    assert got.commands[0].note is None
+
+
 def test_short_phone_is_asked_and_left_person_stops(client, w):
     def new(phone):
-        return [{"type": "person_new", "ref": -1, "name": "Карим", "phone": phone}]
+        return [{"type": "person_new", "ref": -1, "name": "Карим", "phone": phone, "rate": 9}]
     (q,) = check(client, w, "Карим", new("61234"))["questions"]
     assert (q["kind"], q["value"]) == ("phone", "61234")
     plan = check(client, w, "Карим", new("61234"), answers={q["id"]: "612 345 678"})
@@ -722,8 +762,14 @@ def test_daily_limit_and_model_failure_leave_a_clear_answer(client, w, voice_on,
 
     class Broken:
         def __init__(self, **kw):
-            raise model.anthropic.AnthropicError("сеть")
-    monkeypatch.setattr(model.anthropic, "Anthropic", Broken)
+            raise anthropic.AnthropicError("сеть")
+    monkeypatch.setattr(anthropic, "Anthropic", Broken)
     monkeypatch.setattr(model, "_count", (TODAY, model.MAX_PER_DAY - 1))
     assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 503
     assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 429
+
+
+def test_server_starts_without_loading_the_model_library():
+    """anthropic грузится секунды: сервер не должен ждать её при каждом запуске."""
+    subprocess.run([sys.executable, "-c",
+                    "import sys, app.main; sys.exit('anthropic' in sys.modules)"], check=True)

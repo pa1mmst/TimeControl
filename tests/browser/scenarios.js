@@ -482,6 +482,8 @@ Object.assign(scenarios, require('./weeks66')(SEED));
 Object.assign(scenarios, require('./topics73')(SEED));
 // Доска #76: зелёная только главная кнопка.
 Object.assign(scenarios, require('./look76')(SEED));
+// Доска #78: команды голосом
+Object.assign(scenarios, require('./cmd78')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

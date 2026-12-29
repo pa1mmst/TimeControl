@@ -154,6 +154,7 @@
 
     async function loadManagerDash() {
         state.dayPast = null;
+        cmdLoad();
         showScreen('loading');
         try {
             await dayRefresh();
@@ -184,7 +185,7 @@
         // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Не залита,
         // чтобы не спутать с «Записать часы».
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
-            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + cmdButtonHtml() + hintsHtml();
         let hoursBtn = '';
         if (!td.jobs.length) {
             h += '<div class="card day-empty" data-testid="day-empty">' +

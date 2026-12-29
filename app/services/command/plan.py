@@ -61,10 +61,14 @@ class Step:
     type: str
     title: str
     sub: str = ""
+    job: str = ""  # название работы: рядом с ним приложение рисует её значок
     rows: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     stop: str | None = None
     calls: list[dict] = field(default_factory=list)
+
+    def at(self, job: Thing) -> None:
+        self.job, self.sub = job.name, job.sub
 
     def row(self, name: str, value: str = "", *, was: str = "", note: str = "",
             big: bool = False, off: bool = False) -> None:
@@ -156,9 +160,11 @@ class Planner:
         return self.t(near, d=day) if near else self.t("cmd_day", d=day, year=day.year) \
             if day.year != self.today.year else self.t("cmd_date", d=day)
 
-    def step(self, i: int, sub: str = "", title: str | None = None) -> Step:
+    def step(self, i: int, sub: str = "", job: Thing | None = None) -> Step:
         kind = self.draft.commands[i].type
-        s = Step(i, kind, title or self.t(f"cmd_do_{kind}"), sub)
+        s = Step(i, kind, self.t(f"cmd_do_{kind}"), sub)
+        if job is not None:
+            s.at(job)
         self.steps.append(s)
         return s
 
@@ -189,7 +195,7 @@ class Planner:
             raise self.stop(f"cmd_no_{kind}")
         first = [pool[x] for x in likely if x in pool]
         rest = [x for x in pool.values() if x not in first]
-        raise self.ask(qid, i, "many" if multi else "one", text,
+        raise self.ask(qid, i, "many" if multi else "one", text, of=kind,
                        options=self._options(first + rest), likely=len(first))
 
     def number(self, i: int, name: str, value: Decimal | int | None, text: str, *,
@@ -293,6 +299,11 @@ class Planner:
             likely = [o for o in u.options if o in self.all(kind)]
             if narrow and len(only := narrow(likely)) == 1:
                 return self.all(kind)[only[0]]
+            # Модель не нашла похожих, а по звуку они есть: показать первыми, но спросить.
+            heard = names.words(u.heard)
+            near = {x: names.said(self.all(kind)[x].name, heard) for x in self.all(kind)}
+            likely += sorted((x for x, s in near.items() if s and x not in likely),
+                             key=lambda x: -near[x])
             heard = " ".join(u.heard.split())
             return self.choose(f"r{ref}", i, kind,
                                self.t(f"cmd_q_{kind}_heard", heard=heard) if heard else ask, likely)

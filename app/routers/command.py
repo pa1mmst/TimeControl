@@ -58,7 +58,10 @@ def _understand(db: Session, actor: User, text: str) -> dict:
 @router.get("")
 def status(actor: User = Depends(require_manager_dep)):
     """Показывать ли кнопку: распознавалка и ключ на месте."""
-    return {"on": speech.available() and model.available()}
+    on = speech.available() and model.available()
+    if on:
+        model.warm_up()
+    return {"on": on}
 
 
 @router.post("/listen")

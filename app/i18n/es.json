@@ -404,7 +404,7 @@
   "cmd_note_same_item": "«{name}» ya existe, se sumarán las unidades",
   "cmd_note_same_phone": "Ya tiene ese número: {name}",
   "cmd_note_no_phone": "Sin teléfono, aún no se puede enviar la invitación",
-  "cmd_note_no_rate_said": "Sin tarifa, las horas se contarán a 0 €",
+  "cmd_note_no_rate_said": "Sin tarifa: las horas se contarán a 0 €",
   "cmd_note_manager": "Un responsable ve el dinero de todos y puede cambiarlo todo",
   "cmd_note_rate_all": "La tarifa valdrá para todos los días",
   "cmd_note_rate_from": "La nueva tarifa vale desde: {day}",

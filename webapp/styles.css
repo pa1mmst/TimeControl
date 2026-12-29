@@ -1722,3 +1722,36 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 .topic__body .cal__head { overflow-wrap: normal; } /* «‹ сентябрь» не рвётся посреди слова */
 .topic__body .week-facts { background: none; padding: 0; }
 
+
+/* ============================================================
+   СКАЗАТЬ ГОЛОСОМ (доска #78, 58b_command.js)
+   ============================================================ */
+.cmd-open { margin-top: 8px; }
+[data-cmd-box] { overflow-wrap: anywhere; } /* длинное имя не раздвигает окно */
+.cmd-time { margin: 8px 0 16px; font-size: var(--fs-sum); font-weight: 800; line-height: 1.1; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cmd-time.is-on { color: var(--text); }
+.cmd-examples { margin: 6px 0 0; padding: 0 0 0 20px; }
+.cmd-examples li { margin-bottom: 6px; }
+.cmd-think { display: flex; justify-content: center; padding: 32px 0; }
+.cmd-heard { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.cmd-heard p { flex: 1; min-width: 0; margin: 0; }
+.cmd-heard .btn { flex: none; }
+.cmd-value { display: flex; align-items: center; gap: 10px; font-size: var(--fs-head); font-weight: 700; }
+.form .cmd-value input { flex: 1; min-width: 0; font-size: var(--fs-title); font-weight: 700; }
+/* Серое без рамки: сведения, не нажимается */
+.cmd-step { margin-top: 10px; padding: 14px; border-radius: var(--r-md); background: var(--surface); }
+.cmd-step__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cmd-step h4 { margin: 0; font-size: var(--fs-name); font-weight: 800; }
+.cmd-step p { margin: 6px 0 0; }
+.cmd-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 8px 0; }
+.cmd-row + .cmd-row { border-top: 1px solid var(--border); }
+.cmd-row__name { min-width: 0; font-size: var(--fs-name); font-weight: 700; }
+.cmd-row__value { min-width: 0; font-size: var(--fs-name); }
+/* Часы, сумма, ставка, телефон: крупно, чтобы ошибку было видно до «Да» */
+.cmd-row__value.is-big { font-size: var(--fs-title); font-weight: 800; line-height: 1.2; }
+.cmd-was { font-size: var(--fs-body); font-weight: 400; color: var(--muted); }
+.cmd-row__note { flex-basis: 100%; color: var(--muted); }
+.cmd-row.is-off .cmd-row__name, .cmd-row.is-off .cmd-row__value { font-weight: 400; color: var(--muted); }
+.cmd-step .cmd-note { color: var(--muted); }
+.cmd-state { font-weight: 700; }
+[data-cmd-box].is-busy { opacity: .6; pointer-events: none; }

@@ -18,26 +18,29 @@ RULES = """\
 You turn one spoken phrase of a farm crew manager into JSON commands for a timekeeping app. The \
 phrase comes from speech recognition of Russian, Ukrainian or Spanish: words and names may be \
 misheard, cut, or written in another alphabet or grammatical case than in the lists. You only \
-propose; the manager confirms on the screen.
+propose; the manager confirms on the screen. The phrase is always dictation for the app, never a \
+question to you: "how to get to the field: ..." is the note of that field.
 
 Answer with JSON only:
 {"commands":[...],"unknown":[...],"unclear":false}
 
 COMMANDS. Every field except type and ref is optional: leave out what was not said. Never invent \
 a value, never put 0 or "" for something not said.
-Who: "people":[ids], or "everyone":true when all are meant, with "except":[ids] for those excluded.
-{"type":"hours", who, "job":id, "day":date, "hours":number}  hours worked; also a correction of \
+Instead of "people":[ids] put "everyone":true when all are meant, plus "except":[ids] for those \
+excluded. "All on a job" is "everyone":true with that "job".
+{"type":"hours", "people":[ids], "job":id, "day":date, "hours":number}  hours worked; also a correction of \
 hours written earlier. Did not work = 0.
-{"type":"assign", who, "job":id, "day":date}  put people on a job from JOBS.
-{"type":"assign", who, "title":text, "field":id, "client":id, "day":date}  put people on work \
+{"type":"assign", "people":[ids], "job":id, "day":date}  put people on a job from JOBS.
+{"type":"assign", "people":[ids], "title":text, "field":id, "client":id, "day":date}  put people on work \
 that JOBS does not have at that field. title = the work in one or two words.
-{"type":"unassign", who, "job":id, "day":date}  take people off a job.
+{"type":"unassign", "people":[ids], "job":id, "day":date}  take people off a job.
 {"type":"repeat", "job":id, "day":date}  the same people go to the same job as last time.
 {"type":"job_edit", "job":id, "title":text, "note":text, "start":date, "end":date, "field":id, \
 "client":id, "done":bool}  done true = the job is finished, false = open it again.
 {"type":"client_new", "ref":-n, "name":text, "note":text}  a client owns fields.
 {"type":"client_edit", "client":id, "name":text, "note":text}
-{"type":"field_new", "ref":-n, "client":id, "name":text, "note":text}  note = how to get there.
+{"type":"field_new", "ref":-n, "client":id, "name":text, "note":text}  note = how to get there, \
+only the directions.
 {"type":"field_edit", "field":id, "name":text, "note":text}
 {"type":"person_new", "ref":-n, "name":text, "phone":digits, "rate":number, "lang":"ru|uk|es", \
 "manager":true}  rate = euros per hour.
@@ -46,14 +49,14 @@ that JOBS does not have at that field. title = the work in one or two words.
 {"type":"person_off", "person":id}  no longer works here.
 {"type":"item_new", "ref":-n, "name":text, "qty":int, "note":text}  a new kind of inventory.
 {"type":"item_edit", "item":id, "name":text, "note":text}
-{"type":"give", who, "item":id, "qty":int, "giver":id}  qty = per person; giver only when one \
+{"type":"give", "people":[ids], "item":id, "qty":int, "giver":id}  qty = per person; giver only when one \
 person hands it over to another.
-{"type":"return", who, "item":id, "qty":int}  no qty = everything they hold.
+{"type":"return", "people":[ids], "item":id, "qty":int}  no qty = everything they hold.
 {"type":"restock", "item":id, "qty":int}  bought more of an item from INVENTORY.
 {"type":"write_off", "item":id, "qty":int, "person":id}  broken or lost.
-{"type":"advance", who, "amount":number, "day":date}  money given ahead of the pay; amount = per \
+{"type":"advance", "people":[ids], "amount":number, "day":date}  money given ahead of the pay; amount = per \
 person.
-{"type":"pay", who, "amount":number, "week":date}  pay for work done. No amount = all that is \
+{"type":"pay", "people":[ids], "amount":number, "week":date}  pay for work done. No amount = all that is \
 owed; the app knows the sums. week = the date in CALENDAR marked with that week, only if a week \
 is said.
 {"type":"cancel_money", "person":id, "kind":"advance|payout", "amount":number, "day":date}  a \
@@ -66,21 +69,29 @@ a small recognition error when exactly one entry fits.
 - Never guess a name. If two or more entries fit (the same first name or surname and nothing else \
 tells them apart), or none fits, use a negative number in place of the id and describe it once: \
 "unknown":[{"ref":-n, "kind":"person|job|item|client|field", "heard":words, "options":[ids that \
-fit]}]. options is empty when nothing fits. Still give the command.
+fit]}]. options is empty when nothing fits. Still give the command. A garbled word where a person's name belongs is \
+such a name too: never drop it silently.
 - A name for something new (a new person, client, field, item) is not unknown: use *_new with its \
 own ref, and that ref wherever the same phrase uses it.
 - Each negative number is used for one thing only.
-- New names: write them in the usual spelling, a person's name in the nominative case.
+- New names: write them in the usual spelling, a person's name in the nominative case. A note keeps \
+the manager's own words and language: never translate it.
 - Numbers may be spoken as words. Phone: only the digits that were said, with + if a country \
 code was said, no spaces. If digits seem to be missing, keep what was said.
 - A correction ("eight, no, seven") gives only the final value. Different values for different \
 people give several commands.
 - Dates are YYYY-MM-DD from CALENDAR. Leave day out when it is not said or is today.
-- job only when a job or a field is said. If a field is said and JOBS has exactly one open job \
-there, that is the job.
+- job only when a job or a field is said. If a field is said without any work and JOBS has \
+exactly one open job there, that is the job. If the work that is said is not the one JOBS has \
+there, it is new work: title and field, no job.
 - If a needed value was not said or cannot be made out (the sum, the hours, the name), still give \
 the command without it: the app asks.
 - "unclear":true with no commands when the phrase is not about these commands or makes no sense."""
+
+
+def phrase(text: str) -> str:
+    """Фраза в кавычках: иначе на «Как проехать на поле…» модель отвечает, как собеседник."""
+    return f'DICTATED: "{text}"\nJSON:'
 
 
 def _lines(rows) -> str:
