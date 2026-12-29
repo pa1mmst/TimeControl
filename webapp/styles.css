@@ -2,8 +2,9 @@
  * Time Control — Telegram Mini App
  * File: webapp/styles.css
  * Общий вид (доска #74), правила — docs/design/look.md:
- * — зелёная заливка (--accent) — только главная кнопка экрана, больше нигде;
- * — остальное, что нажимается, — белое в тонкой рамке (--tap, --tap-edge);
+ * — зелёная заливка (--accent) — только главная кнопка экрана и открытая вкладка внизу;
+ * — выбранное (язык, неделя, кнопка выбора) — светло-зелёное в тёмной рамке (--sel, --sel-edge);
+ * — остальное, что нажимается, — белое в тонкой рамке (--tap, --tap-edge), надписи на кнопках зелёные;
  * — серое без рамки (--surface) — просто сведения, не нажимается;
  * — --band — спокойные полосы, которые делят экран на части;
  * — у работы свой спокойный цвет и рисунок (.job--*), они не означают «нажми»;
@@ -20,11 +21,11 @@
     --accent: #12692F;
     --accent-ink: #FFFFFF;
     --tap: var(--bg);
-    --tap-ink: var(--text);
+    --tap-ink: #0E5327;
     --tap-mark: #5F6B64;
     --tap-line: #A3ACA6;
     --tap-edge: inset 0 0 0 1.5px var(--tap-line);
-    --sel: #E6E6E2;
+    --sel: #DCEFE1;
     --sel-edge: inset 0 0 0 2px var(--text);
     --text: #101B15;
     --muted: #4B5A51;
@@ -282,7 +283,7 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .matrix tbody th { font-weight: 700; text-align: left; }
 .matrix-cell--empty { color: var(--muted); }
 .matrix-cell--tap { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); font-weight: 700; cursor: pointer; }
-.matrix-cell--tap:active { background: var(--sel); }
+.matrix-cell--tap:active { background: var(--surface-2); }
 /* Таблица открывается с последних дней: имена остаются на месте (доска #50) */
 .matrix tbody th, .matrix thead th:first-child {
     position: sticky;
@@ -746,7 +747,7 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 
 .bottom-nav__icon { width: 27px; height: 27px; }
 
-.bottom-nav__item.is-active { background: var(--sel); color: var(--text); }
+.bottom-nav__item.is-active { background: var(--accent); color: var(--accent-ink); }
 
 /* ============================================================
    ПУСТОЕ СОСТОЯНИЕ
@@ -1038,7 +1039,7 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .fold__clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 400; }
 .fold .chev { transition: transform .15s; }
 .fold.is-open .fold__head .chev { transform: rotate(135deg); }
-.fold.is-open .fold__head:not(.job) { background: var(--sel); }
+.fold.is-open .fold__head:not(.job) { background: var(--surface-2); }
 .fold > .btn { margin-top: 6px; }
 .fold.is-open, .fold:has(> .btn), .fold:has(> .day-state) { margin-bottom: 20px; }
 .day-off b { display: block; margin-bottom: 8px; font-size: var(--fs-name); }
@@ -1155,9 +1156,10 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
     --line: #8496A8;
     --accent: #4ADE80;
     --accent-ink: #0B1F12;
+    --tap-ink: #97F0B8;
     --tap-mark: #B4C0CE;
     --tap-line: #64778A;
-    --sel: #2A3A4B;
+    --sel: #21473A;
     --text: #F1F5F9;
     --muted: #B4C0CE;
     --danger: #FFA3A3;
@@ -1584,7 +1586,7 @@ button.cal__row { background: var(--tap); box-shadow: var(--tap-edge); font-weig
 .cal__money--warn { color: var(--warn); }
 .cal__money--ok { color: var(--muted); }
 .cal__money--muted { color: var(--muted); }
-/* выбранная неделя — серая в тёмной рамке, как всё выбранное */
+/* выбранная неделя — светло-зелёная в тёмной рамке, как всё выбранное */
 button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 
 .week-head { text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
