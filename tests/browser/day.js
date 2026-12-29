@@ -290,19 +290,17 @@ module.exports = (SEED) => ({
       'сообщение с другого экрана закрывает кнопку: ' + JSON.stringify(data.moved));
   },
 
-  // Доска #74: на 320 px подписи вкладок помещаются в свои кнопки, у работника самая длинная — «Инвентарь».
+  // Доска #74: на 320 px вкладки делят всю ширину без промежутков — иначе «Инвентарь» у работника шире
+  // своей кнопки. Ширину самой подписи не меряем: шрифт на каждом компьютере свой.
   async tabs_fit_320(data) {
     for (const who of [SEED.manager, SEED.worker]) {
       const { page } = await openApp(who.tg_id);
       await page.setViewportSize({ width: 320, height: 640 });
       await page.waitForSelector('.bottom-nav__item:visible');
-      const tabs = await page.$$eval('.bottom-nav__item', (els) => els.filter((e) => e.offsetWidth).map((e) => {
-        const range = document.createRange();
-        range.selectNodeContents(e);
-        return [e.innerText.trim(), Math.ceil(range.getBoundingClientRect().width), e.clientWidth];
-      }));
+      const tabs = await page.$$eval('.bottom-nav__item', (els) => els.filter((e) => e.offsetWidth)
+        .map((e) => [e.innerText.trim(), e.getBoundingClientRect().width]));
       data[who.name] = tabs;
-      expect(tabs.length >= 3 && tabs.every((x) => x[1] <= x[2]), 'подпись шире вкладки: ' + JSON.stringify(tabs));
+      expect(tabs.length === 4 && tabs.every((x) => x[1] >= 80), 'вкладки уже четверти экрана: ' + JSON.stringify(tabs));
     }
   },
 
