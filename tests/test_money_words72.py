@@ -416,3 +416,49 @@ def test_hours_corrected_down_keep_the_earlier_advance_line(client, world):
     db.close()
     p = api_week(client, world, start)
     assert (p["state"], D(p["amount"]), D(p["by_advance"])) == ("paid", D(50), D(40))
+
+
+def correct_hours(w, day, new):
+    """Поправили часы дня — так, как это пишет PATCH: запись и строка в журнале."""
+    db = SessionLocal()
+    entry = db.query(WorkEntry).filter(WorkEntry.work_date == day).one()
+    old, entry.hours = entry.hours, D(new)
+    db.add(AuditLog(actor_id=w["boss"]["id"], entity="work_entries", entity_id=entry.id,
+                    field="hours", old_value=str(old), new_value=str(D(new)),
+                    created_at=datetime.combine(api_today() + timedelta(days=1),
+                                                datetime.min.time())))
+    db.commit()
+    db.close()
+
+
+def test_correcting_one_week_down_does_not_relabel_another_paid_in_cash(client, world):
+    cur = svc.week_start_of(api_today())
+    first, second = cur - timedelta(days=14), cur - timedelta(days=7)
+    hours(world, "ana", first, 10)
+    hours(world, "ana", second, 10)
+    give(client, world, "50", second)
+    r = client.post("/api/payroll/pay", headers=init_for(world["boss"]), json={
+        "amounts": {str(world["ana"]): "150"}, "expected": {str(world["ana"]): "150.00"}})
+    assert r.status_code == 200, r.text
+    correct_hours(world, second, 2)
+    assert by_advance(client, world, [first, second]) == [0, 20]
+
+
+def test_cash_left_over_after_a_correction_covers_new_hours_before_a_later_advance(client, world):
+    cur = svc.week_start_of(api_today())
+    start = cur - timedelta(days=7)
+    hours(world, "ana", start, 10)
+    payout(world, "ana", 100, day=start + timedelta(days=1))
+    correct_hours(world, start, 5)
+    hours(world, "ana", cur, 5, entered=api_today() + timedelta(days=2))
+    db = SessionLocal()  # аванс записан ещё позже
+    row = Advance(user_id=world["ana"], date=api_today(), amount=D(50),
+                  created_by=world["boss"]["id"])
+    db.add(row)
+    db.flush()
+    db.add(AuditLog(actor_id=world["boss"]["id"], entity="advances", entity_id=row.id,
+                    field="created", created_at=datetime.combine(
+                        api_today() + timedelta(days=3), datetime.min.time())))
+    db.commit()
+    db.close()
+    assert by_advance(client, world, [start, cur]) == [0, 0]
