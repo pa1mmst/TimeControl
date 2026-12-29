@@ -2,10 +2,12 @@
 
 Деньги считаются как раньше; проверяется, что называет каждое сочетание аванса и выплат.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
+
+import pytest
 
 from app.db import SessionLocal
-from app.models import DayAssignment, Task, TaskStatus
+from app.models import AuditLog, DayAssignment, Task, TaskStatus, WorkEntry
 from app.services import payroll as svc
 from tests import test_weekly_pay
 from tests.conftest import init_for, make_init_data
@@ -260,3 +262,120 @@ def test_api_hours_without_rate_are_not_all_paid(client, world):
     mine = client.get("/api/me/money",
                       headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
     assert (row["all_paid"], mine["all_paid"]) == (False, False)
+
+
+def three_paid_weeks(client, w, paid="300"):
+    """Три прошлые недели по 100 €, отданы без выбора недели («Выплатить всё» или часть)."""
+    cur = svc.week_start_of(api_today())
+    starts = [cur - timedelta(days=7 * n) for n in (3, 2, 1)]
+    for day in starts:
+        hours(w, "ana", day, 10)
+    r = client.post("/api/payroll/pay", headers=init_for(w["boss"]), json={
+        "amounts": {str(w["ana"]): paid}, "expected": {str(w["ana"]): "300.00"}})
+    assert r.status_code == 200, r.text
+    return cur, starts
+
+
+def give(client, w, amount, day):
+    r = client.post("/api/payroll/advances", headers=init_for(w["boss"]), json={
+        "user_id": w["ana"], "amount": amount, "date": day.isoformat(),
+        "created_by": w["boss"]["id"]})
+    assert r.status_code in (200, 201), r.text
+    return r.json()["id"]
+
+
+def api_week(client, w, start):
+    body = client.get(f"/api/payroll/weeks?week={start.isoformat()}",
+                      headers=init_for(w["boss"])).json()
+    row = next(x for x in body["rows"] if x["user_id"] == w["ana"])
+    mine = client.get(f"/api/me/money?week={start.isoformat()}",
+                      headers={"X-Telegram-Init-Data": make_init_data(TG_ANA)}).json()["week"]
+    assert (row["state"], row["by_advance"]) == (mine["state"], mine["by_advance"])
+    return row
+
+
+def by_advance(client, w, starts):
+    return [D(api_week(client, w, s)["by_advance"]) for s in starts]
+
+
+@pytest.mark.parametrize("amount", ["50", "250"])
+def test_advance_after_pay_all_does_not_relabel_cash_weeks(client, world, amount):
+    cur, starts = three_paid_weeks(client, world)
+    give(client, world, amount, api_today())
+    assert by_advance(client, world, starts) == [0, 0, 0]
+    assert D(api_week(client, world, cur)["over"]) == D(amount)
+
+
+def test_late_advance_dated_in_a_paid_week_does_not_claim_it(client, world):
+    _, starts = three_paid_weeks(client, world)
+    give(client, world, "250", starts[1])
+    assert by_advance(client, world, starts) == [0, 0, 0]
+
+
+def test_hours_after_the_late_advance_are_the_ones_it_covers(client, world):
+    cur, starts = three_paid_weeks(client, world)
+    give(client, world, "250", api_today())
+    hours(world, "ana", cur, 10, entered=api_today() + timedelta(days=1))
+    assert by_advance(client, world, [*starts, cur]) == [0, 0, 0, 100]
+    p = api_week(client, world, cur)
+    assert (p["state"], D(p["over"])) == ("paid", D(150))
+
+
+def test_part_payment_without_a_week_keeps_its_days_from_the_advance(client, world):
+    """150 € из 300 — первая неделя и половина второй; аванс 100 € берёт остальное."""
+    _, starts = three_paid_weeks(client, world, paid="150")
+    give(client, world, "100", api_today())
+    assert by_advance(client, world, starts)[:2] == [0, 50]
+    last = api_week(client, world, starts[2])
+    assert (last["state"], D(last["amount"])) == ("due", D(50))
+
+
+def test_cancelled_late_advance_leaves_no_advance_words(client, world):
+    cur, starts = three_paid_weeks(client, world)
+    aid = give(client, world, "250", api_today())
+    r = client.post(f"/api/payroll/advances/{aid}/cancel", headers=init_for(world["boss"]))
+    assert r.status_code == 200, r.text
+    assert by_advance(client, world, [*starts, cur]) == [0, 0, 0, 0]
+    assert api_week(client, world, starts[0])["all_paid"]
+
+
+def test_advance_before_pay_all_still_counts(client, world):
+    cur = svc.week_start_of(api_today())
+    starts = [cur - timedelta(days=14), cur - timedelta(days=7)]
+    for day in starts:
+        hours(world, "ana", day, 10)
+    give(client, world, "150", api_today())
+    r = client.post("/api/payroll/pay", headers=init_for(world["boss"]), json={
+        "amounts": {str(world["ana"]): "50"}, "expected": {str(world["ana"]): "50.00"}})
+    assert r.status_code == 200, r.text
+    assert by_advance(client, world, starts) == [100, 50]
+
+
+def test_hours_added_to_a_paid_day_get_the_advance_not_a_later_cash_week(client, world):
+    """После «Выплатить всё» дописали 1 ч в старый день: аванс берёт его, а не новые недели."""
+    _, starts = three_paid_weeks(client, world)
+    give(client, world, "250", api_today())
+    db = SessionLocal()  # вторая запись того же дня — по другой работе
+    first = db.get(Task, world["task"])
+    other = Task(title="Riego", client_id=first.client_id, created_by=world["boss"]["id"])
+    db.add(other)
+    db.commit()
+    second = {**world, "task": other.id}
+    db.close()
+    hours(second, "ana", starts[0], 1, entered=api_today() + timedelta(days=1))
+    assert by_advance(client, world, starts) == [10, 0, 0]
+
+
+def test_hours_corrected_on_a_paid_day_get_the_advance_not_a_later_cash_week(client, world):
+    _, starts = three_paid_weeks(client, world)
+    give(client, world, "250", api_today())
+    db = SessionLocal()
+    entry = db.query(WorkEntry).filter(WorkEntry.work_date == starts[0]).one()
+    entry.hours = D(11)
+    db.add(AuditLog(actor_id=world["boss"]["id"], entity="work_entries", entity_id=entry.id,
+                    field="hours", old_value="10.00", new_value="11.00",
+                    created_at=datetime.combine(api_today() + timedelta(days=1),
+                                                datetime.min.time())))
+    db.commit()
+    db.close()
+    assert by_advance(client, world, starts) == [10, 0, 0]
