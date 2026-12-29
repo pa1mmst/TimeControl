@@ -774,6 +774,8 @@ button.app-bar { background: var(--tap); }
     z-index: 50;
     animation: fade-in .2s var(--ease-out);
 }
+/* Касание доходит до кнопки под сообщением; ошибку касание убирает. */
+.toast:not(.toast--error) { pointer-events: none; }
 .toast--error { background: var(--danger); color: #FFFFFF; }
 :root[data-theme="dark"] .toast--error { background: #B3181B; }
 

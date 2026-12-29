@@ -120,7 +120,8 @@
     function toastPlace(el) {
         const sheet = !!$('#sheetRoot').innerHTML || !!fieldMap;
         const bars = sheet ? [] : Array.from(document.querySelectorAll(
-            '.screen:not([hidden]) .day-sticky, .screen:not([hidden]) .he-sticky, #bottomNav'));
+            '.screen:not([hidden]) .day-sticky, .screen:not([hidden]) .he-sticky, ' +
+            '.screen:not([hidden]) [data-action="day-hours-done"], #bottomNav'));
         const top = bars.map((b) => b.getBoundingClientRect())
             .filter((r) => r.height && r.bottom > window.innerHeight / 2)
             .reduce((min, r) => Math.min(min, r.top), window.innerHeight);

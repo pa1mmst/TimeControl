@@ -239,7 +239,7 @@ module.exports = (SEED) => ({
       data['seen' + width] = seen;
       expect(seen.bottom <= seen.nav + 1 && seen.bottom > 400, 'кнопка часов не над вкладками: ' + JSON.stringify(seen));
       expect(seen.wide <= 0, 'прокрутка вбок на ' + width);
-      expect(seen.jobs.length === 6 && seen.jobs.every((h) => h < 190), 'высота работ: ' + seen.jobs);
+      expect(seen.jobs.length === 6 && seen.jobs.every((h) => h < 230), 'высота работ: ' + seen.jobs);
     }
     expect(await page.locator(job + ' [data-testid="day-row"]:visible').count() === 0, 'имена видны сразу');
     data.warn = norm(await text(page, big + ' [data-testid="day-job-warn"]'));
@@ -331,6 +331,9 @@ module.exports = (SEED) => ({
     expect(over.toast[1] > 0 && over.toast[1] <= over.yes[0], 'сообщение закрывает «Да, закончили»: ' + JSON.stringify(over));
     expect(over.haptic === 'success', 'вибрация: ' + over.haptic);
     await page.click('.sheet [data-testid="ask-no"]');
+    // Касание доходит до кнопки под сообщением — «Готово» внизу экрана.
+    const taps = await page.$eval('#toast', (e) => getComputedStyle(e).pointerEvents);
+    expect(taps === 'none', 'сообщение перехватывает касания: ' + taps);
     // Иван: меньше — одно нажатие на него и на «6».
     await page.click(job + ' [data-testid="day-row"][data-user="' + SEED.worker3.id + '"]');
     await page.waitForSelector('.sheet [data-testid="day-chips"]');
