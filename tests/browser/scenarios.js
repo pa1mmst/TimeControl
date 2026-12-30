@@ -494,6 +494,8 @@ Object.assign(scenarios, require('./look76')(SEED));
 Object.assign(scenarios, require('./cmd78')(SEED));
 // Доска #81: вопросы и удаление голосом
 Object.assign(scenarios, require('./ask81')(SEED));
+// Доска #82: объявления
+Object.assign(scenarios, require('./announce82')(SEED));
 
 const name = process.argv[2];
 if (!scenarios[name]) {

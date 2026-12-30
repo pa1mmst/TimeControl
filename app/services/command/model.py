@@ -1,4 +1,5 @@
-"""Разговор с Claude Haiku 5.5: фраза → её запросы к копии данных → JSON (доска #78, #81).
+"""Claude Haiku 5.5: разговор о фразе — её запросы к копии данных → JSON (доска #78, #81) — и перевод
+текстов руководителя (services/translate, доска #82).
 
 Что именно уходит — prompt и data. Ключ лежит в файле на сервере (VOICE_DIR/anthropic.key) и не
 попадает ни в телефон, ни в журнал. Предел расходов стоит в кабинете Anthropic, а здесь —
@@ -8,12 +9,17 @@ import importlib
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date
+from typing import TYPE_CHECKING
 
 from app.errors import AppError
 from app.services.speech import voice_dir
 from app.tz import today_local
+
+if TYPE_CHECKING:
+    import anthropic
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +90,40 @@ def _refused(err: Exception) -> str:
     return "err_command_model"
 
 
+@contextmanager
+def _client() -> Iterator["anthropic.Anthropic"]:
+    """Соединение на один разговор; считает его в дневной предел и переводит ошибки в слова для человека."""
+    import anthropic  # не наверху файла: см. warm_up
+
+    _count_one()
+    # Ключ на всю организацию требует назвать workspace в каждом запросе; ключу одного он не нужен.
+    space = _read("anthropic.workspace")
+    try:
+        with anthropic.Anthropic(
+                api_key=_key(), timeout=TIMEOUT, max_retries=1,
+                default_headers={"anthropic-workspace-id": space} if space else None) as client:
+            yield client
+    except (anthropic.AnthropicError, ValueError, AttributeError, TypeError) as err:
+        # Ответ 200, но не от модели (страница прокси), — тоже «не получилось». Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
+        code = _refused(err)
+        log.error("voice: model failed: %s %s %s", type(err).__name__,
+                  getattr(err, "status_code", ""), code)
+        # 424 — повторять бесполезно: приложение не предложит «Повторить».
+        raise AppError(503 if code == "err_command_model" else 424, code) from None
+
+
+def ask(system: str, content: str, max_tokens: int = MAX_TOKENS) -> str:
+    """Один запрос без данных приложения (перевод); "" — модель не договорила."""
+    with _client() as client:
+        answer = client.messages.create(
+            model=MODEL, max_tokens=max_tokens, system=system, output_config={"effort": EFFORT},
+            messages=[{"role": "user", "content": content}])
+        if answer.stop_reason != "end_turn":
+            log.warning("voice: model stopped: %s", answer.stop_reason)
+            return ""
+        return "".join(b.text for b in answer.content if b.type == "text")
+
+
 def propose(system: list[str], phrase: str, *, look: Callable[[str], tuple[str, bool]],
             judge: Callable[[str], str | None]) -> str:
     """Ответ модели как есть; разбирает и проверяет его draft.read.
@@ -92,62 +132,47 @@ def propose(system: list[str], phrase: str, *, look: Callable[[str], tuple[str, 
     готовый ответ; один раз модель может его исправить. Разговор только дописывается: так
     его начало лежит в кэше и стоит вдесятеро дешевле.
     """
-    import anthropic  # не наверху файла: см. warm_up
-
-    _count_one()
-    # Ключ на всю организацию требует назвать workspace в каждом запросе; ключу одного он не нужен.
-    space = _read("anthropic.workspace")
     until = time.monotonic() + DEADLINE
     messages: list = [{"role": "user", "content": phrase}]
     used, fixed = [0, 0, 0, 0], False
-    try:
-        with anthropic.Anthropic(
-                api_key=_key(), timeout=TIMEOUT, max_retries=1,
-                default_headers={"anthropic-workspace-id": space} if space else None) as client:
-            for step in range(1, MAX_STEPS + 2):
-                left = until - time.monotonic()
-                if left < 1:
-                    log.warning("voice: model took too long, steps %s", step - 1)
-                    raise AppError(503, "err_command_model")
-                answer = client.messages.create(
-                    model=MODEL, max_tokens=MAX_TOKENS, tools=[LOOK],
-                    tool_choice={"type": "auto" if step <= MAX_STEPS else "none"},
-                    system=[{"type": "text", "text": system[0], "cache_control": CACHE},
-                            {"type": "text", "text": system[1]}],
-                    cache_control=CACHE, output_config={"effort": EFFORT},
-                    timeout=min(TIMEOUT, left), messages=messages)
-                _add(used, answer.usage)
-                asked = [b for b in answer.content if b.type == "tool_use"]
-                if answer.stop_reason == "tool_use" and asked:
-                    found = []
-                    for b in asked:
-                        text, bad = look(str(b.input.get("sql", "")))
-                        found.append({"type": "tool_result", "tool_use_id": b.id, "content": text,
-                                      "is_error": bad})
-                    messages += [{"role": "assistant", "content": answer.content},
-                                 {"role": "user", "content": found}]
-                    continue
-                if answer.stop_reason != "end_turn":
-                    log.warning("voice: model stopped: %s", answer.stop_reason)
-                    return ""
-                text = "".join(b.text for b in answer.content if b.type == "text")
-                wrong = None if fixed or step > MAX_STEPS else judge(text)
-                if not wrong:
-                    # Только счёт: ни фразы, ни данных в журнале сервера нет.
-                    log.info("voice: steps %s, tokens new %s, to cache %s, from cache %s, out %s",
-                             step, *used)
-                    return text
-                fixed = True
+    with _client() as client:
+        for step in range(1, MAX_STEPS + 2):
+            left = until - time.monotonic()
+            if left < 1:
+                log.warning("voice: model took too long, steps %s", step - 1)
+                raise AppError(503, "err_command_model")
+            answer = client.messages.create(
+                model=MODEL, max_tokens=MAX_TOKENS, tools=[LOOK],
+                tool_choice={"type": "auto" if step <= MAX_STEPS else "none"},
+                system=[{"type": "text", "text": system[0], "cache_control": CACHE},
+                        {"type": "text", "text": system[1]}],
+                cache_control=CACHE, output_config={"effort": EFFORT},
+                timeout=min(TIMEOUT, left), messages=messages)
+            _add(used, answer.usage)
+            asked = [b for b in answer.content if b.type == "tool_use"]
+            if answer.stop_reason == "tool_use" and asked:
+                found = []
+                for b in asked:
+                    text, bad = look(str(b.input.get("sql", "")))
+                    found.append({"type": "tool_result", "tool_use_id": b.id, "content": text,
+                                  "is_error": bad})
                 messages += [{"role": "assistant", "content": answer.content},
-                             {"role": "user", "content": wrong}]
-            return ""
-    except (anthropic.AnthropicError, ValueError, AttributeError, TypeError) as err:
-        # Ответ 200, но не от модели (страница прокси), — тоже «не получилось». Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
-        code = _refused(err)
-        log.error("voice: model failed: %s %s %s", type(err).__name__,
-                  getattr(err, "status_code", ""), code)
-        # 424 — повторять бесполезно: приложение не предложит «Повторить».
-        raise AppError(503 if code == "err_command_model" else 424, code) from None
+                             {"role": "user", "content": found}]
+                continue
+            if answer.stop_reason != "end_turn":
+                log.warning("voice: model stopped: %s", answer.stop_reason)
+                return ""
+            text = "".join(b.text for b in answer.content if b.type == "text")
+            wrong = None if fixed or step > MAX_STEPS else judge(text)
+            if not wrong:
+                # Только счёт: ни фразы, ни данных в журнале сервера нет.
+                log.info("voice: steps %s, tokens new %s, to cache %s, from cache %s, out %s",
+                         step, *used)
+                return text
+            fixed = True
+            messages += [{"role": "assistant", "content": answer.content},
+                         {"role": "user", "content": wrong}]
+        return ""
 
 
 def _add(used: list[int], usage) -> None:

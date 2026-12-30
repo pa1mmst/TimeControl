@@ -75,6 +75,12 @@ venv\Scripts\uvicorn app.main:app --reload
 | `BOT_WEBHOOK_SECRET` | секрет для проверки запросов от Telegram |
 | `DATABASE_URL` / `DB_PATH` | база данных; по умолчанию `sqlite:///./agrowork.db` |
 
+### Перевод для работников (доска #82)
+
+Тот же ключ `anthropic.key` и тот же дневной предел запросов. Без ключа объявления и пометки уходят как
+написаны. Новый язык: `Lang` в `app/models.py`, `LANGUAGES` в `app/services/translate.py`, `app/i18n`
+и `annLang.*` в `webapp/i18n.json`.
+
 ### Голос: спросить и записать (доски #78, #81)
 Круглая кнопка с микрофоном между вкладками появляется у руководителя, только когда в папке `VOICE_DIR` (по умолчанию
 `~/timecontrol-voice`) лежат все файлы:

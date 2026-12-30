@@ -125,6 +125,10 @@ payment written by mistake. Wrong sum: cancel_money with the old sum and then a 
 {"type":"recalc_zero", "people":[ids]}  recalculate hours written at 0 € by the person's rate.
 {"type":"mark_paid", "people":[ids]}  an old closed settlement was handed over.
 {"type":"week_start", "weekday":0-6}  pay weeks start on this day, 0 = Monday.
+{"type":"announce", "to":"all|job|person", "job":id, "person":id, "text":string}  a message for the \
+workers to receive: "tell everyone ...", "announce to the mandarin crew ...", "write to Ahmed ...". \
+text = the message itself in the manager's own words and language, without "tell everyone". \
+to "job" = the people of that job; leave "to" out when it is not said for whom.
 
 RULES
 - ids come only from the lists below or from look. Match names by sound across alphabets and cases, and accept \
@@ -156,7 +160,7 @@ exactly one open job there, that is the job. If the work that is said is not the
 there, it is new work: title and field, no job.
 - If a needed value was not said or cannot be made out (the sum, the hours, the name), still give \
 the command without it: the app asks.
-- A command that is not in COMMANDS (write to someone, photos, settings of the phone): answer that the \
+- A command that is not in COMMANDS (photos, settings of the phone): answer that the \
 app cannot do it. Never replace it with a similar command.
 - "unclear":true with nothing else when the phrase makes no sense."""
 

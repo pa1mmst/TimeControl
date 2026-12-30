@@ -80,6 +80,8 @@
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
                 else if (action.indexOf('voice-') === 0) onVoiceAction(action, btn);
                 else if (action === 'cmd-open') cmdOpen();
+                else if (action === 'announce') openAnnounce();
+                else if (action === 'note-original') toggleOriginal(btn);
                 else if (action === 'enter-hours') openJobHours(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
                 else if (action === 'open-map') {

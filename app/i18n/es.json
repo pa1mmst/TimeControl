@@ -510,5 +510,12 @@
   "cmd_v_joined": "conectado",
   "cmd_v_invited": "invitación enviada",
   "cmd_v_expired": "invitación caducada",
-  "cmd_from_start": "desde el principio"
+  "cmd_from_start": "desde el principio",
+  "announce": "📣 <b>Aviso</b>\n{text}",
+  "original_btn": "Ver original",
+  "translate_failed": "Ahora no se puede traducir: la gente ha recibido su texto sin traducir («cómo llegar» o el motivo de una corrección de horas).",
+  "cmd_do_announce": "Aviso",
+  "cmd_announce_alone": "Diga el aviso en una frase aparte.",
+  "err_message_nobody": "No hay a quién enviar: nadie de esta lista tiene Telegram.",
+  "err_message_changed": "La lista de personas ha cambiado. Compruébela otra vez."
 }

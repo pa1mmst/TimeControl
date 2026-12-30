@@ -185,7 +185,10 @@
         // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Не залита,
         // чтобы не спутать с «Записать часы».
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
-            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
+            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' +
+            // Доска #82: объявление людям, каждому на языке его экрана.
+            '<button type="button" class="btn btn--outline btn--block btn--big day-say" data-action="announce" ' +
+            'data-testid="announce-open">' + MEGA_ICON + escapeHtml(t('annTitle')) + '</button>' + hintsHtml();
         let hoursBtn = '';
         if (!td.jobs.length) {
             h += '<div class="card day-empty" data-testid="day-empty">' +

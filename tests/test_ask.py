@@ -624,6 +624,17 @@ def test_only_a_real_screen_is_offered(talk, opened, want):
         assert got["open"]["day"] == want[1]
 
 
+def test_message_to_people_opens_its_own_window(w, talk):
+    """Доска #82: «напиши Ахмеду» — команда; отправляет окно «Написать людям», а не этот разбор."""
+    ahmed = w["p"]["Ahmed Benali"]
+    got, sent = talk([say({"commands": [{"type": "announce", "to": "person", "person": ahmed,
+                                         "text": "завтра приезжай к семи"}]})],
+                     "напиши Ахмеду: завтра приезжай к семи")
+    assert got["status"] == "announce" and got["steps"] == []
+    assert got["announce"] == {"to": "person", "task_id": None, "user_id": ahmed, "text": "завтра приезжай к семи"}
+    assert "write to someone" not in sent[0]["system"][0]["text"]
+
+
 def test_past_week_opens_from_its_first_day(talk):
     day = TODAY - timedelta(days=9)
     got, _ = talk([ask_db("SELECT 1"), say({"answer": {
@@ -658,7 +669,7 @@ def test_prompt_names_every_table_and_command():
         assert f"\n{table}(" in text
     kinds = [m.model_fields["type"].annotation.__args__[0]
              for m in drafts.Command.__args__[0].__args__]
-    assert len(kinds) == 33
+    assert len(kinds) == 34
     for kind in kinds:
         assert f'"type":"{kind}"' in text, kind
     for screen in drafts.Screen.__args__:

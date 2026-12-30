@@ -269,6 +269,14 @@ class MarkPaid(_Crew):
     type: Literal["mark_paid"]
 
 
+class Announce(_Strict):
+    type: Literal["announce"]
+    to: Literal["all", "job", "person"] | None = None
+    job: Ref | None = None
+    person: Ref | None = None
+    text: Text | None = None      # само объявление словами руководителя
+
+
 class WeekStart(_Strict):
     type: Literal["week_start"]
     weekday: Annotated[int, Field(strict=True, ge=0, le=6)]
@@ -279,7 +287,7 @@ Command = Annotated[
     | PersonNew | PersonEdit | PersonOff | ItemNew | ItemEdit | Give | Return | Restock
     | WriteOff | Advance | Pay | CancelMoney | WeekStart
     | JobDelete | JobKeep | FieldDelete | VoiceDelete | EsName | PersonBack | InviteCancel
-    | TelegramOff | ItemDelete | RecalcZero | MarkPaid,
+    | TelegramOff | ItemDelete | RecalcZero | MarkPaid | Announce,
     Field(discriminator="type")]
 
 Kind = Literal["person", "job", "item", "client", "field"]
