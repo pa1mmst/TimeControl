@@ -10,7 +10,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
     <!-- Стили приложения (v=12: светлая тема + экран логина с кнопкой «Открыть бота») -->
-    <link rel="stylesheet" href="/app/static/styles.css?v=65">
+    <link rel="stylesheet" href="/app/static/styles.css?v=66">
 </head>
 <body>
 
@@ -298,6 +298,10 @@
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
                 <span class="nav-label" data-i18n="navTasks">Работы</span>
             </button>
+            <!-- Голос (доска #78) — между вкладками; показывает renderNav, если на сервере настроено -->
+            <button type="button" class="nav-mic" id="navMic" data-action="cmd-open" data-testid="cmd-open" data-i18n-label="cmdOpen" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+            </button>
             <button class="bottom-nav__item" data-nav-target="money" data-nav-role="manager" hidden>
                 <svg class="bottom-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9.5c0-1.4-1.3-2-3-2s-3 .6-3 2 1.3 1.8 3 2.2 3 .9 3 2.3-1.3 2-3 2-3-.6-3-2"/></svg>
                 <span class="nav-label" data-i18n="navMoney">Деньги</span>
@@ -334,10 +338,10 @@
 
     <!-- Базовая инициализация Telegram Mini App. Отдельным файлом: CSP
          (app/headers.py) встроенные скрипты не выполняет. -->
-    <script src="/app/static/boot.js?v=65"></script>
+    <script src="/app/static/boot.js?v=66"></script>
 
     <!-- Логика приложения (v=23: доска #19 — инвентарь с количеством) -->
-    <script src="/app/static/app.js?v=65"></script>
+    <script src="/app/static/app.js?v=66"></script>
 
 </body>
 </html>

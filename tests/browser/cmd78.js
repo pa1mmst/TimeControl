@@ -1,7 +1,7 @@
 // Доска #78: руководитель говорит, приложение спрашивает «Записать?». Сервер, проверка обычным
 // кодом и запись — настоящие; подменены распознавалка и модель (их ответ задаёт сценарий).
 'use strict';
-const { BASE, openApp, text, norm, expect } = require('./harness');
+const { BASE, openApp, openJob, openHoursScreen, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => {
   const MIC = { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] };
@@ -54,8 +54,91 @@ module.exports = (SEED) => {
     async cmd78_absent() {
       const { page } = await manager({}, { absent: true }, []);
       await page.waitForTimeout(500);
-      expect(await page.locator(id('open')).count() === 0, 'кнопка есть, хотя голос не настроен');
+      expect(!await page.isVisible(id('open')), 'кнопка есть, хотя голос не настроен');
       expect(await page.locator('#screenManagerDash button').count() > 0, 'экран «Сегодня» пуст');
+    },
+
+    // Микрофон стоит между вкладками на каждом экране; записанное видно там, где говорили, а набранное
+    // на этом экране остаётся.
+    async cmd78_everywhere(data) {
+      const said = {};
+      const { page } = await manager(said, {}, []);
+      const record = async (text, commands) => {
+        Object.assign(said, { text: text, commands: commands });
+        await type(page, 'x');
+        await title(page, 'Записать?');
+        await page.click(id('yes'));
+        await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+      };
+      const tab = (name) => page.click('[data-nav-target="' + name + '"]');
+
+      for (const [name, screen] of [['tasks', 'Tasks'], ['money', 'Money'], ['team', 'Team'], ['manager-dash', 'ManagerDash']]) {
+        await tab(name);
+        await page.waitForSelector('#screen' + screen + ':not([hidden])');
+        const xs = await page.$$eval('#bottomNav > *', (els) => els.filter((e) => e.offsetWidth)
+          .map((e) => [e.id || e.getAttribute('data-nav-target'), e.getBoundingClientRect().x]));
+        expect(xs.map((x) => x[0]).join() === 'manager-dash,tasks,navMic,money,team' &&
+          xs.every((x, i) => !i || x[1] > xs[i - 1][1]), name + ': порядок в панели ' + JSON.stringify(xs));
+      }
+      expect(await page.getAttribute(id('open'), 'aria-label') === 'Голосовой ввод', 'кнопка без подписи для чтения вслух');
+
+      // «Назначить работу»: новое поле появилось в списке, набранное название на месте
+      await page.click('[data-testid="day-assign"]');
+      await page.waitForSelector('#dnFieldNew:not([hidden])');
+      if (!await page.locator('#dnTitle').count()) await page.click('[data-testid="day-title"][data-title=""]');
+      await page.fill('#dnTitle', 'Обрезка');
+      await record('у Солнечной новое поле Монте Альто',
+        [{ type: 'field_new', ref: -1, client: SEED.client, name: 'Монте Альто' }]);
+      await page.waitForFunction(() => document.getElementById('dnFields').innerText.includes('Монте Альто'), null, { timeout: 6000 });
+      expect(await page.inputValue('#dnTitle') === 'Обрезка', 'набранное пропало');
+
+      // «Кто едет»: добавленный голосом отмечен, иначе «Назначить» сняло бы его; своя галочка осталась
+      await tab('manager-dash');
+      const job = '#screenManagerDash [data-testid="day-job"]:has-text("Полив")';
+      await openJob(page, job);
+      await page.click(job + ' [data-testid="day-people"]');
+      const box = (who) => page.locator('#screenDayPeople [data-testid="day-check"][data-user="' + SEED[who].id + '"]');
+      const on = async (who) => await box(who).getAttribute('aria-checked') === 'true';
+      expect(!await on('worker3'), 'Иван уже отмечен');
+      await box('worker').click();
+      const mine = await on('worker');
+      await record('Иван на полив', [{ type: 'assign', people: [SEED.worker3.id], job: SEED.task_water }]);
+      await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-checked') === 'true',
+        '#screenDayPeople [data-user="' + SEED.worker3.id + '"]', { timeout: 6000 });
+      expect(await on('worker') === mine, 'своя галочка сбилась');
+    },
+
+    // «Часы за работу»: часы, сказанные голосом, видны рядом с именем, набранное другому не пропало.
+    async cmd78_hours_screen() {
+      const { page } = await manager({ text: 'Олегу на сборе урожая семь',
+        commands: [{ type: 'hours', people: [SEED.worker2.id], job: SEED.task_harvest, hours: 7 }] }, {}, []);
+      await page.click('[data-nav-target="tasks"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      const row = (who) => '#hePeople .he-input[data-user="' + SEED[who].id + '"]';
+      await page.fill(row('worker'), '6');
+      await type(page, 'x');
+      await title(page, 'Записать?');
+      await page.click(id('yes'));
+      await page.waitForFunction((s) => parseFloat(document.querySelector(s).getAttribute('data-was')) === 7,
+        row('worker2'), { timeout: 6000 });
+      expect(await page.inputValue(row('worker')) === '6', 'набранное пропало');
+    },
+
+    // «Сегодня» ещё грузится, а микрофон уже нажали: догрузившийся экран окна не закрывает.
+    async cmd78_loading() {
+      const { page } = await manager({}, {}, []);
+      await page.waitForSelector(id('open'));
+      let free;
+      const wait = new Promise((resolve) => { free = resolve; });
+      await page.route('**/api/day', async (r) => { await wait; await r.continue(); });
+      await page.click('[data-nav-target="tasks"]');
+      await page.click('[data-nav-target="manager-dash"]');
+      await page.waitForSelector('#screenLoading:not([hidden])');
+      await page.click(id('open'));
+      await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
+      free();
+      await page.waitForSelector('#screenManagerDash:not([hidden])', { state: 'attached', timeout: 6000 });
+      expect(await page.isVisible(id('stop')), 'окно закрылось само');
     },
 
     // Голос → «Кто это?» → сумма крупно → «Да» → аванс записан. До «Да» ничего не пишется.
@@ -239,6 +322,11 @@ module.exports = (SEED) => {
       };
       const wide = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(wide <= 320, 'главный экран шире телефона: ' + wide);
+      const nav = await page.$$eval('#bottomNav > *', (els) => els.map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width).map((r) => [r.left, r.right, r.width]));
+      expect(nav.length === 5 && nav[0][0] >= 0 && nav[4][1] <= 320 && nav[2][2] >= 48 &&
+        nav.every((r, i) => !i || r[0] >= nav[i - 1][1] - 0.5), 'нижняя панель не помещается: ' + JSON.stringify(nav));
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-nav.png' });
       await page.click(id('open'));
       await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
       await fits('запись');

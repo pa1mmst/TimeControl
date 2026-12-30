@@ -1,5 +1,5 @@
     /* ========================================================
-     * 16b. СКАЗАТЬ ГОЛОСОМ (доска #78): руководитель говорит фразу, сервер отвечает вопросом
+     * 16b. ГОЛОС (доска #78): микрофон в нижней панели (#navMic), руководитель говорит фразу, сервер отвечает вопросом
      *      или списком того, что изменится; пишется только после «Да, записать» — теми же
      *      запросами, что у ручного ввода. Кнопки нет, пока на сервере не настроено.
      * ======================================================== */
@@ -8,8 +8,6 @@
     const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
     const CMD_BARS = 21;      // столбиков в волне
-    const MIC_ICON = btnIcon('<rect x="9" y="3" width="6" height="11" rx="3"/>' +
-        '<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>');
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
     // поэтому ответ на прежнюю её не заменит.
     let cmd = null;
@@ -42,11 +40,6 @@
         return plan.steps.some((s) => s.calls.some((x) => x.state !== 'done' && x.state !== 'failed'));
     }
 
-    function cmdButtonHtml() {
-        return state.commandOn ? '<button type="button" class="btn btn--outline btn--block btn--big cmd-open" ' +
-            'data-action="cmd-open" data-testid="cmd-open">' + MIC_ICON + escapeHtml(t('cmdOpen')) + '</button>' : '';
-    }
-
     // При запуске: сказанное в прошлый раз записалось не всё.
     function cmdOffer() {
         if (cmdLeft() && !$('#sheetRoot').innerHTML) cmdOpen();
@@ -59,7 +52,7 @@
         try {
             state.commandOn = (await api.request('/command', { quiet: true })).on;
         } catch (err) { state.commandOn = undefined; return; }
-        if (state.commandOn && state.view === 'manager-dash') renderManagerDash();
+        renderNav();
     }
 
     function cmdBtn(cls, act, text, more) {
@@ -107,7 +100,7 @@
         cmdMicOff(c);
         c.closed = true;
         if (cmd === c) cmd = null;
-        if (c.phase === 'written') refreshShown(); // под окном ещё прежние данные
+        if (c.phase === 'written') cmdRefresh(); // под окном ещё прежние данные
     }
 
     function cmdLive(c) { return cmd === c && !c.closed; }
@@ -445,10 +438,11 @@
         }
         cmdSending = false;
         const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
-        // Списки на других экранах перечитаются.
-        state.users = null;
-        state.clients = null;
-        state.tasks = null;
+        // Списки других экранов перечитаются. Под открытым экраном список остаётся, пока не придёт
+        // свежий: связь могла пропасть, и без него экран показал бы пустоту.
+        if (state.view !== 'team') state.users = null;
+        if (state.view !== 'team' && state.view !== 'day-new') state.clients = null;
+        if (state.view !== 'tasks') state.tasks = null;
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
@@ -460,8 +454,17 @@
         } else {
             toast(t('cmdPartly'), 'error');
         }
-        await refreshShown();
+        await cmdRefresh();
         if (!whole && !c.lost) cmdOffer();
+    }
+
+    // Записали с любого экрана — на нём видно записанное. «Часы за работу» и «Отчёты» сами по себе
+    // не перечитываются: там набранное и выбранные даты, они остаются.
+    async function cmdRefresh() {
+        await refreshShown();
+        if ($('#sheetRoot').innerHTML) return;
+        if (state.view === 'hours-entry') await heRefresh();
+        else if (state.view === 'reports') await refreshReports();
     }
 
     /* --- Запись звука --- */

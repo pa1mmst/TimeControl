@@ -1944,6 +1944,18 @@ def test_cmd78_absent(app):
     app.run("cmd78_absent")
 
 
+def test_cmd78_everywhere(app):
+    app.run("cmd78_everywhere")
+
+
+def test_cmd78_hours_screen(app):
+    app.run("cmd78_hours_screen")
+
+
+def test_cmd78_loading(app):
+    app.run("cmd78_loading")
+
+
 def test_cmd78_advance(app):
     app.run("cmd78_advance")
     assert _new_advances(app) == [(app.seed["worker"]["id"], 50.0)]

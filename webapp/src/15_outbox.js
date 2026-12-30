@@ -442,11 +442,13 @@
         try {
             if (DAY_VIEWS.indexOf(view) !== -1) {
                 const newDay = isOld(state.dayAt);
+                const placed = view === 'day-people' && !newDay ? dayPickPlaced() : null;
                 await dayRefresh();
+                if (placed && state.view === view) dayPickSync(placed);
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') renderDayNew();
+                else if (view === 'day-new') loadDayNewFields(); // поля тоже могли измениться
                 else renderDayPeople();
                 return;
             }

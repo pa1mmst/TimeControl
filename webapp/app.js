@@ -757,7 +757,7 @@
             "crWhatsApp": "Отправить в WhatsApp",
             "crPdf": "Файл PDF",
             "crPdfSent": "PDF пришёл вам в чат с ботом. Перешлите его заказчику.",
-            "cmdOpen": "Сказать голосом",
+            "cmdOpen": "Голосовой ввод",
             "cmdMicWait": "Включаю микрофон…",
             "cmdSpeak": "Говорите",
             "cmdExamples": "Например:",
@@ -1479,7 +1479,7 @@
             "crWhatsApp": "Надіслати у WhatsApp",
             "crPdf": "Файл PDF",
             "crPdfSent": "PDF прийшов вам у чат із ботом. Перешліть його замовнику.",
-            "cmdOpen": "Сказати голосом",
+            "cmdOpen": "Голосове введення",
             "cmdMicWait": "Вмикаю мікрофон…",
             "cmdSpeak": "Говоріть",
             "cmdExamples": "Наприклад:",
@@ -2201,7 +2201,7 @@
             "crWhatsApp": "Enviar por WhatsApp",
             "crPdf": "Archivo PDF",
             "crPdfSent": "El PDF está en su chat con el bot. Reenvíelo al cliente.",
-            "cmdOpen": "Decirlo con la voz",
+            "cmdOpen": "Entrada por voz",
             "cmdMicWait": "Encendiendo el micrófono…",
             "cmdSpeak": "Hable",
             "cmdExamples": "Por ejemplo:",
@@ -2970,11 +2970,13 @@
         try {
             if (DAY_VIEWS.indexOf(view) !== -1) {
                 const newDay = isOld(state.dayAt);
+                const placed = view === 'day-people' && !newDay ? dayPickPlaced() : null;
                 await dayRefresh();
+                if (placed && state.view === view) dayPickSync(placed);
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') renderDayNew();
+                else if (view === 'day-new') loadDayNewFields(); // поля тоже могли измениться
                 else renderDayPeople();
                 return;
             }
@@ -3377,6 +3379,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((btn) => {
             btn.hidden = btn.getAttribute('data-nav-role') !== role;
         });
+        $('#navMic').hidden = !(isManager() && state.commandOn);
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
@@ -3473,7 +3476,8 @@
             Object.keys(state.topics).forEach((k) => { if (k.indexOf('day.') !== 0) delete state.topics[k]; });
         }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
-        closeSheet();
+        // Окно голоса закрывает нижнюю панель: экран меняется под ним, только когда догрузился.
+        if (!(cmd && cmd.box.isConnected)) closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
@@ -3487,6 +3491,9 @@
         });
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+        });
+        document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+            el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label')));
         });
         // Переключатель RU · ES · UK: подсвечен текущий язык
         document.querySelectorAll('[data-lang-switch]').forEach((group) => {
@@ -4193,25 +4200,41 @@
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries, users, dayEntries] = await Promise.all([
-                api.request('/tasks/' + entry_id(taskId)),
-                api.taskEntries(taskId),
-                api.getUsersAll(),
-                heDayEntries(heDay).catch(() => null)
-            ]);
-            state.heCtx = {
-                task: task, entries: entries, onlyUser: opts.userId || null, dayEntries: dayEntries,
-                // доска #45: отключённым часы пишутся только за дни до отключения
-                users: new Map(users.map((u) => [u.id, u])),
-                // доска #44: кому часы запишутся по 0 €
-                noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
-            };
-            $('#heTaskTitle').innerHTML = jobHeadHtml(task.title);
+            state.heCtx = Object.assign({ onlyUser: opts.userId || null }, await heFetch(taskId, heDay));
+            $('#heTaskTitle').innerHTML = jobHeadHtml(state.heCtx.task.title);
             renderHoursEntry();
         } catch (err) {
             $('#heError').textContent = err.message;
             $('#heError').hidden = false;
         }
+    }
+
+    async function heFetch(taskId, date) {
+        const [task, entries, users, dayEntries] = await Promise.all([
+            api.request('/tasks/' + entry_id(taskId)),
+            api.taskEntries(taskId),
+            api.getUsersAll(),
+            heDayEntries(date).catch(() => null)
+        ]);
+        return {
+            task: task, entries: entries, dayEntries: dayEntries,
+            // доска #45: отключённым часы пишутся только за дни до отключения
+            users: new Map(users.map((u) => [u.id, u])),
+            // доска #44: кому часы запишутся по 0 €
+            noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
+        };
+    }
+
+    // Свежие записи под набранным (доска #78). Не прочиталось — остаётся как было.
+    async function heRefresh() {
+        const ctx = state.heCtx;
+        if (!ctx || ctx.saving) return;
+        try {
+            const fresh = await heFetch(ctx.task.id, $('#heDate').value);
+            if (state.heCtx !== ctx || ctx.saving) return;
+            Object.assign(ctx, fresh);
+            renderHoursEntry();
+        } catch (err) { /* «Сохранить» всё равно сверит записи с сервером */ }
     }
 
     function heDateLabel() {
@@ -5236,6 +5259,13 @@
         if (state.reportsTab === 'payouts') renderPayoutsTab(body);
         else if (state.reportsTab === 'changes') renderChangesTab(body);
         else renderManagerSummary(body);
+    }
+
+    // Перечитать открытую вкладку за те же даты (доска #78).
+    async function refreshReports() {
+        if ($('#payData')) await refreshPayPreview();
+        else if ($('#repData')) await refreshManagerSummary();
+        else if (state.reportsTab === 'changes') renderReportsBody();
     }
 
     function periodPickerHtml(start, end) {
@@ -7456,7 +7486,7 @@
         else if (action === 'voice-del') voiceDelete(button, locId);
     }
     /* ========================================================
-     * 16b. СКАЗАТЬ ГОЛОСОМ (доска #78): руководитель говорит фразу, сервер отвечает вопросом
+     * 16b. ГОЛОС (доска #78): микрофон в нижней панели (#navMic), руководитель говорит фразу, сервер отвечает вопросом
      *      или списком того, что изменится; пишется только после «Да, записать» — теми же
      *      запросами, что у ручного ввода. Кнопки нет, пока на сервере не настроено.
      * ======================================================== */
@@ -7465,8 +7495,6 @@
     const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
     const CMD_BARS = 21;      // столбиков в волне
-    const MIC_ICON = btnIcon('<rect x="9" y="3" width="6" height="11" rx="3"/>' +
-        '<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>');
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
     // поэтому ответ на прежнюю её не заменит.
     let cmd = null;
@@ -7499,11 +7527,6 @@
         return plan.steps.some((s) => s.calls.some((x) => x.state !== 'done' && x.state !== 'failed'));
     }
 
-    function cmdButtonHtml() {
-        return state.commandOn ? '<button type="button" class="btn btn--outline btn--block btn--big cmd-open" ' +
-            'data-action="cmd-open" data-testid="cmd-open">' + MIC_ICON + escapeHtml(t('cmdOpen')) + '</button>' : '';
-    }
-
     // При запуске: сказанное в прошлый раз записалось не всё.
     function cmdOffer() {
         if (cmdLeft() && !$('#sheetRoot').innerHTML) cmdOpen();
@@ -7516,7 +7539,7 @@
         try {
             state.commandOn = (await api.request('/command', { quiet: true })).on;
         } catch (err) { state.commandOn = undefined; return; }
-        if (state.commandOn && state.view === 'manager-dash') renderManagerDash();
+        renderNav();
     }
 
     function cmdBtn(cls, act, text, more) {
@@ -7564,7 +7587,7 @@
         cmdMicOff(c);
         c.closed = true;
         if (cmd === c) cmd = null;
-        if (c.phase === 'written') refreshShown(); // под окном ещё прежние данные
+        if (c.phase === 'written') cmdRefresh(); // под окном ещё прежние данные
     }
 
     function cmdLive(c) { return cmd === c && !c.closed; }
@@ -7902,10 +7925,11 @@
         }
         cmdSending = false;
         const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
-        // Списки на других экранах перечитаются.
-        state.users = null;
-        state.clients = null;
-        state.tasks = null;
+        // Списки других экранов перечитаются. Под открытым экраном список остаётся, пока не придёт
+        // свежий: связь могла пропасть, и без него экран показал бы пустоту.
+        if (state.view !== 'team') state.users = null;
+        if (state.view !== 'team' && state.view !== 'day-new') state.clients = null;
+        if (state.view !== 'tasks') state.tasks = null;
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
@@ -7917,8 +7941,17 @@
         } else {
             toast(t('cmdPartly'), 'error');
         }
-        await refreshShown();
+        await cmdRefresh();
         if (!whole && !c.lost) cmdOffer();
+    }
+
+    // Записали с любого экрана — на нём видно записанное. «Часы за работу» и «Отчёты» сами по себе
+    // не перечитываются: там набранное и выбранные даты, они остаются.
+    async function cmdRefresh() {
+        await refreshShown();
+        if ($('#sheetRoot').innerHTML) return;
+        if (state.view === 'hours-entry') await heRefresh();
+        else if (state.view === 'reports') await refreshReports();
     }
 
     /* --- Запись звука --- */
@@ -10212,7 +10245,7 @@
         // «Назначить работу» — первой на экране и весь день одинаковая (доска #67). Не залита,
         // чтобы не спутать с «Записать часы».
         let h = '<button type="button" class="btn btn--outline btn--block btn--big day-top" data-action="day-assign" ' +
-            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + cmdButtonHtml() + hintsHtml();
+            'data-testid="day-assign">' + PLUS_ICON + escapeHtml(t('dayAssign')) + '</button>' + hintsHtml();
         let hoursBtn = '';
         if (!td.jobs.length) {
             h += '<div class="card day-empty" data-testid="day-empty">' +
@@ -10479,6 +10512,22 @@
         state.dayPick = { taskId: taskId, here: here.length, picked: new Set(here.length ? here : was) };
         renderDayPeople();
         showScreen('day-people');
+    }
+
+    // Кто сегодня поставлен на работу открытого экрана «Кто едет?».
+    function dayPickPlaced() {
+        const job = state.day.today.jobs.find((j) => j.task_id === state.dayPick.taskId);
+        return ((job && job.people) || []).filter((p) => p.placed).map((p) => p.user_id);
+    }
+
+    // День перечитан под открытыми галочками: кого тем временем поставили или сняли (голосом, с другого
+    // телефона), меняем и здесь — «Назначить» шлёт весь список и вернул бы как было. Остальное не трогаем.
+    function dayPickSync(was) {
+        const pick = state.dayPick;
+        const now = dayPickPlaced();
+        now.filter((id) => was.indexOf(id) === -1).forEach((id) => pick.picked.add(id));
+        was.filter((id) => now.indexOf(id) === -1).forEach((id) => pick.picked.delete(id));
+        pick.here = now.length;
     }
 
     // С экрана задания: день мог поменять другой руководитель, поэтому сначала перечитать.

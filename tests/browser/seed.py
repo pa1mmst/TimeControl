@@ -75,6 +75,7 @@ with Session(engine) as s:
         "worker": {"id": w1.id, "tg_id": TG_WORKER, "name": w1.name},
         "worker2": {"id": w2.id, "tg_id": TG_WORKER2, "name": w2.name},
         "worker3": {"id": w3.id, "tg_id": TG_WORKER3, "name": w3.name},
+        "client": cl.id,
         "task_harvest": t1.id,
         "task_water": t2.id,
     }, ensure_ascii=False))

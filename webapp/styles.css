@@ -744,6 +744,27 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 
 .bottom-nav__item.is-active { background: var(--accent); color: var(--accent-ink); }
 
+/* Голос (доска #78): круглая между вкладками */
+.nav-mic {
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin: 0 4px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--tap); box-shadow: var(--tap-edge);
+    color: var(--tap-ink);
+    cursor: pointer;
+    transition: transform .15s var(--ease-out);
+}
+.nav-mic svg { width: 30px; height: 30px; }
+.nav-mic:active { transform: scale(.95); }
+
 /* ============================================================
    ПУСТОЕ СОСТОЯНИЕ
    ============================================================ */
@@ -1748,7 +1769,6 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 /* ============================================================
    СКАЗАТЬ ГОЛОСОМ (доска #78, 58b_command.js)
    ============================================================ */
-.cmd-open { margin-top: 8px; }
 [data-cmd-box] { overflow-wrap: anywhere; } /* длинное имя не раздвигает окно */
 .cmd-time { margin: 8px 0 16px; font-size: var(--fs-sum); font-weight: 800; line-height: 1.1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cmd-time.is-on { color: var(--text); }
