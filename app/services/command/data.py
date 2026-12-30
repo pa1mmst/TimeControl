@@ -45,6 +45,8 @@ MAX_CHARS = 12_000    # и знаков: длинный ответ стоит д
 MAX_CELL = 300
 MAX_LENGTH = 100_000  # самое длинное значение внутри запроса
 MAX_PATTERN = 100     # и образец LIKE
+MAX_LIKE = 2_000      # в стольких первых знаках LIKE ищет
+MAX_COLUMNS = 60
 MAX_SECONDS = 2.0     # один запрос; дольше — «спроси проще»
 MAX_CHANGES = 5_000   # последние записи журнала
 CENT = Decimal("0.01")
@@ -292,10 +294,12 @@ class Snapshot:
                             deterministic=True)
         con.create_function("upper", 1, lambda s: s.upper() if isinstance(s, str) else s,
                             deterministic=True)
-        con.create_function("like", 2, _like, deterministic=True)
+        self.until = 0.0
+        con.create_function("like", 2, self._like, deterministic=True)
         con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_LENGTH)
         con.setlimit(sqlite3.SQLITE_LIMIT_LIKE_PATTERN_LENGTH, MAX_PATTERN)
         con.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 20_000)
+        con.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, MAX_COLUMNS)
         con.set_authorizer(self._may)
 
     def _fill(self, table: str, rows: Iterable[tuple]) -> None:
@@ -305,6 +309,12 @@ class Snapshot:
             f"INSERT INTO {table} VALUES ({','.join('?' * len(cols.split(',')))})",
             ([_put(x) for x in row] for row in rows))
         self.con.commit()
+
+    def _like(self, pattern, text) -> bool | None:
+        # Внутри одного шага SQLite обработчик времени не зовёт, а сравнение текста — наш, небыстрый код.
+        if time.monotonic() > self.until:
+            raise TimeoutError
+        return _like(pattern, text)
 
     @staticmethod
     def _may(action, _table, name, *_):
@@ -319,26 +329,27 @@ class Snapshot:
             self.con.set_authorizer(None)
             self._fill("changes", _changes(self.db, self.lang))
             self.con.set_authorizer(self._may)
-        until = time.monotonic() + MAX_SECONDS
-        self.con.set_progress_handler(lambda: time.monotonic() > until, 1_000)
+        self.until = time.monotonic() + MAX_SECONDS
+        self.con.set_progress_handler(lambda: time.monotonic() > self.until, 1_000)
+        more, rows, size = False, [], 0
         try:
             cur = self.con.execute(sql.strip().rstrip(";"))
             if cur.description is None:
                 raise BadQuery("only SELECT is allowed")
             columns = [c[0] for c in cur.description]
-            rows = cur.fetchmany(MAX_ROWS + 1)
-        except (sqlite3.Error, sqlite3.Warning, ValueError, OverflowError) as err:
-            text = "too slow, ask for less" if "interrupted" in str(err) else str(err)[:300]
-            raise BadQuery(text) from None
-        more, out, size = len(rows) > MAX_ROWS, [], 0
-        for row in rows[:MAX_ROWS]:
-            row = [_shown(x) for x in row]
-            size += sum(len(str(x)) + 3 for x in row)
-            if size > MAX_CHARS:
-                more = True
-                break
-            out.append(row)
-        return {"columns": columns, "rows": out, "more": more}
+            for row in cur:  # по одной: лишние строки не копим
+                row = [_shown(x) for x in row]
+                size += sum(len(str(x)) + 3 for x in row)
+                if len(rows) == MAX_ROWS or size > MAX_CHARS:
+                    more = True
+                    break
+                rows.append(row)
+        except (sqlite3.Error, sqlite3.Warning, ValueError, ArithmeticError) as err:
+            slow = time.monotonic() > self.until
+            raise BadQuery("too slow, ask for less" if slow else str(err)[:300] or "bad number") from None
+        finally:
+            cur = None  # недочитанный запрос держал бы таблицы занятыми
+        return {"columns": columns, "rows": rows, "more": more}
 
     def close(self) -> None:
         self.con.close()
@@ -359,7 +370,7 @@ def _like(pattern, text) -> bool | None:
     if pattern is None or text is None:
         return None
     # Не регулярным выражением: «%а%а%а…» оно перебирало бы минутами, а прервать его нечем.
-    text = str(text).casefold()[:MAX_LENGTH // 10]
+    text = str(text)[:MAX_LIKE].casefold()
     first, *rest = str(pattern).casefold()[:MAX_PATTERN].split("%")
     if not _fits(first, text):
         return False

@@ -29,21 +29,40 @@ _MONTHS = [re.compile(x, re.IGNORECASE) for x in (  # по порядку; це�
     r"ноябр[ьяе]|листопад[аі]?|noviembre", r"декабр[ьяе]|груд(?:ень|ня|ні)|diciembre")]
 # «21 декабря», «с 21 по 27 грудня 2026», «del 21 al 27 de diciembre»
 _DATED = re.compile(
-    r"\b(?P<days>\d{1,2}(?:(?:\s*[,–—-]\s*|\s+(?:и|по|до|та|і|й|y|al|a)\s+)\d{1,2})*)\s+(?:de\s+)?(?P<month>"
+    r"\b(?P<days>\d{1,2}(?:-?(?:го|е|ого))?(?:(?:\s*[,–—-]\s*|\s+(?:и|по|до|та|і|й|y el|y|al|a)\s+)\d{1,2}(?:-?(?:го|е|ого))?)*)"
+    r"\s+(?:de\s+)?(?P<month>"
     + "|".join(x.pattern for x in _MONTHS) + r")\b(?:\s+(?:de\s+)?(?P<year>\d{4}))?", re.IGNORECASE)
 # «с 21 по 27» без месяца; «с 18 до 20 €» — это ставка
+_SLASHED = re.compile(r"\b(\d{1,2})/(\d{1,2})(/\d{4})?\b")  # 21/12/2026
 _RANGE = re.compile(r"\b(?:с|з|del)\s+(\d{1,2})\s+(?:по|al)\s+(\d{1,2})\b(?![.,]\d|\s*(?:€|%|[a-zа-яіїєґ]))",
                     re.IGNORECASE)
 _THOUSANDS = re.compile(r"\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*(?:[.,]\d{1,2})?")
 _MONTH_OF = re.compile(r"(\d{4})-(\d\d)(?!\d)")
 # «Вы должны 50» о том, кому переплатили на 50, — неправда: минус в ответе должен быть слышен.
 _LESS = re.compile(r"[-−]\s*\d|перепла|больше|лишн|меньше|минус|долж\w+ (?:вам|нам)|аванс|зайв|більше|менше|мінус|"
-                   r"вин\w+ (?:вам|нам)|de más|menos|adelant|le debe a usted", re.IGNORECASE)
+                   r"вин\w+ (?:вам|нам)|de más|más de lo|menos|adelant|le debe a usted|debe\w* .*a la (?:granja|finca)|"
+                   r"negativ|отрицат|від.ємн|разниц|різниц|diferencia|сниз|упал|зниз|впал|baj[óa]", re.IGNORECASE)
 _LITERAL = {Decimal(1), Decimal(2), Decimal(100)}  # «половина», проценты
-# «Записала часы» рядом с командами: ничего ещё не записано, человек только увидит шаги.
-CLAIMS = re.compile(r"\s*(?:готово|(?:записал|создал|добавил|удалил|отметил|назначил|видалил|додал|створил|"
-                    r"позначил|призначил)а?|записываю|записую|добавляю|додаю|listo|hecho|apunto|anoto|añado|"
-                    r"(?:he )?(?:apuntado|anotado|añadido|creado|eliminado|borrado|registrado))\b", re.IGNORECASE)
+# «Записала часы»: сама модель не пишет ничего, а команды человек ещё не подтвердил.
+_CLAIMS = re.compile(
+    r"\s*(?:готово|сделано|зроблено|(?:записыва|добавля|удаля|созда|отмеча|назнача|отменя|запису|дода|видаля|"
+    r"створю|познача|признача|скасову)ю|запишу|добавлю|удалю|создам|listo|hecho|(?:lo |la |los |las |le )?"
+    r"(?:apunto|anoto|añado|registro|elimino|borro|creo el|creo la))\b", re.IGNORECASE)
+# А это бывает и правдой: «Кто удалил работу?» — «Удалил Павел».
+_WROTE = re.compile(
+    r"\s*(?:записал|создал|добавил|удалил|отметил|назначил|отменил|выдал|видалил|додал|створил|позначил|призначил|"
+    r"скасував|скасувал|видав|видал)[аи]?\b|\s*he (?:apuntado|anotado|añadido|creado|eliminado|borrado|registrado)\b", re.IGNORECASE)
+_WRITTEN = re.compile(
+    r"\b(?:запис|добавл|удал|созд|отмеч|назнач|отмен|выд|дода|видал|створ|познач|признач|скасова)"
+    r"(?:ан|[её]н|н)(?:[аоы]|[ео]?)\b|\b(?:apuntad|anotad|añadid|cread|eliminad|borrad|registrad)[oa]s?\b",
+    re.IGNORECASE)
+_ASKED = re.compile(
+    r"[?¿]|\b(?:кто|кого|кому|что|чего|когда|сколько|почему|где|как\w*|покажи|скажи|есть ли|"
+    r"хто|кого|що|коли|скільки|чому|де|як\w*|чи|скажи|"
+    r"qui[eé]n\w*|qu[eé]|cu[aá]nd?t?[oa]s?|por qu[eé]|d[oó]nde|c[oó]mo|cu[aá]l\w*|dime|enseña)\b", re.IGNORECASE)
+_COMMENT = re.compile(r"/\*.*?\*/|--[^\n]*", re.DOTALL)
+_TYPED = re.compile(r"\bselect\s+(?:distinct\s+)?(\d[\d.]*)(?=\s*(?:,|\bas\b|\bfrom\b|$))|"
+                    r",\s*(\d[\d.]*)(?=\s*(?:\bas\b|\bfrom\b))", re.IGNORECASE)
 _LISTED = re.compile(r"^\d+: ", re.MULTILINE)  # номер записи в списках prompt
 _EURO = re.compile(r"(\d)[.,](\d{1,2})(?=[\u00a0\u202f ]?€)")
 _MONEY = re.compile(r",\s*€")  # «Долг, €»; «Часов по 0 €» — это часы
@@ -120,10 +139,15 @@ class _Known:
             self._text(_LISTED.sub("", text))
         for got in looks:
             self._dates(got["sql"])
-            if self._made_up(got["sql"]):
+            sql = _COMMENT.sub(" ", got["sql"])
+            if self._made_up(sql):
                 continue
+            typed = self._typed(sql)
             self.numbers.add(Decimal(len(got["rows"])))
             for at, name in enumerate(got["columns"]):
+                cells = {row[at] for row in got["rows"]}
+                if typed and len(cells) == 1 and str(next(iter(cells))) in {str(x) for x in typed}:
+                    continue
                 self._text(name)
                 for x in (row[at] for row in got["rows"]):
                     if isinstance(x, str):
@@ -137,6 +161,10 @@ class _Known:
         said = {v for token in _NUMBER.findall(sql) for v in _values(token)}
         return not re.search(r"\bfrom\b", sql, re.IGNORECASE) \
             and not said <= self.numbers | self.below | _LITERAL
+
+    def _typed(self, sql: str) -> set[Decimal]:
+        """Числа, вписанные в запрос столбцом: «SELECT 500 FROM people», «…, 500 AS долг»."""
+        return {v for m in _TYPED.finditer(sql) for v in _values(m[1] or m[2])} - self.numbers
 
     def _dates(self, text: str) -> str:
         """Запомнить дни и вернуть текст без них."""
@@ -153,6 +181,9 @@ class _Known:
     def undated(self, text: str) -> str:
         """Ответ без дней, которые в данных есть: «с 21 по 27 декабря»."""
         days = {d.day for d in self.days}
+        text = _SLASHED.sub(lambda m: " " if any(
+            (d.day, d.month) == (int(m[1]), int(m[2])) and m[3] in (None, f"/{d.year}") for d in self.days)
+            else m[0], text)
 
         def dated(m: re.Match) -> str:
             *early, last = (int(g) for g in _groups(m["days"]))
@@ -191,6 +222,12 @@ class _Known:
         day, month = parts
         return len(month) == 2 and any(
             (int(day), int(month)) == (d.day, d.month) for d in self.days)
+
+
+def claims(text: str, phrase: str, *, looked: bool) -> bool:
+    """Ответ уверяет, что уже записал. looked — ответ о данных: «Выдано 300 €» там правда."""
+    return bool(_CLAIMS.match(text) or not _ASKED.search(phrase) and (
+        _WROTE.match(text) or not looked and _WRITTEN.search(text)))
 
 
 def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: date) -> list[str]:

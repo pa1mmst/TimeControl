@@ -40,6 +40,19 @@ from app.tz import today_local
 
 MAX_TEXT = 1000
 NAME = re.compile(r"(?<=[\w,;:] )(?!Telegram|WhatsApp)[A-ZÁÉÍÓÚÑА-ЯЁІЇЄҐ][^\W\d_]{2,}")
+# «Всем, кто вчера работал»: людей назвали не именами, и найти их модель должна была сама.
+# «Все» — только с запятой («все, у кого…»): «выплати Кариму все» — это «всё».
+GROUP = re.compile(
+    r"\b(?:всем|всех|все(?=,)|каждо\w*|тем|тех|тому|той|кто|кого|кому|чь[яеию]\w*|остальн\w*|друг\w*|обоим|обеим|"
+    r"сам(?:ому|ой|ого)|люд\w*|ребят\w*|рабоч\w*|работник\w*|бригад\w*|команд\w*|ем[ую]|его|ей|е[её]|им|их|"
+    r"усі|всі|усім|всім|усіх|всіх|кожн\w*|тим|тих|тій|хто|кого|решт\w*|інш\w*|обом|робітник\w*|працівник\w*|"
+    r"йому|його|їй|її|їм|їх|"
+    r"tod[oa]s|cada|quien\w*|(?:al?|los|las|el|la) que|demás|rest[oa]\w*|otr[oa]s|ambos|gente|trabajador\w*|equipo|"
+    r"cuadrilla)\b", re.IGNORECASE)
+# «Отмени последний аванс»: запись назвали не именем.
+RECORD = re.compile(r"\b(?:последн|вчера|сегодня|недел|останн|вчора|учора|сьогодн|тижн|últim|ayer|hoy|seman)",
+                    re.IGNORECASE)
+MONEY = ("advance", "pay", "cancel_money")
 SURE = 0.8  # похожесть, с которой слово и с маленькой буквы — точно имя: «юсафу» — Youssef
 MAX_NAME = 100  # длиннее — не имя: сравнивать по звуку незачем
 
@@ -718,7 +731,8 @@ class Planner:
         heard = scores[ref] > 0
         # «Всем, кому должны больше ста»: имени во фразе нет и не будет, его дали записи.
         if not heard and ref in self.draft.found.get(kind, ()) and i >= 0 \
-                and self.draft.commands[i].type not in SAID_ONLY and not self._someone_else(kind, scores):
+                and self.draft.commands[i].type not in SAID_ONLY and not self._someone_else(kind, scores) \
+                and not self._nobody_said(kind, self.draft.commands[i].type):
             self.looked_up = True
             return self.all(kind)[ref]
         others = names.rivals(ref, scores) or []
@@ -750,8 +764,15 @@ class Planner:
         return self.choose(f"s.{kind}.{ref}", i, kind, self.t(f"cmd_q_{kind}_heard", heard=word)
                            if word else ask, [ref, *others])
 
+    def _nobody_said(self, kind: str, command: str) -> bool:
+        """Деньги, а во фразе ни группы, ни записи: «Кариму аванс двадцать», Карима в приложении нет."""
+        return kind == "person" and command in MONEY and not GROUP.search(self.phrase) \
+            and not (command == "cancel_money" and RECORD.search(self.phrase))
+
     def _someone_else(self, kind: str, scores: dict[int, float]) -> bool:
         """Во фразе назван кто-то другой: «дай Кариму…», а модель «нашла в записях» Фатиму."""
+        if kind == "person" and GROUP.search(self.phrase):
+            return False  # «всем, кто работал с Ахмедом», «всем, кроме Ахмеда»: имя здесь не получатель
         others = {x: s for x, s in scores.items() if s and x not in self._mentioned(kind)}
         if any(s >= SURE for s in others.values()):
             return True

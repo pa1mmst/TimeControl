@@ -36,9 +36,12 @@ class Talk:
             return f"The app cannot read this: {why}. Send the whole answer again as one JSON object."
         if draft.answer is None:
             return None
-        if draft.commands and facts.CLAIMS.match(draft.answer.text):
+        if self._claims(draft, "" if draft.commands else self.text):
+            if not draft.commands:
+                return ("Nothing has been written: only commands write, after the manager's yes. If the phrase "
+                        "asks to change something, send the commands and no answer.")
             return ("Nothing is written yet, and the screen shows the commands itself. Send the same JSON "
-                    "with no answer, or with only what the phrase asked about.")
+                    "with no answer. If the phrase also asked about something written earlier, keep that answer.")
         if new := self._strangers(draft):
             return ("These numbers in answer.text are in no lookup result: " + ", ".join(new)
                     + ". Get them with look (let SQL calculate) or leave them out. "
@@ -51,6 +54,9 @@ class Talk:
                     "look it up now. If it is only about what the app cannot do or where to do it, "
                     "send the same JSON again.")
         return None
+
+    def _claims(self, draft: d.Draft, phrase: str) -> bool:
+        return facts.claims(draft.answer.text, phrase, looked=bool(self.looks.done) and not draft.commands)
 
     def _strangers(self, draft: d.Draft) -> list[str]:
         return facts.strangers(draft.answer.text, self.looks.done, self.known, self.today)
@@ -66,7 +72,7 @@ class Talk:
         finally:
             self.looks.close()
         draft = d.read(raw) or d.Draft(unclear=True)
-        if draft.commands and draft.answer and facts.CLAIMS.match(draft.answer.text):
+        if draft.answer and self._claims(draft, self.text):
             draft.answer = None
         # Номера «из данных» — только те, что данные и правда вернули.
         there = self.looks.ids()

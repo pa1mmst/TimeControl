@@ -145,6 +145,8 @@ def test_division_keeps_the_cents(snap, w):
     "SELECT '" + "a" * 5000 + "' GLOB '" + "*a" * 60 + "*b'",
     "SELECT group_concat(a.day || b.day || c.day) FROM days a, days b, days c",
     "SELECT count(*) FROM days a, days b, days c, days d WHERE a.day || b.day LIKE '%x%'",
+    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n WHERE replace("
+    "printf('%05000d', 0), '0', 'aa') || i LIKE '%_" + "a" * 90 + "b%'",
     "SELECT hex(randomblob(90000)) FROM days", "SELECT zeroblob(90000) FROM days",
 ])
 def test_heavy_query_does_not_hold_the_server(snap, sql):
@@ -154,6 +156,12 @@ def test_heavy_query_does_not_hold_the_server(snap, sql):
     except BadQuery:
         pass
     assert time.monotonic() - began < 4
+
+
+@pytest.mark.parametrize("sql", ["SELECT 9e999", "SELECT 1e30", "SELECT sum(9e999) FROM days", "SELECT -9e999"])
+def test_monstrous_number_is_a_bad_query(snap, sql):
+    with pytest.raises(BadQuery):
+        snap.ask(sql)
 
 
 @pytest.mark.parametrize("pattern, text, fits", [
@@ -230,6 +238,13 @@ def test_invented_numbers_are_caught(text, bad):
 
 
 @pytest.mark.parametrize("text", [
+    "entre el 21 y el 27 de diciembre", "21/12/2026", "21-го декабря", "21–27 декабря", "за 21 и 27 декабря",
+])
+def test_day_in_words_passes(text):
+    assert not facts.strangers(text, [look(["День"], ["2026-12-21"], ["2026-12-27"])], [], TODAY)
+
+
+@pytest.mark.parametrize("text", [
     "Ставку подняли с 21 до 28 €", "Работали с 21 по 28 часов", "Последний раз 21 октября",
     "Последний раз 21 декабря 2019", "У Ахмеда 21 червоних", "21 человек",
 ])
@@ -242,6 +257,22 @@ def test_overpaid_person_is_not_called_owed():
     got = look(["Кто", "Долг, €"], ["Ahmed", -50.0])
     assert facts.strangers("Вы должны Ahmed 50 €", [got], [], TODAY)
     assert not facts.strangers("Ahmed получил на 50 € больше, чем заработал", [got], [], TODAY)
+
+
+@pytest.mark.parametrize("text", [
+    "Ahmed debe 50 € a la granja", "Разница 50 ч", "La diferencia es de 50 horas", "Снизилось на 50 ч",
+])
+def test_less_may_be_said_in_words(text):
+    assert not facts.strangers(text, [look(["Кто", "Разница"], ["Ahmed", -50.0])], [], TODAY)
+
+
+@pytest.mark.parametrize("sql, bad", [
+    ("SELECT 500 FROM people LIMIT 1", True), ("SELECT 500 /* from */", True), ("SELECT 500 AS d FROM people", True),
+    ("SELECT hours * 100 FROM hours WHERE hours IN (1, 5, 3)", False),
+    ("SELECT amount FROM given WHERE amount = 500", False),
+])
+def test_number_typed_beside_from(sql, bad):
+    assert bool(facts.strangers("Долг 500 €", [look(["x"], [500], sql=sql)], [], TODAY)) is bad
 
 
 def test_number_typed_into_the_query_is_not_data():
@@ -431,6 +462,46 @@ def test_ordinary_words_are_not_somebody_else(w, talk, text):
     got, _ = talk([ask_db("SELECT id, name FROM people"), say(
         {"commands": [{"type": "advance", "people": [ref], "amount": 20}], "found": {"person": [ref]}})], text)
     assert got["status"] == "check", got["questions"]
+
+
+@pytest.mark.parametrize("text, status", [
+    ("всем, кому должны больше ста, кроме Ахмеда, аванс двадцать", "check"),
+    ("всем, кто работал на Рождество, аванс двадцать", "check"),
+    ("тем, кто был в Валенсии, аванс двадцать через Bizum", "check"),
+    ("a todos los que trabajaron en Navidad veinte euros", "check"),
+    ("Кариму аванс двадцать", "ask"), ("дай кариму аванс двадцать", "ask"),
+    ("Привет. Кариму аванс двадцать", "ask"), ("выплати Кариму все", "ask"), ("un anticipo a Karim", "ask"),
+])
+def test_found_people_need_a_group_in_the_phrase(w, talk, text, status):
+    """Карима в приложении нет, а модель «нашла» других: с деньгами такое не проходит."""
+    ref = w["p"]["Juan García"]
+    got, _ = talk([ask_db("SELECT id, name FROM people"), say(
+        {"commands": [{"type": "advance", "people": [ref], "amount": 20}], "found": {"person": [ref]}})], text)
+    assert got["status"] == status
+
+
+@pytest.mark.parametrize("claim", ["Записала Ahmed Benali аванс 20 €.", "Удалила работу.", "Аванс 20 € записан.",
+                                   "Добавлено.", "Lo apunto.", "Anticipo apuntado."])
+def test_no_commands_nothing_is_written(talk, claim):
+    lying = say({"answer": {"text": claim}})
+    got, _ = talk([lying, lying], "дай Ахмеду аванс 20")
+    assert got["status"] == "unclear" and not got.get("answer")
+
+
+@pytest.mark.parametrize("phrase, true", [
+    ("кто удалил запись", "Удалил запись Boss."), ("когда записан последний аванс", "Аванс записан вчера."),
+    ("авансы за неделю", "Авансов за неделю не выдано."),
+])
+def test_past_deeds_may_be_told(w, talk, phrase, true):
+    got, _ = talk([ask_db("SELECT 1 FROM people"), say({"answer": {"text": true}})], phrase)
+    assert got["status"] == "answer" and got["answer"]["text"] == true
+
+
+def test_true_answer_beside_a_command_stays(w, talk):
+    both = say({"answer": {"text": "Удалил запись Boss."},
+                "commands": [{"type": "advance", "people": [w["p"]["Juan García"]], "amount": 20}]})
+    got, _ = talk([both, both], "кто удалил запись и дай Хуану аванс двадцать")
+    assert got["status"] == "check" and got["answer"]["text"] == "Удалил запись Boss."
 
 
 @pytest.mark.parametrize("claim", ["Записала аванс Juan García.", "Готово!", "Apunto el anticipo.", "He creado todo."])
