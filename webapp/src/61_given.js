@@ -154,7 +154,9 @@
                 toast(err.message, 'error');
             }
             // Окно выплаты закрывается (из списка — обратно в него), суммы перечитываются.
+            // Закрыли, пока шла отмена, — список уже открыт и прочитан до неё: читаем снова.
             if (btn.isConnected) closeSheet();
+            else refreshGivenSheet();
             if (state.view === 'money') savePayPlace();
             await (state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable());
         } finally {

@@ -60,7 +60,7 @@ module.exports = (SEED) => {
       await noSideScroll(page, 'свёрнутая карточка');
 
       for (const key of ['card.money', 'card.stuff', 'card.hours', 'card.data']) await openTopic(page, key);
-      await page.waitForSelector(CARD + ' [data-testid="person-given"] .given', { timeout: 6000 });
+      await page.waitForSelector(CARD + ' [data-testid="person-given"] [data-testid="given-row"]', { timeout: 6000 });
       await noSideScroll(page, 'раскрытая карточка');
       await page.click('[data-topic="card.hours"] > summary'); // часы свернули обратно
 

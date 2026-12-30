@@ -1644,6 +1644,8 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 .week-other { margin: 0 0 12px; text-align: center; font-size: var(--fs-body); font-weight: 700; }
 .pay-person__net { display: flex; flex-direction: column; align-items: flex-end; }
 .pay-person__state { font-size: var(--fs-note); font-weight: 600; }
+/* «Pagado por adelantado» переносится: иначе на 320 px имя рассыпается по буквам (доска #75). */
+.rep-item .pay-person__state { white-space: normal; max-width: 7em; text-align: right; }
 .day-row::after, .pay-rest > summary::after, .team-inactive > summary::after { content: ""; }
 .day-row::after, .pay-rest > summary::after, .team-inactive > summary::after,
 .pay-person__go {

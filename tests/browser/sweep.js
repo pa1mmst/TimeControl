@@ -289,7 +289,8 @@ module.exports = (SEED) => {
       await page.click('#userSummaryBody [data-testid="week-sum"]'); // дни и итоги (доска #77)
       const card = norm(await text(page, '#userSummaryBody')).replace(/\s+/g, ' ');
       data.card = card;
-      for (const s of ['Пётр Сидоров', 'Заработано 4 ч 50 €', '12,50 €/ч', 'Секатор №3',
+      expect(norm(await text(page, '#summaryTitle')) === 'Пётр Сидоров', 'в заголовке не имя');
+    for (const s of ['Заработано 4 ч 50 €', '12,50 €/ч', 'Секатор №3',
         'Полив · Поле 2']) {
         expect(card.includes(s), 'в карточке работника нет «' + s + '»: ' + card);
       }
@@ -363,7 +364,7 @@ module.exports = (SEED) => {
       for (const s of ['Пётр Сидоров', 'Олег Иванов', '4 ч', '6 ч']) {
         expect(pay.includes(s), 'вкладка «Выплаты» без «' + s + '»: ' + pay);
       }
-      expect(/\d+[.,]\d\d/.test(pay), 'во вкладке «Выплаты» нет денежных сумм: ' + pay);
+      expect(/\d\s€/.test(pay), 'во вкладке «Выплаты» нет денежных сумм: ' + pay);
       await page.click('#reportsSegment [data-reports-tab="summary"]');
       await reportsReady(page, /Ферма Солнечная/);
       const sum = await text(page, '#reportsBody');
@@ -432,7 +433,7 @@ module.exports = (SEED) => {
       const o = rows.find((r) => r[0] === 'Олег Иванов');
       expect(p && p.slice(1).includes('4'), 'в матрице у Петра нет 4: ' + JSON.stringify(rows));
       expect(o && o.slice(1).includes('6'), 'в матрице у Олега нет 6: ' + JSON.stringify(rows));
-      expect((await text(page, '#matrixBody')).includes('Полив'), 'в матрице нет названия задания');
+      expect((await text(page, '#matrixTitle')).includes('Полив'), 'в заголовке нет названия работы');
       await tgBack(page);
       await page.waitForSelector('#screenTasks:not([hidden])', { timeout: 4000 });
     },

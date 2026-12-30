@@ -143,7 +143,7 @@
             "status.draft": "черновик",
             "status.active": "активна",
             "status.done": "завершена",
-            "status.cancelled": "отменено",
+            "status.cancelled": "отменена",
             "taskClient": "Заказчик",
             "taskLocations": "Поля",
             "taskDates": "Даты",
@@ -794,7 +794,7 @@
             "status.draft": "чернетка",
             "status.active": "активна",
             "status.done": "завершена",
-            "status.cancelled": "скасовано",
+            "status.cancelled": "скасована",
             "taskClient": "Замовник",
             "taskLocations": "Поля",
             "taskDates": "Дати",
@@ -1445,7 +1445,7 @@
             "status.draft": "borrador",
             "status.active": "activo",
             "status.done": "terminado",
-            "status.cancelled": "cancelada",
+            "status.cancelled": "cancelado",
             "taskClient": "Cliente",
             "taskLocations": "Campos",
             "taskDates": "Fechas",
@@ -8335,7 +8335,9 @@
                 toast(err.message, 'error');
             }
             // Окно выплаты закрывается (из списка — обратно в него), суммы перечитываются.
+            // Закрыли, пока шла отмена, — список уже открыт и прочитан до неё: читаем снова.
             if (btn.isConnected) closeSheet();
+            else refreshGivenSheet();
             if (state.view === 'money') savePayPlace();
             await (state.view === 'user-summary' ? refreshUserSummary() : refreshMoneyTable());
         } finally {
@@ -9766,13 +9768,15 @@
     function openJobHours(taskId) {
         return dayRun(async () => {
             const from = state.view;
+            // Кнопка есть и внутри окна работы: окно, из которого нажали, не считается «ушли дальше».
+            const sheet = $('#sheetRoot .sheet');
             try {
                 await dayRefresh();
             } catch (err) {
                 // Без связи — по тому, что загружено сегодня.
                 if (!state.day || isOld(state.dayAt)) { openHoursEntry(taskId); return; }
             }
-            if (state.view !== from || $('#sheetRoot').innerHTML) return; // пока грузилось, ушли дальше
+            if (state.view !== from || $('#sheetRoot .sheet') !== sheet) return; // пока грузилось, ушли дальше
             const here = dayOf('today').jobs.some((j) => j.task_id === taskId && j.people.some((p) => !p.off));
             if (here) openDaySplit('today', taskId);
             else openHoursEntry(taskId);

@@ -29,20 +29,27 @@ module.exports = (SEED) => {
 
       await page.click('[data-action="given-open"]');
       const list = '.sheet [data-testid="given-list"]';
-      await contains(page, list, 'выплата');
+      await contains(page, list, 'Олег Иванов');
       const first = norm(await text(page, list + ' [data-testid="given-row"]'));
       expect(first.includes('Олег Иванов') && first.includes('60 €'), 'строка: ' + first);
 
-      // «Нет» в вопросе ничего не отменяет
+      // «Отменить» только внутри открытой выплаты (доска #75); «Нет» ничего не отменяет
+      expect(await page.locator(list + ' [data-action="given-cancel"]').count() === 0, '«Отменить» в списке');
+      const entry = '.sheet [data-testid="given-entry"]';
+      const cancel = entry + ' [data-action="given-cancel"]';
       await page.evaluate(() => { window.__tgConfirmAnswer = false; });
       await page.click(list + ' [data-kind="payout"]');
+      await page.click(cancel);
       await page.waitForFunction(() => window.__tgCalls.some((c) => c.name === 'showConfirm'));
       // кнопка снова активна — значит, ответ «Нет» уже получен
-      await page.waitForSelector(list + ' [data-kind="payout"]:not([disabled])');
+      await page.waitForSelector(cancel + ':not([disabled])');
+      await page.click('.sheet .sheet__exit');
+      await page.waitForSelector(list + ' [data-kind="payout"]');
       expect(await page.locator(list + ' .given--off').count() === 0, 'отменили без согласия');
 
       await page.evaluate(() => { window.__tgConfirmAnswer = true; });
       await page.click(list + ' [data-kind="payout"]');
+      await page.click(cancel);
       await contains(page, list, 'отменено');
       const asked = (await confirms(page)).pop().replace(/[\u00a0\u202f]/g, ' ');
       expect(asked.includes('Олег Иванов') && asked.includes('60 €'), 'вопрос: ' + asked);
@@ -70,6 +77,7 @@ module.exports = (SEED) => {
       const given = '#userSummaryBody [data-testid="person-given"]';
       await contains(page, given, 'аванс');
       await page.click(given + ' [data-kind="advance"]');
+      await page.click('.sheet [data-testid="given-entry"] [data-action="given-cancel"]');
       await contains(page, owed, '50 €');
       await contains(page, given, 'отменено');
       // «назад» — в «Деньги», и там та же сумма

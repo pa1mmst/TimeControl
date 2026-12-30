@@ -58,7 +58,7 @@ module.exports = (SEED) => ({
 
     await openTask(page, SEED.task_water, 'done');
     data.note = norm(await text(page, MX + ' [data-testid="mx-done-note"]'));
-    expect(data.note.startsWith('Завершено. Часы можно записать за дни до'), 'подсказка: ' + data.note);
+    expect(data.note.startsWith('Завершена. Часы можно записать за дни до'), 'подсказка: ' + data.note);
     await page.click(MX + ' [data-action="reopen-task"]');
     await toastHas(page, 'Работа снова в активных');
     await page.waitForSelector(MX + ' [data-action="mx-finish"]');

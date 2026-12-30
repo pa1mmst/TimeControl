@@ -44,7 +44,7 @@ module.exports = (SEED) => {
       const second = norm(await page.locator(CARD).nth(1).innerText());
       expect(/\d+( [а-я]+( \d{4})?)? – \d+ [а-я]+ \d{4}/.test(second) && !second.includes('Часов нет'),
         'даты работы: месяц словом и год: ' + second);
-      expect(second.includes('Пётр Сидоров'), 'нет людей: ' + second);
+      expect(/[1-9]\d* человек/.test(second) && !second.includes('Пётр'), 'вместо имён — число людей: ' + second);
       await shot(page, 'j65-finished');
 
       await page.click('[data-testid="tasks-more"]');
@@ -110,6 +110,37 @@ module.exports = (SEED) => {
       await page.waitForSelector('#screenTasks:not([hidden]) [data-task-id="' + SEED.task_water + '"]');
       await page.waitForFunction((id) => !document.querySelector('#tasksList [data-task-id="' + id + '"]'),
         SEED.task_harvest);
+    },
+
+    // Доска #75: на работе сегодня есть люди — «Записать часы» открывает окошко «Часы за
+    // сегодня», и из окна работы тоже.
+    async j75_hours_placed() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openTasks(page);
+      const split = '.sheet [data-testid="day-split"]';
+      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await page.waitForSelector(split);
+      // по людям — прежний экран; «назад» — окно работы, из него снова окошко
+      await page.click('.sheet [data-testid="split-by-people"]');
+      await page.waitForSelector('#screenHoursEntry:not([hidden]) #hePeople .he-row');
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.click('#sheetRoot [data-action="enter-hours"]');
+      await page.waitForSelector(split);
+      await page.click('.sheet [data-testid="split-save"]');
+      await toast(page, 'Записано: 3 человека');
+    },
+
+    // Никто сегодня не назначен — прежний экран «Часы за работу», и из окна работы тоже.
+    async j75_hours_nobody() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openTasks(page);
+      const screen = '#screenHoursEntry:not([hidden]) #hePeople .he-row';
+      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await page.waitForSelector(screen);
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.click('#sheetRoot [data-action="enter-hours"]');
+      await page.waitForSelector(screen);
+      expect(await page.locator('.sheet').count() === 0, 'открылось окошко без людей');
     },
 
     // Из окна работы (после «Записать часы» и «назад») тоже удаляется.

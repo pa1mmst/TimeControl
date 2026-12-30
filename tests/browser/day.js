@@ -212,8 +212,8 @@ module.exports = (SEED) => ({
     await page.waitForSelector('#tasksList [data-task-id="' + SEED.task_harvest + '"]');
     data.card = await look('#tasksList [data-task-id="' + SEED.task_harvest + '"]');
     await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"]');
-    await page.waitForSelector('.job-head');
-    data.head = await look('.job-head');
+    await page.waitForSelector('#matrixTitle .job-mark');
+    data.head = await look('#matrixTitle .job-mark');
     for (const k of ['chip', 'card', 'head']) {
       expect(data[k].color === data.dash.color && data[k].art === data.dash.art && data[k].bg === data.dash.bg,
         'другой вид (' + k + '): ' + JSON.stringify([data.dash, data[k]]));

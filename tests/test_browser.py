@@ -1567,6 +1567,13 @@ def test_f57_new_field(app):
     assert len(_placed_pairs(app)) == 2
 
 
+def test_f75_clients_all(app):
+    _day_setup(app, yesterday=True)
+    for n in range(1, 14):
+        app.execute("INSERT INTO clients (name, is_active) VALUES (?, 1)", f"Заказчик {n:02d}")
+    app.run("f75_clients_all")
+
+
 def test_f57_field_retry(app):
     _day_setup(app, yesterday=True)
     app.run("f57_field_retry")
@@ -1807,6 +1814,17 @@ def test_j65_finished(app):
                     " pay_type, entered_by) VALUES (?, ?, ?, '8', '12.50', 'hourly', ?)",
                     s["worker"]["id"], task_id, worked, s["manager"]["id"])
     app.run("j65_finished")
+
+
+def test_j75_hours_from_job_placed(app):
+    _day_setup(app, placed=True)
+    app.run("j75_hours_placed")
+    assert [h for _, h in _today_hours(app)] == [8.0, 8.0, 8.0]
+
+
+def test_j75_hours_from_job_nobody_placed(app):
+    _day_setup(app)
+    app.run("j75_hours_nobody")
 
 
 def test_j65_delete(app):

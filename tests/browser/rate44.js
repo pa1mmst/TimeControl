@@ -73,7 +73,7 @@ module.exports = (SEED) => {
       await page.fill('#ueFrom', SEED.yesterday);
       await shot(page, '5-edit');
       await page.click('#userEditForm button[type="submit"]');
-      await page.waitForFunction(() => /14,00/.test(document.querySelector('#userSummaryBody').innerText),
+      await page.waitForFunction(() => /14\s€\/ч/.test(document.querySelector('#userSummaryBody').innerText),
         null, { timeout: 5000 });
     },
 
@@ -105,7 +105,7 @@ module.exports = (SEED) => {
         if (from) await page.fill('#ueFrom', from);
         await page.click('#userEditForm button[type="submit"]');
         await page.waitForFunction((r) => !document.querySelector('#userEditForm') &&
-          document.querySelector('#userSummaryBody').innerText.includes(r + ',00'), rate, { timeout: 5000 });
+          new RegExp(r + '\\s€/ч').test(document.querySelector('#userSummaryBody').innerText), rate, { timeout: 5000 });
       };
       const open = async (id) => {
         await tab(page, 'team');
