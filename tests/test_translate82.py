@@ -79,6 +79,10 @@ def test_numbers_and_names_never_reach_the_model_and_come_back_unchanged(fake):
     ("Сергей", "Спросите Сергея", "Сергея"),
     ("Юрий Чорний", "Машина у Чорного", "Чорного"),
     ("Юрий Чорний", "Позовите Юрия", "Юрия"),
+    ("Мая", "Мой участок, мою сам, той дорогой", None),
+    ("Аглая", "Передайте Аглае", "Аглае"),
+    ("Ігор Гнатюк", "Напишіть Ігорю", "Ігорю"),
+    ("Лазар", "Ключи у Лазаря", "Лазаря"),
 ])
 def test_names_are_hidden_in_any_case_and_ordinary_words_are_not(fake, name, written, word):
     with SessionLocal() as db:

@@ -246,11 +246,28 @@ def test_voice_opens_the_screen_and_sends_nothing(client, w):
     ("объяви всем: завтра в 7:30 у канала", "Завтра в 7:30 у канала", True),
     ("объяви всем: завтра в семь у канала", "Завтра в 17 у канала", False),
     ("объяви всем: завтра в 7 у канала", "Завтра в 8 у канала", False),
+    ("объяви всем: завтра в семнадцать у канала", "Завтра в 7 у канала", False),
+    ("объяви всем: выходим в 7:30", "Выходим в 7", False),
+    ("объяви всем: выходим в 7:30", "30", False),
+    ("объяви всем: работаем с 7 до 8", "Работаем с 8 до 7", False),
+    ("объяви всем: выходим в 7", "Выходим в семнадцать", False),
+    ("объяви всем что все идём на поле", "Всё идём на поле", True),
 ])
 def test_voice_text_never_gets_a_number_nobody_said(client, w, heard, written, kept):
     plan = _say(client, w, [{"type": "announce", "to": "all", "text": written}], heard)
     # Числа не те — в окно уходит фраза как сказана, а не переписанная моделью.
     assert plan["announce"]["text"] == (written if kept else heard)
+
+
+def test_an_old_note_that_failed_is_ordered_again_only_hours_later(w, monkeypatch):
+    ordered = []
+    monkeypatch.setattr(translate, "later", ordered.append)
+    now = [1000.0]
+    monkeypatch.setattr(translate.time, "monotonic", lambda: now[0])
+    for step in (0, 60, translate.RETRY_AFTER):
+        now[0] += step
+        translate.later_missing(["Въезд у канала"], {})
+    assert ordered == ["Въезд у канала"] * 2
 
 
 def test_voice_announcement_is_said_on_its_own(client, w):

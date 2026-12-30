@@ -3,8 +3,6 @@
 Ничего не шлёт и не записывает: называет, кому и что, а окно «Написать людям» показывает
 получателей и переводы и отправляет после своей кнопки.
 """
-import re
-
 from app.services.command import draft as d
 from app.services.command import names
 from app.services.command.plan import Planner, handles
@@ -23,9 +21,19 @@ def announce(p: Planner, c: d.Announce, i: int) -> None:
 
 
 def _checked(text: str, phrase: str) -> str:
-    """Текст сообщения выписывает из фразы модель, а числа проверяет код: «в 7» не должно
-    стать «в 17». Нашлось число, которого не говорили, — отдаём фразу как она сказана,
-    лишнее руководитель уберёт сам."""
-    said = [*re.findall(r"\d+", phrase), *filter(None, map(names.digit, names.words(phrase)))]
-    heard = {int(n) for n in said}
-    return text if all(int(n) in heard for n in re.findall(r"\d+", text)) else phrase.strip()
+    """Текст сообщения выписывает из фразы модель, а проверяет код: это должен быть конец
+    сказанного слово в слово («объяви всем: …»), число словом можно записать цифрой. Иначе
+    «в 7» могло бы стать «в 17», а «с 7 до 8» — «с 8 до 7»: тогда отдаём фразу как она
+    сказана, лишнее руководитель уберёт сам."""
+    said, written = _plain(phrase), _plain(text)
+    cut = len(said) - len(written)
+    same = cut >= 0 and all(w == s or w.isdigit() and names.digit(s) == str(int(w))
+                            for s, w in zip(said[cut:], written, strict=True))
+    # Перед куском стоит число — значит, кусок начали с середины («7:30» → «30»).
+    if not text or same and not (cut and said[cut - 1].isdigit()):
+        return text
+    return phrase.strip()
+
+
+def _plain(text: str) -> list[str]:
+    return [w.replace("ё", "е") for w in names.words(text)]

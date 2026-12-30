@@ -10,6 +10,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -62,12 +63,13 @@ _ADJECTIVE = "ий|ый|ой|ій|ого|его|ому|ему|ым|им|ім|о�
 def _cases(name: str) -> str:
     """Образец: имя или фамилия во всех падежах, в которых его напишут."""
     last, low = name[-1].lower(), name.lower()
-    if low.endswith(("ая", "яя")):
-        forms = [(name[:-2], "ая|яя|ой|ей|ую|юю|ою|ої|ій")]
-    elif last in _ENDINGS:
+    if last in _ENDINGS:
         forms = [(name[:-1], _ENDINGS[last])]
     else:
-        forms = [(name, f"(?:{_AFTER_CONSONANT})?")]
+        soft = "|я|ю|є|єві" if last == "р" else ""  # Ігор — Ігоря, Лазар — Лазарю
+        forms = [(name, f"(?:{_AFTER_CONSONANT}{soft})?")]
+    if low.endswith(("ая", "яя")) and len(name) > 4:  # Белая, а не Мая: иначе скроется «Мой»
+        forms.append((name[:-2], "ая|яя|ой|ей|ую|юю|ою|ої|ій"))
     if low.endswith(("ий", "ый", "ой", "ій")) and len(name) > 4:
         forms.append((name[:-2], _ADJECTIVE))
     if low.endswith(("ел", "ёл", "ец", "ок", "ек")):  # Павел — Павлу
@@ -212,15 +214,17 @@ def later(text: str | None) -> None:
         _later.submit(_quietly, text)
 
 
-# Что экраны уже просили перевести: неудачу не повторяем на каждой загрузке.
-_asked: set[str] = set()
+# Что экраны уже просили перевести и когда: неудачу не повторяем на каждой загрузке (предел
+# запросов общий с голосом), но и не бросаем до перезапуска.
+_asked: dict[str, float] = {}
+RETRY_AFTER = 6 * 3600
 
 
 def later_missing(texts: Iterable[str], done: dict[str, str]) -> None:
     """Экран не нашёл перевода в кэше (пометка старше перевода) — заказать к следующему разу."""
     for text in texts:
         if text and text not in done and model.available():
-            digest = _digest(text)
-            if digest not in _asked:
-                _asked.add(digest)
+            digest, now = _digest(text), time.monotonic()
+            if digest not in _asked or now - _asked[digest] > RETRY_AFTER:
+                _asked[digest] = now
                 later(text)
