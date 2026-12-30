@@ -16,6 +16,7 @@ from app.models import (
     Task,
     TaskAssignment,
     TaskStatus,
+    Translation,
     User,
     WorkerNotice,
 )
@@ -252,11 +253,45 @@ def test_voice_opens_the_screen_and_sends_nothing(client, w):
     ("объяви всем: работаем с 7 до 8", "Работаем с 8 до 7", False),
     ("объяви всем: выходим в 7", "Выходим в семнадцать", False),
     ("объяви всем что все идём на поле", "Всё идём на поле", True),
+    # Отрезать можно только обращение: без «не» приказ меняется на обратный.
+    ("объяви всем: не приходите завтра", "приходите завтра", False),
+    ("скажи всем никто не выходит", "выходит", False),
+    ("объяви всем: в семь выходим", "выходим", False),
+    ("оголоси всім людям: завтра вихідний", "завтра вихідний", True),
+    ("diles a todos que mañana no hay trabajo", "mañana no hay trabajo", True),
+    ("объяви всем: берите другое ведро", "Берите 2 ведро", False),
 ])
 def test_voice_text_never_gets_a_number_nobody_said(client, w, heard, written, kept):
     plan = _say(client, w, [{"type": "announce", "to": "all", "text": written}], heard)
     # Числа не те — в окно уходит фраза как сказана, а не переписанная моделью.
     assert plan["announce"]["text"] == (written if kept else heard)
+
+
+def test_the_job_or_person_in_the_address_may_be_cut(client, w):
+    _put(w, "Juan", "Сбор")
+    plan = _say(client, w, [{"type": "announce", "to": "job", "job": w["j"]["Сбор"],
+                             "text": "берите перчатки"}],
+                "напиши людям на сборе: берите перчатки")
+    assert plan["announce"]["text"] == "берите перчатки"
+    plan = _say(client, w, [{"type": "announce", "to": "person", "person": w["p"]["Juan"],
+                             "text": "берите перчатки"}], "скажи Хуану: берите перчатки")
+    assert plan["announce"]["text"] == "берите перчатки"
+
+
+def test_preview_shows_the_translation_already_paid_for(client, w, monkeypatch):
+    """Модель перестала отвечать, а на один язык перевод уже есть: на проверке он же,
+    что уйдёт."""
+    with SessionLocal() as db:
+        db.add(Translation(digest=translate._digest(RU), lang="es", text="ES есть"))
+        db.commit()
+
+    def down(*args, **kwargs):
+        raise AppError(503, "cmd_model_down")
+
+    monkeypatch.setattr(model, "ask", down)
+    shown = _post(client, w, "preview", to="all", text=RU)
+    got = {g["lang"]: (g["text"], g["translated"]) for g in shown["groups"]}
+    assert got["es"] == ("ES есть", True) and got["uk"] == (RU, False)
 
 
 def test_an_old_note_that_failed_is_ordered_again_only_hours_later(w, monkeypatch):

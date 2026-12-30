@@ -105,7 +105,13 @@ def _names() -> list[tuple[str, int]]:
             found.append((len(part), rf"(?<!\w)(?:{_cases(part)})(?!\w)", 0))
         else:
             found.append((len(part), whole(part), 0))
-    return [(pattern, flags) for _, pattern, flags in sorted(found, reverse=True)]
+    return [(_spellings(pattern), flags) for _, pattern, flags in sorted(found, reverse=True)]
+
+
+def _spellings(pattern: str) -> str:
+    """Имя в базе и в тексте пишут по-разному: «Семён» — «Семен», «Мар'яна» — «Мар’яна»."""
+    pattern = re.sub("[её]", "[её]", re.sub("[ЕЁ]", "[ЕЁ]", pattern))
+    return re.sub("['’ʼ]", "['’ʼ]", pattern)
 
 
 def mask(text: str) -> tuple[str, list[str]]:
@@ -138,6 +144,11 @@ def unmask(translated, values: list[str]) -> str | None:
     if marks != list(range(1, len(values) + 1)):
         return None
     if re.search(r"[\d⟨⟩]", _MARK.sub("", translated)):
+        return None
+    # Имена переставлять можно, числа — нет: «с 7 до 8» не должно стать «с 8 до 7».
+    numbers = [n for n in (int(x) for x in _MARK.findall(translated))
+               if _NUMBER.fullmatch(values[n - 1])]
+    if numbers != sorted(numbers):
         return None
     return _MARK.sub(lambda m: values[int(m[1]) - 1], translated.strip())
 

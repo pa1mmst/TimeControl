@@ -149,3 +149,20 @@ def test_model_failure_is_reported_and_no_key_means_no_call(fake, monkeypatch, t
     assert translate.translate("Возьмите перчатки") == {}
     with SessionLocal() as db:
         assert db.query(Translation).count() == 0
+
+
+@pytest.mark.parametrize(("stored", "typed"), [
+    ("Семён", "Семен"), ("Пётр Орлов", "Петр Орлов"), ("Мар'яна", "Мар’яна"), ("Ёлкин", "Елкину"),
+])
+def test_names_are_hidden_however_they_are_spelt(fake, stored, typed):
+    with SessionLocal() as db:
+        db.add(User(name=stored))
+        db.commit()
+    masked, values = translate.mask(f"{typed} принесёт ключи")
+    assert masked == "⟨1⟩ принесёт ключи" and values == [typed]
+
+
+def test_numbers_may_not_change_places(fake):
+    assert translate.unmask("с ⟨2⟩ до ⟨1⟩", ["7", "8"]) is None
+    # Имя переставить можно.
+    assert translate.unmask("⟨2⟩, в ⟨1⟩", ["7", "Мария"]) == "Мария, в 7"

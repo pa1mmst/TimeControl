@@ -64,10 +64,13 @@ def preview(db: Session, actor: User, to: str, task_id: int | None, user_id: int
     reach = [(u.id, u.name, u.lang.value) for u in people if u.tg_id is not None]
     no_telegram = [u.name for u in people if u.tg_id is None]
     db.rollback()  # ответ модели идёт секунды: базу на это время отпускаем
+    langs = {lang for _, _, lang in reach}
     try:
-        done = translate.translate(text, {lang for _, _, lang in reach})
-    except AppError:
-        done = {}
+        translate.translate(text, langs)
+    except AppError:  # модель не ответила: что уже переведено раньше, то и уйдёт
+        pass
+    # Читаем тот же кэш, что и send: показано ровно то, что отправится.
+    done = {lang: found for lang in langs if (found := translate.lookup(db, text, lang))}
     groups = []
     for lang in translate.LANGUAGES:
         names = [name for _, name, code in reach if code == lang]
