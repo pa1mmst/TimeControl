@@ -72,7 +72,7 @@ TABLES: dict[str, tuple[str, str]] = {
               ("what the farm owes each person NOW, advances and payments already taken off. "
               "People who left are owed too: never drop them from a total. "
               "Negative = the person was given more than earned. hours_at_zero_rate are not in "
-              "owed until recalculated")),
+              "owed until recalculated: mention them only if above 0")),
     "weeks": (("person_id, person, week_start, week_end, hours, earned, advances, left_to_pay, state, "
               "paid_on"),
               ("pay weeks of each person, only weeks with records. state: due | paid | settled "

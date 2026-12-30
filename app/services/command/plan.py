@@ -265,8 +265,14 @@ class Planner:
             return None
         out = {"screen": o.screen, "id": o.id, "name": "", "day": o.day and o.day.isoformat(),
                "until": o.until and o.until.isoformat()}
-        if o.screen == "today" and o.day and o.day != self.today:
-            out["screen"] = "day"
+        if o.screen in ("today", "day") and o.day:
+            # Прошлый день — его окном; сегодня и то, что впереди, видно на самом «Сегодня».
+            out["screen"] = "day" if o.day < self.today else "today"
+        elif o.screen in ("money", "person") and o.day:
+            # Экраны открываются на неделе, а не на дне; текущая — как обычно, без номера.
+            ws = payroll.get_week_start(self.db)
+            week = payroll.week_start_of(o.day, ws)
+            out["day"] = week.isoformat() if week < payroll.week_start_of(self.today, ws) else None
         kind = SCREEN_OF.get(o.screen)
         if o.id is not None and o.id < 0:  # «заведи Карима и пригласи»: номер появится после «Да»
             made = self.made.get(o.id)
@@ -278,7 +284,7 @@ class Planner:
             if name is None and o.screen != "payments":
                 return None
             out["name"] = name or ""
-        return out if o.screen != "day" or o.day else None
+        return out if out["screen"] != "day" or o.day else None
 
     def _open_about(self, answer: d.Answer) -> d.Open | None:
         """Экран модель не назвала, а спросили об одном человеке, работе или вещи — открыть их."""

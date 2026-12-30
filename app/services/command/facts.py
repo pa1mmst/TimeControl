@@ -190,7 +190,8 @@ def _raw(name: str, lang: Lang) -> bool:
 def said(text: str) -> str:
     """Ответ модели, как его пишет приложение: без разметки, «888.5 €» — «888,50 €»."""
     text = " ".join(text.replace("**", "").split())
-    return _EURO.sub(lambda m: f"{m[1]},{m[2]:0<2}", text)
+    text = _EURO.sub(lambda m: f"{m[1]},{m[2]:0<2}", text)
+    return re.sub(r"(?<=\d) €", "\u00a0€", text)  # знак не уходит на другую строку
 
 
 def table(got: dict, lang: Lang, today: date, *, must: bool = False) -> dict | None:

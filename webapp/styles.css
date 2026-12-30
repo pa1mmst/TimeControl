@@ -1786,6 +1786,7 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 /* Серое без рамки: сведения, не нажимается */
 .cmd-step { margin-top: 10px; padding: 14px; border-radius: var(--r-md); background: var(--surface); }
 .cmd-step__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cmd-step .btn { flex: none; }
 .cmd-step h4 { margin: 0; font-size: var(--fs-name); font-weight: 800; }
 .cmd-step p { margin: 6px 0 0; }
 /* Второе о той же работе: продолжение карточки, без повтора заголовка */
@@ -1804,4 +1805,14 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 .cmd-row.is-off .cmd-row__name, .cmd-row.is-off .cmd-row__value { font-weight: 400; color: var(--muted); }
 .cmd-step .cmd-note { color: var(--muted); }
 .cmd-state { font-weight: 700; }
+/* Ответ на вопрос: ради него и спрашивали, остальное на экране обычное */
+.cmd-answer { margin: 0; font-size: var(--fs-head); font-weight: 700; line-height: 1.35; }
+.cmd-answer + .cmd-step { margin-top: 14px; }
+.cmd-answer ~ .sheet__title { margin-top: 20px; }
+/* Удаление насовсем */
+.cmd-step--gone { background: var(--danger-bg); }
+.cmd-step--gone h4, .cmd-step .cmd-gone { color: var(--danger); }
+.cmd-step .cmd-gone { font-weight: 700; }
+.cmd-step--gone .cmd-row__name { font-size: var(--fs-title); font-weight: 800; line-height: 1.2; }
+.cmd-step--gone .cmd-note, .cmd-step--gone .cmd-row__note { color: var(--text); }
 [data-cmd-box].is-busy { opacity: .6; pointer-events: none; }

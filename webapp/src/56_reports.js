@@ -1,11 +1,11 @@
     /* ========================================================
      * 14. ДЕНЬГИ РУКОВОДИТЕЛЯ: вкладки (Выплаты | Отчёты)
      * ======================================================== */
-    async function loadReports() {
+    async function loadReports(tab) {
         showScreen('reports');
-        state.reportsTab = 'payouts';
+        state.reportsTab = tab || 'payouts';
         document.querySelectorAll('#reportsSegment .segment__btn').forEach((b) => {
-            b.classList.toggle('is-active', b.getAttribute('data-reports-tab') === 'payouts');
+            b.classList.toggle('is-active', b.getAttribute('data-reports-tab') === state.reportsTab);
         });
         renderReportsBody();
     }

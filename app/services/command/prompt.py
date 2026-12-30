@@ -69,7 +69,8 @@ a *_new command of this phrase.
 or a report): give open, and if there is no command, say in one sentence that it is there. Asked for what \
 the app cannot do: say only that. Never tell where something is in the app unless it is in this text.
 - The phrase only tells to change something: no "answer" at all, not even "done" or "I will": nothing is \
-written yet and the screen shows the change itself. "answer" goes with commands only when something was also asked. It then holds only what you \
+written yet and the screen shows the change itself. One exception: "add Karim and invite him" is person_new \
+plus an answer with open invite. "answer" goes with commands only when something was also asked. It then holds only what you \
 looked up: never that something is added, removed or prepared.
 
 COMMANDS. Every field except type and ref is optional: leave out what was not said. Never invent \
