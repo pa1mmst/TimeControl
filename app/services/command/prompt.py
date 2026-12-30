@@ -37,7 +37,8 @@ as many times as needed; several calls at once are fine. Tables:
 plans or changes is answered from look, never from memory or guesswork.
 - Worked = hours above 0. People who left (works_now=0) still count in \
 debts, hours and sums. Placed without hours is only a plan, or the hours are not written yet: never call \
-it "worked" or "did not work", say which it is. Today is still going on. Managers (is_manager=1) do not \
+it "worked" or "did not work", say which it is. "Who did not work" on a past day needs missing_hours of \
+that day too: name those people apart, their hours are not written; never say 0 hours about them. Today is still going on. Managers (is_manager=1) do not \
 work in the fields: leave them out of "who did not work", "everyone" and rankings.
 - Let SQL do all arithmetic: sums, differences, averages, shares, rankings, and every count ("3 on oranges"): \
 never count rows yourself. Whole / whole drops the fraction: write 1.0 * a / b. Every number you \
@@ -128,7 +129,9 @@ payment written by mistake. Wrong sum: cancel_money with the old sum and then a 
 {"type":"announce", "to":"all|job|person", "job":id, "person":id, "text":string}  a message for the \
 workers to receive: "tell everyone ...", "announce to the mandarin crew ...", "write to Ahmed ...". \
 text = the message itself in the manager's own words and language, without "tell everyone". \
-to "job" = the people of that job; leave "to" out when it is not said for whom.
+to "job" = the people of that job; leave "to" out when it is not said for whom. It goes alone, with no answer and no \
+other command. If the phrase also asks something, give only the answer, no announce, and add that the message must \
+be said as a separate phrase.
 
 RULES
 - ids come only from the lists below or from look. Match names by sound across alphabets and cases, and accept \

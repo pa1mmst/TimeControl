@@ -633,6 +633,13 @@ def test_message_to_people_opens_its_own_window(w, talk):
     assert got["status"] == "announce" and got["steps"] == []
     assert got["announce"] == {"to": "person", "task_id": None, "user_id": ahmed, "text": "завтра приезжай к семи"}
     assert "write to someone" not in sent[0]["system"][0]["text"]
+    # Вопрос вместе с сообщением: ответ не пропадает, а сообщение просят сказать отдельно.
+    both = say({"answer": {"text": "Долга нет."}, "commands": [
+        {"type": "announce", "to": "person", "person": ahmed, "text": "заплачу завтра"}]})
+    got, _ = talk([ask_db("SELECT 1"), both], "сколько я должен Ахмеду и напиши ему: заплачу завтра")
+    assert got["status"] == "nothing" and got["answer"]["text"] == "Долга нет." and got["steps"][0]["stop"]
+    got, _ = talk([ask_db("SELECT 1"), both], "напиши Ахмеду: заплачу завтра")
+    assert got["status"] == "announce"
 
 
 def test_past_week_opens_from_its_first_day(talk):
