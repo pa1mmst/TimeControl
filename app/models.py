@@ -492,6 +492,22 @@ class Setting(Base):
     value: Mapped[str] = mapped_column(String(200))
 
 
+# ---------- Испанские названия для отчёта заказчику (доска #79) ----------
+
+class EsName(Base):
+    """
+    Как название, записанное кириллицей (работа, поле, заказчик), пишется по-испански.
+    source — название в нижнем регистре без лишних пробелов (services/client_report.key_of).
+    Пустое es — перевод убрали; строка остаётся, чтобы id не достался другому названию.
+    """
+    __tablename__ = "es_names"
+    __table_args__ = (UniqueConstraint("source", name="uq_es_name_source"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(200))
+    es: Mapped[str] = mapped_column(String(200))
+
+
 # ---------- Аудит ----------
 
 class AuditLog(Base):

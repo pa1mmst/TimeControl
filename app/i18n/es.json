@@ -297,6 +297,12 @@
   "log_item_give": "Entregado: {item}",
   "log_item_return": "Devuelto: {item}",
   "log_item": "Objeto: {item}",
+  "err_report_dates": "El primer día es posterior al último.",
+  "err_report_changed": "Las horas acaban de cambiar. Revise el texto y envíelo otra vez.",
+  "err_report_empty": "En estas fechas este cliente no tiene horas.",
+  "err_report_pdf_failed": "El archivo no se envió. Abra el chat con el bot, pulse «Iniciar» e inténtelo otra vez.",
+  "report_pdf_caption": "Informe para {name}. Reenvíe este archivo al cliente.",
+  "log_es_name": "En español: {name}",
   "log_week_start": "Inicio de la semana",
   "log_weekdays": "lunes,martes,miércoles,jueves,viernes,sábado,domingo"
 }

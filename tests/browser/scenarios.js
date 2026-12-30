@@ -470,6 +470,8 @@ Object.assign(scenarios, require('./ask52')(SEED));
 Object.assign(scenarios, require('./field55')(SEED));
 // Доска #57: назначить одним экраном, несколько полей за день.
 Object.assign(scenarios, require('./field57')(SEED));
+// Доска #79: отчёт заказчику на испанском.
+Object.assign(scenarios, require('./report79')(SEED));
 // Доска #61: забытые часы.
 Object.assign(scenarios, require('./forgot61')(SEED));
 

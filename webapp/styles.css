@@ -398,6 +398,8 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 
 
 .muted { color: var(--muted); }
+/* Доска #79: то, что уйдёт заказчику, — целиком, длинное прокручивается внутри */
+.cr-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; font-size: var(--fs-note); line-height: 1.45; }
 .my-hours {
     font-size: 16px;
     text-align: center;

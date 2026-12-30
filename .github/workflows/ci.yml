@@ -29,7 +29,9 @@ jobs:
         run: pytest -q
 
       - name: Dependency audit (pip-audit)
-        run: pip-audit -r requirements.txt
+        # CVE-2026-137940: сбой в Pillow ImageMath (пришёл с fpdf2, доска #79); ImageMath и
+        # картинки в PDF не используются, исправленной версии ещё нет. Убрать, когда выйдет.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   browser:
     # Браузерные сценарии Mini App (tests/test_browser.py): uvicorn + Chromium.
