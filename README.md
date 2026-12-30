@@ -75,7 +75,7 @@ venv\Scripts\uvicorn app.main:app --reload
 | `BOT_WEBHOOK_SECRET` | секрет для проверки запросов от Telegram |
 | `DATABASE_URL` / `DB_PATH` | база данных; по умолчанию `sqlite:///./agrowork.db` |
 
-### Голосовой ввод (доска #78)
+### Голос: спросить и записать (доски #78, #81)
 Круглая кнопка с микрофоном между вкладками появляется у руководителя, только когда в папке `VOICE_DIR` (по умолчанию
 `~/timecontrol-voice`) лежат все файлы:
 - `asr`, `en-ru-uk.tzf`, `en-es-it-pt.tzf`, `silero_vad.onnx` — распознавалка: `sh tools/asr/build.sh <папка>`
@@ -83,6 +83,10 @@ venv\Scripts\uvicorn app.main:app --reload
 - `anthropic.key` — ключ Anthropic одной строкой, `chmod 600`. В git, чат и журнал он не попадает;
 - `anthropic.workspace` — только если ключ выдан на всю организацию: номер workspace (`wrkspc_…`, столбец ID на
   https://platform.claude.com/settings/workspaces). Без него такой ключ получает отказ 400.
+
+Руководитель спрашивает о чём угодно в приложении или говорит, что сделать. Вопросы модель решает запросами к копии
+данных в памяти (`app/services/command/data.py`): писать в неё нельзя, ключей и ссылок приглашений в ней нет. Записывается
+только после «Да» и теми же запросами, что у кнопок.
 
 Убрать файл с ключом — кнопка исчезнет, остальное работает как раньше. Предел фраз в день — `MAX_PER_DAY`
 в `app/services/command/model.py`, предел денег — в кабинете Anthropic.
