@@ -28,14 +28,16 @@ def announce(p: Planner, c: d.Announce, i: int) -> None:
 # Приказ приложению в обращении один: в «скажи всем: передайте ключи» «передайте» — уже текст.
 _ORDERS = frozenset("""
 объяви объявите скажи скажите напиши напишите передай передайте сообщи сообщите отправь предупреди
-оголоси оголосіть напишіть повідом повідомте надішли
-anuncia di dile diles decid escribe escríbele escríbeles avisa avísale avísales manda
+сделай сделайте оголоси оголосіть напишіть повідом повідомте надішли зроби зробіть
+anuncia di dile diles decid escribe escríbele escríbeles avisa avísale avísales manda haz
 """.split())  # noqa: SIM905 — так список читается
 _ADDRESS = frozenset("""
-всем всех людям ребятам работникам рабочим что пожалуйста
-всім усім хлопцям робітникам що будь ласка
-a al todos todas que los las la el gente trabajadores por favor
+всем всех людям ребятам работникам рабочим объявление сообщение
+всім усім хлопцям робітникам оголошення повідомлення
+a al todos todas los las la el gente trabajadores un anuncio aviso mensaje
 """.split())  # noqa: SIM905
+# Эти слова стоят и после имени: «скажи Хуану, что …», «на сборе, пожалуйста».
+_LINK = frozenset("что пожалуйста що будь ласка que por favor".split())  # noqa: SIM905
 # Только когда пишут людям работы: «работы завтра не будет», «по одному не заходить» — текст.
 _JOB_ADDRESS = frozenset("""
 на для по бригаде бригады людей работе работы бригаді бригади роботі роботу de del cuadrilla trabajo
@@ -61,15 +63,35 @@ def _checked(text: str, phrase: str, called: str, job: bool) -> str:
     same = cut >= 0 and all(w == s or w.isdigit() and _CARDINALS.get(s) == str(int(w))
                             for s, w in zip(said[cut:], written, strict=True))
     same = same and _COMPOUND.findall(text) == _COMPOUND.findall(phrase)
-    if same:  # имя работы и человека в обращении — в любом падеже
-        whom = {names._sound(w) for w in _plain(called)}
-        allowed = _ORDERS | _ADDRESS | (_JOB_ADDRESS if job else set())
-        same = (sum(w in _ORDERS for w in said[:cut]) <= 1
-                and all(w in allowed or names._sound(w) in whom for w in said[:cut]))
-    # Перед куском стоит число — значит, кусок начали с середины («7:30» → «30»).
-    if not text or same and not (cut and said[cut - 1].isdigit()):
+    same = same and _addressed(said[:cut], _plain(called), job)
+    # «на поле 3, берите»: номер из названия отрезан вместе с обращением, только если после
+    # него запятая или двоеточие — иначе это может быть «3 ящика».
+    if not text or same and not (cut and said[cut - 1].isdigit() and cut not in names.breaks(phrase)):
         return text
     return phrase.strip()
+
+
+def _addressed(head: list[str], name: list[str], job: bool) -> bool:
+    """Всё отрезанное — обращение: приказ, «кому» и имя работы или человека в любом падеже.
+    Имя сказано подряд и один раз, после него только приказ и «что»: в «людям на поливе полив
+    отменяется» и «на сборе: по одному не заходить» дальше уже текст."""
+    free = list(name)
+    named = closed = False
+    orders = 0
+    for word in head:
+        hit = None if closed else next((n for n in free if names._alike(n, word)), None)
+        if hit:
+            free.remove(hit)
+            named = True
+            continue
+        closed = named
+        if word in _ORDERS:
+            orders += 1
+        elif not (word in _LINK
+                  or not named and (word in _ADDRESS or job and word in _JOB_ADDRESS)):
+            return False
+    # «на», «по», «работы» без имени работы — не обращение, а начало сообщения.
+    return orders <= 1 and (named or not any(w in _JOB_ADDRESS for w in head))
 
 
 def _plain(text: str) -> list[str]:

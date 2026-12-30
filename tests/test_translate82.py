@@ -166,3 +166,5 @@ def test_numbers_may_not_change_places(fake):
     assert translate.unmask("с ⟨2⟩ до ⟨1⟩", ["7", "8"]) is None
     # Имя переставить можно.
     assert translate.unmask("⟨2⟩, в ⟨1⟩", ["7", "Мария"]) == "Мария, в 7"
+    # Два имени местами не меняются: иначе «Петру 2, Ивану 3» отдаст Ивану два.
+    assert translate.unmask("⟨3⟩ ⟨2⟩, ⟨1⟩ ⟨4⟩", ["Петр", "2", "Иван", "3"]) is None

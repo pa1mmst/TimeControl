@@ -145,11 +145,13 @@ def unmask(translated, values: list[str]) -> str | None:
         return None
     if re.search(r"[\d⟨⟩]", _MARK.sub("", translated)):
         return None
-    # Имена переставлять можно, числа — нет: «с 7 до 8» не должно стать «с 8 до 7».
-    numbers = [n for n in (int(x) for x in _MARK.findall(translated))
-               if _NUMBER.fullmatch(values[n - 1])]
-    if numbers != sorted(numbers):
-        return None
+    # Имя и число местами поменяться могут, два числа или два имени — нет: «с 7 до 8» не
+    # должно стать «с 8 до 7», а «Петру 2, Ивану 3» — отдать Ивану два.
+    order = [int(x) for x in _MARK.findall(translated)]
+    for numeric in (True, False):
+        kind = [n for n in order if bool(_NUMBER.fullmatch(values[n - 1])) is numeric]
+        if kind != sorted(kind):
+            return None
     return _MARK.sub(lambda m: values[int(m[1]) - 1], translated.strip())
 
 

@@ -283,6 +283,30 @@ def test_the_job_or_person_in_the_address_may_be_cut(client, w):
     assert plan["announce"]["text"] == "берите перчатки"
 
 
+@pytest.mark.parametrize(("job", "heard", "written", "kept"), [
+    ("Мандарины", "объяви всем на мандаринах: берите перчатки", "берите перчатки", True),
+    ("Сбор мандаринов", "напиши людям на сборе мандаринов: берите перчатки",
+     "берите перчатки", True),
+    ("Апельсины", "отправь всем на апельсинах сообщение: берите перчатки",
+     "берите перчатки", False),
+    ("Апельсины", "сделай объявление людям на апельсинах: берите перчатки",
+     "берите перчатки", True),
+    ("Поле 3", "скажи людям на поле 3, берите перчатки", "берите перчатки", True),
+    ("Поле 3", "скажи людям на поле: 3 ящика не брать", "ящика не брать", False),
+    ("Сбор", "скажи людям на сборе: работы завтра не будет", "завтра не будет", False),
+    ("Сбор", "напиши людям на сборе: по одному не заходить", "одному не заходить", False),
+    ("Полив", "скажи людям на поливе полив отменяется", "отменяется", False),
+])
+def test_only_the_address_of_a_job_message_is_cut(client, w, job, heard, written, kept):
+    i = w["j"]["Полив" if job == "Полив" else "Сбор"]
+    with SessionLocal() as db:  # та же работа под названием из примера
+        db.get(Task, i).title = job
+        db.commit()
+    plan = _say(client, w, [{"type": "announce", "to": "job", "job": i,
+                             "text": written}], heard)
+    assert plan["announce"]["text"] == (written if kept else heard)
+
+
 def test_preview_shows_the_translation_already_paid_for(client, w, monkeypatch):
     """Модель перестала отвечать, а на один язык перевод уже есть: на проверке он же,
     что уйдёт."""
