@@ -39,9 +39,31 @@
 
     function daySplitSum(g) { return g.fields.reduce((sum, f) => sum + f.h, 0); }
 
-    function openDaySplit(which) {
+    // «Записать часы» на карточке работы (доска #75): то же окошко, что с «Сегодня», если на эту
+    // работу сегодня кто-то назначен; иначе прежний экран «Часы за работу».
+    function openJobHours(taskId) {
+        return dayRun(async () => {
+            const from = state.view;
+            // Кнопка есть и внутри окна работы: окно, из которого нажали, не считается «ушли дальше».
+            const sheet = $('#sheetRoot .sheet');
+            try {
+                await dayRefresh();
+            } catch (err) {
+                // Без связи — по тому, что загружено сегодня.
+                if (!state.day || isOld(state.dayAt)) { openHoursEntry(taskId); return; }
+            }
+            if (state.view !== from || $('#sheetRoot .sheet') !== sheet) return; // пока грузилось, ушли дальше
+            const here = dayOf('today').jobs.some((j) => j.task_id === taskId && j.people.some((p) => !p.off));
+            if (here) openDaySplit('today', taskId);
+            else openHoursEntry(taskId);
+        });
+    }
+
+    // taskId — только те, кто на этой работе, но со всеми их полями: иначе «Всего за день» неверно.
+    function openDaySplit(which, taskId) {
         const day = dayOf(which);
-        const groups = daySplitGroups(day);
+        const groups = daySplitGroups(day)
+            .filter((g) => !taskId || g.fields.some((f) => f.job.task_id === taskId));
         const field = (g, gi, f, fi) => {
             const step = (delta, sign, off) => '<button type="button" data-split="' + gi + '" data-field="' + fi +
                 '" data-delta="' + delta + '" aria-label="' + sign + '1/2 ' + escapeHtml(dayPlace(f.job)) + '"' +
@@ -71,7 +93,9 @@
             '<h3 class="sheet__title">' + escapeHtml(dayHoursTitle(which)) + '</h3>' +
             '<p class="muted">' + escapeHtml(fmtDay(day.date, 'long')) + '</p>' +
             '<div id="splitBody" data-testid="day-split">' + html() + '</div>' +
-            '<p class="muted day-note">' + escapeHtml(t('splitNote')) + '</p>' +
+            '<p class="muted day-note">' + escapeHtml(taskId ? t('splitNoteJob') : t('splitNote')) + '</p>' +
+            (taskId ? '<button type="button" class="btn btn--outline btn--block" id="splitByPeople" ' +
+                'data-testid="split-by-people">' + escapeHtml(t('splitByPeople')) + '</button>' : '') +
             '<div class="inv-sticky"><button type="button" class="btn btn--primary btn--block btn--big" ' +
             'id="splitSave" data-testid="split-save">' + escapeHtml(t('splitSave')) + '</button>' +
             sheetExitHtml() + '</div>');
@@ -85,6 +109,8 @@
             body.innerHTML = html();
         });
         sheet.querySelector('#splitSave').addEventListener('click', () => daySplitSave(sheet, which, day, groups));
+        const other = sheet.querySelector('#splitByPeople');
+        if (other) other.addEventListener('click', () => openHoursEntry(taskId));
     }
 
     function daySplitSave(sheet, which, day, groups) {
@@ -139,6 +165,13 @@
                 .filter((x) => x.text).map((x) => x.job + ': ' + x.text);
             if (out.sent.length || out.refused.length) await dayReload(out);
             dayRerender();
+            // Записали из «Работ» — часы на карточке тоже свежие.
+            if (state.view === 'tasks' && out.sent.length) {
+                try {
+                    state.tasks = await api.getTasks();
+                    renderTasks();
+                } catch (err) { state.tasks = null; }
+            }
             if (out.queued) {
                 toast([outboxSavedText()].concat(notes).join(' '), 'error');
                 return;
@@ -148,7 +181,9 @@
             toast([notes.length ? '' : t('splitSaved', { n: peopleCount(ids.length) }), notes.join('. '),
                 free.length ? t('dayNoRate', { names: free.join(', ') }) : ''
             ].filter(Boolean).join('. '), notes.length ? 'error' : 'success');
-            askAfterSave(from, () => dayOf(which).jobs);
+            // Спрашиваем «закончили?» по тем работам, что были в окошке.
+            const shown = new Set(groups.flatMap((g) => g.fields.map((f) => f.job.task_id)));
+            askAfterSave(from, () => dayOf(which).jobs.filter((j) => shown.has(j.task_id)));
         });
     }
 

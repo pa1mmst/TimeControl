@@ -49,6 +49,7 @@ def test_01_all_tables_created(migrated_db):
         "work_entries", "advances", "payouts", "audit_log", "access_requests",
         "day_assignments", "inventory_holdings", "invites", "invite_openings", "settings",
         "user_rates", "sent_requests", "worker_notices", "geo_cache", "field_voices",
+        "es_names",
     }
     missing = expected - tables
     assert not missing, f"Миграция не создала таблицы: {missing}"

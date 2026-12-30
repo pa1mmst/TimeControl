@@ -3,7 +3,7 @@
 // (tests/test_browser.py, раздел «Доска #65»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect } = require('./harness');
+const { openHoursScreen, openApp, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => {
   const CARD = '#tasksList .card';
@@ -44,7 +44,7 @@ module.exports = (SEED) => {
       const second = norm(await page.locator(CARD).nth(1).innerText());
       expect(/\d+( [а-я]+( \d{4})?)? – \d+ [а-я]+ \d{4}/.test(second) && !second.includes('Часов нет'),
         'даты работы: месяц словом и год: ' + second);
-      expect(second.includes('Пётр Сидоров'), 'нет людей: ' + second);
+      expect(/[1-9]\d* человек/.test(second) && !second.includes('Пётр'), 'вместо имён — число людей: ' + second);
       await shot(page, 'j65-finished');
 
       await page.click('[data-testid="tasks-more"]');
@@ -73,7 +73,7 @@ module.exports = (SEED) => {
       await page.fill('[data-testid="tasks-search"]', '');
       await page.waitForTimeout(600);
       expect(await page.isVisible('[data-testid="tasks-search"]'), 'поле поиска пропало, пока стирали');
-      expect(!(await text(page, '#tasksList')).includes('Заданий нет'), 'пока идёт ответ, сказано «нет»');
+      expect(!(await text(page, '#tasksList')).includes('Работ нет'), 'пока идёт ответ, сказано «нет»');
       await page.waitForFunction(() => document.querySelectorAll('#tasksList .card').length === 30);
       await page.unroute('**/api/tasks/finished*');
       await page.fill('[data-testid="tasks-search"]', 'солнечная виноград');
@@ -112,11 +112,42 @@ module.exports = (SEED) => {
         SEED.task_harvest);
     },
 
+    // Доска #75: на работе сегодня есть люди — «Записать часы» открывает окошко «Часы за
+    // сегодня», и из окна работы тоже.
+    async j75_hours_placed() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openTasks(page);
+      const split = '.sheet [data-testid="day-split"]';
+      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await page.waitForSelector(split);
+      // по людям — прежний экран; «назад» — окно работы, из него снова окошко
+      await page.click('.sheet [data-testid="split-by-people"]');
+      await page.waitForSelector('#screenHoursEntry:not([hidden]) #hePeople .he-row');
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.click('#sheetRoot [data-action="enter-hours"]');
+      await page.waitForSelector(split);
+      await page.click('.sheet [data-testid="split-save"]');
+      await toast(page, 'Записано: 3 человека');
+    },
+
+    // Никто сегодня не назначен — прежний экран «Часы за работу», и из окна работы тоже.
+    async j75_hours_nobody() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openTasks(page);
+      const screen = '#screenHoursEntry:not([hidden]) #hePeople .he-row';
+      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await page.waitForSelector(screen);
+      await page.evaluate(() => window.__tgPress('BackButton'));
+      await page.click('#sheetRoot [data-action="enter-hours"]');
+      await page.waitForSelector(screen);
+      expect(await page.locator('.sheet').count() === 0, 'открылось окошко без людей');
+    },
+
     // Из окна работы (после «Записать часы» и «назад») тоже удаляется.
     async j65_sheet() {
       const { page } = await openApp(SEED.manager.tg_id);
       await openTasks(page);
-      await page.click('#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
+      await openHoursScreen(page, '#tasksList [data-action="enter-hours"][data-id="' + SEED.task_harvest + '"]');
       await page.waitForSelector('#screenHoursEntry:not([hidden]) #hePeople .he-row');
       await page.evaluate(() => window.__tgPress('BackButton'));
       await page.click('#sheetRoot ' + DELETE);

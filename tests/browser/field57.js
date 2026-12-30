@@ -298,6 +298,23 @@ module.exports = (SEED) => {
       await page.waitForSelector('#clientsList [data-client-id]:has-text("Участок за мостом")');
     },
 
+    // Доска #75: заказчиков много — сначала пять, остальные по «Показать всех».
+    async f75_clients_all() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openNew(page);
+      await page.click(NEW + ' [data-testid="day-field-new"]');
+      const chips = page.locator('.sheet [data-nf-client]:not([data-nf-client=""])');
+      const all = '.sheet [data-testid="nf-clients-all"]';
+      await page.waitForSelector(all);
+      expect(await chips.count() === 5, 'не пять заказчиков: ' + await chips.count());
+      // у чьих полей недавно работали — среди пяти, хоть по алфавиту и последний
+      expect((await text(page, '.sheet #nfClient')).includes('Ферма Солнечная'), 'нет недавнего заказчика');
+      expect((await text(page, all)).includes('14'), 'кнопка: ' + await text(page, all));
+      await page.click(all);
+      expect(await chips.count() === 14, 'показаны не все: ' + await chips.count());
+      expect(await page.locator(all).count() === 0, 'кнопка осталась');
+    },
+
     // Ответ о новом поле потерялся: «Готово» ещё раз — поле одно. И двойное нажатие тоже.
     async f57_field_retry(data) {
       const { page } = await openApp(SEED.manager.tg_id);

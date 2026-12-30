@@ -25,6 +25,7 @@
         }
         const body = $('#matrixBody');
         body.innerHTML = '<div class="skeleton skeleton--card"></div>';
+        $('#matrixTitle').textContent = '';
         showScreen('matrix');
         try {
             const [m, task] = await Promise.all([
@@ -78,8 +79,10 @@
             '" data-action="' + action + '" data-id="' + task.id + '"' + (extra || '') + '>' +
             escapeHtml(t(label)) + '</button>';
         const canEnter = until && (task.assignments || []).length;
+        // Название работы — в заголовке, с её цветом и рисунком; ниже не повторяется (доска #75).
+        $('#matrixTitle').innerHTML = jobMark(m.title) + '<span>' + escapeHtml(m.title) + '</span>';
         body.innerHTML =
-            jobHeadHtml(m.title, where ? '<div class="card-sub"><span>' + escapeHtml(where) + '</span></div>' : '') +
+            (where ? '<div class="card-sub"><span>' + escapeHtml(where) + '</span></div>' : '') +
             (done ? '<p class="muted" data-testid="mx-done-note">' + escapeHtml(until
                 ? t('taskDoneUntil', { d: fmtDateHuman(until) }) : t('taskDoneClosed')) + '</p>' : '') +
             table +

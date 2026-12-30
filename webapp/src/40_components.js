@@ -7,42 +7,30 @@
             String(d.getDate()).padStart(2, '0');
     }
 
-    function taskCardHtml(task, opts) {
-        opts = opts || {};
-        const hoursToday = num(task.hours_today);
+    // Сколько людей на работе и сколько часов за сегодня — одной строкой (доска #75): все
+    // имена подряд растягивали карточку на пол-экрана, они видны внутри работы.
+    function jobPeopleHtml(task, today) {
+        const n = (task.workers || []).length;
+        return '<div class="card-sub card-people" data-testid="job-people"><span><b>' +
+            escapeHtml(n ? peopleCount(n) : t('jobNoPeople')) + '</b>' +
+            (today === undefined ? '' : ' · ' + escapeHtml(today > 0
+                ? t('jobToday', { h: fmtHoursUnit(today) }) : t('jobTodayNone'))) + '</span></div>';
+    }
+
+    function taskCardHtml(task) {
         const parts = [];
         if (task.client_name) parts.push(escapeHtml(task.client_name));
         if (task.location_names && task.location_names.length) {
             parts.push(escapeHtml(task.location_names.join(', ')));
         }
         const sub = parts.join(' · ');
-        const workers = (task.workers || []).map((w) =>
-            escapeHtml(w.name)
-        ).join(', ');
-        const canEnter = opts.canEnter && task.status === 'active';
-        const enteredLine = canEnter
-            ? (hoursToday > 0
-                ? '<div class="card-sub"><span>' + escapeHtml(t('enteredToday', { n: fmtHoursNum(hoursToday) })) + '</span></div>'
-                : '<div class="card-sub"><span class="muted">' + escapeHtml(t('notEnteredToday')) + '</span></div>')
-            : '';
-        const enterBtn = canEnter
-            ? '<button class="btn btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
-              escapeHtml(t('enterHours')) + '</button>'
-            : '';
         return '<div class="card card--tap ' + jobCls(task.title) + '" data-task-id="' + task.id +
             '" role="button" tabindex="0">' + jobArtHtml(task.title) + GO_ICON +
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             (sub ? '<div class="card-sub"><span>' + sub + '</span></div>' : '') +
-            (workers ? '<div class="card-sub"><span>' + workers + '</span></div>' : '') +
-            '<div class="card-sub">' +
-            (opts.hideStatus ? '' : '<span class="badge badge--' + escapeHtml(task.status) + '">' +
-                escapeHtml(statusLabel(task.status)) + '</span>') +
-            (hoursToday > 0
-                ? '<span class="card-hours">' + escapeHtml(fmtHoursNum(hoursToday)) + ' ' + escapeHtml(t('hoursUnit')) + '</span>'
-                : '') +
-            '</div>' +
-            enteredLine + enterBtn +
-            '</div>';
+            jobPeopleHtml(task, num(task.hours_today)) +
+            '<button class="btn btn--block card__enter" data-action="enter-hours" data-id="' + task.id + '">' +
+            escapeHtml(t('enterHours')) + '</button></div>';
     }
 
     // «3 декабря 2026», «3 – 5 декабря 2026»: месяц словом и год всегда — просьба владельца
@@ -72,7 +60,7 @@
             '<div class="card-title">' + escapeHtml(task.title) + '</div>' +
             line(escapeHtml(jobWhen(task)), 'card-sub card-when') +
             line(escapeHtml(task.client_name || '')) +
-            line((task.workers || []).map((w) => escapeHtml(w.name)).join(', ')) +
+            jobPeopleHtml(task) +
             '</div>';
     }
 

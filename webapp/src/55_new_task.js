@@ -4,6 +4,7 @@
      *     Нового поля или заказчика нет в списке — шторка поверх, выбранное не пропадает.
      * ======================================================== */
     const FIELDS_FIRST = 5; // строк полей сразу, остальные — поиском или «Показать все»
+    const CLIENTS_FIRST = 5; // заказчиков в «Новом поле» сразу, остальные — «Показать всех»
 
     function sameName(a, b) {
         const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -257,13 +258,27 @@
 
         const chip = (id, name, on) => '<button type="button" class="chip' + (on ? ' chip--on' : '') +
             '" aria-pressed="' + on + '" data-nf-client="' + id + '">' + escapeHtml(name) + '</button>';
+        // Заказчиков бывает много (доска #75): сначала пять — у чьих полей недавно работали,
+        // остальные по «Показать всех». Выбранный всегда на виду.
+        let allClients = false;
+        const clientChips = () => {
+            const used = new Set((state.day && state.day.recent_fields) || []);
+            const first = dayNewFields().filter((f) => used.has(f.loc.id)).map((f) => f.client);
+            const list = Array.from(new Set(first.concat(state.clients.slice()
+                .sort((a, b) => a.name.localeCompare(b.name, localeTag())))));
+            const shown = allClients ? list : list.filter((c, i) => i < CLIENTS_FIRST || nf.client === c);
+            return shown.map((c) => chip(c.id, c.name, nf.client === c)).join('') +
+                (shown.length < list.length
+                    ? '<button type="button" class="chip" data-nf-all data-testid="nf-clients-all">' +
+                      escapeHtml(t('nfClientsAll', { n: list.length })) + '</button>' : '');
+        };
         const renderClient = () => {
             // Поле или новый заказчик уже на сервере: «Отмена» их бы не отменила.
             sheet.querySelector('.sheet__exit').textContent = t(nf.loc || nf.made ? 'close' : 'cancel');
             // Поле уже сохранено — заказчика у него не меняют.
             el('nfClient').innerHTML = '<div class="form-field">' + label(t('taskClient')) + (nf.loc || card
                 ? '<b>' + escapeHtml(nf.client.name) + '</b>'
-                : '<div class="chip-row">' + state.clients.map((c) => chip(c.id, c.name, nf.client === c)).join('') +
+                : '<div class="chip-row">' + clientChips() +
                   chip('', t('nfClientAdd'), nf.isNew) + '</div>') + '</div>';
             el('nfClientNew').hidden = !(nf.isNew || nf.made);
             el('nfClientName').readOnly = !!nf.made;
@@ -393,6 +408,7 @@
                 }
                 return;
             }
+            if (ev.target.closest('[data-nf-all]')) { allClients = true; renderClient(); return; }
             const who = ev.target.closest('[data-nf-client]');
             if (who) {
                 if (saving || nf.client && nf.made) return;

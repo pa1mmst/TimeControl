@@ -201,6 +201,19 @@
         repUser(userId, start, end) {
             return this.request('/reports/user/' + entry_id(userId) + '?start=' + start + '&end=' + end);
         },
+        repClientEs(clientId, start, end) {
+            return this.request('/reports/client-es/' + entry_id(clientId) + '?start=' + start + '&end=' + end);
+        },
+        // suggested — запомнить подсказку приложения: молча и не поверх набранного человеком
+        saveEsName(source, es, suggested) {
+            return this.request('/reports/es-names', { method: 'PUT',
+                body: { source: source, es: es, only_new: !!suggested }, quiet: !!suggested });
+        },
+        // PDF приходит в чат с ботом; ждём, пока Telegram его примет
+        sendClientPdf(clientId, body) {
+            return this.request('/reports/client-es/' + entry_id(clientId) + '/pdf',
+                { method: 'POST', body: body, timeout: 60000 });
+        },
         repChanges(before) { return this.request('/reports/changes' + (before ? '?before=' + before : '')); },
         payPreview(start, end) {
             return this.request('/payroll/preview?start=' + start + '&end=' + end);

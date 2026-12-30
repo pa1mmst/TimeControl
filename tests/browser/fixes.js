@@ -3,7 +3,7 @@
 //   Пётр (worker) 4 ч и Олег (worker2) 6 ч на «Поливе» сегодня, аванс Петру 20 €,
 //   Пётр, Олег и Иван назначены на «Сбор урожая — томаты», часов там нет.
 'use strict';
-const { openApp, workerTab, text, norm, expect, openCard, openTopic } = require('./harness');
+const { openHoursScreen, openApp, workerTab, text, norm, expect, openCard, openTopic } = require('./harness');
 
 async function waitVisible(page, sel, timeout) {
   await page.waitForSelector(sel, { state: 'visible', timeout: timeout || 6000 });
@@ -85,7 +85,7 @@ module.exports = (SEED) => {
   async fix_same_for_all(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await gotoTab(page, 'tasks', '#screenTasks');
-    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+    await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
     await waitVisible(page, '#hePeople .he-row');
     await page.check('#heSame');
     await waitVisible(page, '#heSameVal');
@@ -103,7 +103,7 @@ module.exports = (SEED) => {
   async fix_same_for_all_done(data) {
     const { page } = await openApp(SEED.manager.tg_id);
     await gotoTab(page, 'tasks', '#screenTasks');
-    await page.click('#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
+    await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_water + '"] [data-action="enter-hours"]');
     await waitVisible(page, '#hePeople .he-row');
     await page.check('#heSame');
     await waitVisible(page, '#heSameVal');

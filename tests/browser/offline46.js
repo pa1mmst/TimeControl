@@ -2,7 +2,7 @@
 // Подключаются из scenarios.js; данные перед сценарием готовит pytest
 // (tests/test_browser.py, раздел «Доска #46»).
 'use strict';
-const { openApp, visibleScreens, text, expect } = require('./harness');
+const { openHoursScreen, openApp, visibleScreens, text, expect } = require('./harness');
 
 const DASH = '#screenManagerDash';
 const HOURS = '#screenDayHours';
@@ -45,7 +45,7 @@ module.exports = (SEED) => {
   };
   async function openEntry(page) {
     await tab(page, 'tasks');
-    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+    await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
     await page.waitForSelector('#hePeople .he-input');
   }
   const field = (who) => '#hePeople .he-input[data-user="' + SEED[who].id + '"]';

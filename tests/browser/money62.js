@@ -136,7 +136,7 @@ module.exports = (SEED) => {
       await page.click('.sheet [data-action="pay-one"]');
       await leaves(page, 'выплата одному', 'Отмена');
       await page.click(MONEY + ' [data-action="given-open"]');
-      await leaves(page, '«Что отдали»', 'Закрыть');
+      await leaves(page, '«История выплат»', 'Закрыть');
       // аванс из карточки человека
       await openCard(page, SEED.worker.id);
       await page.click('#screenUserSummary [data-action="person-advance"]');

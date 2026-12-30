@@ -203,6 +203,15 @@ async function openJob(page, sel) {
 
 // Запуск сценария: печатает одну строку JSON {ok, error?, data?, errors[]}.
 // JS-ошибки любой открытой страницы валят сценарий.
+// «Записать часы» на карточке работы (доска #75): если на работу сегодня кто-то назначен,
+// открывается окно «Часы за сегодня», а прежний экран — из него.
+async function openHoursScreen(page, selector) {
+  await page.click(selector);
+  const other = '.sheet [data-testid="split-by-people"]';
+  await page.waitForSelector(other + ', #screenHoursEntry:not([hidden])', { timeout: 6000 });
+  if (await page.locator(other).count()) await page.click(other);
+}
+
 async function run(fn) {
   const out = { ok: false, errors: [], data: {} };
   try {
@@ -222,6 +231,7 @@ async function run(fn) {
 }
 
 module.exports = {
+  openHoursScreen,
   BASE, openApp, workerTab, visibleScreens, text, norm, monthBounds, openPerson, openCard, openTopic, openTopics,
   pickWeek, openJob,
   expect, run, Fail,

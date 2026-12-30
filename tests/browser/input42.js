@@ -1,7 +1,7 @@
 // Доска #42: ввод часов и сумм. «7,5» — семь с половиной, непонятное не сохраняется,
 // кнопки 4–12 ставят число выбранному, повтор после обрыва связи не задваивает.
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openHoursScreen, openApp, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => {
   const field = (who) => '#hePeople .he-input[data-user="' + SEED[who].id + '"]';
@@ -9,7 +9,7 @@ module.exports = (SEED) => {
   async function openHarvest() {
     const { page } = await openApp(SEED.manager.tg_id);
     await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-    await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+    await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
     await page.waitForSelector(field('worker'), { timeout: 6000 });
     return page;
   }
@@ -165,7 +165,7 @@ module.exports = (SEED) => {
       await page.check('#heSame');
       await page.fill('#heSameVal', '8:30');
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector(field('worker'), { timeout: 6000 });
       expect(await page.locator('#heSameVal').count() === 0, 'осталось поле «всем одинаково»');
       await page.fill(field('worker'), '7');

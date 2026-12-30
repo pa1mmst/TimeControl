@@ -2,7 +2,7 @@
 // Подключаются из scenarios.js; данные перед сценарием готовит pytest
 // (tests/test_browser.py, раздел «Доска #52»).
 'use strict';
-const { openApp, text, norm, expect } = require('./harness');
+const { openHoursScreen, openApp, text, norm, expect } = require('./harness');
 
 const DASH = '#screenManagerDash';
 const HOURS = '#screenDayHours';
@@ -142,7 +142,7 @@ module.exports = (SEED) => {
     async a52_hours_entry(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-input');
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '6');
       await page.click('#heSave');
@@ -178,7 +178,7 @@ module.exports = (SEED) => {
         await r.continue();
       });
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-input');
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '6');
       await page.click('#heSave');
@@ -197,7 +197,7 @@ module.exports = (SEED) => {
     async a52_partial(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-input');
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '6');
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker2.id + '"]', '8');
