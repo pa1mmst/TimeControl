@@ -97,10 +97,12 @@
         onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
         // Склад: «уже записано» на ключ из прошлой шторки может значить и повтор,
         // и такое же движение ещё раз — спрашиваем человека.
-        async askRepeat(scope, path, body) {
+        async askRepeat(scope, path, body, question) {
             const older = keyFromOtherForm(scope);
             const res = await this.once(scope, path, body);
-            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.once(scope, path, body);
+            if (res.repeated && older && await askConfirm(question || t('moveAgainConfirm'))) {
+                return this.once(scope, path, body);
+            }
             return res;
         },
         moveSame(path, body) { return this.askRepeat(path + JSON.stringify(body), path, body); },

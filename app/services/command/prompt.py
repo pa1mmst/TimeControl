@@ -62,6 +62,10 @@ is said.
 {"type":"cancel_money", "person":id, "kind":"advance|payout", "amount":number, "day":date}  a \
 payment written by mistake.
 {"type":"week_start", "weekday":0-6}  pay weeks start on this day, 0 = Monday.
+{"type":"announce", "to":"all|job|person", "job":id, "person":id, "text":string}  a message for the \
+workers to receive: "tell everyone ...", "announce to the mandarin crew ...", "write to Ahmed ...". \
+text = the message itself in the manager's own words and language, without "tell everyone". \
+to "job" = the people of that job; leave "to" out when it is not said for whom.
 
 RULES
 - ids come only from the lists below. Match names by sound across alphabets and cases, and accept \

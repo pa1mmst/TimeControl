@@ -1,4 +1,5 @@
-"""Запрос к Claude Haiku 5.5: текст фразы и списки имён → JSON с командами (доска #78).
+"""Запрос к Claude Haiku 5.5: фраза голосом → JSON с командами (доска #78) и перевод текстов
+руководителя (services/translate, доска #82).
 
 Что именно уходит — prompt. Ключ лежит в файле на сервере (VOICE_DIR/anthropic.key) и не
 попадает ни в телефон, ни в журнал. Предел расходов стоит в кабинете Anthropic, а здесь —
@@ -72,6 +73,11 @@ def _refused(err: Exception) -> str:
 
 def propose(system: str, phrase: str) -> str:
     """Ответ модели как есть; разбирает и проверяет его draft.read."""
+    return ask(system, prompt.phrase(phrase))
+
+
+def ask(system: str, content: str, max_tokens: int = MAX_TOKENS) -> str:
+    """Один запрос модели (фраза голосом, перевод); "" — модель не договорила."""
     import anthropic  # не наверху файла: см. warm_up
 
     _count_one()
@@ -82,9 +88,9 @@ def propose(system: str, phrase: str) -> str:
                 api_key=_key(), timeout=TIMEOUT, max_retries=1,
                 default_headers={"anthropic-workspace-id": space} if space else None) as client:
             answer = client.messages.create(
-                model=MODEL, max_tokens=MAX_TOKENS, system=system,
+                model=MODEL, max_tokens=max_tokens, system=system,
                 output_config={"effort": "low"},
-                messages=[{"role": "user", "content": prompt.phrase(phrase)}])
+                messages=[{"role": "user", "content": content}])
         if answer.stop_reason != "end_turn":
             log.warning("voice: model stopped: %s", answer.stop_reason)
             return ""

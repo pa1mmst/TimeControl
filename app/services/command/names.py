@@ -41,7 +41,7 @@ _ARTICLES = {"el", "la", "los", "las", "de", "del"}
 AND = {"и", "й", "і", "та", "а", "y", "e", "con", "с", "з", "со", "із"}
 
 
-def _digit(word: str) -> str | None:
+def digit(word: str) -> str | None:
     if word.isdigit():
         return str(int(word))
     return next((n for n, stems in _NUMBERS.items() for s in stems
@@ -74,9 +74,9 @@ def words(text: str, *, lower: bool = True) -> list[str]:
 
 @lru_cache(65536)
 def _alike(token: str, word: str) -> float:
-    number = _digit(token) if token.isdigit() else None
+    number = digit(token) if token.isdigit() else None
     if number:
-        return float(_digit(word) == number)
+        return float(digit(word) == number)
     one, two = _sound(token), _sound(word)
     # «по» — это не начало слова «поле»: короткое слово сравнивается целиком
     if min(len(one), len(two)) <= 2 and one != two:

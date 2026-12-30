@@ -25,13 +25,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.bot.i18n import t, t_plain
-from app.bot.notifications import open_app_keyboard
+from app.bot.notifications import TEXT_LIMIT, open_app_keyboard
 from app.bot.telegram import WEBHOOK_SECRET, mini_app_url, send_message
 from app.db import get_db
 from app.errors import AppError
 from app.models import (
     AccessRequest,
     AccessRequestStatus,
+    SentOriginal,
     Task,
     TaskAssignment,
     TaskGroup,
@@ -405,6 +406,23 @@ def _handle_pick_callback(db: Session, cbq: dict, data: str) -> None:
     send_message(chat_id, text)
 
 
+ORIGINAL_RE = re.compile(r"^orig:(\d{1,12})$")
+
+
+def _handle_original(db: Session, cbq: dict, data: str) -> None:
+    """Кнопка «Оригинал» под переводом (доска #82): только тому, кому это было отправлено."""
+    from_tg = cbq["from"]["id"]
+    user = db.execute(
+        select(User).where(User.tg_id == from_tg, User.is_active.is_(True))
+    ).scalar_one_or_none()
+    m = ORIGINAL_RE.match(data)
+    row = db.get(SentOriginal, int(m.group(1))) if m else None
+    if user is not None and row is not None and str(user.id) in row.recipients.split(","):
+        for at in range(0, len(row.text), TEXT_LIMIT):
+            send_message(from_tg, html.escape(row.text[at:at + TEXT_LIMIT], quote=False))
+    _answer_callback(cbq, "")
+
+
 def _callback_lang(db: Session, cbq: dict) -> str:
     """Язык ответа на кнопку: язык известного пользователя, иначе язык клиента Telegram."""
     frm = cbq.get("from") or {}
@@ -434,6 +452,9 @@ def _decide(db: Session, req: AccessRequest, manager: User,
 def _handle_callback(db: Session, cbq: dict) -> None:
     """Inline-кнопки «Одобрить/Отклонить» у заявки (callback_data acc:approve:<id>)."""
     data = cbq.get("data") or ""
+    if data.startswith("orig:"):
+        _handle_original(db, cbq, data)
+        return
     if data.startswith("h:"):
         _handle_pick_callback(db, cbq, data)
         return

@@ -571,6 +571,39 @@ class WorkerNotice(Base):
     due_at: Mapped[datetime] = mapped_column(index=True)
 
 
+# ---------- Тексты руководителя на языке человека (доска #82) ----------
+
+class Translation(Base):
+    """
+    Перевод, который уже сделала модель: тот же текст на тот же язык второй раз не
+    заказываем (services/translate). digest — отпечаток оригинала. Неудачи сюда не пишутся.
+    lang — строкой: новому языку миграция не нужна.
+    """
+    __tablename__ = "translations"
+    __table_args__ = (UniqueConstraint("digest", "lang", name="uq_translation"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    lang: Mapped[str] = mapped_column(String(8))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SentOriginal(Base):
+    """
+    Оригинал отправленного в переводе: объявление (created_by — кто писал) или пометки и
+    причина из уведомления (created_by пуст). Кнопка «Оригинал» присылает его только тем,
+    кто в recipients («3,7»). Строки не удаляются.
+    """
+    __tablename__ = "sent_originals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recipients: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class GeoCache(Base):
     """Удачные ответы Catastro/SIGPAC: одно и то же дважды не спрашиваем (доска #55)."""
     __tablename__ = "geo_cache"

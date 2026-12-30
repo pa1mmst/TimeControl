@@ -453,5 +453,12 @@
   "err_command_key": "La entrada por voz está desactivada: la clave de Anthropic no es válida o ha caducado. Regístrelo a mano.",
   "err_command_paid": "La entrada por voz está desactivada: la cuenta de Anthropic se ha quedado sin saldo o ha llegado al límite. Regístrelo a mano.",
   "err_command_limit": "Por hoy ya hay demasiados registros por voz. Regístrelo a mano.",
-  "err_command_silence": "No se oye nada. Dígalo otra vez, más cerca del teléfono."
+  "err_command_silence": "No se oye nada. Dígalo otra vez, más cerca del teléfono.",
+  "announce": "📣 <b>Aviso</b>\n{text}",
+  "original_btn": "Ver original",
+  "translate_failed": "Ahora no se puede traducir: la gente ha recibido su texto sin traducir («cómo llegar» o el motivo de una corrección de horas).",
+  "cmd_do_announce": "Aviso",
+  "cmd_announce_alone": "Diga el aviso en una frase aparte.",
+  "err_message_nobody": "No hay a quién enviar: nadie de esta lista tiene Telegram.",
+  "err_message_changed": "La lista de personas ha cambiado. Compruébela otra vez."
 }

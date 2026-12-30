@@ -7,6 +7,7 @@
 Каждый тест поднимает свой сервер на свежей базе из tests/browser/seed.py,
 поэтому тесты независимы и их порядок не важен.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -2005,3 +2006,55 @@ def test_cmd78_offline(app):
 def test_cmd78_look(app, lang):
     app.execute("UPDATE users SET lang = ? WHERE id = ?", lang, app.seed["manager"]["id"])
     app.run("cmd78_look")
+
+
+# ---------- Доска #82: объявления и «как проехать» на языке человека (tests/browser/announce82.js) ----------
+
+_NOTE = "Въезд со стороны канала, после белого дома налево."
+_ANNOUNCE = "Завтра в 7 у канала, возьмите перчатки."
+
+
+def _translated(app, text, **langs):
+    """Переводы — сразу в кэш: модель в этих проверках не спрашивается."""
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    for lang, done in langs.items():
+        app.execute("INSERT INTO translations (digest, lang, text) VALUES (?, ?, ?)", digest, lang, done)
+
+
+def _crew82(app):
+    for tg_id, name, lang in ((555000555, "Juan García", "es"), (555000666, "Тарас Коваленко", "uk"),
+                              (None, "Fatima Zahra", "es")):
+        app.execute("INSERT INTO users (tg_id, name, lang, hourly_rate, is_manager, is_active) "
+                    "VALUES (?, ?, ?, 10, 0, 1)", tg_id, name, lang)
+    _translated(app, _ANNOUNCE, ru=_ANNOUNCE, uk="Завтра о 7 біля каналу, візьміть рукавички.",
+                es="Mañana a las 7 junto al canal. Traed guantes.")
+    _send_worker_to_harvest(app)
+
+
+def test_announce82_send(app):
+    _crew82(app)
+    app.run("announce82_send")
+    [(recipients, text)] = app.query("SELECT recipients, text FROM sent_originals")
+    assert text == _ANNOUNCE and len(recipients.split(",")) == 5
+
+
+def test_announce82_again(app):
+    _crew82(app)
+    app.run("announce82_again")
+    # Первая ушла без ответа, вторую человек подтвердил: обе отправлены.
+    assert app.query("SELECT COUNT(*) FROM sent_originals") == [(2,)]
+
+
+def test_announce82_voice(app):
+    _crew82(app)
+    app.run("announce82_voice")
+    assert app.query("SELECT COUNT(*) FROM sent_originals") == [(0,)]
+
+
+def test_announce82_worker(app):
+    _send_worker_to_harvest(app)
+    app.execute("UPDATE users SET lang = 'es' WHERE id = ?", app.seed["worker"]["id"])
+    app.execute("UPDATE locations SET note = ? WHERE name = 'Поле 1 (север)'", _NOTE)
+    _translated(app, _NOTE, es="La entrada está junto al canal, después de la casa blanca a la izquierda.")
+    app.run("announce82_worker")
+
