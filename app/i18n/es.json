@@ -408,6 +408,7 @@
   "cmd_note_left": "ya no trabaja aquí",
   "cmd_note_also": "ese día también: {jobs}",
   "cmd_note_not_there": "no estaba asignado",
+  "cmd_note_stays": "sigue en otro trabajo: {jobs}",
   "cmd_note_hours_stay": "las {h} h registradas se quedan",
   "cmd_note_other_hours": "más {h} h en otro trabajo, {total} h en total ese día",
   "cmd_note_twice": "Sin registrar porque tienen varios trabajos ese día: {names}. Dígalo aparte",

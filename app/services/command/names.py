@@ -174,13 +174,16 @@ def whole(name: str, text: str) -> bool:
     return any(len(hit) == len(tokens) for hit in _hits(name, words(text)))
 
 
-def together(name: str, heard: list[str], stops: set[int]) -> bool:
-    """Имя слышно целиком и подряд: без запятой и «и» посередине."""
+def together(name: str, heard: list[str], stops: set[int], others: list[str]) -> bool:
+    """Имя слышно целиком. Запятая или «и» посередине делят его, только если одно из слов —
+    ещё чьё-то: «Бенали, Кариму» — двое, а «Рашиду, Уали» — один, запятую поставила распознавалка.
+    """
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
     for hit in _hits(name, heard):
         at = [i for where, _ in hit for i in where]
-        if len(hit) == len(tokens) and not any(
-                i in stops or heard[i] in AND for i in range(min(at) + 1, max(at) + 1)):
+        broken = any(i in stops or heard[i] in AND for i in range(min(at) + 1, max(at) + 1))
+        if len(hit) == len(tokens) and not (broken and any(
+                said(other, [heard[i]]) for other in others for i in at)):
             return True
     return False
 

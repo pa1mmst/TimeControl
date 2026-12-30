@@ -1531,3 +1531,55 @@ def test_name_of_two_like_words_needs_two_spoken():
 
 def test_one_word_is_not_both_first_name_and_surname():
     assert names.said("María Marín", ["марин"]) == names.said("Carmen Marín", ["марин"])
+
+
+def test_taken_off_the_same_people_but_stays_where_he_was(client, w):
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    place(w, "Прополка", "Ahmed Benali")
+    plan = check(client, w, "Без Ахмеда, остальные на обрезке те же", [
+        {"type": "unassign", "people": [w["p"]["Ahmed Benali"]]},
+        {"type": "repeat", "job": w["j"]["Обрезка"]}])
+    assert plan["status"] == "check" and "Прополка" in plan["steps"][-1]["rows"][0]["note"]
+
+
+def test_put_back_by_name_is_not_taken_off(client, w):
+    ahmed, water, weed = w["p"]["Ahmed Benali"], w["j"]["Полив"], w["j"]["Прополка"]
+    for job in ("Полив", "Прополка"):
+        place(w, job, "Ahmed Benali", "Juan García", day=YESTERDAY)
+    calls = _dry(client, w, "Без Ахмеда, на поливе те же, Ахмеда на полив, на прополке те же", {
+        "type": "unassign", "people": [ahmed]}, {"type": "repeat", "job": water}, {
+        "type": "assign", "people": [ahmed], "job": water}, {"type": "repeat", "job": weed})
+    assert [c[1] for c in calls if c[0] == "unassign"] == [weed]
+
+
+def test_job_settled_without_a_question_is_the_same_job(client, w):
+    ahmed, prune = w["p"]["Ahmed Benali"], w["j"]["Обрезка"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    place(w, "Обрезка", "Ahmed Benali")
+    calls = _dry(client, w, "Ахмеда с абрески сними, остальные на обрезке те же", {
+        "type": "unassign", "people": [ahmed], "job": -1}, {"type": "repeat", "job": prune},
+        unknown=[{"ref": -1, "kind": "job", "heard": "абрески", "options": [prune, w["j"]["Полив"]]}])
+    assert calls[-1] == ("unassign", prune, ahmed)
+
+
+def test_job_answered_elsewhere_does_not_take_these_hours(client, w):
+    juan, fatima = w["p"]["Juan García"], w["p"]["Fatima Zahra"]
+    water, weed = w["j"]["Полив"], w["j"]["Прополка"]
+    place(w, "Полив", "Juan García", "Fatima Zahra")
+    calls = _dry(client, w, "Хуана с полива сними, Фатиме на прополке пять", {
+        "type": "unassign", "people": [juan], "job": -1}, {
+        "type": "hours", "people": [fatima], "job": weed, "hours": 5},
+        unknown=[{"ref": -1, "kind": "job", "heard": "полива", "options": []}], answers={"r-1": water})
+    assert calls[-1] == ("person-hours", weed, fatima)
+
+
+def test_comma_inside_the_name_of_the_one_who_left(client, w):
+    haddad, = _person("Rachid Haddad")
+    assert check(client, w, "Рашиду, Уали пятьдесят", [_advance(haddad)])["status"] == "ask"
+
+
+def test_the_one_who_left_next_to_his_namesake_is_a_warning(client, w):
+    haddad, = _person("Rachid Haddad")
+    commands = [_advance(haddad, amount=100), _advance(haddad)]
+    assert "Уали" in check(client, w, "Рашиду Уали сто, Рашиду Хаддаду пятьдесят", commands)["warn"]
+    assert not check(client, w, "Рашиду Хаддаду сто и ещё пятьдесят", commands)["warn"]

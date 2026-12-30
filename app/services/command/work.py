@@ -184,6 +184,8 @@ def assign(p: Planner, c: d.Assign, i: int) -> None:
             save=ref, field_="task_id")
     else:
         s.at(job)
+        # Назвали по имени — это уже не «те же, что вчера», и «без него» не об этой работе.
+        p.copied -= {(day, w, job.ref) for w in ids}
         ids = [w for w in ids if job.ref not in {j.ref for j in p.jobs_of(w, day)}]
         if ids:
             s.call("POST", "/api/day/assign", {
@@ -250,6 +252,7 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
     s = p.step(i, job=job)
     s.notes.append(p.day_name(day))
     for w in named:
+        stays: list[Thing] = []
         # Поставили этой же фразой («те же, только без Ахмеда») — тоже есть откуда снять. Но «Ахмеда
         # на полив и сними» — снять с прежней работы, а «остальных сними» — не о нём.
         now = {j.ref for when, ref, j in p.placed if (when, ref) == (day, w.ref) and not c.everyone
@@ -259,7 +262,8 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
         if job is not None:
             jobs = [j for j in jobs if j.ref == job.ref]
         elif not c.everyone and any(j.ref in now for j in jobs):
-            jobs = [j for j in jobs if j.ref in now]  # «те же, только без него» — со всех этих работ
+            # «Те же, только без него» — со всех этих работ; где стоял и раньше, видно в строке.
+            stays, jobs = [j for j in jobs if j.ref not in now], [j for j in jobs if j.ref in now]
         elif len(jobs) > 1 and not c.everyone:
             jobs = [p.choose(f"c{i}.job.{w.ref}", i, "job",
                              p.t("cmd_q_job_which", name=w.name), among=jobs)]
@@ -268,7 +272,9 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
         for j in jobs:
             wrote = _now(p, day, w.ref, j)
             s.row(w.name, "" if job else f"{j.name}, {j.sub}",
-                  note=p.t("cmd_note_hours_stay", h=wrote) if wrote else "")
+                  note=p.t("cmd_note_hours_stay", h=wrote) if wrote else p.t(
+                      "cmd_note_stays", jobs="; ".join(f"{x.name}, {x.sub}" for x in stays))
+                  if stays else "")
             s.call("POST", "/api/day/unassign", {
                 "work_date": day.isoformat(), "task_id": j.ref, "user_id": w.ref}, who=w.name)
             if not wrote:  # с часами человек на этой работе остаётся

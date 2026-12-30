@@ -140,12 +140,16 @@ class Planner:
             # «Без Ахмеда, а остальные те же»: сначала поставить всех, потом снять. Но если до «тех же»
             # этим людям пишут часы там же или ставят их обратно, порядок остаётся, как сказано.
             after, job, busy = i, self.job_ref(i), set()
+            job = None if job is not None and job < 0 and any(
+                x.type == "repeat" for x in self.draft.commands) else job
             if c.type == "unassign" and not c.everyone:
                 for k, x in enumerate(self.draft.commands[i + 1:], i + 1):
                     if k in self.skip or x.type not in ("hours", "assign", "repeat") \
                             or (x.day or self.today) != (c.day or self.today):
                         continue
                     there = self.job_ref(k)
+                    if x.type == "repeat" and there is not None and there < 0:
+                        there = None  # какая это работа, ещё не ясно: может быть и та же
                     if x.type == "repeat":
                         if (there is None or there not in busy) and (
                                 job == there or None in (job, there)):
@@ -224,9 +228,13 @@ class Planner:
         asked = next((q for q in self.questions if q["id"] == qid), None)
         if asked is None:
             self.questions.append({"id": qid, "cmd": i, "kind": kind, "text": text, **more})
-        elif len(more.get("options", ())) > len(asked.get("options", ())):
+        elif kind == "one":
             # Об одном и том же спросили две команды, и второй годится ещё кто-то: предложить и его.
-            asked.update(options=more["options"], likely=more["likely"])
+            old, n, first = asked["options"], asked["likely"], more["likely"]
+            ids = {o["id"] for o in old}
+            near, far = ([o for o in part if o["id"] not in ids]
+                         for part in (more["options"][:first], more["options"][first:]))
+            asked.update(options=old[:n] + near + old[n:] + far, likely=n + len(near))
         return Wait()
 
     def _options(self, found: Iterable[Thing]) -> list[dict]:
@@ -429,7 +437,7 @@ class Planner:
             # «Ахмеду Бенали, Кариму» — это не «Карим Бенали»: слова другого человека не в счёт.
             others = self._others(ref) if others is None else others
             if names.together(x.name, names.without_taken(x.name, others, self.heard, self.stops),
-                              self.stops):
+                              self.stops, others):
                 return x
         return None
 
@@ -507,6 +515,13 @@ class Planner:
                 if whole[at] > 1 and at + 1 in lost \
                         or names.clear(self.heard[at], likes[at], weakest):
                     found[at] = self.said[at]
+        # «Рашиду Уали сто, Рашиду Хаддаду пятьдесят»: Уали больше не работает, и модель его не знает.
+        crew = [self.all("person")[r].name for r in there if r in self.all("person")]
+        for x in self._left():
+            if x.ref not in there and names.together(x.name, self.heard, self.stops, crew):
+                likes = names.by_word(x.name, self.heard, best=True)
+                found |= {at: self.said[at] for at, like in enumerate(likes)
+                          if like and known[at] < like - names.MARGIN}
         return ", ".join(f"«{found[at]}»" for at in sorted(found))
 
     def _word_of(self, kind: str, ref: int) -> str:
@@ -522,6 +537,8 @@ class Planner:
                 out |= {getattr(c, "person", None), getattr(c, "giver", None)}
             else:
                 out.add(getattr(c, kind, None))
+        if kind == "job":  # «какая работа?» — ответили: эта работа во фразе тоже названа
+            out |= {self.job_ref(i) for i in range(len(self.draft.commands))}
         return out - {None}
 
     def one(self, kind: str, ref: int | None, i: int, name: str = "",
