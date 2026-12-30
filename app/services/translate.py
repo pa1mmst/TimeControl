@@ -1,7 +1,8 @@
 """Тексты руководителя людям — на языке их экрана (доска #82).
 
 Переводит та же модель, что понимает голос. Числа, время, телефоны и имена из базы (люди,
-поля, заказчики, работы) она не видит: вместо них уходят метки ⟨1⟩, ⟨2⟩. Перевод
+поля, заказчики, работы) она не видит: вместо них уходят метки ⟨1⟩, ⟨2⟩. Число словом («в семь» —
+так пишет распознавалка голоса) в переводе становится цифрой: «a las 7». Перевод
 принимается, только если каждая метка вернулась ровно один раз и своих цифр модель не
 добавила, — так «в 7» остаётся «в 7» по проверке кода, а не на слово модели. Удачный
 перевод запоминается (translations): тот же текст на тот же язык второй раз не оплачиваем.
@@ -22,6 +23,7 @@ from app.db import SessionLocal
 from app.errors import AppError
 from app.models import Client, Lang, Location, Task, Translation, User
 from app.services.command import model
+from app.services.numerals import spoken
 
 log = logging.getLogger(__name__)
 
@@ -115,22 +117,22 @@ def _spellings(pattern: str) -> str:
 
 
 def mask(text: str) -> tuple[str, list[str]]:
-    """Числа и названия → метки; второе значение — что под какой меткой."""
+    """Числа и названия → метки; второе значение — что под какой меткой (число словом — цифрой)."""
     text = text.replace("⟨", "‹").replace("⟩", "›")
-    spans: list[tuple[int, int]] = []
+    spans: list[tuple[int, int, str]] = []
 
-    def take(found) -> None:
-        for m in found:
-            start, end = m.span()
-            if all(end <= a or start >= b for a, b in spans):
-                spans.append((start, end))
+    def take(found: Iterable[tuple[int, int, str]]) -> None:
+        for start, end, value in found:
+            if all(end <= a or start >= b for a, b, _ in spans):
+                spans.append((start, end, value))
 
     for pattern, flags in _names():
-        take(re.finditer(pattern, text, flags))
-    take(_NUMBER.finditer(text))
+        take((*m.span(), m[0]) for m in re.finditer(pattern, text, flags))
+    take((*m.span(), m[0]) for m in _NUMBER.finditer(text))
+    take(spoken(text))
     out, values, at = [], [], 0
-    for start, end in sorted(spans):
-        values.append(text[start:end])
+    for start, end, value in sorted(spans):
+        values.append(value)
         out += [text[at:start], f"⟨{len(values)}⟩"]
         at = end
     return "".join([*out, text[at:]]), values
@@ -196,8 +198,11 @@ def translate(text: str, langs: Iterable[str] = tuple(LANGUAGES)) -> dict[str, s
     except (ValueError, RecursionError):
         got = None
     new = {}
+    same = unmask(masked, values)
     for code in missing:
         done = unmask(got.get(code), values) if isinstance(got, dict) else None
+        if done is not None and done == same:
+            done = text.strip()  # на том же языке — как написано: «в семь», а не «в 7»
         if done is None:
             log.warning("translate: no %s translation", code)  # без текста: журнал не для него
         else:

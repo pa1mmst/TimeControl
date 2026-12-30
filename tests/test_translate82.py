@@ -168,3 +168,36 @@ def test_numbers_may_not_change_places(fake):
     assert translate.unmask("⟨2⟩, в ⟨1⟩", ["7", "Мария"]) == "Мария, в 7"
     # Два имени местами не меняются: иначе «Петру 2, Ивану 3» отдаст Ивану два.
     assert translate.unmask("⟨3⟩ ⟨2⟩, ⟨1⟩ ⟨4⟩", ["Петр", "2", "Иван", "3"]) is None
+
+
+@pytest.mark.parametrize(("said", "values"), [
+    ("завтра в семь у канала", ["7"]),
+    ("работаем с семи до восьми", ["7", "8"]),
+    ("возьмите двадцать пять ящиков", ["25"]),
+    ("сто двадцать пять вёдер и двести", ["125", "200"]),
+    ("семь восемь человек", ["7", "8"]),
+    ("два-три человека", ["2", "3"]),
+    ("в пять сорок", ["5", "40"]),
+    ("завтра о сьомій, взяти п’ять відер", ["5"]),
+    ("mañana a las siete, treinta y cinco cajas", ["7", "35"]),
+    ("teléfono seis uno dos", ["6", "1", "2"]),
+    ("один из вас, una caja, двадцать один ящик", ["21"]),
+    ("без двадцати восемь у ворот", []),         # 7:40, а не 28; в переводе числа меняются местами
+    ("семья, пятница, стол, сорока, трижды", []),
+    ("на Поле Три в семь", ["Поле Три", "7"]),   # название из базы остаётся как есть
+])
+def test_numbers_written_as_words_are_checked_too(fake, said, values):
+    with SessionLocal() as db:
+        db.add(Location(name="Поле Три", client_id=db.query(Client).first().id))
+        db.commit()
+    assert translate.mask(said)[1] == values
+
+
+def test_a_spoken_hour_comes_back_as_the_same_hour(fake):
+    fake.change = lambda lang, t: t if lang == "ru" else f"{lang}: {t}"
+    out = translate.translate("Завтра в семь у канала")
+    assert "семь" not in fake.asked[0]
+    assert out == {"ru": "Завтра в семь у канала", "uk": "uk: Завтра в 7 у канала",
+                   "es": "es: Завтра в 7 у канала"}
+    fake.change = lambda lang, t: t.replace("⟨1⟩", "ocho")  # модель подменила час словом
+    assert translate.translate("Приходите в девять") == {}
