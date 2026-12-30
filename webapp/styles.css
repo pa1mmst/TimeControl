@@ -924,7 +924,7 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .btn--outline { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); }
 .btn__icon { width: 26px; height: 26px; flex: none; }
 .day-top { margin-top: 0; }
-.day-say { margin-top: 8px; }
+.day-say { margin-top: 12px; }
 /* «Написать людям» (#82) */
 .ann-which { margin-top: 12px; }
 .cmd-step .ann-msg { white-space: pre-line; overflow-wrap: anywhere; font-size: var(--fs-name); }
