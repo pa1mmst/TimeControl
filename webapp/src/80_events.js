@@ -6,7 +6,7 @@
         if (tg && tg.BackButton) {
             tg.BackButton.onClick(() => {
                 if (fieldMap) askCloseFieldMap();
-                else if ($('#sheetRoot').innerHTML) closeSheet();
+                else if ($('#sheetRoot').innerHTML) closeSheet(true);
                 else navBack();
             });
         }
@@ -99,7 +99,7 @@
                 else if (action === 'tasks-more') showMoreDone(btn);
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
-                else if (action === 'close-sheet') closeSheet();
+                else if (action === 'close-sheet') closeSheet(true);
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'rep-client') {

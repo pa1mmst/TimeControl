@@ -9,14 +9,17 @@
             '<div class="sheet" role="dialog">' +
             '<div class="sheet__handle"></div>' + html + '</div>';
         const backdrop = root.querySelector('.sheet__backdrop');
-        backdrop.addEventListener('click', closeSheet);
+        backdrop.addEventListener('click', () => closeSheet(true));
         state._sheetClose = onClose || null;
         toastMove(); // сообщение, показанное до окна, не закрывает его кнопки
         navSync();
         return root.querySelector('.sheet');
     }
 
-    function closeSheet() {
+    // byHand — закрывает сам человек. Остальные вызовы при открытом голосе — поздние ответы на прежние
+    // нажатия и догрузившиеся экраны: своего окна у них уже нет, а голос прервать нельзя (доска #78).
+    function closeSheet(byHand) {
+        if (cmdOnTop() && !byHand) return;
         const root = $('#sheetRoot');
         root.innerHTML = '';
         // Закрытое окно откроется как в первый раз; раскрытое на экране под ним остаётся.
@@ -56,6 +59,6 @@
     document.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Escape') return;
         if (fieldMap) askCloseFieldMap(); // карта лежит поверх шторки
-        else if ($('#sheetRoot').innerHTML) closeSheet();
+        else if ($('#sheetRoot').innerHTML) closeSheet(true);
     });
 

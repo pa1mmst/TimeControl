@@ -250,8 +250,10 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
     s = p.step(i, job=job)
     s.notes.append(p.day_name(day))
     for w in named:
-        # Поставили этой же фразой («те же, только без Ахмеда») — тоже есть откуда снять.
-        now = {j.ref for when, ref, j in p.placed if (when, ref) == (day, w.ref)}
+        # Поставили этой же фразой («те же, только без Ахмеда») — тоже есть откуда снять. Но «Ахмеда
+        # на полив и сними» — снять с прежней работы, а «остальных сними» — не о нём.
+        now = {j.ref for when, ref, j in p.placed if (when, ref) == (day, w.ref) and not c.everyone
+               and (job is not None or (day, w.ref, j.ref) in p.copied)}
         jobs = [j for j in p.jobs_of(w.ref, day) if j.ref in now
                 or p.board(day).get(j.ref, {}).get("people", {}).get(w.ref, {}).get("placed")]
         if job is not None:
@@ -302,6 +304,7 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
             for u in people:
                 if u.is_active:
                     p.place(day, u.id, job)
+                    p.copied.add((day, u.id, job.ref))
 
 
 # ---------- сама работа ----------

@@ -12,8 +12,10 @@ import time
 import wave
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import anthropic
+import httpx2
 import pytest
 
 from app.db import SessionLocal
@@ -771,6 +773,40 @@ def test_daily_limit_and_model_failure_leave_a_clear_answer(client, w, voice_on,
     assert client.post("/api/command/parse", json={"text": "x"}, headers=h).status_code == 429
 
 
+@pytest.mark.parametrize("status, kind, said, code", [
+    (401, "authentication_error", "invalid x-api-key", "err_command_key"),
+    (403, "permission_error", "no", "err_command_key"),
+    (400, "invalid_request_error", "This API key is not scoped to a workspace, so x",
+     "err_command_key"),
+    (402, "billing_error", "check your payment details", "err_command_paid"),
+    (400, "invalid_request_error", "Your credit balance is too low", "err_command_paid"),
+    (429, "rate_limit_error", "You have reached your API usage limits: x", "err_command_paid"),
+    (400, "invalid_request_error", "messages: too long", "err_command_model"),
+    (529, "overloaded_error", "busy now", "err_command_model"),
+])
+def test_bad_key_and_empty_account_are_named(client, w, voice_on, monkeypatch, caplog,
+                                             status, kind, said, code):
+    """Ключ или деньги — это к владельцу: «попробуйте ещё раз» тут не поможет."""
+    sent, real = [], anthropic.Anthropic
+
+    def answer(request):
+        sent.append(request.headers.get("anthropic-workspace-id"))
+        return httpx2.Response(status, headers={"retry-after-ms": "1"}, json={
+            "type": "error", "error": {"type": kind, "message": said}})
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: real(
+        **kw, http_client=httpx2.Client(transport=httpx2.MockTransport(answer))))
+    h = init_for(w["boss"])
+    r = client.post("/api/command/parse", json={"text": "Ахмеду восемь"}, headers=h)
+    assert r.status_code == 503 and r.json()["detail"] in {
+        json.loads(f.read_text(encoding="utf-8"))[code] for f in Path("app/i18n").glob("*.json")}
+    assert set(sent) == {None}
+    assert code in caplog.text and "test-key" not in caplog.text and said not in caplog.text
+    (voice_on / "anthropic.workspace").write_text("wrkspc_1\n", encoding="utf-8")
+    sent.clear()
+    client.post("/api/command/parse", json={"text": "Ахмеду восемь"}, headers=h)
+    assert set(sent) == {"wrkspc_1"}
+
+
 def test_server_starts_without_loading_the_model_library():
     """anthropic грузится секунды: сервер не должен ждать её при каждом запуске."""
     subprocess.run([sys.executable, "-c",
@@ -1278,3 +1314,68 @@ def test_reply_that_is_not_from_the_model_is_a_clear_refusal(client, w, voice_on
     r = client.post("/api/command/parse", json={"text": "x"}, headers=init_for(w["boss"]))
     assert r.status_code == 503
     assert drafts.read("[" * 200_000) is None
+
+
+def _dry(client, w, text, *commands, **more):
+    """Кого ставят и снимают запросы, по порядку: (путь, работа, люди)."""
+    plan = check(client, w, text, commands, **more)
+    assert plan["status"] == "check", plan
+    return [(c["path"].rsplit("/", 1)[-1], c["body"].get("task_id"),
+             c["body"].get("user_ids") or c["body"].get("user_id") or list(c["body"].get("seen", {})))
+            for s in plan["steps"] for c in s["calls"]]
+
+
+def test_taken_off_before_hours_or_another_day_stays_in_order(client, w):
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    prune, water = w["j"]["Обрезка"], w["j"]["Полив"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García")
+    place(w, "Полив", "Ahmed Benali", day=YESTERDAY)
+    calls = _dry(client, w, "Ахмеда с обрезки сними, всем по восемь, а на завтра те же", {
+        "type": "unassign", "people": [ahmed], "job": prune}, {
+        "type": "hours", "everyone": True, "hours": 8}, {
+        "type": "repeat", "job": prune, "day": (TODAY + timedelta(days=1)).isoformat()})
+    assert calls[:2] == [("unassign", prune, ahmed), ("person-hours", prune, juan)]
+    calls = _dry(client, w, "Всех сними, на полив тех же, что вчера",
+                 {"type": "unassign", "everyone": True}, {"type": "repeat", "job": water})
+    assert calls[-1][:2] == ("copy", water) and ("unassign", water, ahmed) not in calls
+    # поставили на другую работу: снять — с прежней
+    calls = _dry(client, w, "Ахмеда на полив, с прежней сними", {
+        "type": "assign", "people": [ahmed], "job": water}, {"type": "unassign", "people": [ahmed]})
+    assert calls == [("assign", water, [ahmed]), ("unassign", prune, ahmed)]
+    calls = _dry(client, w, "Ахмеда на полив, остальных сними", {
+        "type": "assign", "people": [ahmed], "job": water}, {"type": "unassign", "everyone": True})
+    assert ("unassign", water, ahmed) not in calls
+
+
+def test_answer_about_the_one_who_left_is_not_given_to_the_namesake(client, w):
+    _owed_to_the_one_who_left(w)
+    haddad, = _person("Rachid Haddad")
+    db = SessionLocal()
+    db.add(WorkEntry(work_date=YESTERDAY, user_id=haddad, task_id=w["j"]["Обрезка"], hours=2,
+                     rate_snapshot=10, entered_by=w["boss"]["id"]))
+    db.commit()
+    db.close()
+    text = "Рашиду выплати всё и дай аванс пятьдесят"
+    commands = [{"type": "pay", "people": [haddad], "all": True}, _advance(haddad)]
+    q = check(client, w, text, commands)["questions"][0]
+    plan = check(client, w, text, commands, answers={q["id"]: w["gone"]})
+    assert "Rachid Ouali" in rows(plan) and "Rachid Ouali" in plan["steps"][1]["stop"]
+    assert not plan["steps"][1]["calls"]
+
+
+def test_answer_takes_the_surname_from_the_next_one(client, w):
+    benali, tazi, other = _person("Karim Benali", "Karim Tazi", "Ahmed Tazi")
+    ahmed = w["p"]["Ahmed Benali"]
+    text, commands = "Кариму Бенали, Ахмеду аванс по сто", [_advance(tazi, ahmed)]
+    q = check(client, w, text, commands)["questions"][0]
+    assert q["id"] == f"s.person.{tazi}"
+    plan = check(client, w, text, commands, answers={q["id"]: benali})
+    assert plan["status"] == "ask" and other in [o["id"] for o in plan["questions"][0]["options"][:2]]
+
+
+def test_same_person_by_number_and_by_words_is_asked_once(client, w):
+    plan = check(client, w, "Ахмеду Бенали аванс сто и восемь часов на поливе", [
+        _advance(w["p"]["Ahmed Benali"]),
+        {"type": "hours", "people": [-1], "job": w["j"]["Полив"], "hours": 8}],
+        unknown=[{"ref": -1, "kind": "person", "heard": "Ахмеду Бенали", "options": []}])
+    assert [q["id"] for q in plan["questions"]] == ["r-1"]

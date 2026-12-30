@@ -448,7 +448,7 @@
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') renderDayNew();
+                else if (view === 'day-new') { if (state.dayNew.failed) loadDayNewFields(); else renderDayNew(); }
                 else renderDayPeople();
                 return;
             }

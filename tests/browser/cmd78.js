@@ -163,6 +163,23 @@ module.exports = (SEED) => {
       await got;
       await page.waitForTimeout(300);
       expect(await page.isVisible(id('stop')) && await live(), 'окно аванса легло поверх голоса');
+      // ответ на форму, которую закрыли, не дождавшись, тоже не прерывает
+      await page.click('.sheet [data-action="close-sheet"]');
+      let late;
+      const slow = new Promise((resolve) => { late = resolve; });
+      await page.route('**/api/payroll/advances', async (r) => { await slow; await r.continue(); });
+      await page.click('[data-action="pay-advance-open"]');
+      await page.selectOption('#advUser', String(SEED.worker.id));
+      await page.fill('#advAmount', '5');
+      await page.click('.sheet .btn--primary');
+      await page.locator('.sheet__backdrop').click({ position: { x: 10, y: 10 } });
+      await page.click(id('open'));
+      await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
+      const saved = page.waitForResponse('**/api/payroll/advances');
+      late();
+      await saved;
+      await page.waitForTimeout(300);
+      expect(await page.isVisible(id('stop')) && await live(), 'поздний ответ закрыл голос');
       // любое другое окно
       await page.evaluate(() => document.querySelector('[data-action="given-open"]').click());
       await page.waitForSelector(id('stop'), { state: 'detached', timeout: 6000 });

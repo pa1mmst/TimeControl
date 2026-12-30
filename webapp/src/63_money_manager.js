@@ -152,11 +152,11 @@
         const view = state.view;
         try {
             await api.pay(body);
-            if (!sheet && !cmdOnTop()) closeSheet();
+            if (!sheet) closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
             // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
-            if (!sheet && !cmdOnTop()) closeSheet();
+            if (!sheet) closeSheet();
             toast(err.message, 'error');
         }
         // Заплатили из карточки человека — перечитывается она, иначе «Деньги».

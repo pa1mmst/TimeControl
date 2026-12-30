@@ -163,6 +163,12 @@ def by_word(name: str, heard: list[str], *, best: bool = False) -> list[float]:
     return found
 
 
+def whole(name: str, text: str) -> bool:
+    """В тексте слышно каждое слово имени."""
+    tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
+    return any(len(hit) == len(tokens) for hit in _hits(name, words(text)))
+
+
 def breaks(text: str) -> set[int]:
     """Перед какими словами фразы стоит запятая или точка."""
     parts = re.split(r"[,;:.!?]+", text)

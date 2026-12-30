@@ -120,6 +120,7 @@ class Planner:
         self.lists: dict[str, dict[int, Thing]] = {}
         self.boards: dict[date, dict] = {}
         self.placed: list[tuple[date, int | str, Thing]] = []  # расставлены этой же фразой
+        self.copied: set[tuple[date, int | str, int | str]] = set()  # из них — «те же, что вчера»
         self.hours: dict[tuple[date, int | str], dict[int | str, Decimal]] = {}
         self.stock: dict[tuple[int | str, int | str | None], int] = {}
         self.removed: set[tuple[date, int | str, int | str]] = set()  # сняты этой же фразой
@@ -136,10 +137,16 @@ class Planner:
             c = self.draft.commands[i]
             if c.type in FIRST:
                 return FIRST.index(c.type), i
-            # «Без Ахмеда, а остальные те же»: сначала поставить всех, потом снять.
-            after = [k for k, x in enumerate(self.draft.commands[i:], i)
-                     if (c.type, x.type) == ("unassign", "repeat")
-                     and (None in (c.job, x.job) or c.job == x.job)]
+            # «Без Ахмеда, а остальные те же»: сначала поставить всех, потом снять. Часы и расстановка
+            # между ними — уже о другом: порядок остаётся, как сказано.
+            after = []
+            if c.type == "unassign" and not c.everyone:
+                for k, x in enumerate(self.draft.commands[i + 1:], i + 1):
+                    if x.type in ("hours", "assign"):
+                        break
+                    if x.type == "repeat" and (x.day or self.today) == (c.day or self.today) \
+                            and (None in (c.job, x.job) or c.job == x.job):
+                        after.append(k)
             return len(FIRST), after[0] + 0.5 if after else i
 
         order = sorted(range(len(self.draft.commands)), key=turn)
@@ -330,14 +337,23 @@ class Planner:
         return [loc.name for loc in job.row.locations if loc.id not in moved_to] \
             or [job.row.client.name]
 
+    def _answered(self, ref: int) -> int | None:
+        """Кого человек назвал, когда о ref спросили: ответ один на всю фразу."""
+        got = self.answers.get(f"r{ref}" if ref < 0 else f"s.person.{ref}")
+        return got if isinstance(got, int) else None
+
     def _heard_for(self, ref: int) -> list[str]:
         """Фраза для проверки этого человека: без слов, которыми назвали других в ней же."""
-        others = [self.all("person")[r].name for r in self._mentioned("person")
-                  if r != ref and r in self.all("person")]
-        others += [u.heard[:MAX_NAME] for u in self.draft.unknown if u.kind == "person"]
+        mine = self.all("person")[ref].name
+        # Кого выбрал человек, тот и назван, а не тот, кого взяла модель.
+        picked = {self._answered(r) or r for r in self._mentioned("person") if r != ref}
+        everyone = self.all("person") | {x.ref: x for x in self._left()}
+        others = [everyone[r].name for r in picked - {ref} if r in everyone]
+        others += [u.heard[:MAX_NAME] for u in self.draft.unknown if u.kind == "person"
+                   and not names.whole(mine, u.heard)]  # модель могла дать его и номером, и словами
         others += [c.name[:MAX_NAME] for c in self.draft.commands
                    if isinstance(c, d.PersonNew) and c.name]
-        return names.without_taken(self.all("person")[ref].name, others, self.heard, self.stops)
+        return names.without_taken(mine, others, self.heard, self.stops)
 
     def _scores(self, kind: str, heard: list[str]) -> dict[int, float]:
         def score(x: Thing) -> float:
@@ -466,6 +482,15 @@ class Planner:
         ask = self.t(f"cmd_q_{kind}")
         if ref in self.lost:
             raise self.stop("cmd_no_without", name=self.lost[ref])
+        if kind == "person" and ref is not None and (got := self._answered(ref)) is not None:
+            if got in self.all("person"):
+                self.meant.add(got)
+                return self.all("person")[got]
+            # «Рашиду выплати всё и дай аванс»: Рашид — тот, кто ушёл, и тёзке его аванс не нужен.
+            # Ушедший, которого ни одна команда фразы не предлагала, — не ответ.
+            gone = next((x for x in self._left() if x.ref == got), None)
+            if gone and any(got in self._gone_for(c) for c in self.draft.commands):
+                raise Stop(f"{gone.name}: {gone.sub}")
         if ref is not None and ref < 0:
             if ref in self.made and self.made[ref][0] == kind:
                 return self.made[ref][1]

@@ -25,11 +25,15 @@ _count_lock = threading.Lock()
 _count: tuple[date, int] = (date.min, 0)
 
 
-def _key() -> str | None:
+def _read(name: str) -> str | None:
     try:
-        return (voice_dir() / "anthropic.key").read_text(encoding="utf-8-sig").strip() or None
+        return (voice_dir() / name).read_text(encoding="utf-8-sig").strip() or None
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def _key() -> str | None:
+    return _read("anthropic.key")
 
 
 def available() -> bool:
@@ -53,13 +57,28 @@ def _count_one() -> None:
         _count = (today, used + 1)
 
 
+def _refused(err: Exception) -> str:
+    """Что сказать человеку: ключ не годится или кончились деньги — повторять бесполезно."""
+    status = getattr(err, "status_code", None)
+    said = str(getattr(err, "body", "")).lower()
+    if status == 402 or "credit balance" in said or "usage limits" in said or "spend_limit" in said:
+        return "err_command_paid"
+    if status in (401, 403, 404) or status == 400 and "workspace" in said:
+        return "err_command_key"
+    return "err_command_model"
+
+
 def propose(system: str, phrase: str) -> str:
     """Ответ модели как есть; разбирает и проверяет его draft.read."""
     import anthropic  # не наверху файла: см. warm_up
 
     _count_one()
+    # Ключ на всю организацию требует назвать workspace в каждом запросе; ключу одного он не нужен.
+    space = _read("anthropic.workspace")
     try:
-        with anthropic.Anthropic(api_key=_key(), timeout=TIMEOUT, max_retries=1) as client:
+        with anthropic.Anthropic(
+                api_key=_key(), timeout=TIMEOUT, max_retries=1,
+                default_headers={"anthropic-workspace-id": space} if space else None) as client:
             answer = client.messages.create(
                 model=MODEL, max_tokens=MAX_TOKENS, system=system,
                 output_config={"effort": "low"},
@@ -70,6 +89,7 @@ def propose(system: str, phrase: str) -> str:
         return "".join(b.text for b in answer.content if b.type == "text")
     except (anthropic.AnthropicError, ValueError, AttributeError, TypeError) as err:
         # Ответ 200, но не от модели (страница прокси), — тоже «не получилось». Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
-        log.error("voice: model failed: %s %s", type(err).__name__,
-                  getattr(err, "status_code", ""))
-        raise AppError(503, "err_command_model") from None
+        code = _refused(err)
+        log.error("voice: model failed: %s %s %s", type(err).__name__,
+                  getattr(err, "status_code", ""), code)
+        raise AppError(503, code) from None

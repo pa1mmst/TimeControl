@@ -80,7 +80,9 @@ venv\Scripts\uvicorn app.main:app --reload
 `~/timecontrol-voice`) лежат все файлы:
 - `asr`, `en-ru-uk.tzf`, `en-es-it-pt.tzf`, `silero_vad.onnx` — распознавалка: `sh tools/asr/build.sh <папка>`
   (Linux или WSL; нужны git, gcc, cargo). Программа статическая, собранную папку можно скопировать на сервер;
-- `anthropic.key` — ключ Anthropic одной строкой, `chmod 600`. В git, чат и журнал он не попадает.
+- `anthropic.key` — ключ Anthropic одной строкой, `chmod 600`. В git, чат и журнал он не попадает;
+- `anthropic.workspace` — только если ключ выдан на всю организацию: номер workspace (`wrkspc_…`, столбец ID на
+  https://platform.claude.com/settings/workspaces). Без него такой ключ получает отказ 400.
 
 Убрать файл с ключом — кнопка исчезнет, остальное работает как раньше. Предел фраз в день — `MAX_PER_DAY`
 в `app/services/command/model.py`, предел денег — в кабинете Anthropic.

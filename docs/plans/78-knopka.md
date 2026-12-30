@@ -31,7 +31,7 @@
 1. Откройте https://platform.claude.com и войдите или зарегистрируйтесь.
 2. Пополните счёт, хватит 5 долларов: https://platform.claude.com/settings/billing. Автопополнение не включайте.
 3. Поставьте предел 2 доллара в месяц: https://platform.claude.com/spending/spend-limits, кнопка **Set limit**.
-4. Создайте ключ с названием `timecontrol`: https://platform.claude.com/settings/keys, кнопка **Create Key**.
+4. Создайте ключ с названием `timecontrol`: https://platform.claude.com/settings/keys, кнопка **Create Key**. Если спросит, где будет ключ, выберите **Somewhere else**; срок **Expires** — **Never**, иначе голос однажды перестанет работать.
 5. Вставьте ключ в Блокнот и сохраните как `D:\timecontrol-key.txt`. На сервер его скопирую я.
 
 Пока ключа нет, кнопки голоса на сайте не будет, остальное работает как сейчас.

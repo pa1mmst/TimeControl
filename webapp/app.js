@@ -2976,7 +2976,7 @@
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') renderDayNew();
+                else if (view === 'day-new') { if (state.dayNew.failed) loadDayNewFields(); else renderDayNew(); }
                 else renderDayPeople();
                 return;
             }
@@ -3045,14 +3045,17 @@
             '<div class="sheet" role="dialog">' +
             '<div class="sheet__handle"></div>' + html + '</div>';
         const backdrop = root.querySelector('.sheet__backdrop');
-        backdrop.addEventListener('click', closeSheet);
+        backdrop.addEventListener('click', () => closeSheet(true));
         state._sheetClose = onClose || null;
         toastMove(); // сообщение, показанное до окна, не закрывает его кнопки
         navSync();
         return root.querySelector('.sheet');
     }
 
-    function closeSheet() {
+    // byHand — закрывает сам человек. Остальные вызовы при открытом голосе — поздние ответы на прежние
+    // нажатия и догрузившиеся экраны: своего окна у них уже нет, а голос прервать нельзя (доска #78).
+    function closeSheet(byHand) {
+        if (cmdOnTop() && !byHand) return;
         const root = $('#sheetRoot');
         root.innerHTML = '';
         // Закрытое окно откроется как в первый раз; раскрытое на экране под ним остаётся.
@@ -3092,7 +3095,7 @@
     document.addEventListener('keydown', (ev) => {
         if (ev.key !== 'Escape') return;
         if (fieldMap) askCloseFieldMap(); // карта лежит поверх шторки
-        else if ($('#sheetRoot').innerHTML) closeSheet();
+        else if ($('#sheetRoot').innerHTML) closeSheet(true);
     });
 
     /* ========================================================
@@ -3479,8 +3482,7 @@
             Object.keys(state.topics).forEach((k) => { if (k.indexOf('day.') !== 0) delete state.topics[k]; });
         }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
-        // Окно голоса закрывает нижнюю панель: экран меняется под ним, только когда догрузился.
-        if (!cmdOnTop()) closeSheet();
+        closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
@@ -4076,7 +4078,7 @@
         try {
             await api.updateTask(taskId, { status: 'active' });
             toast(t('taskReopened'), 'success');
-            if (!cmdOnTop()) closeSheet();
+            closeSheet();
             state.tasks = null;
             if (state.view === 'matrix') await openMatrix(taskId);
             else if (state.view === 'tasks') await loadTasks();
@@ -7798,7 +7800,7 @@
             cmdRecheck(c, null, /^\d+$/.test(what) ? parseInt(what, 10) : what);
         }
         else if (act === 'yes') cmdWrite(c);
-        else if (act === 'forget') { cmdForget(c); closeSheet(); }
+        else if (act === 'forget') { cmdForget(c); closeSheet(true); }
     }
 
     function cmdPick(c, b) {
@@ -7939,7 +7941,7 @@
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
-            if (cmdLive(c)) closeSheet();
+            if (cmdLive(c)) closeSheet(true);
             toast(t('cmdWritten'), 'success');
         } else if (cmdLive(c)) {
             c.phase = 'written';
@@ -9630,11 +9632,11 @@
         const view = state.view;
         try {
             await api.pay(body);
-            if (!sheet && !cmdOnTop()) closeSheet();
+            if (!sheet) closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
             // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
-            if (!sheet && !cmdOnTop()) closeSheet();
+            if (!sheet) closeSheet();
             toast(err.message, 'error');
         }
         // Заплатили из карточки человека — перечитывается она, иначе «Деньги».
@@ -11782,7 +11784,7 @@
         if (tg && tg.BackButton) {
             tg.BackButton.onClick(() => {
                 if (fieldMap) askCloseFieldMap();
-                else if ($('#sheetRoot').innerHTML) closeSheet();
+                else if ($('#sheetRoot').innerHTML) closeSheet(true);
                 else navBack();
             });
         }
@@ -11875,7 +11877,7 @@
                 else if (action === 'tasks-more') showMoreDone(btn);
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
-                else if (action === 'close-sheet') closeSheet();
+                else if (action === 'close-sheet') closeSheet(true);
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'rep-client') {

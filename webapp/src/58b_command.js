@@ -308,7 +308,7 @@
             cmdRecheck(c, null, /^\d+$/.test(what) ? parseInt(what, 10) : what);
         }
         else if (act === 'yes') cmdWrite(c);
-        else if (act === 'forget') { cmdForget(c); closeSheet(); }
+        else if (act === 'forget') { cmdForget(c); closeSheet(true); }
     }
 
     function cmdPick(c, b) {
@@ -449,7 +449,7 @@
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
-            if (cmdLive(c)) closeSheet();
+            if (cmdLive(c)) closeSheet(true);
             toast(t('cmdWritten'), 'success');
         } else if (cmdLive(c)) {
             c.phase = 'written';

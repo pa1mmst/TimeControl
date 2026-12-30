@@ -196,7 +196,7 @@
         try {
             await api.updateTask(taskId, { status: 'active' });
             toast(t('taskReopened'), 'success');
-            if (!cmdOnTop()) closeSheet();
+            closeSheet();
             state.tasks = null;
             if (state.view === 'matrix') await openMatrix(taskId);
             else if (state.view === 'tasks') await loadTasks();
