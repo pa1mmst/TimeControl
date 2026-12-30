@@ -5356,7 +5356,10 @@
                 '</span><input type="text" maxlength="200" autocomplete="off" autocapitalize="sentences" lang="es">';
             const input = row.querySelector('input');
             input.value = input.dataset.was = name.es;
-            input.addEventListener('change', () => saveName(name.source, input.value.trim()));
+            // blur, а не change: не сохранённое без связи уходит, когда поле тронут снова
+            input.addEventListener('blur', () => {
+                if (input.value.trim() !== input.dataset.was) saveName(name.source, input.value.trim());
+            });
             input.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
             });
@@ -5365,7 +5368,8 @@
 
         // Поле, в котором печатают или где набрано не сохранённое, ответ сервера не трогает.
         const renderNames = () => {
-            const names = data ? data.names : [];
+            if (!data) return; // нет связи: набранное остаётся
+            const names = data.names;
             const shown = names.filter((n) => editAll || !n.saved || inputs.has(n.source));
             inputs.forEach((row, source) => {
                 if (!names.some((n) => n.source === source)) { row.remove(); inputs.delete(source); }

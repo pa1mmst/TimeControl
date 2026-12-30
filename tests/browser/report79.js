@@ -94,6 +94,28 @@ module.exports = (SEED) => {
       expect(!norm(await text(page, SHEET)).includes('«Полив» по-испански'), 'спрашивает о названии снова');
     },
 
+    // Связь пропала: набранное название не исчезает и сохраняется со второй попытки.
+    async r79_offline() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      await openFromCard(page);
+      await enabled(page);
+      const field = page.locator(SHEET + ' label.form-field', { hasText: 'Ферма Солнечная' }).locator('input');
+      const lost = /\/reports\/(es-names|client-es)/;
+      await page.route(lost, (r) => r.abort());
+      await field.fill('Finca Solar');
+      await field.press('Enter');
+      await page.waitForSelector('#crError:not([hidden])');
+      await page.waitForFunction((s) => !document.querySelector(s), BODY);
+      expect(await field.inputValue() === 'Finca Solar', 'набранное пропало');
+      expect(await page.isDisabled('#crTg'), 'отправка без текста');
+      await page.unroute(lost);
+      await field.focus();
+      await field.press('Enter');
+      await page.waitForFunction((s) => document.querySelector(s) &&
+        document.querySelector(s).textContent.includes('Cliente: Finca Solar'), BODY);
+      await enabled(page);
+    },
+
     async r79_reports(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="money"]');
