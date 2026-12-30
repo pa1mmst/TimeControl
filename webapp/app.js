@@ -418,6 +418,8 @@
             "annSend": "Отправить",
             "annBack": "Назад",
             "annSent": "Отправлено: {n}",
+            "annAgainConfirm": "Это уже отправлено: в прошлый раз ответ не дошёл. Отправить ещё раз?",
+            "annYours": "Вы написали",
             "showOriginal": "Оригинал",
             "hideOriginal": "Скрыть оригинал",
             "dayAtWork": "на работе",
@@ -1166,6 +1168,8 @@
             "annSend": "Надіслати",
             "annBack": "Назад",
             "annSent": "Надіслано: {n}",
+            "annAgainConfirm": "Це вже надіслано: минулого разу відповідь не дійшла. Надіслати ще раз?",
+            "annYours": "Ви написали",
             "showOriginal": "Оригінал",
             "hideOriginal": "Сховати оригінал",
             "dayAtWork": "на роботі",
@@ -1914,6 +1918,8 @@
             "annSend": "Enviar",
             "annBack": "Atrás",
             "annSent": "Enviado: {n}",
+            "annAgainConfirm": "Esto ya se envió: la vez anterior no llegó la respuesta. ¿Enviarlo otra vez?",
+            "annYours": "Usted escribió",
             "showOriginal": "Ver original",
             "hideOriginal": "Ocultar original",
             "dayAtWork": "trabajando",
@@ -3275,10 +3281,12 @@
         onceSame(path, body) { return this.once(path + JSON.stringify(body), path, body); },
         // Склад: «уже записано» на ключ из прошлой шторки может значить и повтор,
         // и такое же движение ещё раз — спрашиваем человека.
-        async askRepeat(scope, path, body) {
+        async askRepeat(scope, path, body, question) {
             const older = keyFromOtherForm(scope);
             const res = await this.once(scope, path, body);
-            if (res.repeated && older && await askConfirm(t('moveAgainConfirm'))) return this.once(scope, path, body);
+            if (res.repeated && older && await askConfirm(t(question || 'moveAgainConfirm'))) {
+                return this.once(scope, path, body);
+            }
             return res;
         },
         moveSame(path, body) { return this.askRepeat(path + JSON.stringify(body), path, body); },
@@ -5473,6 +5481,10 @@
         a.box.innerHTML = '<h3 class="sheet__title" data-testid="ann-title">' +
             escapeHtml(n ? t('annCount', { n: peopleCount(n) }) : t('annNoOne')) + '</h3>' +
             (why ? '<p class="form-error" role="alert">' + escapeHtml(why) + '</p>' : '') +
+            // Ниже переводы — своё, что сказано или написано, тоже видно (числа сверить).
+            (p.groups.some((g) => g.text !== a.text.trim())
+                ? '<div class="cmd-step" data-testid="ann-yours"><h4>' + escapeHtml(t('annYours')) + '</h4>' +
+                  '<p class="ann-msg">' + escapeHtml(a.text.trim()) + '</p></div>' : '') +
             p.groups.map((g) => '<div class="cmd-step" data-testid="ann-group" data-lang="' + escapeHtml(g.lang) + '"><h4>' +
                 escapeHtml(t('annLang.' + g.lang) + ' · ' + g.names.length) + '</h4>' +
                 '<p class="ann-msg">' + escapeHtml(g.text) + '</p>' +
@@ -5495,8 +5507,11 @@
     async function annSend(a) {
         annLock(a, true);
         try {
-            const res = await api.onceSame('/messages/send',
-                Object.assign(annBody(a), { seen: a.preview.seen }));
+            // Тот же текст тем же людям из другого окна («Обед!» днём и вечером) спрашиваем,
+            // а не молча считаем повтором.
+            const body = Object.assign(annBody(a), { seen: a.preview.seen });
+            const res = await api.askRepeat('/messages/send' + JSON.stringify(body), '/messages/send',
+                body, 'annAgainConfirm');
             if (annLive(a)) closeSheet(true);
             toast(t('annSent', { n: peopleCount(res.sent) }), 'success');
         } catch (err) {

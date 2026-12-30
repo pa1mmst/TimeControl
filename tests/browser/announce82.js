@@ -52,6 +52,7 @@ module.exports = (SEED) => {
       expect((await text(page, id('group') + '[data-lang="es"]')).includes('Mañana a las 7'), 'нет перевода');
       expect((await text(page, id('no-telegram'))).includes('Fatima'), 'не показан человек без Telegram');
       expect(await page.locator(id('untranslated')).count() === 0, 'лишнее «перевода нет»');
+      expect((await text(page, id('yours'))).includes(RU), 'не видно, что написали сами');
       await fits(page, 'проверка');
       await shot(page, '3-check');
       await page.click(id('back'));
@@ -83,6 +84,32 @@ module.exports = (SEED) => {
       await page.click('[data-cmd="text"]');
       await page.waitForSelector(id('send'));
       expect((await text(page, id('group') + '[data-lang="uk"]')).includes('Завтра о 7'), 'нет перевода');
+    },
+
+    // Ответ не дошёл, позже тот же текст из нового окна: спрашиваем, а не теряем молча.
+    async announce82_again() {
+      const { page } = await openApp(SEED.manager.tg_id);
+      let lost = true;
+      await page.route('**/api/messages/send', async (r) => {
+        if (!lost) return r.continue();
+        lost = false;
+        await r.fetch(); // сервер получил и отправил
+        await r.abort();
+      });
+      const compose = async () => {
+        await page.click('[data-testid="announce-open"]');
+        await page.click(id('to') + '[data-value="all"]');
+        await page.fill(id('text'), RU);
+        await page.click(id('next'));
+        await page.click(id('send'));
+      };
+      await compose();
+      await page.waitForSelector(id('send') + ':not([disabled])');
+      await page.click('.sheet [data-action="close-sheet"]');
+      await page.waitForSelector('[data-testid="ann-sheet"]', { state: 'detached' });
+      await page.evaluate(() => { window.__tgConfirmAnswer = true; });
+      await compose();
+      await page.waitForSelector('[data-testid="ann-sheet"]', { state: 'detached' });
     },
 
     async announce82_worker() {

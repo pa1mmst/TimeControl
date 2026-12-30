@@ -2038,6 +2038,13 @@ def test_announce82_send(app):
     assert text == _ANNOUNCE and len(recipients.split(",")) == 5
 
 
+def test_announce82_again(app):
+    _crew82(app)
+    app.run("announce82_again")
+    # Первая ушла без ответа, вторую человек подтвердил: обе отправлены.
+    assert app.query("SELECT COUNT(*) FROM sent_originals") == [(2,)]
+
+
 def test_announce82_voice(app):
     _crew82(app)
     app.run("announce82_voice")

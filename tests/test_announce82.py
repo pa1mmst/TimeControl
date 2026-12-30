@@ -54,6 +54,7 @@ def w(fake_telegram, tmp_path, monkeypatch):
     monkeypatch.setenv("VOICE_DIR", str(tmp_path))
     fake = Model()
     monkeypatch.setattr(model, "ask", fake)
+    translate._asked.clear()
     # Фоновый перевод — сразу, в этом же потоке.
     monkeypatch.setattr(translate, "later", lambda text: text and translate._quietly(text))
     boss = seed_manager()
@@ -240,6 +241,18 @@ def test_voice_opens_the_screen_and_sends_nothing(client, w):
         assert db.query(SentOriginal).count() == 0
 
 
+@pytest.mark.parametrize(("heard", "written", "kept"), [
+    ("объяви всем: завтра в семь у канала", "Завтра в 7 у канала", True),
+    ("объяви всем: завтра в 7:30 у канала", "Завтра в 7:30 у канала", True),
+    ("объяви всем: завтра в семь у канала", "Завтра в 17 у канала", False),
+    ("объяви всем: завтра в 7 у канала", "Завтра в 8 у канала", False),
+])
+def test_voice_text_never_gets_a_number_nobody_said(client, w, heard, written, kept):
+    plan = _say(client, w, [{"type": "announce", "to": "all", "text": written}], heard)
+    # Числа не те — в окно уходит фраза как сказана, а не переписанная моделью.
+    assert plan["announce"]["text"] == (written if kept else heard)
+
+
 def test_voice_announcement_is_said_on_its_own(client, w):
     plan = _say(client, w, [{"type": "announce", "to": "all", "text": RU},
                             {"type": "week_start", "weekday": 2}])
@@ -292,12 +305,16 @@ def test_worker_screen_reads_the_cache_and_never_calls_the_model(client, w, monk
         assert r.status_code == 200, r.text
         return r.json()["tasks"][0]["locations"][0]
 
-    loc = screen()
-    assert loc["note"] == "Въезд у канала с 7" and "note_original" not in loc
-    assert w["model"].asked == []
-    translate.translate("Въезд у канала с 7")
+    ordered = []  # фоновый перевод: в тесте только записываем, что заказано
+    monkeypatch.setattr(translate, "later", ordered.append)
+    for _ in range(2):  # пометка старше перевода: заказали один раз, экран не ждал
+        loc = screen()
+        assert loc["note"] == "Въезд у канала с 7" and "note_original" not in loc
+    assert ordered == ["Въезд у канала с 7"] and w["model"].asked == []
+    translate.translate(ordered[0])
     loc = screen()
     assert loc["note"] == ES.replace("⟨1⟩", "7") and loc["note_original"] == "Въезд у канала с 7"
+    assert len(ordered) == 1
 
 
 def test_saving_a_note_translates_it(client, w):

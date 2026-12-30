@@ -69,6 +69,32 @@ def test_numbers_and_names_never_reach_the_model_and_come_back_unchanged(fake):
     assert out["es"] == f"es: {text}"  # всё на своих местах
 
 
+@pytest.mark.parametrize(("name", "written", "word"), [
+    ("Надя", "Надо выйти пораньше", None),
+    ("Маша", "Машину загрузить", None),
+    ("Света", "Светло уже с утра", None),
+    ("Олег", "Олень на дороге", None),
+    ("Оля Коваль", "Позвоните Оле", "Оле"),
+    ("Павел", "Отдайте ключи Павлу", "Павлу"),
+    ("Сергей", "Спросите Сергея", "Сергея"),
+    ("Юрий Чорний", "Машина у Чорного", "Чорного"),
+    ("Юрий Чорний", "Позовите Юрия", "Юрия"),
+])
+def test_names_are_hidden_in_any_case_and_ordinary_words_are_not(fake, name, written, word):
+    with SessionLocal() as db:
+        db.add(User(name=name))
+        db.commit()
+    masked, values = translate.mask(written)
+    assert values == ([word] if word else []), masked
+
+
+def test_a_number_right_after_a_field_number_is_hidden_whole(fake):
+    for written in ("На Huerta 3,5 кг", "На Huerta 3-5"):
+        masked, values = translate.mask(written)
+        assert translate.unmask(masked, values) == written, (masked, values)
+    assert translate.mask("На Huerta 3, 5 кг")[1] == ["Huerta 3", "5"]
+
+
 def test_a_work_name_written_as_an_ordinary_word_is_translated(fake):
     translate.translate("сегодня обрезка веток")
     assert "обрезка веток" in fake.asked[0]

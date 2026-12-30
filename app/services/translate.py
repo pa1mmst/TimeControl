@@ -46,6 +46,35 @@ _NUMBER = re.compile(r"\+\d[\d \-()]{5,}\d|\d{3}(?:[ \-]\d{2,3}){2,}|\d+(?:[.:,/
 _MARK = re.compile(r"⟨(\d+)⟩")
 
 
+# Чем кончается имя в падежах. Ключ — последняя буква имени: основа без неё плюс окончание.
+# Только перечисленное: «Надо» — не Надя, «Машину» — не Маша.
+_ENDINGS = {
+    "а": "а|ы|и|і|е|у|о|ой|ей|ою|ею",
+    "я": "я|и|і|ї|е|є|ё|ю|ей|ею|єю|ьо",
+    "й": "й|я|ю|е|є|ї|и|ем|єм|ям|єві|еві|єю",
+    "ь": "ь|я|ю|е|и|і|ем|ём|ю|ью|єві|еві",
+    "о": "о|а|у|е|ом|ові",
+}
+_AFTER_CONSONANT = "а|у|е|ы|и|ом|ем|ым|им|ім|ові|еві|ови|ой|ою"
+_ADJECTIVE = "ий|ый|ой|ій|ого|его|ому|ему|ым|им|ім|ом|ем|ої|ая|ую|ою"
+
+
+def _cases(name: str) -> str:
+    """Образец: имя или фамилия во всех падежах, в которых его напишут."""
+    last, low = name[-1].lower(), name.lower()
+    if low.endswith(("ая", "яя")):
+        forms = [(name[:-2], "ая|яя|ой|ей|ую|юю|ою|ої|ій")]
+    elif last in _ENDINGS:
+        forms = [(name[:-1], _ENDINGS[last])]
+    else:
+        forms = [(name, f"(?:{_AFTER_CONSONANT})?")]
+    if low.endswith(("ий", "ый", "ой", "ій")) and len(name) > 4:
+        forms.append((name[:-2], _ADJECTIVE))
+    if low.endswith(("ел", "ёл", "ец", "ок", "ек")):  # Павел — Павлу
+        forms.append((name[:-2] + name[-1], _AFTER_CONSONANT))
+    return "|".join(f"{re.escape(stem)}(?:{ends})" for stem, ends in forms)
+
+
 def _names() -> list[tuple[str, int]]:
     """Что в тексте не переводится: (образец, флаги). Длинные названия — раньше коротких."""
     with SessionLocal() as db:
@@ -54,7 +83,9 @@ def _names() -> list[tuple[str, int]]:
         jobs = db.scalars(select(Task.title).where(Task.deleted_at.is_(None))).all()
 
     def whole(name: str) -> str:
-        return rf"(?<!\w){re.escape(name)}(?!\w)"
+        # «Huerta 3,5 кг» — не поле «Huerta 3»: иначе «,5» останется без метки
+        tail = r"|[.,:/\-]\d" if name[-1].isdigit() else ""
+        return rf"(?<!\w){re.escape(name)}(?!\w{tail})"
 
     found: list[tuple[int, str, int]] = []
     for name in {" ".join(n.split()) for n in [*people, *places]}:
@@ -69,8 +100,7 @@ def _names() -> list[tuple[str, int]]:
         if len(part) < 3 or part.lower() in ("del", "las", "los") or not part[0].isupper():
             continue
         if re.search("[а-яіїєґ]", part.lower()):
-            stem = part[:-1] if len(part) > 3 and part[-1].lower() in "аяьйо" else part
-            found.append((len(part), rf"(?<!\w){re.escape(stem)}\w{{0,3}}(?!\w)", 0))
+            found.append((len(part), rf"(?<!\w)(?:{_cases(part)})(?!\w)", 0))
         else:
             found.append((len(part), whole(part), 0))
     return [(pattern, flags) for _, pattern, flags in sorted(found, reverse=True)]
@@ -180,3 +210,17 @@ def later(text: str | None) -> None:
     """Перевести в фоне: запрос, сохранивший текст, модель не ждёт."""
     if text and text.strip() and model.available():
         _later.submit(_quietly, text)
+
+
+# Что экраны уже просили перевести: неудачу не повторяем на каждой загрузке.
+_asked: set[str] = set()
+
+
+def later_missing(texts: Iterable[str], done: dict[str, str]) -> None:
+    """Экран не нашёл перевода в кэше (пометка старше перевода) — заказать к следующему разу."""
+    for text in texts:
+        if text and text not in done and model.available():
+            digest = _digest(text)
+            if digest not in _asked:
+                _asked.add(digest)
+                later(text)

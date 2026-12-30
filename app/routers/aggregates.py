@@ -190,8 +190,11 @@ def me_today(
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)
     reporters = _reporter_ids_by_task(task_ids, db)
-    # «Как проехать» — на языке человека, только из кэша (доска #82): модель здесь не ждут.
-    notes = translate.lookup_many(db, [loc.note for t in tasks for loc in t.locations], me.lang)
+    # «Как проехать» — на языке человека, только из кэша (доска #82): модель здесь не ждут,
+    # чего нет — переводится в фоне.
+    written = [loc.note for t in tasks for loc in t.locations]
+    notes = translate.lookup_many(db, written, me.lang)
+    translate.later_missing(written, notes)
 
     # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
     # эта информация»; чужие данные он не видит). Заказчика, адрес и культуру тоже не

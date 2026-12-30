@@ -108,6 +108,7 @@ class Planner:
         self.db, self.actor, self.lang = db, actor, actor.lang
         self.draft, self.answers, self.skip = draft, answers, set(skip)
         self.key = key                      # ключ фразы: из него ключи отправки
+        self.phrase = text
         self.said = names.words(text, lower=False)
         self.meant: set[int] = set()  # кого человек выбрал в ответах
         self.heard = names.words(text)
