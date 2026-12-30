@@ -177,7 +177,7 @@
             // а не молча считаем повтором.
             const body = Object.assign(annBody(a), { seen: a.preview.seen });
             const res = await api.askRepeat('/messages/send' + JSON.stringify(body), '/messages/send',
-                body, 'annAgainConfirm');
+                body, t('annAgainConfirm'));
             if (annLive(a)) closeSheet(true);
             toast(t('annSent', { n: peopleCount(res.sent) }), 'success');
         } catch (err) {

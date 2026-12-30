@@ -100,7 +100,7 @@
         async askRepeat(scope, path, body, question) {
             const older = keyFromOtherForm(scope);
             const res = await this.once(scope, path, body);
-            if (res.repeated && older && await askConfirm(t(question || 'moveAgainConfirm'))) {
+            if (res.repeated && older && await askConfirm(question || t('moveAgainConfirm'))) {
                 return this.once(scope, path, body);
             }
             return res;
