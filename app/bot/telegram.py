@@ -58,6 +58,23 @@ def deliver(chat_id: int, text: str, reply_markup: dict | None = None) -> bool:
     return _post_send_message(chat_id, text, reply_markup)
 
 
+def send_document(chat_id: int, filename: str, data: bytes, caption: str) -> bool:
+    """Отправить файл сейчас и дождаться ответа: человеку говорят, пришёл ли он (доска #79)."""
+    if not BOT_TOKEN:
+        log.warning("BOT_TOKEN не задан, файл не отправлен")
+        return False
+    try:
+        r = _client.post(f"{_API}/sendDocument", data={"chat_id": str(chat_id), "caption": caption},
+                         files={"document": (filename, data, "application/pdf")}, timeout=30)
+    except httpx.HTTPError as e:
+        # без текста исключения: в нём может оказаться адрес с токеном
+        log.warning("sendDocument failed: %s", type(e).__name__)
+        return False
+    if r.status_code != 200:
+        log.warning("sendDocument %s: %s", r.status_code, r.text[:300])
+    return r.status_code == 200
+
+
 def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> bool:
     """
     Отправка сообщения — fire-and-forget через пул потоков (аудит, п.28):

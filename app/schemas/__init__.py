@@ -468,6 +468,19 @@ class PayrollPay(BaseModel):
     week: date | None = None  # платят только эту неделю (её первый день)
 
 
+class EsNameIn(BaseModel):
+    """Как название пишется по-испански (доска #79); пустое es — забыть."""
+    source: str = Field(min_length=1, max_length=2000)  # длина названий работ не ограничена
+    es: str = Field(max_length=200)
+    only_new: bool = False   # запомнить подсказку приложения: ответ человека она не заменяет
+
+
+class ClientPdfIn(BaseModel):
+    start: date
+    end: date
+    seen: str = Field(max_length=64)   # отпечаток текста, который был на экране
+
+
 class WeekStartIn(BaseModel):
     """С какого дня недели считаем расчёт: 0 — понедельник … 6 — воскресенье."""
     week_start: int = Field(ge=0, le=6)

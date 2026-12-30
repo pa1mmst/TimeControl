@@ -101,6 +101,10 @@
                 else if (action === 'close-sheet') closeSheet();
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
+                else if (action === 'rep-client') {
+                    openClientReport({ id: parseInt(id, 10), name: btn.getAttribute('data-name') },
+                        { start: $('#repStart').value, end: $('#repEnd').value });
+                }
                 else if (action === 'changes-more') loadChanges();
                 else if (action === 'mx-earlier') showEarlierDays();
                 else if (action === 'cal-week' || action === 'cal-month') onCalendar(action, btn);

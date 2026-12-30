@@ -1917,3 +1917,17 @@ def test_t73_sheets(app):
 @pytest.mark.parametrize("scenario", ["look76_light", "look76_dark", "look76_hint"])
 def test_look76(app, scenario):
     app.run(scenario)
+
+
+# ---------- Доска #79: отчёт заказчику на испанском (сценарии в tests/browser/report79.js) ----------
+
+@pytest.mark.parametrize("scenario", ["r79_card", "r79_offline", "r79_reports"])
+def test_r79(app, scenario):
+    app.run(scenario)
+
+
+@pytest.mark.parametrize("lang", ["ru", "uk", "es"])
+def test_r79_narrow(app, lang):
+    app.execute("UPDATE users SET lang=? WHERE id=?", lang, app.seed["manager"]["id"])
+    app.seed["lang"] = lang
+    app.run("r79_narrow")
