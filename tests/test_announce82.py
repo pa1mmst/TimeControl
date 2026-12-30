@@ -260,6 +260,11 @@ def test_voice_opens_the_screen_and_sends_nothing(client, w):
     ("оголоси всім людям: завтра вихідний", "завтра вихідний", True),
     ("diles a todos que mañana no hay trabajo", "mañana no hay trabajo", True),
     ("объяви всем: берите другое ведро", "Берите 2 ведро", False),
+    ("объяви всем: работы завтра не будет", "завтра не будет", False),
+    ("объяви всем: по одному не заходить", "одному не заходить", False),
+    ("объяви всем: людей не брать", "не брать", False),
+    ("скажи всем: передайте ключи Петру", "ключи Петру", False),
+    ("объяви всем: выходим в 7, 30 ящиков берём", "Выходим в 7:30 ящиков берем", False),
 ])
 def test_voice_text_never_gets_a_number_nobody_said(client, w, heard, written, kept):
     plan = _say(client, w, [{"type": "announce", "to": "all", "text": written}], heard)

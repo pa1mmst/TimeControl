@@ -3,6 +3,8 @@
 Ничего не шлёт и не записывает: называет, кому и что, а окно «Написать людям» показывает
 получателей и переводы и отправляет после своей кнопки.
 """
+import re
+
 from app.services.command import draft as d
 from app.services.command import names
 from app.services.command.plan import Planner, handles
@@ -17,19 +19,29 @@ def announce(p: Planner, c: d.Announce, i: int) -> None:
     task_id = p.one("job", c.job, i).ref if to == "job" else None
     user_id = p.one("person", c.person, i).ref if to == "person" else None
     p.message = {"to": to, "task_id": task_id, "user_id": user_id,
-                 "text": _checked((c.text or "").strip(), p.phrase, _called(p, task_id, user_id))}
+                 "text": _checked((c.text or "").strip(), p.phrase, _called(p, task_id, user_id),
+                                  to == "job")}
 
 
 # Что можно отрезать от начала фразы: обращение к приложению и «кому». Всё остальное —
 # часть сообщения: без «не» приказ меняется на обратный.
-_ADDRESS = frozenset("""
-объяви объявите скажи скажите напиши напишите передай передайте сообщи сообщите отправь всем
-всех людям ребятам работникам бригаде бригады людей работе работы на для по что пожалуйста
-оголоси оголосіть напиши напишіть передайте повідом повідомте надішли всім людям хлопцям
-робітникам бригаді бригади роботі роботу що будь ласка
-anuncia di dile diles decid escribe escríbele escríbeles avisa avísale avísales manda a al todos
-todas que los las la el de del gente trabajadores cuadrilla trabajo por favor
+# Приказ приложению в обращении один: в «скажи всем: передайте ключи» «передайте» — уже текст.
+_ORDERS = frozenset("""
+объяви объявите скажи скажите напиши напишите передай передайте сообщи сообщите отправь предупреди
+оголоси оголосіть напишіть повідом повідомте надішли
+anuncia di dile diles decid escribe escríbele escríbeles avisa avísale avísales manda
 """.split())  # noqa: SIM905 — так список читается
+_ADDRESS = frozenset("""
+всем всех людям ребятам работникам рабочим что пожалуйста
+всім усім хлопцям робітникам що будь ласка
+a al todos todas que los las la el gente trabajadores por favor
+""".split())  # noqa: SIM905
+# Только когда пишут людям работы: «работы завтра не будет», «по одному не заходить» — текст.
+_JOB_ADDRESS = frozenset("""
+на для по бригаде бригады людей работе работы бригаді бригади роботі роботу de del cuadrilla trabajo
+""".split())  # noqa: SIM905
+# «7:30», «7,5», «12/03», «7-8»: знак между цифрами должен быть тот же, что в сказанном.
+_COMPOUND = re.compile(r"\d+(?:[.:,/\-]\d+)+")
 # Число словом — только само слово: «другое», «семян» — не числа.
 _CARDINALS = {form: str(n) for n, forms in enumerate((
     "один одна одно одну uno una", "два две дві двух двох dos", "три трех трьох tres",
@@ -39,7 +51,7 @@ _CARDINALS = {form: str(n) for n, forms in enumerate((
     "десять десяти diez"), start=1) for form in forms.split()}
 
 
-def _checked(text: str, phrase: str, called: str) -> str:
+def _checked(text: str, phrase: str, called: str, job: bool) -> str:
     """Текст сообщения выписывает из фразы модель, а проверяет код: это должен быть конец
     сказанного слово в слово, а отрезано только обращение («объяви всем: …»); число словом
     можно записать цифрой. Иначе «не приходите» могло бы стать «приходите», а «в 7» — «в 17»:
@@ -48,9 +60,12 @@ def _checked(text: str, phrase: str, called: str) -> str:
     cut = len(said) - len(written)
     same = cut >= 0 and all(w == s or w.isdigit() and _CARDINALS.get(s) == str(int(w))
                             for s, w in zip(said[cut:], written, strict=True))
+    same = same and _COMPOUND.findall(text) == _COMPOUND.findall(phrase)
     if same:  # имя работы и человека в обращении — в любом падеже
         whom = {names._sound(w) for w in _plain(called)}
-        same = all(w in _ADDRESS or names._sound(w) in whom for w in said[:cut])
+        allowed = _ORDERS | _ADDRESS | (_JOB_ADDRESS if job else set())
+        same = (sum(w in _ORDERS for w in said[:cut]) <= 1
+                and all(w in allowed or names._sound(w) in whom for w in said[:cut]))
     # Перед куском стоит число — значит, кусок начали с середины («7:30» → «30»).
     if not text or same and not (cut and said[cut - 1].isdigit()):
         return text
