@@ -495,5 +495,19 @@
   "cmd_more": "y {n} más",
   "cmd_more_many": "no se muestran todos",
   "cmd_answer_rows": "Esto es lo que hay registrado:",
-  "cmd_answer_none": "No se ha podido responder con exactitud. Pregúntelo de otra forma."
+  "cmd_answer_none": "No se ha podido responder con exactitud. Pregúntelo de otra forma.",
+  "cmd_v_advance": "anticipo",
+  "cmd_v_payout": "pago",
+  "cmd_v_due": "sin pagar",
+  "cmd_v_paid": "pagado",
+  "cmd_v_settled": "cerrado en un cálculo",
+  "cmd_v_none": "no",
+  "cmd_v_active": "en curso",
+  "cmd_v_done": "terminado",
+  "cmd_v_draft": "borrador",
+  "cmd_v_cancelled": "cancelado",
+  "cmd_v_joined": "conectado",
+  "cmd_v_invited": "invitación enviada",
+  "cmd_v_expired": "invitación caducada",
+  "cmd_from_start": "desde el principio"
 }

@@ -243,6 +243,8 @@ class Planner:
             named = {a.id for a in answer.about if a.kind == kind}
             scores = self._scores(kind, self.heard)
             for ref in named & set(scores) - set(self.draft.sure.get(kind, ())):
+                if not scores[ref]:
+                    continue  # этого имени во фразе нет: его нашла модель («кому больше всех?»)
                 doubt = [o for o in names.rivals(ref, scores) or [] if o not in named
                          and not self._told_apart(kind, ref, o, self.heard)
                          # Тёзка, который больше не работает, — только если его слышно полнее.
@@ -257,11 +259,14 @@ class Planner:
 
     def _open(self) -> dict | None:
         """Экран под ответом: только существующий и с номером, если он без него не открывается."""
-        o = self.draft.answer and self.draft.answer.open
+        a = self.draft.answer
+        o = a and (a.open or self._open_about(a))
         if not o:
             return None
         out = {"screen": o.screen, "id": o.id, "name": "", "day": o.day and o.day.isoformat(),
                "until": o.until and o.until.isoformat()}
+        if o.screen == "today" and o.day and o.day != self.today:
+            out["screen"] = "day"
         kind = SCREEN_OF.get(o.screen)
         if o.id is not None and o.id < 0:  # «заведи Карима и пригласи»: номер появится после «Да»
             made = self.made.get(o.id)
@@ -274,6 +279,12 @@ class Planner:
                 return None
             out["name"] = name or ""
         return out if o.screen != "day" or o.day else None
+
+    def _open_about(self, answer: d.Answer) -> d.Open | None:
+        """Экран модель не назвала, а спросили об одном человеке, работе или вещи — открыть их."""
+        if len(answer.about) != 1 or answer.about[0].kind not in SCREEN_OF:
+            return None
+        return d.Open(screen=answer.about[0].kind, id=answer.about[0].id)
 
     # ---------- тексты ----------
 

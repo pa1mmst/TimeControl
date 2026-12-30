@@ -40,6 +40,9 @@ class Talk:
             return ("These numbers in answer.text are in no lookup result: " + ", ".join(new)
                     + ". Get them with look (let SQL calculate) or leave them out. "
                     "Then send the whole JSON again.")
+        if new := facts.foreign(draft.answer.text, self.looks.done, self.known, self.lang):
+            return (f"answer.text must be only in {prompt.LANGS[self.lang.value]}. These words are not: "
+                    + ", ".join(new) + ". Send the whole JSON again.")
         if not self.looks.done and not draft.commands:
             return ("You answered without look. If the answer states anything about the app's data, "
                     "look it up now. If it is only about what the app cannot do or where to do it, "
@@ -71,11 +74,9 @@ class Talk:
     def _shown(self, draft: d.Draft) -> dict:
         a, done = draft.answer, self.looks.done
         at = a.show if a.show and 0 < a.show <= len(done) else len(done)
-        table = facts.table(done[at - 1], self.lang, self.today) if done else None
-        text = " ".join(a.text.replace("**", "").split())
-        if self._strangers(draft):
+        text, wrong = facts.said(a.text), bool(self._strangers(draft))
+        table = facts.table(done[at - 1], self.lang, self.today, must=wrong) if done else None
+        if wrong:
             # Модель дважды назвала число, которого в данных нет: показываем только данные.
             text = t_plain(self.lang, "cmd_answer_rows" if table else "cmd_answer_none")
-        elif table and len(table["rows"]) == 1 and len(done[at - 1]["columns"]) == 1:
-            table = None  # одно число: оно уже в ответе
         return {"text": text, "table": table}

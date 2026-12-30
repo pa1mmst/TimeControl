@@ -12,13 +12,20 @@ from decimal import Decimal, InvalidOperation
 
 from app.bot.i18n import fmt_money, t_plain
 from app.models import Lang
-from app.services.command.data import BadQuery, Snapshot
+from app.services.command.data import TABLES, BadQuery, Snapshot
 
 SHOWN = 12  # строк под ответом; остальные — «и ещё N»
 _NUMBER = re.compile(r"\d+(?:[.,:\u00a0\u202f ]?\d+)*")
 _ID = re.compile(r"(^|[_ ])id$", re.IGNORECASE)
 _DAY = re.compile(r"\d{4}-\d\d-\d\d")
 _STAMP = re.compile(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d)")
+_EURO = re.compile(r"(\d)[.,](\d{1,2})(?=[\u00a0\u202f ]?€)")
+_MONEY = re.compile(r",\s*€")  # «Долг, €»; «Часов по 0 €» — это часы
+_RAW = {x.strip() for cols, _ in TABLES.values() for x in cols.split(",")}
+# Слова таблиц, у которых есть перевод (cmd_v_*).
+_WORDS = {"advance", "payout", "due", "paid", "settled", "none", "active", "done", "draft",
+          "cancelled", "joined", "invited", "expired"}
+FROM_START = "1970-01-01"  # ставка «с самого начала» (rates)
 
 
 class Looks:
@@ -130,16 +137,34 @@ def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: d
     return out
 
 
+_LATIN = re.compile(r"\b[a-z]{3,}\b")
+_CYRILLIC = re.compile(r"\b[а-яёіїєґ]{3,}\b")
+_LETTERS = {Lang.ru: re.compile(r"\b\w*[іїєґ]\w*\b", re.IGNORECASE),
+            Lang.uk: re.compile(r"\b\w*[ыэёъ]\w*\b", re.IGNORECASE)}
+
+
+def foreign(answer: str, looks: Iterable[dict], texts: Iterable[str], lang: Lang) -> list[str]:
+    """Слова не на языке человека: «назначен, but 0 часов». Имена и слова из данных не в счёт."""
+    known = " ".join([*texts, *(str(x) for got in looks for row in got["rows"] for x in row)]).lower()
+    found = _CYRILLIC.findall(answer) if lang == Lang.es else \
+        _LATIN.findall(answer) + _LETTERS[lang].findall(answer)
+    return [w for w in dict.fromkeys(found) if w.lower() not in known]
+
+
 # ---------- строки под ответом ----------
 
 def _cell(lang: Lang, name: str, x, today: date) -> str:
     if x is None or x == "":
         return "—"
     if isinstance(x, str):
+        if x in _WORDS:
+            return t_plain(lang, f"cmd_v_{x}")
+        if x == FROM_START:
+            return t_plain(lang, "cmd_from_start")
         if m := _STAMP.fullmatch(x):
             return f"{_day(lang, date.fromisoformat(m[1]), today)}, {m[2]}"
         return _day(lang, date.fromisoformat(x), today) if _DAY.fullmatch(x) and _real(x) else x
-    if "€" in name:
+    if _MONEY.search(name):
         return fmt_money(lang, Decimal(str(x)))
     return t_plain(lang, "cmd_number", n=Decimal(str(x)))
 
@@ -156,27 +181,46 @@ def _day(lang: Lang, day: date, today: date) -> str:
         else t_plain(lang, "cmd_day", d=day, year=day.year)
 
 
-def table(got: dict, lang: Lang, today: date) -> dict | None:
-    """Строки данных для показа под ответом: их пишет база, а не модель."""
+def _raw(name: str, lang: Lang) -> bool:
+    """Колонку назвали как в таблице, а не словами человека: «works_now» он не поймёт."""
+    return "_" in name or name.strip().lower() in _RAW \
+        or lang != Lang.es and not re.search("[а-яіїєґ]", name, re.IGNORECASE)
+
+
+def said(text: str) -> str:
+    """Ответ модели, как его пишет приложение: без разметки, «888.5 €» — «888,50 €»."""
+    text = " ".join(text.replace("**", "").split())
+    return _EURO.sub(lambda m: f"{m[1]},{m[2]:0<2}", text)
+
+
+def table(got: dict, lang: Lang, today: date, *, must: bool = False) -> dict | None:
+    """Строки данных для показа под ответом: их пишет база, а не модель.
+
+    Не названы ли первые две колонки словами — человек не поймёт, что перед ним: таких строк не
+    показываем. must — кроме строк, показать нечего.
+    """
     keep = [i for i, c in enumerate(got["columns"]) if not _ID.search(c)]
-    names = [re.sub(r",?\s*€", "", got["columns"][i]).strip() for i in keep]
+    names = [_MONEY.sub("", got["columns"][i]).strip() for i in keep]
     if not keep or not got["rows"]:
         return None
 
     def cell(row, k: int) -> str:
         return _cell(lang, got["columns"][keep[k]], row[keep[k]], today)
 
+    plain = [not _raw(got["columns"][i], lang) for i in keep]
     if len(got["rows"]) == 1:  # один итог: каждая колонка — своей строкой
         row = got["rows"][0]
-        return {"head": "", "rows": [_line(names[k], cell(row, k)) for k in range(len(keep))],
-                "more": ""}
+        lines = [_line(names[k], cell(row, k)) for k in range(len(keep)) if plain[k]]
+        return {"head": "", "rows": lines, "more": ""} if len(lines) > (0 if must else 1) else None
+    if not all(plain[:2]) and not must:
+        return None
     rows = [_line(cell(row, 0), cell(row, 1) if len(keep) > 1 else "", "; ".join(
         f"{names[k]}: {cell(row, k)}" for k in range(2, len(keep))
-        if row[keep[k]] not in (None, ""))) for row in got["rows"][:SHOWN]]
+        if plain[k] and row[keep[k]] not in (None, ""))) for row in got["rows"][:SHOWN]]
     rest = len(got["rows"]) - SHOWN
     more = t_plain(lang, "cmd_more_many") if got["more"] and rest > 0 else \
         t_plain(lang, "cmd_more", n=rest) if rest > 0 else ""
-    return {"head": " — ".join(names[:2]), "rows": rows, "more": more}
+    return {"head": " — ".join(names[:2]) if all(plain[:2]) else "", "rows": rows, "more": more}
 
 
 def _line(name: str, value: str, note: str = "") -> dict:

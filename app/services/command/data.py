@@ -70,6 +70,7 @@ TABLES: dict[str, tuple[str, str]] = {
                       "was put on a job up to today and the hours are still not written"),
     "debts": ("person_id, person, owed, hours_at_zero_rate, sum_at_zero_rate",
               ("what the farm owes each person NOW, advances and payments already taken off. "
+              "People who left are owed too: never drop them from a total. "
               "Negative = the person was given more than earned. hours_at_zero_rate are not in "
               "owed until recalculated")),
     "weeks": (("person_id, person, week_start, week_end, hours, earned, advances, left_to_pay, state, "
@@ -84,7 +85,8 @@ TABLES: dict[str, tuple[str, str]] = {
     "changes": ("at, who, what, detail",
                 ("log of who changed what (at = local time, newest rows first by at); what and detail "
                 "are text in the manager's language")),
-    "requests": ("name, phone, asked_on", "strangers who asked for access and wait for an answer"),
+    "requests": ("name, phone, asked_on", ("strangers who asked for access; the manager answers with the buttons in the bot's "
+                  "message in Telegram, not in the app")),
     "days": ("day, weekday, week_start",
              ("calendar from the first record to 14 days ahead; weekday 0 = Monday, "
              "week_start = first day of its pay week")),

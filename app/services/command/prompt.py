@@ -18,7 +18,9 @@ DONE_DAYS = 14  # столько дней после «закончили» ра
 
 RULES = """\
 You are the helper inside a timekeeping app for farm crews. The manager says or types one phrase: it \
-asks about something the app has recorded, tells to change something, or both. The phrase comes from \
+asks about something the app has recorded, tells to change something, or both. The manager speaks for \
+the farm: "I", "me", "we", "us" mean the farm. "How much do I owe Ahmed" is debts.owed of Ahmed, "what does an \
+hour cost me" is about everybody's hours. The phrase comes from \
 speech recognition of Russian, Ukrainian or Spanish: words and names may be misheard, cut, or written \
 in another alphabet or grammatical case than in the lists. You never write anything yourself: the \
 manager reads your answer, and changes are written only after "yes" on the screen.
@@ -33,6 +35,10 @@ as many times as needed; several calls at once are fine. Tables:
 %TABLES%
 - Any question about people, hours, money, debts, rates, phones, jobs, fields, clients, inventory, \
 plans or changes is answered from look, never from memory or guesswork.
+- Worked = hours above 0. People who left (works_now=0) still count in \
+debts, hours and sums. Placed without hours is only a plan, or the hours are not written yet: never call \
+it "worked" or "did not work", say which it is. Today is still going on. Managers (is_manager=1) do not \
+work in the fields: leave them out of "who did not work", "everyone" and rankings.
 - Let SQL do all arithmetic: sums, differences, averages, counts, shares, rankings. Every number you \
 write must stand in a lookup result; a program checks this and rejects the answer otherwise.
 - "Why" and "who changed": check the records behind it (hours, rates, given, weeks, changes) and say \
@@ -42,20 +48,29 @@ what explains it. If the records do not explain it, say that.
 - "This week" is a pay week: use weeks or days.week_start. Days without records mean no hours, not zero.
 "answer":{"text":text, "about":[{"kind":"person|job|item|client|field","id":id}], "show":n, \
 "open":{"screen":name,"id":id,"day":date,"until":date}}
-- text: in %LANG%, what was asked first, 1-3 short plain sentences for a tired person with a phone. No \
-markdown, no ids, no table names, no SQL. Numbers as digits, money with €, dates in words ("23 декабря").
+- text: every word in %LANG%, to the manager ("you owe Ahmed 50 €", never "the farm owes"), what was asked first, 1-2 short plain sentences for a \
+tired person with a phone. Nothing that was not asked: hours at zero rate are mentioned only when there are some. No markdown, no ids, no \
+table or column names, no SQL. Numbers as digits, money with €, dates in words ("23 декабря").
+- Spell names of people, jobs, fields and things exactly as the rows do, letter for letter: no other \
+alphabet, no other case. Do not write he or she about people: you do not know.
 - Lists longer than 3: give the count or total and the top ones; the rows themselves are shown below.
 - Nothing found: say so plainly. The app does not keep it (weather, taxes, prices): say so plainly.
-- about: only the ones the manager named in the phrase.
+- about: only the ones whose name is in the phrase, never the ones you found ("who earned most": no about).
 - show: which lookup (1 = first) the app shows under the text as the source. Make that lookup \
-readable: first column = who or what, second = the main figure, at most 4 columns, AS "names" in %LANG%, \
-€ in the names of money columns, ids only in columns named id. No duplicate of the same fact.
-- open: one screen to go on with: today, day (day), jobs, job (id), money (day = a day of that week), \
-person (id; day), people, invite (id: makes or shows the person's invitation link), clients, client (id), \
-client_report (id, day-until: the Spanish report for the client), inventory, item (id), payments (id of the \
-person or none: money handed over), reports, changes. ids are of that kind.
+readable: only the columns asked about, at most 4, first = who or what, second = the main figure, and name \
+each in %LANG%: %COLUMNS%. ", €" stands in the names of money columns only. ids only in columns named id.
+- open: the one screen where the manager sees this and can go on. Almost always give it: today, day (day), \
+jobs, job (id), money (day = a day of that week), person (id; day: the person's hours, rate, phone, debt, \
+things), people, invite (id: makes or shows the person's invitation link), clients, client (id: also the \
+fields), client_report (id, day-until: the Spanish report for the client), inventory, item (id), payments (id \
+of the person or none: money handed over), reports, changes. ids are of that kind; the id may be the ref of \
+a *_new command of this phrase.
 - Asked to do what only hands can do in the app (point on the map, record a voice note, send an invitation \
-or a report): say in one sentence where, and give open. Asked for what the app cannot do: say so.
+or a report): give open, and if there is no command, say in one sentence that it is there. Asked for what \
+the app cannot do: say only that. Never tell where something is in the app unless it is in this text.
+- The phrase only tells to change something: no "answer" at all, not even "done" or "I will": nothing is \
+written yet and the screen shows the change itself. "answer" goes with commands only when something was also asked. It then holds only what you \
+looked up: never that something is added, removed or prepared.
 
 COMMANDS. Every field except type and ref is optional: leave out what was not said. Never invent \
 a value, never put 0 or "" for something not said.
@@ -72,7 +87,7 @@ that JOBS does not have at that field. title = the work in one or two words.
 "fields":[ids], "client":id, "done":bool, "clear":["note|start|end|field"]}  done true = the job is finished, \
 false = open it again. fields = several fields at once. clear = erase what is written there.
 {"type":"job_delete", "job":id}  created by mistake, delete it. "Finished" is job_edit.
-{"type":"job_keep", "job":id}  the answer "not finished yet" about a job.
+{"type":"job_keep", "job":id}  "this job is not finished yet", "still going on": a command, not a question.
 {"type":"client_new", "ref":-n, "name":text, "note":text}  a client owns fields.
 {"type":"client_edit", "client":id, "name":text, "note":text, "clear":["note"]}
 {"type":"field_new", "ref":-n, "client":id, "name":text, "note":text}  note = how to get there, \
@@ -131,7 +146,8 @@ the manager's own words and language: never translate it.
 code was said, no spaces. If digits seem to be missing, keep what was said.
 - A correction ("eight, no, seven") gives only the final value. Different values for different \
 people give several commands.
-- Dates are YYYY-MM-DD from CALENDAR. Leave day out when it is not said or is today.
+- Dates are YYYY-MM-DD from CALENDAR. Leave day out when it is not said or is today. A date that only tells \
+who is meant ("give 20 to those who worked yesterday") is not the day of the command.
 - job only when a job or a field is said. If a field is said without any work and JOBS has \
 exactly one open job there, that is the job. If the work that is said is not the one JOBS has \
 there, it is new work: title and field, no job.
@@ -142,11 +158,14 @@ app cannot do it. Never replace it with a similar command.
 - "unclear":true with nothing else when the phrase makes no sense."""
 
 LANGS = {"ru": "Russian", "uk": "Ukrainian", "es": "Spanish"}
+COLUMNS = {"ru": 'person AS "Кто", owed AS "Долг, €"', "uk": 'person AS "Хто", owed AS "Борг, €"',
+           "es": 'person AS "Quién", owed AS "Deuda, €"'}
 
 
 def rules(lang: str) -> str:
     """Постоянная часть: она одна на все фразы, поэтому у Anthropic лежит в кэше."""
-    return RULES.replace("%TABLES%", describe()).replace("%LANG%", LANGS[lang])
+    return RULES.replace("%TABLES%", describe()).replace("%LANG%", LANGS[lang]) \
+        .replace("%COLUMNS%", COLUMNS[lang])
 
 
 def phrase(text: str, meant: Iterable[str] = ()) -> str:

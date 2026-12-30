@@ -10,7 +10,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 Ref = Annotated[int, Field(strict=True, ge=-2**31, le=2**31)]
 Text = Annotated[str, Field(min_length=1, max_length=1000)]
@@ -310,6 +318,15 @@ class Answer(_Strict):
     show: int | None = None
     open: Open | None = None
 
+    @field_validator("open", mode="before")
+    @classmethod
+    def _no_such_screen(cls, value):
+        """Экрана нет — нет и кнопки: сам ответ из-за неё не выбрасываем."""
+        try:
+            return Open.model_validate(value)
+        except ValidationError:
+            return None
+
 
 Ids = dict[Kind, Annotated[list[Ref], Field(max_length=1000)]]
 
@@ -323,6 +340,16 @@ class Draft(_Strict):
     # Кого человек уже выбрал в ответ на вопрос.
     sure: Ids = {}
     answer: Answer | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _beside(cls, data):
+        """show и open модель нередко кладёт рядом с answer, а не внутрь."""
+        if not isinstance(data, dict) or not isinstance(data.get("answer"), dict):
+            return data
+        beside = {k: data[k] for k in ("show", "open") if k in data}
+        rest = {k: v for k, v in data.items() if k not in beside}
+        return rest | {"answer": beside | data["answer"]}
 
 
 _draft = TypeAdapter(Draft)
