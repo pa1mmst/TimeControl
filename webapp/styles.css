@@ -93,7 +93,6 @@ h3 { font-size: var(--fs-head); }
 }
 .lang-field .form-label { margin: 0; }
 
-.money-reports { margin-top: 12px; }
 
 /* Внутри Telegram «назад» — только его BackButton */
 body.tg-back .btn-back { display: none; }
@@ -144,12 +143,6 @@ body.tg-back .btn-back { display: none; }
     font-size: 16px;
     color: var(--muted);
     overflow-wrap: anywhere;
-}
-.card-hours {
-    margin-left: auto;
-    font-weight: 600;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
 }
 .card__enter { margin-top: 10px; }
 
@@ -889,7 +882,9 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .pay-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pay-table tbody tr[data-action] { cursor: pointer; }
 .pay-table tfoot td { font-weight: 700; border-bottom: none; }
-.money-actions { display: flex; flex-direction: column; gap: 10px; }
+.money-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.money-actions .btn { min-height: 60px; padding: 8px 4px; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.given__facts { margin: 0 0 16px; text-align: center; }
 
 /* ТЗ 11.11 этап 1: Сегодня и Задания руководителя */
 /* Доска #11, шаг 3: «Сегодня» руководителя — плитки и люди в каждом задании */
@@ -1211,7 +1206,6 @@ body.day-busy [data-action^="day-"], body.day-busy #sheetRoot .btn { opacity: .6
 .given__what, .given__note { font-size: 16px; color: var(--muted); overflow-wrap: anywhere; }
 .given__sum { font-weight: 800; font-size: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .given--off .given__sum { text-decoration: line-through; color: var(--muted); }
-.given__cancel { align-self: flex-start; }
 .pay-list .pay-item + .pay-item { margin-top: 0; }
 .pay-person__main { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
 .pay-person__sub { font-size: 16px; overflow-wrap: anywhere; }
@@ -1652,6 +1646,8 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 .week-other { margin: 0 0 12px; text-align: center; font-size: var(--fs-body); font-weight: 700; }
 .pay-person__net { display: flex; flex-direction: column; align-items: flex-end; }
 .pay-person__state { font-size: var(--fs-note); font-weight: 600; }
+/* «Pagado por adelantado» переносится: иначе на 320 px имя рассыпается по буквам (доска #75). */
+.rep-item .pay-person__state { white-space: normal; max-width: 7em; text-align: right; }
 .day-row::after, .pay-rest > summary::after, .team-inactive > summary::after { content: ""; }
 .day-row::after, .pay-rest > summary::after, .team-inactive > summary::after,
 .pay-person__go {
@@ -1666,6 +1662,10 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 }
 .sheet .btn--block + .btn--block { margin-top: 8px; }
 #payTable[aria-busy="true"], #userSummaryBody[aria-busy="true"] { opacity: .6; pointer-events: none; }
+/* Доска #75: «Отчёты» — строка человека, остальное по нажатию */
+.rep-cols { display: flex; justify-content: space-between; gap: 12px; }
+.rep-item.is-open > .pay-person > .pay-person__go { transform: rotate(135deg); }
+.rep-item > .week-facts { margin: 0; }
 
 /* Доска #57: «Работа на сегодня», новое поле в шторке, окошко «Часы по полям» */
 .dn-title { margin: 28px 0 10px; font-size: var(--fs-head); }

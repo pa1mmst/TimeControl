@@ -2,7 +2,7 @@
 // рамке; всё про тему (и кнопки) внутри. Подключаются из scenarios.js, запускаются из
 // tests/test_browser.py.
 'use strict';
-const { openApp, openCard, openTopic, pickWeek, text, norm, expect } = require('./harness');
+const { openHoursScreen, openApp, openCard, openTopic, pickWeek, text, norm, expect } = require('./harness');
 
 module.exports = (SEED) => {
   const weekAgo = new Date(SEED.today + 'T00:00:00Z');
@@ -60,7 +60,7 @@ module.exports = (SEED) => {
       await noSideScroll(page, 'свёрнутая карточка');
 
       for (const key of ['card.money', 'card.stuff', 'card.hours', 'card.data']) await openTopic(page, key);
-      await page.waitForSelector(CARD + ' [data-testid="person-given"] .given', { timeout: 6000 });
+      await page.waitForSelector(CARD + ' [data-testid="person-given"] [data-testid="given-row"]', { timeout: 6000 });
       await noSideScroll(page, 'раскрытая карточка');
       await page.click('[data-topic="card.hours"] > summary'); // часы свернули обратно
 
@@ -195,7 +195,7 @@ module.exports = (SEED) => {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.setViewportSize({ width: 320, height: 640 });
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-row', { timeout: 6000 });
       await page.check('#heSame');
       await page.click('#heSave');

@@ -44,7 +44,7 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.manager.tg_id);
     await openTask(page, SEED.task_empty);
     data.empty = norm(await text(page, '#matrixBody'));
-    expect(data.empty.includes('На этом задании пока никого нет'), 'пустое задание: ' + data.empty);
+    expect(data.empty.includes('На этой работе пока никого нет'), 'пустое задание: ' + data.empty);
     expect(await page.locator(MX + ' [data-action="mx-finish"]').count() === 1, 'нет «Завершить»');
     // Изменить: заказчик и поле.
     await page.click(MX + ' [data-action="edit-task"]');
@@ -58,9 +58,9 @@ module.exports = (SEED) => ({
 
     await openTask(page, SEED.task_water, 'done');
     data.note = norm(await text(page, MX + ' [data-testid="mx-done-note"]'));
-    expect(data.note.startsWith('Завершено. Часы можно записать за дни до'), 'подсказка: ' + data.note);
+    expect(data.note.startsWith('Завершена. Часы можно записать за дни до'), 'подсказка: ' + data.note);
     await page.click(MX + ' [data-action="reopen-task"]');
-    await toastHas(page, 'Задание снова в активных');
+    await toastHas(page, 'Работа снова в активных');
     await page.waitForSelector(MX + ' [data-action="mx-finish"]');
   },
 

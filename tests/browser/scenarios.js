@@ -2,7 +2,7 @@
 // Окружение: BASE_URL, BOT_TOKEN, SEED (JSON из tests/browser/seed.py).
 // Обычно запускаются через pytest: BROWSER_TESTS=1 pytest tests/test_browser.py
 'use strict';
-const { openApp, workerTab, visibleScreens, text, norm, expect, run, openPerson, openCard } = require('./harness');
+const { openHoursScreen, openApp, workerTab, visibleScreens, text, norm, expect, run, openPerson, openCard } = require('./harness');
 
 const SEED = JSON.parse(process.env.SEED || '{}');
 
@@ -230,7 +230,7 @@ const scenarios = {
     // В списке — только имя и сумма за эту неделю; подробности по нажатию.
     expect(norm(p).replace(/\s+/g, ' ') === 'Пётр Сидоров 30 € ›', 'строка Петра: ' + p);
     expect(norm(o).replace(/\s+/g, ' ') === 'Олег Иванов 60 € ›', 'строка Олега: ' + o);
-    expect(total.includes('Отдать за эту неделю') && total.includes('90 €'), 'итог: ' + total);
+    expect(total.includes('К выплате за эту неделю') && total.includes('90 €'), 'итог: ' + total);
     expect(period.startsWith('Эта неделя: '), 'экран открылся не на этой неделе: ' + period);
     expect(await page.locator('#screenMoney [data-testid="cal-next"]').count() === 0,
       'в будущий месяц листать можно');
@@ -257,8 +257,9 @@ const scenarios = {
     // ☰ больше нет (доска #11, шаг 6): «Отчёты» — одна кнопка внизу «Деньги», не в шапке экрана.
     expect(await page.locator('#screenMoney .screen-header [data-action="open-reports"]').count() === 0,
       '«Отчёты» в шапке экрана «Деньги»');
-    expect(await page.locator('#screenMoney #moneyBody > [data-action="open-reports"]:visible').count() === 1,
-      'внизу «Деньги» нет кнопки «Отчёты»');
+    // Доска #75: «Отчёты» — в ряду из трёх кнопок над списком людей.
+    expect(await page.locator('#screenMoney .money-actions > [data-action="open-reports"]:visible').count() === 1,
+      'на «Деньгах» нет кнопки «Отчёты»');
   },
 
   // Нажатие на имя — карточка человека; аванс из неё: человек уже выбран, кнопка с суммой.
@@ -274,14 +275,16 @@ const scenarios = {
     }, null, { timeout: 5000 });
     const card = norm(await text(page, '#userSummaryBody'));
     data.card = card;
-    expect(card.includes('Пётр Сидоров') && card.includes('Должны сейчас'), 'карточка: ' + card);
+    // Доска #75: имя человека — в заголовке карточки.
+    const who = norm(await text(page, '#screenUserSummary h2'));
+    expect(who === 'Пётр Сидоров' && card.includes('Должны сейчас'), 'карточка: ' + who + ' ' + card);
     expect(card.includes('12,50 €/ч'), 'в карточке нет ставки: ' + card);
     await page.click('#userSummaryBody [data-action="person-advance"]');
     await page.fill('#advAmount', '15');
     const date = await page.inputValue('#advDate');
     expect(date === SEED.today, 'дата аванса по умолчанию не сегодня: ' + date);
     const btn = norm(await text(page, '.sheet [data-action="pay-advance"]'));
-    expect(btn === 'Выдать аванс 15,00 €', 'кнопка аванса: ' + btn);
+    expect(btn === 'Выдать аванс 15 €', 'кнопка аванса: ' + btn);
     await page.click('.sheet [data-action="pay-advance"]');
     // карточка сразу показывает новый долг, в «Деньгах» после «назад» — то же
     await page.waitForFunction(() => {
@@ -298,7 +301,7 @@ const scenarios = {
     const p = norm(await text(page, '.sheet')).replace(/\s+/g, ' ');
     data.p = p;
     expect(p.includes('Аванс − 35 €'), 'после аванса у Петра авансы не 35 €: ' + p);
-    expect(p.includes('Отдать за эту неделю 15 €'), 'после аванса Петру должны не 15 €: ' + p);
+    expect(p.includes('К выплате за эту неделю 15 €'), 'после аванса Петру должны не 15 €: ' + p);
   },
 
   // «Отметить всем: 90,00 €»: подтверждение с числом людей и суммой; после него
@@ -346,7 +349,7 @@ const scenarios = {
     await page.click('[data-testid="pay-give"]');
     expect(norm(await text(page, '#payError')).includes('не больше 30 €'), 'нет отказа на лишнее');
     await page.fill('#payAmount', '10');
-    expect(norm(await text(page, '[data-testid="pay-give"]')) === 'Отдано 10 €', 'кнопка без суммы');
+    expect(norm(await text(page, '[data-testid="pay-give"]')) === 'Выплачено 10 €', 'кнопка без суммы');
     expect(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)),
       'горизонтальная прокрутка');
     await page.click('[data-testid="pay-give"]');
@@ -408,7 +411,7 @@ const scenarios = {
     const tab = (name) => page.click('.bottom-nav__item[data-nav-target="' + name + '"]');
     const openHarvest = async () => {
       await tab('tasks');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.waitForSelector('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', { timeout: 6000 });
     };
     await openHarvest();

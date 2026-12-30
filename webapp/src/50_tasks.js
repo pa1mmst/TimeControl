@@ -117,6 +117,5 @@
             setList('tasksList', noTasksHtml());
             return;
         }
-        setList('tasksList', assignButtonHtml(' btn--block tasks-new') + tasks.map((tk) =>
-            taskCardHtml(tk, { canEnter: true, hideStatus: true })).join(''));
+        setList('tasksList', assignButtonHtml(' btn--block tasks-new') + tasks.map(taskCardHtml).join(''));
     }

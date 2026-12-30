@@ -51,7 +51,7 @@ module.exports = (SEED) => ({
     const thisWeek = await label();
     expect(thisWeek.startsWith('Эта неделя: '), 'подпись: ' + thisWeek);
     // Крупно — только эта неделя (30 + 60 €); долг за прошлую (20 €) — отдельной строкой.
-    expect((await total()).includes('Отдать за эту неделю 90 €') || (await total()).includes('90 €'),
+    expect((await total()).includes('К выплате за эту неделю 90 €') || (await total()).includes('90 €'),
       'итог: ' + await total());
     const debt = norm(await text(page, '#screenMoney [data-testid="pay-debt-total"]'));
     expect(debt === 'За другие недели ещё не выплачено: 20 €', 'долг отдельно: ' + debt);
@@ -325,8 +325,12 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.worker2.tg_id);
     await workerTab(page, 'my-money');
     await page.waitForSelector('#todayPayCard [data-testid="pay-topay"]', { state: 'visible', timeout: 6000 });
-    const card = norm(await text(page, '#todayPayCard [data-testid="pay-owed"]'));
-    data.card = card;
-    expect(card.includes('90 €'), 'к выплате Олегу: ' + card);
+    // Доска #75: рамка с общим долгом есть, только когда в ней не та же сумма, что крупно сверху.
+    const top = norm(await text(page, '#todayPayCard [data-testid="pay-topay"]'));
+    const box = '#todayPayCard [data-testid="pay-owed"]';
+    const owed = await page.locator(box).count() ? norm(await text(page, box)) : top;
+    data.card = [top, owed];
+    expect(owed.includes('90 €'), 'к выплате Олегу: ' + owed);
+    if (owed !== top) expect(!top.includes('90 €'), 'долг повторён рамкой: ' + top + ' | ' + owed);
   },
 });

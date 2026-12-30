@@ -53,7 +53,7 @@
                 '<div class="row-line"><span>' + escapeHtml(t('totalHours')) + '</span>' +
                 '<span class="row-line__meta">' + escapeHtml(fmtHoursUnit(totalHours)) + '</span></div>' +
                 '<div class="row-line"><span>' + escapeHtml(t('totalEarned')) + '</span>' +
-                '<span class="row-line__meta">' + escapeHtml(fmtMoney(totalEarned)) + '</span></div>' +
+                '<span class="row-line__meta">' + escapeHtml(fmtMoneyShort(totalEarned)) + '</span></div>' +
                 '</div>' +
                 (canEnter
                     ? '<button class="btn btn--primary btn--block he-save" data-action="enter-hours" data-id="' + task.id + '">' +

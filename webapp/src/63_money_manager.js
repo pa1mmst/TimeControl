@@ -3,16 +3,21 @@
     // и люди. Нажатие на человека — его неделя и кнопки выплат (доска #32, #60).
 
     async function renderMoneyManager(body) {
-        body.innerHTML =
-            '<div id="payTable"></div>' +
-            // Отчёты раньше жили в ☰; теперь — отсюда, вкладка «Деньги» остаётся подсвеченной
-            '<button class="btn btn--ghost btn--block money-reports" data-action="open-reports">' +
-            escapeHtml(t('moneyOpenReports')) + ' ›</button>';
+        body.innerHTML = '<div id="payTable"></div>';
         showScreen('money');
         if (!state.users) {
             api.getUsers().then((u) => { state.users = u; }).catch(() => {});
         }
         await refreshMoneyTable();
+    }
+
+    // Три кнопки одним рядом над списком людей (доска #75): под тридцатью строками их не видно.
+    // «Отчёты» раньше жили в ☰; теперь — отсюда, вкладка «Деньги» остаётся подсвеченной.
+    function moneyActionsHtml() {
+        const button = (action, label) => '<button type="button" class="btn btn--ghost" data-action="' +
+            action + '">' + escapeHtml(label) + '</button>';
+        return '<div class="money-actions">' + button('pay-advance-open', t('moneyGiveAdvance')) +
+            button('given-open', t('givenTitle')) + button('open-reports', t('moneyOpenReports')) + '</div>';
     }
 
     // Строка человека: имя и сумма именно за эту неделю; подробности и выплата — по нажатию.
@@ -392,7 +397,7 @@
                     escapeHtml(t('otherWeeksDue', { sum: fmtMoneyShort(other) })) + '</p>' : '');
             // Старые расчёты без отметки «выплачено» (до доски #27) — отметить, кому отдали.
             if (w.is_current) html += unpaidHtml(w.unpaid || []);
-            html += '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
+            html += moneyActionsHtml() + '<input type="search" class="search-field" id="paySearch" data-testid="pay-search"' +
                 ' autocomplete="off" hidden placeholder="' + escapeHtml(t('searchPh')) + '">' +
                 '<p class="screen-message" data-testid="pay-none" hidden>' +
                 escapeHtml(t('searchNothing')) + '</p>';
@@ -406,11 +411,7 @@
                     '<div class="list pay-list">' + rest.map((r) => payRowHtml(r, true)).join('') +
                     '</div></details>';
             }
-            html += '<div class="money-actions">' +
-                '<button class="btn btn--ghost btn--block" data-action="pay-advance-open">' +
-                escapeHtml(t('moneyGiveAdvance')) + '</button>' +
-                '<button class="btn btn--ghost btn--block" data-action="given-open">' +
-                escapeHtml(t('givenTitle')) + ' ›</button></div>' + weekStartHtml(w.start_day);
+            html += weekStartHtml(w.start_day);
             box.removeAttribute('aria-busy');
             box.innerHTML = html;
             syncSearch('paySearch', rows.length, state.payQuery);
@@ -426,7 +427,8 @@
         } catch (err) {
             if (state.payToken !== token) return;
             box.removeAttribute('aria-busy');
-            box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
+            // Неделя не загрузилась, а аванс, выплаты и отчёты открыть всё равно можно.
+            box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>' + moneyActionsHtml();
         }
     }
 
@@ -454,18 +456,19 @@
         const btn = sheet.querySelector('[data-action="pay-advance"]');
         amount.addEventListener('input', () => {
             const v = parseDecimalInput(amount.value);
-            btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoney(v) }) : t('moneyGiveAdvance');
+            btn.textContent = v > 0 ? t('advGiveSum', { sum: fmtMoneyShort(v) }) : t('moneyGiveAdvance');
         });
         try {
             // Должны сейчас — всегда по счёту, в каком бы периоде ни был экран.
             const s = await api.userSummary(userId);
             if (!document.body.contains(sheet)) return;
             const owedRow = sheet.querySelector('[data-testid="person-owed"]');
-            sheet.querySelector('[data-testid="person-rate"]').textContent =
-                (s.rate_missing && !s.is_manager
-                    ? t('rateNoneShort') : fmtMoney(s.rate) + '/' + t('hoursUnit')) +
-                ((s.inventory || []).length ? ' · ' + t('moneyInventory') + ': ' +
-                    s.inventory.map(invLine).join(', ') : '');
+            sheet.querySelector('[data-testid="person-rate"]').textContent = [
+                s.rate_missing ? (s.is_manager ? '' : t('rateNoneShort'))
+                    : fmtMoneyShort(s.rate) + '/' + t('hoursUnit'),
+                (s.inventory || []).length
+                    ? t('moneyInventory') + ': ' + s.inventory.map(invLine).join(', ') : ''
+            ].filter(Boolean).join(' · ');
             // Выдано вперёд — это не долг с минусом (доска #72), но видно до нового аванса.
             if (num(s.week.ahead) > 0) {
                 owedRow.insertAdjacentHTML('afterend', '<p class="pay-note muted" data-testid="person-ahead">' +
@@ -567,7 +570,7 @@
                 const who = sheet.querySelector('#advUser');
                 const name = who.options ? who.options[who.selectedIndex].text
                     : sheet.querySelector('.sheet__title').textContent;
-                if (await askConfirm(t('advAgainConfirm', { name: name, sum: fmtMoney(amount) }))) {
+                if (await askConfirm(t('advAgainConfirm', { name: name, sum: fmtMoneyShort(amount) }))) {
                     // Ключ второго аванса — тоже этой формы: его повтор не спрашивает снова.
                     sheet.dataset.advOwn = advRequestId(sig);
                     saved = await send();

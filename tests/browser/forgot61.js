@@ -3,7 +3,7 @@
 // pytest (tests/test_browser.py, раздел «Доска #61»).
 'use strict';
 const path = require('path');
-const { openApp, text, norm, expect, openJob } = require('./harness');
+const { openApp, openHoursScreen, text, norm, expect, openJob } = require('./harness');
 
 const DASH = '#screenManagerDash';
 const HOURS = '#screenDayHours';
@@ -172,7 +172,7 @@ module.exports = (SEED) => {
     async f61_ask_task(data) {
       const { page } = await openApp(SEED.manager.tg_id);
       await page.click('.bottom-nav__item[data-nav-target="tasks"]');
-      await page.click('#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action]:has-text("Записать часы")');
+      await openHoursScreen(page, '#tasksList [data-task-id="' + SEED.task_harvest + '"] [data-action="enter-hours"]');
       await page.fill('#hePeople .he-input[data-user="' + SEED.worker.id + '"]', '8');
       await page.click('#heSave');
       await page.waitForSelector(ASK);

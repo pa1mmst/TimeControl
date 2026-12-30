@@ -410,7 +410,7 @@ def test_changed_advance_and_two_payouts_given_at_once(client, boss, tg):
         _call(client, boss, "PATCH", f"/api/payroll/payouts/{pid}",
               json={"status": "paid", "actor_id": boss["id"]})
     send_notices()
-    assert _to(tg, ana) == ["💶 Вам отдали 90,00 €"]
+    assert _to(tg, ana) == ["💶 Вам выплатили 90,00 €"]
 
 def _owe(client, boss, person, hours="8"):
     _hours(client, boss, _job(boss), person, hours)
@@ -456,7 +456,7 @@ def test_closed_period_speaks_only_when_money_is_given(client, boss, tg):
     _call(client, boss, "PATCH", f"/api/payroll/payouts/{payout['id']}",
           json={"status": "paid", "actor_id": boss["id"]})
     send_notices()
-    assert _to(tg, ana) == ["💶 Вам отдали 80,00 €"]
+    assert _to(tg, ana) == ["💶 Вам выплатили 80,00 €"]
 
 
 def test_advance_once_then_cancelled(client, boss, tg):

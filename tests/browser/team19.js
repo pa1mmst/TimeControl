@@ -53,7 +53,7 @@ module.exports = (SEED) => ({
     await addWithPhoneOfLeft(page);
     data.offer = norm(await text(page, '#twLeft'));
     expect(data.offer.includes(SEED.worker2.name), 'не назван человек: ' + data.offer);
-    expect(data.offer.includes('11,00'), 'не сказано про новую ставку: ' + data.offer);
+    expect(/ 11\s€/.test(data.offer), 'не сказано про новую ставку: ' + data.offer);
     expect(await page.locator('#twSubmit').isHidden(), '«Сохранить» осталось рядом с предложением');
     // поправили номер — предложение убирается, вернули — спрашиваем снова
     await page.fill('#twPhone', '611 480 778');
@@ -65,7 +65,7 @@ module.exports = (SEED) => ({
     await page.fill('#twRate', '13');
     expect(await page.locator('#twLeft').isHidden(), 'предложение со старой ставкой осталось');
     await page.click('#twSubmit');
-    await waitText(page, '#twLeft', '13,00');
+    await page.waitForFunction(() => /13\s€/.test(document.getElementById('twLeft').innerText), null, { timeout: 6000 });
     await page.click('#twRestore');
     await waitText(page, '#teamList', SEED.worker2.name);
   },
@@ -93,9 +93,10 @@ module.exports = (SEED) => ({
     await waitVisible(page, '#userSummaryBody [data-testid="calendar"]');
     const screens = await visibleScreens(page);
     expect(screens.includes('screenUserSummary'), 'не открылась карточка: ' + screens);
+    expect(norm(await text(page, '#summaryTitle')) === 'Пётр Сидоров', 'в заголовке не имя');
     const card = norm(await text(page, '#userSummaryBody'));
     data.card = card;
-    for (const s of ['Пётр Сидоров', '12,50 €/ч', 'Секатор №3', 'Изменить имя, ставку, телефон',
+    for (const s of ['12,50 €/ч', 'Секатор №3', 'Изменить имя, ставку, телефон',
       'Выдать предмет', 'Отметить: больше не работает', 'уже в боте']) {
       expect(card.includes(s), 'в карточке нет «' + s + '»: ' + card);
     }
@@ -122,7 +123,9 @@ module.exports = (SEED) => ({
     await page.waitForFunction(() => document.documentElement.lang === 'es', null, { timeout: 4000 });
     await waitVisible(page, '#userSummaryBody [data-plang="es"].is-active');
     data.title = norm(await text(page, '#screenUserSummary h2'));
-    expect(data.title !== 'Карточка работника', 'экран остался русским: ' + data.title);
+    // Доска #75: вверху карточки — имя человека; перевод виден по роли под ним.
+    const role = norm(await text(page, '#userSummaryBody .person-role'));
+    expect(role === 'Gerente', 'экран остался русским: ' + role);
   },
 
   // Карточка -> «Изменить»: ставка 13, телефон; карточка показывает новое (базу проверяет pytest).
@@ -136,7 +139,7 @@ module.exports = (SEED) => ({
     await page.fill('#uePhone', '+34 600 111 222');
     await page.click('#userEditForm button[type="submit"]');
     await waitNoSheet(page);
-    await waitText(page, '#userSummaryBody', '13,00 €/ч');
+    await waitText(page, '#userSummaryBody', '13 €/ч');
     await waitText(page, '#userSummaryBody', '+34 600 111 222');
     data.card = norm(await text(page, '#userSummaryBody [data-testid="person-data"]'));
   },
@@ -146,12 +149,15 @@ module.exports = (SEED) => ({
     const { page } = await openApp(SEED.manager.tg_id);
     await openTeam(page);
     await openCard(page, SEED.worker.id);
+    data.title0 = norm(await text(page, '#screenUserSummary h2'));
+    expect(data.title0 === 'Пётр Сидоров', 'в заголовке не имя: ' + data.title0);
     await page.click('#userSummaryBody [data-action="person-lang"][data-plang="es"]');
     await page.waitForSelector('#userSummaryBody [data-plang="es"].is-active', { timeout: 4000 });
     // свой язык приложения не поменялся
-    const own = norm(await text(page, '#screenUserSummary h2'));
+    const own = norm(await text(page, '#userSummaryBody .person-role'));
     data.own = own;
-    expect(own === 'Карточка работника', 'поменялся язык руководителя: ' + own);
+    expect(own === 'Работник', 'поменялся язык руководителя: ' + own);
+    expect(norm(await text(page, '#screenUserSummary h2')) === data.title0, 'заголовок не имя человека');
   },
 
   // «Больше не работает» (с вопросом) -> пропал из списка, виден в «Больше не работают»,
@@ -459,7 +465,7 @@ module.exports = (SEED) => ({
     await page.click('#inventoryList [data-action="inv-open-person"][data-user="' + SEED.worker.id + '"]');
     await openTopics(page, '#userSummaryBody');
     await waitVisible(page, '#userSummaryBody [data-testid="person-inventory"]');
-    await waitText(page, '#userSummaryBody', 'Пётр Сидоров');
+    await waitText(page, '#summaryTitle', 'Пётр Сидоров');
     await page.evaluate(() => window.__tgPress('BackButton'));
     await waitVisible(page, '#inventoryList .inv-item');
     expect(await page.locator('#teamInvBlock').isVisible(), '«назад» вернул не в «Инвентарь»');

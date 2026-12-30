@@ -74,7 +74,7 @@
                 statCell(t('repTasksDone'), r.jobs.done) +
                 stat(fmtHoursUnit(r.hours), t('repHoursTotal')) +
                 '</div>' +
-                stat(fmtMoney(r.gross), t('repPayroll')) +
+                stat(fmtMoneyShort(r.gross), t('repPayroll')) +
                 '<h3 class="sheet__h3">' + escapeHtml(t('repByWorker')) + '</h3>' +
                 (r.people.length
                     ? '<div class="list">' + r.people.map((p) =>
@@ -169,6 +169,30 @@
     }
 
     /* ---------- Выплаты (вкладка, только руководитель) ---------- */
+    function repPayRowHtml(r) {
+        const key = 'rep.' + r.user_id;
+        const open = !!state.topics[key];
+        const ahead = num(r.owed_now) < 0; // выдано вперёд — словом, а не минусом
+        const sum = fmtMoneyShort(Math.abs(num(r.owed_now)));
+        const fact = (label, val) => '<div class="week-facts__row"><span>' + escapeHtml(label) +
+            '</span><b>' + escapeHtml(val) + '</b></div>';
+        return '<div class="pay-item rep-item' + (open ? ' is-open' : '') + '" data-testid="rep-pay">' +
+            '<button type="button" class="row-line row-line--btn pay-person" data-action="fold" data-fold="' +
+            key + '" aria-expanded="' + open + '">' +
+            '<span class="pay-person__main"><span class="row-line__name">' + escapeHtml(r.name) + '</span>' +
+            '<span class="pay-person__sub muted">' + escapeHtml(t('repRowSub',
+                { h: fmtHoursUnit(r.hours), sum: fmtMoneyShort(r.gross) })) + '</span></span>' +
+            '<span class="pay-person__net">' + escapeHtml(sum) +
+            (ahead ? '<small class="pay-person__state warn-text">' + escapeHtml(t('repAhead')) + '</small>' : '') +
+            '</span><span class="pay-person__go" aria-hidden="true">›</span></button>' +
+            '<div class="fold__body week-facts"' + (open ? '' : ' hidden') + '>' +
+            fact(t('moneyHours'), fmtHoursUnit(r.hours)) +
+            fact(t('payRowEarned'), fmtMoneyShort(r.gross)) +
+            fact(t('payRowAdvances'), fmtMoneyShort(r.advances_total)) +
+            fact(t('repPaid'), fmtMoneyShort(r.paid)) +
+            fact(ahead ? t('repAhead') : t('repToPayNow'), sum) + '</div></div>';
+    }
+
     async function renderPayoutsTab(body) {
         // Доска #29: по умолчанию неделя; месяц и свои даты — выбором дат ниже.
         const shown = await renderPeriod(body, 'payouts',
@@ -189,24 +213,11 @@
                 box.innerHTML = '<p class="screen-message">' + escapeHtml(t('payrollEmpty')) + '</p>';
                 return;
             }
-            const kv = (label, val, strong) =>
-                '<div class="row-line"><span class="muted">' + escapeHtml(label) + '</span>' +
-                '<span class="row-line__meta">' +
-                (strong ? '<strong>' + escapeHtml(val) + '</strong>' : escapeHtml(val)) +
-                '</span></div>';
             // Доска #43: часы и суммы — за даты, «К выплате» — долг сейчас, как в «Деньгах».
-            box.innerHTML = '<p class="pay-note muted">' + escapeHtml(t('repToPayNote')) + '</p>' +
-                rows.map((r) =>
-                    '<div class="card"><div class="card-title">' + escapeHtml(r.name) + '</div>' +
-                    kv(t('moneyHours'), fmtHoursUnit(r.hours)) +
-                    kv(t('payRowEarned'), fmtMoney(r.gross)) +
-                    kv(t('payRowAdvances'), fmtMoney(r.advances_total)) +
-                    kv(t('repPaid'), fmtMoney(r.paid)) +
-                    (num(r.owed_now) < 0
-                        ? kv(t('repAhead'), fmtMoney(-num(r.owed_now)), true)
-                        : kv(t('repToPayNow'), fmtMoney(r.owed_now), true)) +
-                    '</div>'
-                ).join('');
+            // Доска #75: у человека одна строка, остальное по нажатию.
+            box.innerHTML = '<p class="pay-note muted rep-cols"><span>' + escapeHtml(t('repTapPerson')) +
+                '</span><b>' + escapeHtml(t('repToPayNow')) + '</b></p><div class="list pay-list">' +
+                rows.map(repPayRowHtml).join('') + '</div>';
         } catch (err) {
             box.innerHTML = '<p class="screen-message">' + escapeHtml(err.message) + '</p>';
         }
