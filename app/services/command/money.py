@@ -127,6 +127,57 @@ def cancel_money(p: Planner, c: d.CancelMoney, i: int) -> None:
     p.money.add(who.ref)
 
 
+@handles("recalc_zero")
+def recalc_zero(p: Planner, c: d.RecalcZero, i: int) -> None:
+    zero = payroll.zero_rate_hours(p.db)
+
+    def with_zero() -> list[Thing]:
+        users = p.db.query(User).filter(User.id.in_(zero))
+        return [Thing(u.id, u.name, row=u) for u in sorted(users, key=lambda u: u.name.lower())]
+
+    people = p.people(c, i, with_zero)
+    if not any(w.ref in zero for w in people):
+        raise p.stop("cmd_no_zero")
+    _untouched(p, people)
+    s = p.step(i)
+    for w in people:
+        found = zero.get(w.ref)
+        if found is None:
+            s.row(w.name, note=p.t("cmd_note_no_zero"), off=True)
+            continue
+        hours = p.t("cmd_hours", h=found["hours"])
+        if found["amount"] is None:
+            s.row(w.name, hours, note=p.t("cmd_note_zero_no_rate"), off=True)
+            continue
+        s.row(w.name, f"+{p.euro(found['amount'])}", note=hours, big=True)
+        s.call("POST", f"/api/users/{w.ref}/recalc-zero-rate",
+               {"hours": str(found["hours"]), "amount": str(found["amount"])}, who=w.name)
+        p.money.add(w.ref)
+    s.notes.append(p.t("cmd_note_recalc"))
+
+
+@handles("mark_paid")
+def mark_paid(p: Planner, c: d.MarkPaid, i: int) -> None:
+    unpaid = payroll.unpaid_payouts(p.db)
+    ids = {g["user_id"] for g in unpaid}
+
+    def waiting() -> list[Thing]:
+        return [Thing(g["user_id"], g["name"], row=g) for g in unpaid]
+
+    people = {w.ref: w for w in p.people(c, i, waiting)}
+    if not ids & set(people):
+        raise p.stop("cmd_no_unpaid")
+    s = p.step(i)
+    for g in unpaid:
+        if g["user_id"] not in people:
+            continue
+        s.row(g["name"], p.euro(g["net"]), note=p.day_name(g["date"]), big=True)
+        for payout in g["ids"]:
+            s.call("PATCH", f"/api/payroll/payouts/{payout}",
+                   {"status": "paid", "actor_id": p.actor.id}, who=g["name"])
+    s.notes.append(p.t("cmd_note_mark_paid"))
+
+
 @handles("week_start")
 def week_start(p: Planner, c: d.WeekStart, i: int) -> None:
     now = payroll.get_week_start(p.db)

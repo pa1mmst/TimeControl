@@ -87,29 +87,42 @@ def keep_fields(db: Session, task: Task) -> None:
     ).values(job_fields=_join(ids)))
 
 
+def _remembered(db: Session, location_id: int) -> list[WorkEntry] | None:
+    """Пустые записи (0 ч), которые помнят это поле; None — на поле есть часы."""
+    linked = set(db.scalars(
+        select(TaskLocation.task_id).where(TaskLocation.location_id == location_id)))
+    found = []
+    for entry in db.scalars(select(WorkEntry).where(
+            (WorkEntry.location_id == location_id)
+            | WorkEntry.task_id.in_(linked) | WorkEntry.job_fields.is_not(None))):
+        if entry.location_id == location_id:
+            return None
+        if entry.location_id is not None:
+            continue
+        if entry.job_fields is None:
+            if entry.task_id in linked and entry.hours > 0:
+                return None
+        elif location_id in _parse(entry.job_fields):
+            if entry.hours > 0:
+                return None
+            found.append(entry)
+    return found
+
+
+def can_delete(db: Session, location_id: int) -> bool:
+    """Удалить поле можно, только пока на нём нет часов."""
+    return _remembered(db, location_id) is not None
+
+
 def release_field(db: Session, location_id: int) -> bool:
     """Можно ли удалить поле: False — на нём есть часы.
 
     Если можно, убирает его из запомненных на пустых записях (0 ч): SQLite выдаёт id
     удалённых строк заново, и они не должны переехать на новое поле. Без commit.
     """
-    linked = set(db.scalars(
-        select(TaskLocation.task_id).where(TaskLocation.location_id == location_id)))
-    remembered = []
-    for entry in db.scalars(select(WorkEntry).where(
-            (WorkEntry.location_id == location_id)
-            | WorkEntry.task_id.in_(linked) | WorkEntry.job_fields.is_not(None))):
-        if entry.location_id == location_id:
-            return False
-        if entry.location_id is not None:
-            continue
-        if entry.job_fields is None:
-            if entry.task_id in linked and entry.hours > 0:
-                return False
-        elif location_id in _parse(entry.job_fields):
-            if entry.hours > 0:
-                return False
-            remembered.append(entry)
+    remembered = _remembered(db, location_id)
+    if remembered is None:
+        return False
     for entry in remembered:
         entry.job_fields = _join(i for i in _parse(entry.job_fields) if i != location_id)
     return True

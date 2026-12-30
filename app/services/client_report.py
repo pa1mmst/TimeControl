@@ -60,6 +60,11 @@ _UK = _RU | {"г": "h", "ґ": "g", "и": "y", "є": "ie", "ї": "i", "й": "i", 
 _UK_FIRST = {"є": "ye", "ї": "yi", "й": "y", "ю": "yu", "я": "ya"}
 
 
+def needs_name(name: str) -> bool:
+    """Кириллицу заказчик не прочитает: такому названию нужно испанское."""
+    return bool(_CYRILLIC.search(name))
+
+
 def latin(name: str, lang) -> str:
     """«Олена Щербак» → «Olena Shcherbak»: кириллицу заказчик не прочитает."""
     if not _CYRILLIC.search(name):

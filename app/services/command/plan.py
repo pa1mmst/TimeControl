@@ -20,7 +20,15 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.bot.i18n import fmt_money, t_plain
 from app.errors import AppError
-from app.models import Client, InventoryItem, Task, TaskStatus, User
+from app.models import (
+    Client,
+    InventoryHolding,
+    InventoryItem,
+    Location,
+    Task,
+    TaskStatus,
+    User,
+)
 from app.services import day as day_service
 from app.services import payroll
 from app.services.command import draft as d
@@ -70,6 +78,7 @@ class Step:
     notes: list[str] = field(default_factory=list)
     stop: str | None = None
     calls: list[dict] = field(default_factory=list)
+    gone: bool = False  # удаляет насовсем: приложение покажет это крупно и спросит «Удалить?»
 
     def at(self, job: Thing) -> None:
         self.job, self.sub = job.name, job.sub
@@ -102,6 +111,23 @@ def handles(kind: str):
     return add
 
 
+# О ком команда бывает и после того, как человек ушёл.
+GONE_TOO = ("pay", "cancel_money", "hours", "recalc_zero", "mark_paid", "return", "write_off",
+            "person_back")
+# Экран → чей номер ему нужен.
+SCREEN_OF = {"job": "job", "person": "person", "invite": "person", "payments": "person",
+             "client": "client", "client_report": "client", "item": "item"}
+
+
+def name_of(db: Session, kind: str, ref: int) -> str | None:
+    model = {"person": User, "job": Task, "item": InventoryItem, "client": Client,
+             "field": Location}[kind]
+    row = db.get(model, ref)
+    if row is None or getattr(row, "deleted_at", None) is not None:
+        return None
+    return row.title if kind == "job" else row.name
+
+
 class Planner:
     def __init__(self, db: Session, actor: User, draft: d.Draft, *, text: str, key: str,
                  answers: dict[str, Any], skip: Iterable[int | str] = ()):
@@ -129,6 +155,7 @@ class Planner:
         self.without: list[str] = []        # кого из-за этого в команде не будет
         self._left_rows: list[Thing] | None = None
         self.gone: dict[int, Thing] = {}    # кто больше не работает, но для этой команды годится
+        self.looked_up = False              # в команде есть те, кого выбрали по записям
 
     # ---------- итог ----------
 
@@ -169,6 +196,7 @@ class Planner:
                 continue
             before = len(self.steps)
             self.without = []
+            self.looked_up = False
             self.gone = {}
             try:
                 self.gone = self._gone_for(c)
@@ -176,6 +204,8 @@ class Planner:
                 if self.without and len(self.steps) > before:
                     self.steps[before].notes.append(
                         self.t("cmd_note_without", names=", ".join(self.without)))
+                if self.looked_up and len(self.steps) > before:
+                    self.steps[before].notes.append(self.t("cmd_note_found"))
             except Wait:
                 del self.steps[before:]
             except (Stop, AppError) as why:
@@ -185,13 +215,65 @@ class Planner:
                 if c.type in FIRST and c.ref not in self.made:
                     self.lost[c.ref] = c.name or ""
         self.gone = {x.ref: x for x in self._left() if x.ref in self.meant}
+        if not self.draft.commands:
+            self._asked_about()
         if self.questions:
-            return {"status": "ask", "questions": self.questions, "steps": []}
-        status = "check" if any(s.calls for s in self.steps) else (
-            "nothing" if self.steps else "unclear")
+            # На вопрос без команд отвечает модель: после «кто это?» её надо спросить снова.
+            return {"status": "ask", "questions": self.questions, "steps": [],
+                    "resend": not self.draft.commands}
+        status = "check" if any(s.calls for s in self.steps) else "nothing" if self.steps \
+            else "answer" if self.draft.answer else "unclear"
         extra = self._unheeded() if self.steps else ""
-        return {"status": status, "questions": [], "steps": [vars(s) for s in self.steps],
+        return {"status": status, "open": self._open(), "questions": [], "steps": [vars(s) for s in self.steps],
                 "warn": self.t("cmd_note_heard", heard=extra) if extra else ""}
+
+    def _asked_about(self) -> None:
+        """В вопросе имя подходит двоим — спросить, о ком он, а не отвечать про другого."""
+        answer = self.draft.answer
+        for u in self.draft.unknown:
+            if u.options or answer is None:
+                try:
+                    self.one(u.kind, u.ref, -1)
+                except (Wait, Stop):
+                    continue
+        if answer is None or self.questions:
+            return
+        self.gone = {x.ref: x for x in self._left()}
+        for kind in ("person", "client"):
+            named = {a.id for a in answer.about if a.kind == kind}
+            scores = self._scores(kind, self.heard)
+            for ref in named & set(scores) - set(self.draft.sure.get(kind, ())):
+                doubt = [o for o in names.rivals(ref, scores) or [] if o not in named
+                         and not self._told_apart(kind, ref, o, self.heard)
+                         # Тёзка, который больше не работает, — только если его слышно полнее.
+                         and (o not in self.gone or ref in self.gone
+                              or scores[o] > scores[ref] + names.MARGIN)]
+                if doubt:
+                    try:
+                        self.choose(f"s.{kind}.{ref}", -1, kind, self.t(f"cmd_q_{kind}"),
+                                    [ref, *doubt])
+                    except Wait:
+                        return
+
+    def _open(self) -> dict | None:
+        """Экран под ответом: только существующий и с номером, если он без него не открывается."""
+        o = self.draft.answer and self.draft.answer.open
+        if not o:
+            return None
+        out = {"screen": o.screen, "id": o.id, "name": "", "day": o.day and o.day.isoformat(),
+               "until": o.until and o.until.isoformat()}
+        kind = SCREEN_OF.get(o.screen)
+        if o.id is not None and o.id < 0:  # «заведи Карима и пригласи»: номер появится после «Да»
+            made = self.made.get(o.id)
+            if not made or made[0] != kind or not self.steps:
+                return None
+            return out | {"id": made[1].ref, "name": made[1].name}
+        if kind:
+            name = None if o.id is None else name_of(self.db, kind, o.id)
+            if name is None and o.screen != "payments":
+                return None
+            out["name"] = name or ""
+        return out if o.screen != "day" or o.day else None
 
     # ---------- тексты ----------
 
@@ -300,7 +382,7 @@ class Planner:
         return self.lists[kind]
 
     def _left(self) -> list[Thing]:
-        """Кто больше не работает. Модель о них не знает: услышит имя сам этот код."""
+        """Кто больше не работает. В списках модели их нет: услышит имя сам этот код."""
         if self._left_rows is None:
             users = self.db.scalars(select(User).where(User.is_active.is_(False)))
             self._left_rows = [Thing(u.id, u.name, self.t("cmd_note_left"), u)
@@ -310,7 +392,7 @@ class Planner:
     def _gone_for(self, c) -> dict[int, Thing]:
         """Ушедшие, о ком эта команда может быть, — те же, кого показывает ручной ввод: кому
         должны, чью выплату отменить, кому дописать часы за дни, когда ещё работал."""
-        left = self._left() if c.type in ("pay", "cancel_money", "hours") else []
+        left = self._left() if c.type in GONE_TOO else []
         if left and c.type == "pay":
             owed = payroll.owed_by_user(self.db, self.today)
             left = [x for x in left if x.ref in owed and owed[x.ref]["net"] > 0]
@@ -318,7 +400,16 @@ class Planner:
             paid = {g["user_id"] for g in payroll.given_history(self.db, None, 10_000)["items"]
                     if not g["cancelled_at"]}
             left = [x for x in left if x.ref in paid]
-        elif left:
+        elif left and c.type == "recalc_zero":
+            zero = payroll.zero_rate_hours(self.db, [x.ref for x in left])
+            left = [x for x in left if x.ref in zero]
+        elif left and c.type == "mark_paid":
+            unpaid = {g["user_id"] for g in payroll.unpaid_payouts(self.db)}
+            left = [x for x in left if x.ref in unpaid]
+        elif left and c.type in ("return", "write_off"):
+            holds = set(self.db.scalars(select(InventoryHolding.user_id)))
+            left = [x for x in left if x.ref in holds]
+        elif left and c.type == "hours":
             until = left_days(self.db, [x.row for x in left])
             left = [x for x in left if x.ref in until and (c.day or self.today) <= until[x.ref]]
         return {x.ref: x for x in left}
@@ -328,7 +419,12 @@ class Planner:
         return [Thing(u.id, u.name, row=u) for u in sorted(users, key=lambda u: u.name.lower())]
 
     def _all_job(self):
-        return [self.job_thing(t) for t in known_jobs(self.db, self.today)]
+        jobs = known_jobs(self.db, self.today)
+        # Давно законченная, которую модель нашла в данных: её тоже можно открыть снова.
+        old = {*self.draft.found.get("job", ()), *self.draft.sure.get("job", ())} - {t.id for t in jobs}
+        jobs += self.db.scalars(select(Task).where(
+            Task.id.in_(old), Task.deleted_at.is_(None), Task.status == TaskStatus.done))
+        return [self.job_thing(t) for t in jobs]
 
     def _all_item(self):
         items = self.db.scalars(select(InventoryItem))
@@ -552,6 +648,10 @@ class Planner:
         даже если названия во фразе не слышно совсем.
         """
         ask = self.t(f"cmd_q_{kind}")
+        if ref in self.draft.sure.get(kind, ()) and ref in self.all(kind):
+            if kind == "person":
+                self.meant.add(ref)
+            return self.all(kind)[ref]
         if ref in self.lost:
             raise self.stop("cmd_no_without", name=self.lost[ref])
         if kind == "person" and ref is not None and (got := self._answered(ref)) is not None:
@@ -584,6 +684,10 @@ class Planner:
         phrase = self._heard_for(ref) if kind == "person" else self.heard
         scores = self._scores(kind, phrase)
         heard = scores[ref] > 0
+        # «Всем, кому должны больше ста»: имени во фразе нет и не будет, его дали записи.
+        if not heard and ref in self.draft.found.get(kind, ()):
+            self.looked_up = True
+            return self.all(kind)[ref]
         others = names.rivals(ref, scores) or []
         named = self._mentioned(kind)  # их слышно по праву, если слышно отдельно
         others = [o for o in others if not (

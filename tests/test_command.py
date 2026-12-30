@@ -683,23 +683,18 @@ def test_bad_model_answers_are_refused_whole():
         assert drafts.read(bad) is None, bad
 
 
-def test_no_phones_money_or_hours_go_to_anthropic(client, w, monkeypatch):
+def test_every_phrase_carries_only_names(client, w):
+    """Часы, деньги и телефоны модель спрашивает сама (tests/test_ask.py): фразе они не нужны."""
     worked(w, "Обрезка", 7.25, "Ahmed Benali", day=YESTERDAY)
     db = SessionLocal()
-    boss = db.get(User, w["boss"]["id"])
     db.get(User, w["p"]["Ahmed Benali"]).hourly_rate = Decimal("13.37")
-    db.get(Client, w["clients"]["pedro"]).notes = "секретная пометка"
     db.get(Location, w["f"]["Huerta Norte"]).note = "ключ под камнем"
-    db.add(Advance(user_id=w["p"]["Ahmed Benali"], amount=Decimal("71.93"), date=YESTERDAY,
-                   created_by=boss.id))
-    db.add(InventoryHolding(item_id=w["i"]["Секатор"], user_id=w["p"]["Ahmed Benali"], qty=41))
     db.commit()
-    text = prompt.system(db, TODAY, 0)
+    text = "".join(prompt.system(db, TODAY, 0))
     db.close()
     assert "Ahmed Benali" in text and "Huerta Norte" in text and TODAY.isoformat() in text
-    for secret in ("611000001", "671112233", "13.37", "71.93", "7.25", "96.93", "41",
-                   "секретная", "под камнем", "Rachid"):
-        assert secret not in text.replace(TODAY.isoformat(), ""), secret
+    for extra in ("611000001", "13.37", "7.25", "под камнем"):
+        assert extra not in text, extra
 
 
 @pytest.fixture
@@ -740,7 +735,7 @@ def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
         seen.update(args=args, stdin=kw["input"])
         return Done
     monkeypatch.setattr(speech.subprocess, "run", asr)
-    monkeypatch.setattr(model, "propose", lambda system, phrase: json.dumps(
+    monkeypatch.setattr(model, "propose", lambda system, phrase, **kw: json.dumps(
         {"commands": [{"type": "advance", "people": [w["p"]["Ahmed Benali"]]}]}))
     r = client.post("/api/command/listen", content=_wav(), headers=h | {"Content-Type": "audio/wav"})
     assert r.status_code == 200, r.text
@@ -748,7 +743,7 @@ def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
     # Имена — подсказка распознавалке, но не в списке процессов.
     assert b"Ahmed Benali" in seen["stdin"] and "Ahmed" not in " ".join(seen["args"])
 
-    monkeypatch.setattr(model, "propose", lambda system, phrase: "не понимаю")
+    monkeypatch.setattr(model, "propose", lambda system, phrase, **kw: "не понимаю")
     r = client.post("/api/command/parse", json={"text": "бу-бу"}, headers=h)
     assert r.json()["status"] == "unclear"
 

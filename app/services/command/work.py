@@ -9,6 +9,7 @@ from app.limits import MAX_DAY_HOURS, check_hours_date
 from app.models import Client, Task, TaskStatus, User
 from app.schemas import CrewIn
 from app.services import day as day_service
+from app.services import removal
 from app.services.command import draft as d
 from app.services.command.plan import Planner, Step, Thing, handles, same_text
 from app.services.ended import takes_hours, worked_on
@@ -322,8 +323,12 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
 def job_edit(p: Planner, c: d.JobEdit, i: int) -> None:
     job = p.one("job", c.job, i)
     task: Task = job.row
-    field = None if c.field is None else p.one("field", c.field, i)
-    client = field.owner if field else None if c.client is None else p.one("client", c.client, i)
+    refs = [*([] if c.field is None else [c.field]), *c.fields]
+    places = list({f.ref: f for f in (p.one("field", ref, i) for ref in refs)}.values())
+    if len({f.owner.ref for f in places}) > 1:
+        raise p.stop("cmd_no_two_clients")
+    client = places[0].owner if places else None if c.client is None \
+        else p.one("client", c.client, i)
     s = p.step(i, job=job)
     body: dict = {}
 
@@ -353,19 +358,56 @@ def job_edit(p: Planner, c: d.JobEdit, i: int) -> None:
                p.db.get(Client, task.client_id).name)
         # Поле — у прежнего заказчика: сервер снимет его с работы. Выбрать новое или показать.
         fields = [f for f in p.all("field").values() if f.owner.ref == client.ref]
-        if field is None and fields:
-            field = p.choose(f"c{i}.field", i, "field", p.t("cmd_q_field"), among=fields)
-        elif field is None and task.locations:
+        if not places and fields and "field" not in c.clear:
+            places = [p.choose(f"c{i}.field", i, "field", p.t("cmd_q_field"), among=fields)]
+        elif not places and task.locations:
             s.row(p.t("cmd_field"), p.t("cmd_none"), was=", ".join(f.name for f in task.locations))
-    if field is not None:
-        change("location_ids", "cmd_field", [f.id for f in task.locations], [field.ref],
-               field.name, ", ".join(f.name for f in task.locations))
+    if places:
+        change("location_ids", "cmd_field", [f.id for f in task.locations], [f.ref for f in places],
+               ", ".join(f.name for f in places), ", ".join(f.name for f in task.locations))
+    _erase(p, s, task, c, body)
     if c.done is not None:
         _finish(p, s, task, c.done, body)
     if not s.rows:
         raise p.stop("cmd_no_change")
     if body:
         s.call("PATCH", f"/api/tasks/{job.ref}", body)
+
+
+def _erase(p: Planner, s: Step, task: Task, c: d.JobEdit, body: dict) -> None:
+    now = {"note": ("description", "cmd_note", task.description or ""),
+           "start": ("date_start", "cmd_start", task.date_start and p.day_name(task.date_start)),
+           "end": ("date_end", "cmd_end", task.date_end and p.day_name(task.date_end)),
+           "field": ("location_ids", "cmd_field", ", ".join(f.name for f in task.locations))}
+    for what in dict.fromkeys(c.clear):
+        key, label, was = now[what]
+        if was and key not in body:
+            s.row(p.t(label), p.t("cmd_none"), was=was)
+            body[key] = [] if what == "field" else None
+
+
+@handles("job_delete")
+def job_delete(p: Planner, c: d.JobDelete, i: int) -> None:
+    job = p.one("job", c.job, i)
+    if removal.has_hours(p.db, job.row):
+        raise p.stop("err_task_has_hours")
+    s = p.step(i)
+    s.gone = True
+    s.row(job.name, note=job.sub, big=True)
+    crew = [a.user.name for a in job.row.assignments]
+    s.notes.append(p.t("cmd_note_job_crew", names=", ".join(crew)) if crew
+                   else p.t("cmd_note_job_nobody"))
+    s.call("DELETE", f"/api/tasks/{job.ref}?seen={removal.seen(p.db, job.row)}")
+
+
+@handles("job_keep")
+def job_keep(p: Planner, c: d.JobKeep, i: int) -> None:
+    job = p.one("job", c.job, i)
+    if job.row.status != TaskStatus.active:
+        raise p.stop("cmd_no_job_finished")
+    s = p.step(i, job=job)
+    s.notes.append(p.t("cmd_note_keep"))
+    s.call("POST", "/api/day/keep-open", {"task_ids": [job.ref]})
 
 
 def _finish(p: Planner, s: Step, task: Task, done: bool, body: dict) -> None:

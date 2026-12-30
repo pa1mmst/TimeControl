@@ -1,0 +1,183 @@
+"""Ответ модели на вопрос и данные, из которых он взят (доска #81).
+
+Модель сама решает, что спросить у копии данных (data), и сама пишет ответ словами. Здесь
+обычный код проверяет, что каждое число ответа есть в том, что ей вернули запросы: верить
+модели на слово нельзя, а неверную сумму человек от верной не отличит.
+"""
+import json
+import re
+from collections.abc import Callable, Iterable
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+
+from app.bot.i18n import fmt_money, t_plain
+from app.models import Lang
+from app.services.command.data import BadQuery, Snapshot
+
+SHOWN = 12  # строк под ответом; остальные — «и ещё N»
+_NUMBER = re.compile(r"\d+(?:[.,:\u00a0\u202f ]?\d+)*")
+_ID = re.compile(r"(^|[_ ])id$", re.IGNORECASE)
+_DAY = re.compile(r"\d{4}-\d\d-\d\d")
+_STAMP = re.compile(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d)")
+
+
+class Looks:
+    """Что модель уже посмотрела, по порядку."""
+
+    def __init__(self, copy: Callable[[], Snapshot]):
+        self.copy, self.snap = copy, None  # копию собирает первый запрос: командам она не нужна
+        self.done: list[dict] = []
+
+    def ask(self, sql: str) -> tuple[str, bool]:
+        """(текст для модели, ошибка ли)."""
+        self.snap = self.snap or self.copy()
+        try:
+            got = self.snap.ask(sql)
+        except BadQuery as why:
+            return f"SQL error: {why}", True
+        self.done.append(got | {"sql": sql})
+        out = {"lookup": len(self.done), **got, "count": len(got["rows"])}
+        if got["more"]:
+            out["warning"] = "cut: more rows exist. Aggregate in SQL instead of reading them all"
+        return json.dumps(out, ensure_ascii=False, separators=(",", ":")), False
+
+    def close(self) -> None:
+        if self.snap:
+            self.snap.close()
+
+    def ids(self) -> set[int]:
+        """Номера, которые вернули запросы: команда может быть только о них."""
+        return {row[at] for got in self.done for at, name in enumerate(got["columns"])
+                if _ID.search(name) for row in got["rows"] if type(row[at]) is int}
+
+
+# ---------- числа ----------
+
+def _values(token: str) -> set[Decimal]:
+    """Что может значить запись: «1 234,50», испанское «1.234», «12.5»."""
+    plain = re.sub(r"[\u00a0\u202f ]", "", token)
+    forms = {plain.replace(",", "."), plain.replace(".", "").replace(",", "."),
+             plain.replace(",", "")}
+    out = set()
+    for x in forms:
+        try:
+            out.add(Decimal(x))
+        except InvalidOperation:
+            continue
+    return out
+
+
+def _groups(text: str) -> list[str]:
+    return re.findall(r"\d+", text)
+
+
+class _Known:
+    """Числа, которые в ответе законны: из данных, из вопроса, из даты и условий запроса."""
+
+    def __init__(self, looks: Iterable[dict], texts: Iterable[str], today: date):
+        self.numbers = {Decimal(today.year), Decimal(today.month), Decimal(today.day)}
+        self.long: list[str] = []  # телефоны: в ответе цифры бывают разбиты иначе
+        for got in looks:
+            self.numbers.add(Decimal(len(got["rows"])))
+            self._text(got["sql"])
+            for name in got["columns"]:
+                self._text(name)
+            for x in (x for row in got["rows"] for x in row):
+                if isinstance(x, int | float):
+                    self.numbers.add(abs(Decimal(str(x))))
+                elif isinstance(x, str):
+                    self._text(x)
+        for text in texts:
+            self._text(text)
+
+    def _text(self, text: str) -> None:
+        for token in _NUMBER.findall(text):
+            self.numbers |= _values(token)
+        self.numbers |= {Decimal(g) for g in _groups(text)}
+        self.long.append("".join(_groups(text)))
+
+    def has(self, token: str) -> bool:
+        if _values(token) & self.numbers:
+            return True
+        parts = _groups(token)
+        digits = "".join(parts)
+        if len(digits) >= 7 and any(digits in x for x in self.long):
+            return True
+        # «23.12.2026», «14:05», «8, 9» — каждое число само по себе. «1 234» — нет: это одно.
+        split = re.search(r"[.:,]", token) and not re.fullmatch(
+            r"\d{1,3}([.,\u00a0\u202f ]\d{3})+", token)
+        whole = re.fullmatch(r"\d+[.,]\d{1,2}", token)  # «96,94» — это сумма, а не 96 и 94
+        return bool(split and not whole and all(Decimal(p) in self.numbers for p in parts)) \
+            or bool(whole and self._day(parts))
+
+    def _day(self, parts: list[str]) -> bool:
+        """«23.12» — день из данных, а не сумма."""
+        day, month = parts
+        return len(month) == 2 and any(
+            f"{int(month):02}{int(day):02}" in x for x in self.long if len(x) >= 8)
+
+
+def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: date) -> list[str]:
+    """Числа ответа, которых в данных нет."""
+    known = _Known(looks, texts, today)
+    out = []
+    for token in _NUMBER.findall(answer):
+        # Пробел склеивает и разные числа: «в 2026 12 человек».
+        if known.has(token) or (" " in token and all(known.has(p) for p in token.split(" "))
+                                and not re.fullmatch(r"\d{1,3}( \d{3})+([.,]\d+)?", token)):
+            continue
+        out.append(token)
+    return out
+
+
+# ---------- строки под ответом ----------
+
+def _cell(lang: Lang, name: str, x, today: date) -> str:
+    if x is None or x == "":
+        return "—"
+    if isinstance(x, str):
+        if m := _STAMP.fullmatch(x):
+            return f"{_day(lang, date.fromisoformat(m[1]), today)}, {m[2]}"
+        return _day(lang, date.fromisoformat(x), today) if _DAY.fullmatch(x) and _real(x) else x
+    if "€" in name:
+        return fmt_money(lang, Decimal(str(x)))
+    return t_plain(lang, "cmd_number", n=Decimal(str(x)))
+
+
+def _real(x: str) -> bool:
+    try:
+        return bool(datetime.fromisoformat(x))
+    except ValueError:
+        return False
+
+
+def _day(lang: Lang, day: date, today: date) -> str:
+    return t_plain(lang, "cmd_date", d=day) if day.year == today.year \
+        else t_plain(lang, "cmd_day", d=day, year=day.year)
+
+
+def table(got: dict, lang: Lang, today: date) -> dict | None:
+    """Строки данных для показа под ответом: их пишет база, а не модель."""
+    keep = [i for i, c in enumerate(got["columns"]) if not _ID.search(c)]
+    names = [re.sub(r",?\s*€", "", got["columns"][i]).strip() for i in keep]
+    if not keep or not got["rows"]:
+        return None
+
+    def cell(row, k: int) -> str:
+        return _cell(lang, got["columns"][keep[k]], row[keep[k]], today)
+
+    if len(got["rows"]) == 1:  # один итог: каждая колонка — своей строкой
+        row = got["rows"][0]
+        return {"head": "", "rows": [_line(names[k], cell(row, k)) for k in range(len(keep))],
+                "more": ""}
+    rows = [_line(cell(row, 0), cell(row, 1) if len(keep) > 1 else "", "; ".join(
+        f"{names[k]}: {cell(row, k)}" for k in range(2, len(keep))
+        if row[keep[k]] not in (None, ""))) for row in got["rows"][:SHOWN]]
+    rest = len(got["rows"]) - SHOWN
+    more = t_plain(lang, "cmd_more_many") if got["more"] and rest > 0 else \
+        t_plain(lang, "cmd_more", n=rest) if rest > 0 else ""
+    return {"head": " — ".join(names[:2]), "rows": rows, "more": more}
+
+
+def _line(name: str, value: str, note: str = "") -> dict:
+    return {"name": name, "value": value, "was": "", "note": note, "big": False, "off": False}
