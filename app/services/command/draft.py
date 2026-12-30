@@ -344,12 +344,15 @@ class Draft(_Strict):
     @model_validator(mode="before")
     @classmethod
     def _beside(cls, data):
-        """show и open модель нередко кладёт рядом с answer, а не внутрь."""
+        """show и open модель нередко кладёт рядом с answer, а не внутрь; рядом с командами — пустой answer."""
         if not isinstance(data, dict) or not isinstance(data.get("answer"), dict):
             return data
         beside = {k: data[k] for k in ("show", "open") if k in data}
-        rest = {k: v for k, v in data.items() if k not in beside}
-        return rest | {"answer": beside | data["answer"]}
+        rest = {k: v for k, v in data.items() if k not in beside and k != "answer"}
+        answer = beside | data["answer"]
+        if data.get("commands") and not answer.get("text") and not answer.get("open"):
+            return rest
+        return rest | {"answer": answer}
 
 
 _draft = TypeAdapter(Draft)

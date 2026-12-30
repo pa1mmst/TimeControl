@@ -29,6 +29,7 @@ from app.models import (
     InventoryItem,
     Lang,
     Location,
+    Payout,
     Task,
     User,
     UserRate,
@@ -42,6 +43,8 @@ from app.tz import TZ
 MAX_ROWS = 200        # строк в одном ответе модели
 MAX_CHARS = 12_000    # и знаков: длинный ответ стоит денег
 MAX_CELL = 300
+MAX_LENGTH = 100_000  # самое длинное значение внутри запроса
+MAX_PATTERN = 100     # и образец LIKE
 MAX_SECONDS = 2.0     # один запрос; дольше — «спроси проще»
 MAX_CHANGES = 5_000   # последние записи журнала
 CENT = Decimal("0.01")
@@ -104,7 +107,10 @@ class BadQuery(Exception):
 
 
 class _Sum:
-    """SUM в Decimal; нужен и оконный (SUM() OVER): встроенный складывает float."""
+    """SUM в Decimal; нужен и оконный (SUM() OVER): встроенный складывает float.
+
+    Отдаёт всегда дробное: целое SQLite делил бы без остатка, и средняя ставка вышла бы без копеек.
+    """
 
     def __init__(self):
         self.total, self.n = Decimal(0), 0
@@ -120,7 +126,7 @@ class _Sum:
     def value(self):
         if not self.n:
             return None
-        return int(self.total) if self.total == int(self.total) else float(self.total)
+        return float(self.total)
 
     finalize = value
 
@@ -135,9 +141,11 @@ def _dec(x) -> Decimal:
 
 
 def _put(x: Any) -> Any:
-    """Значение для копии. Деньги — числом: сравнивать и складывать их будет SQL."""
+    """Значение для копии. Деньги и часы — дробным числом и когда они целые: 77 / 2 в SQL — это 38."""
     if isinstance(x, Decimal):
-        return int(x) if x == int(x) else float(x)
+        return float(x)
+    if isinstance(x, str):  # ссылка на карту записана и в журнале, а в пометках бывает любая
+        return _LINK.sub("[link]", x)
     if isinstance(x, datetime):
         return f"{x:%Y-%m-%d %H:%M}"
     if isinstance(x, date):
@@ -145,6 +153,9 @@ def _put(x: Any) -> Any:
     if isinstance(x, bool):
         return int(x)
     return x
+
+
+_LINK = re.compile(r"\w+://\S+")
 
 
 def _local(stamp: datetime | None) -> date | None:
@@ -212,7 +223,7 @@ def _rows(db: Session, today: date) -> Iterable[tuple[str, Iterable[tuple]]]:
     yield "zero_rate", [(i, name.get(i), z["hours"], z["amount"]) for i, z in zero.items()]
     yield "weeks", _weeks(payroll.weekly_by_user(db, today, ws), name)
 
-    comments = dict(db.execute(select(Advance.id, Advance.comment)).tuples().all())
+    comments = dict(db.execute(select(Advance.id, Advance.comment)).all())
     given = payroll.given_history(db, None, 1_000_000)["items"]
     yield "given", [(
         g["kind"], g["id"], g["user_id"], g["name"], g["amount"], g["date"], g["week"],
@@ -240,10 +251,13 @@ def _rows(db: Session, today: date) -> Iterable[tuple[str, Iterable[tuple]]]:
 
 def _changes(db: Session, lang: Lang) -> Iterable[tuple]:
     """Журнал словами, как в «Кто что менял». Время — отсюда: там оно без года."""
+    # Журнал берёт записи по одной; загруженное заранее он найдёт в сессии (пока список жив).
+    loaded = [db.scalars(select(m)).all() for m in (WorkEntry, Advance, Payout)]
     at = {i: stamp.replace(tzinfo=UTC).astimezone(TZ) for i, stamp in db.execute(
         select(AuditLog.id, AuditLog.created_at).order_by(AuditLog.id.desc()).limit(MAX_CHANGES))}
     for c in history.changes(db, lang, limit=MAX_CHANGES)["items"]:
         yield at[c["id"]].replace(tzinfo=None), c["who"], c["what"], c["detail"]
+    del loaded
 
 
 def _weeks(data: dict[int, dict], name: dict[int, str]) -> Iterable[tuple]:
@@ -259,6 +273,7 @@ def _weeks(data: dict[int, dict], name: dict[int, str]) -> Iterable[tuple]:
 # Что запросу можно: читать копию. PRAGMA, ATTACH, запись и временные таблицы — нельзя.
 _ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION,
             sqlite3.SQLITE_RECURSIVE}
+_FORBIDDEN = {"randomblob", "zeroblob", "load_extension"}  # память и чужой код, данным не нужны
 
 
 class Snapshot:
@@ -278,7 +293,8 @@ class Snapshot:
         con.create_function("upper", 1, lambda s: s.upper() if isinstance(s, str) else s,
                             deterministic=True)
         con.create_function("like", 2, _like, deterministic=True)
-        con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 1_000_000)
+        con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_LENGTH)
+        con.setlimit(sqlite3.SQLITE_LIMIT_LIKE_PATTERN_LENGTH, MAX_PATTERN)
         con.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 20_000)
         con.set_authorizer(self._may)
 
@@ -291,7 +307,9 @@ class Snapshot:
         self.con.commit()
 
     @staticmethod
-    def _may(action, *_):
+    def _may(action, _table, name, *_):
+        if action == sqlite3.SQLITE_FUNCTION and str(name).lower() in _FORBIDDEN:
+            return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK if action in _ALLOWED else sqlite3.SQLITE_DENY
 
     def ask(self, sql: str) -> dict:
@@ -302,7 +320,7 @@ class Snapshot:
             self._fill("changes", _changes(self.db, self.lang))
             self.con.set_authorizer(self._may)
         until = time.monotonic() + MAX_SECONDS
-        self.con.set_progress_handler(lambda: time.monotonic() > until, 10_000)
+        self.con.set_progress_handler(lambda: time.monotonic() > until, 1_000)
         try:
             cur = self.con.execute(sql.strip().rstrip(";"))
             if cur.description is None:
@@ -340,6 +358,25 @@ def _shown(x: Any) -> Any:
 def _like(pattern, text) -> bool | None:
     if pattern is None or text is None:
         return None
-    parts = re.split("([%_])", str(pattern).casefold())
-    rule = "".join({"%": ".*", "_": "."}.get(p, re.escape(p)) for p in parts)
-    return re.fullmatch(rule, str(text).casefold(), re.DOTALL) is not None
+    # Не регулярным выражением: «%а%а%а…» оно перебирало бы минутами, а прервать его нечем.
+    text = str(text).casefold()[:MAX_LENGTH // 10]
+    first, *rest = str(pattern).casefold()[:MAX_PATTERN].split("%")
+    if not _fits(first, text):
+        return False
+    if not rest:
+        return len(first) == len(text)
+    at, last = len(first), rest.pop()
+    for part in rest:
+        at = next((k for k in range(at, len(text) - len(part) + 1) if _fits(part, text, k)), -1)
+        if at < 0:
+            return False
+        at += len(part)
+    return len(text) - len(last) >= at and _fits(last, text, len(text) - len(last))
+
+
+def _fits(part: str, text: str, at: int = 0) -> bool:
+    """part стоит в text с места at; «_» — любой знак."""
+    if "_" not in part:
+        return text.startswith(part, at)
+    here = text[at:at + len(part)]
+    return len(here) == len(part) and all(p in ("_", c) for p, c in zip(part, here, strict=True))

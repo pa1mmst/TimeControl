@@ -36,6 +36,9 @@ class Talk:
             return f"The app cannot read this: {why}. Send the whole answer again as one JSON object."
         if draft.answer is None:
             return None
+        if draft.commands and facts.CLAIMS.match(draft.answer.text):
+            return ("Nothing is written yet, and the screen shows the commands itself. Send the same JSON "
+                    "with no answer, or with only what the phrase asked about.")
         if new := self._strangers(draft):
             return ("These numbers in answer.text are in no lookup result: " + ", ".join(new)
                     + ". Get them with look (let SQL calculate) or leave them out. "
@@ -63,6 +66,8 @@ class Talk:
         finally:
             self.looks.close()
         draft = d.read(raw) or d.Draft(unclear=True)
+        if draft.commands and draft.answer and facts.CLAIMS.match(draft.answer.text):
+            draft.answer = None
         # Номера «из данных» — только те, что данные и правда вернули.
         there = self.looks.ids()
         draft.found = {kind: [x for x in ids if x in there] for kind, ids in draft.found.items()}

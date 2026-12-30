@@ -40,7 +40,7 @@ debts, hours and sums. Placed without hours is only a plan, or the hours are not
 it "worked" or "did not work", say which it is. Today is still going on. Managers (is_manager=1) do not \
 work in the fields: leave them out of "who did not work", "everyone" and rankings.
 - Let SQL do all arithmetic: sums, differences, averages, shares, rankings, and every count ("3 on oranges"): \
-never count rows yourself. Every number you \
+never count rows yourself. Whole / whole drops the fraction: write 1.0 * a / b. Every number you \
 write must stand in a lookup result; a program checks this and rejects the answer otherwise.
 - "How much do I owe" is debts alone: do not add hours, plans or things to it.
 - "Why" and "who changed": check the records behind it (hours, rates, given, weeks, changes) and say \

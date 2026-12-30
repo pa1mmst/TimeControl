@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -29,8 +30,8 @@ from app.models import (
     WorkEntry,
 )
 from app.services import payroll
+from app.services.command import data, facts, model, prompt
 from app.services.command import draft as drafts
-from app.services.command import facts, model, prompt
 from app.services.command.data import TABLES, BadQuery, Snapshot
 from tests.conftest import init_for
 from tests.test_command import (
@@ -109,7 +110,7 @@ def test_endless_query_is_stopped(snap, monkeypatch):
 def test_long_answer_is_cut_and_says_so(snap):
     many = snap.ask("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n LIMIT 900) SELECT x FROM n")
     assert len(many["rows"]) == 200 and many["more"]
-    wide = snap.ask("SELECT replace(hex(zeroblob(140)), '0', 'я') FROM days")
+    wide = snap.ask(f"SELECT '{'я' * 280}' FROM days")
     assert wide["more"] and sum(len(r[0]) for r in wide["rows"]) <= 12_000
 
 
@@ -122,6 +123,57 @@ def test_money_is_the_same_as_on_the_screens(snap):
         i: v["net"] for i, v in owed.items() if v["net"]}
     # И ушедший, которому должны, на месте: без него итог был бы меньше.
     assert "Rachid Ouali" in {r[0] for r in snap.ask("SELECT person FROM debts WHERE owed > 0")["rows"]}
+
+
+def test_division_keeps_the_cents(snap, w):
+    """«Половина долга»: целые в SQLite делились бы без остатка, и 77 / 2 стало бы 38."""
+    db = SessionLocal()
+    db.add(WorkEntry(work_date=TODAY, user_id=w["p"]["Fatima Zahra"], task_id=w["j"]["Полив"], hours=7,
+                     rate_snapshot=11, entered_by=w["boss"]["id"]))
+    db.commit()
+    s = Snapshot(db, TODAY, Lang.ru)
+    fatima = "FROM {} WHERE person = 'Fatima Zahra'"
+    assert one(s, "SELECT owed / 2 " + fatima.format("debts")) == 38.5
+    assert one(s, "SELECT sum(hours) / 2 " + fatima.format("hours")) == 3.5
+    assert one(s, "SELECT sum(earned) / sum(hours) " + fatima.format("hours")) == 11
+    s.close()
+    db.close()
+
+
+@pytest.mark.parametrize("sql", [
+    "SELECT '" + "a" * 5000 + "' LIKE '" + "%a" * 40 + "%b'",
+    "SELECT '" + "a" * 5000 + "' GLOB '" + "*a" * 60 + "*b'",
+    "SELECT group_concat(a.day || b.day || c.day) FROM days a, days b, days c",
+    "SELECT count(*) FROM days a, days b, days c, days d WHERE a.day || b.day LIKE '%x%'",
+    "SELECT hex(randomblob(90000)) FROM days", "SELECT zeroblob(90000) FROM days",
+])
+def test_heavy_query_does_not_hold_the_server(snap, sql):
+    began = time.monotonic()
+    try:
+        snap.ask(sql)
+    except BadQuery:
+        pass
+    assert time.monotonic() - began < 4
+
+
+@pytest.mark.parametrize("pattern, text, fits", [
+    ("%бен%", "Ahmed БЕНАЛИ", True), ("ahmed", "Ahmed", True), ("ahmed", "Ahmed B", False), ("%", "", True),
+    ("a%b%b", "ab", False), ("a%b%b", "a b b", True), ("_hmed%", "Ahmed B", True), ("a_", "a", False),
+    ("%i_i%", "xx ibi", True), ("%ab", "ab ab", True), ("%.%", "abc", False), ("", "", True),
+])
+def test_like(pattern, text, fits):
+    assert data._like(pattern, text) is fits
+
+
+def test_links_do_not_leave_even_through_the_change_log(client, w):
+    client.patch(f"/api/clients/{w['clients']['pedro']}/locations/{w['f']['La Loma']}",
+                 json={"map_url": "https://maps.app.goo.gl/SecretMap77"}, headers=init_for(w["boss"]))
+    db = SessionLocal()
+    s = Snapshot(db, TODAY, Lang.ru)
+    seen = json.dumps([s.ask(f"SELECT * FROM {t}")["rows"] for t in TABLES], ensure_ascii=False)
+    assert "La Loma" in seen and "[link]" in seen and "SecretMap77" not in seen
+    s.close()
+    db.close()
 
 
 def test_sums_are_exact_and_names_ignore_case(snap):
@@ -150,7 +202,7 @@ DEBT = look(["Кто", "Долг, €"], ["Ahmed Benali", 1234.5], ["Juan Garcí
 def test_counts_made_up_by_the_model_are_caught():
     """«4 на мандаринах», когда их трое: номер записи и число месяца счёт не подтверждают."""
     got = look(["id", "Кто", "День"], *[[n, x, f"2026-12-0{n}"] for n, x in enumerate("абв", 2)],
-               sql="SELECT 1 WHERE job_id = 4 LIMIT 20")
+               sql="SELECT id, person, day FROM hours WHERE job_id = 4 LIMIT 20")
     lists = "PEOPLE\n4: Ahmed\nCALENDAR\n2026-12-05 Saturday"
     for text in ("4 человека", "2 человека", "по 20 на каждого", "12 человек"):
         assert facts.strangers(text, [got], [lists], TODAY), text
@@ -171,10 +223,31 @@ def test_known_numbers_pass(text):
 
 @pytest.mark.parametrize("text, bad", [
     ("Ahmed Benali: 1235 €", "1235"), ("Вместе 1330,50 €", "1330,50"), ("Должны 96,94 €", "96,94"),
-    ("Ставка 1 234 567", "1 234 567"),
+    ("Ставка 1 234 567", "1 234 567"), ("Долг 12,34 €", "12,34"), ("Долг 9,6 €", "9,6"),
 ])
 def test_invented_numbers_are_caught(text, bad):
     assert facts.strangers(text, [DEBT], [], TODAY) == [bad]
+
+
+@pytest.mark.parametrize("text", [
+    "Ставку подняли с 21 до 28 €", "Работали с 21 по 28 часов", "Последний раз 21 октября",
+    "Последний раз 21 декабря 2019", "У Ахмеда 21 червоних", "21 человек",
+])
+def test_day_of_the_data_does_not_prove_another_number(text):
+    got = look(["День"], ["2026-12-21"], ["2026-12-28"])
+    assert facts.strangers(text, [got], [], date(2026, 12, 30))
+
+
+def test_overpaid_person_is_not_called_owed():
+    got = look(["Кто", "Долг, €"], ["Ahmed", -50.0])
+    assert facts.strangers("Вы должны Ahmed 50 €", [got], [], TODAY)
+    assert not facts.strangers("Ahmed получил на 50 € больше, чем заработал", [got], [], TODAY)
+
+
+def test_number_typed_into_the_query_is_not_data():
+    assert facts.strangers("Долг 500 €", [look(["x"], [500], sql="SELECT 500")], [], TODAY)
+    half = look(["x"], [617.25], sql="SELECT 1234.5 / 2")
+    assert not facts.strangers("Половина 617,25 €", [DEBT, half], [], TODAY)
 
 
 def test_phone_may_be_split_differently():
@@ -335,9 +408,73 @@ def test_people_picked_from_records_are_not_asked_about(w, talk):
     got, _ = talk([ask_db("SELECT person_id FROM hours"), say(cmd)], text)
     assert got["status"] == "check" and len(got["steps"][0]["calls"]) == 2
     assert "Выбраны по записям в приложении" in got["steps"][0]["notes"]
+    # Во фразе назван другой, а модель «нашла» этих: спросить.
+    for other in ("дай Фатиме аванс двадцать", "дай Кариму аванс двадцать"):
+        got, _ = talk([ask_db("SELECT id, name FROM people"), say(cmd)], other)
+        assert got["status"] == "ask", other
     # Номера, которых данные не вернули, — не «из записей»: спросить.
     got, _ = talk([ask_db("SELECT 1"), say(cmd)], text)
     assert got["status"] == "ask"
+
+
+@pytest.mark.parametrize("text", [
+    "всем на обрезке аванс двадцать, кому должны больше ста", "todos los de Huerta Norte, veinte euros, ocho horas",
+])
+def test_ordinary_words_are_not_somebody_else(w, talk, text):
+    """«больше» и «horas» чуть похожи на Boss и José — но это не имена."""
+    db = SessionLocal()
+    db.add_all(User(name=n, hourly_rate=8)
+               for n in ("Босс", "José Martínez"))
+    db.commit()
+    db.close()
+    ref = w["p"]["Juan García"]
+    got, _ = talk([ask_db("SELECT id, name FROM people"), say(
+        {"commands": [{"type": "advance", "people": [ref], "amount": 20}], "found": {"person": [ref]}})], text)
+    assert got["status"] == "check", got["questions"]
+
+
+@pytest.mark.parametrize("claim", ["Записала аванс Juan García.", "Готово!", "Apunto el anticipo.", "He creado todo."])
+def test_answer_never_says_it_is_already_done(w, talk, claim):
+    cmd = {"commands": [{"type": "advance", "people": [w["p"]["Juan García"]], "amount": 20}]}
+    lying = say(cmd | {"answer": {"text": claim}})
+    got, _ = talk([lying, lying], "дай Хуану аванс двадцать")
+    assert got["status"] == "check" and not got.get("answer")
+    for then in (cmd, cmd | {"answer": {}}):
+        got, _ = talk([lying, say(then)], "дай Хуану аванс двадцать")
+        assert got["status"] == "check" and not got.get("answer")
+    got, _ = talk([say(cmd | {"answer": {}})], "дай Хуану аванс двадцать")
+    assert got["status"] == "check" and not got.get("answer")
+
+
+@pytest.mark.parametrize("kind, field, group, name, table, text", [
+    ("item_delete", "item", "i", "Перчатки", "items", "удали секатор"),
+    ("item_delete", "item", "i", "Перчатки", "items", "удали то, чего больше всего"),
+    ("job_delete", "job", "j", "Прополка", "jobs", "удали работу обрезка"),
+    ("telegram_off", "person", "p", "Juan García", "people", "отключи телеграм ахмеду"),
+])
+def test_deleted_thing_must_be_named(w, talk, kind, field, group, name, table, text):
+    ref = w[group][name]
+    got, _ = talk([ask_db(f"SELECT id FROM {table}"),
+                   say({"commands": [{"type": kind, field: ref}], "found": {field: [ref]}})], text)
+    assert got["status"] == "ask", got["steps"]
+
+
+def test_namesakes_beside_a_command_are_asked_first(w, talk):
+    """«Сколько я должен Мельнику и дай Ахмеду аванс»: ответ про одного Мельника нельзя показать молча."""
+    both = [w["p"]["Андрій Мельник"], w["p"]["Сергій Мельник"]]
+    text = "сколько часов у Мельника и дай Ахмеду аванс двадцать"
+    adv = {"type": "advance", "people": [w["p"]["Ahmed Benali"]], "amount": 20}
+    answer = {"answer": {"text": "Часов нет.", "about": [{"kind": "person", "id": both[1]}]}, "commands": [adv]}
+    unknown = {"unknown": [{"ref": -1, "kind": "person", "heard": "Мельника", "options": both}], "commands": [adv]}
+    for said in (answer, unknown):
+        got, _ = talk([ask_db("SELECT 1"), say(said)], text)
+        assert got["status"] == "ask" and got["resend"] and len(got["questions"]) == 1
+    got, _ = talk([ask_db("SELECT 1"), say(answer)], text, meant=[{"kind": "person", "id": both[1]}])
+    assert got["status"] == "check" and got["answer"]["text"] == "Часов нет."
+    # Модель снова не поняла, хотя выбрали: тот же вопрос по кругу не задаём.
+    got, _ = talk([say({"unknown": unknown["unknown"]})], "сколько часов у Мельника",
+                  meant=[{"kind": "person", "id": both[1]}])
+    assert got["status"] == "unclear"
 
 
 def test_namesakes_in_a_question_are_asked_and_the_choice_is_told(w, talk):
@@ -559,6 +696,22 @@ def test_spanish_name_and_not_finished_yet(client, w):
     db = SessionLocal()
     assert db.query(EsName).one().es == "Poda"
     db.close()
+
+
+def test_job_on_several_fields(client, w):
+    db = SessionLocal()
+    sur = Location(name="Huerta Sur", client_id=w["clients"]["pedro"])
+    db.add(sur)
+    db.commit()
+    norte, sur, loma = w["f"]["Huerta Norte"], sur.id, w["f"]["La Loma"]
+    db.close()
+    for text, job, places in (("полив теперь на Huerta Norte и La Loma", "Полив", [norte, loma]),
+                              ("обрезка теперь на Huerta Norte и Huerta Sur", "Обрезка", [norte, sur])):
+        plan = check(client, w, text, [{"type": "job_edit", "job": w["j"][job], "fields": places}])
+        run(client, w, plan)
+        db = SessionLocal()
+        assert {x.id for x in db.get(Task, w["j"][job]).locations} == set(places)
+        db.close()
 
 
 def test_note_and_dates_can_be_erased(client, w):

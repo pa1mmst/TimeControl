@@ -8,6 +8,7 @@
 Номер новой записи ещё неизвестен: в запросе вместо него «$c0», приложение подставит то, что
 вернул запрос с save. Обработчики команд — work, people, money, things.
 """
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -38,6 +39,8 @@ from app.services.ended import left_days
 from app.tz import today_local
 
 MAX_TEXT = 1000
+NAME = re.compile(r"(?<=[\w,;:] )(?!Telegram|WhatsApp)[A-ZÁÉÍÓÚÑА-ЯЁІЇЄҐ][^\W\d_]{2,}")
+SURE = 0.8  # похожесть, с которой слово и с маленькой буквы — точно имя: «юсафу» — Youssef
 MAX_NAME = 100  # длиннее — не имя: сравнивать по звуку незачем
 
 
@@ -114,6 +117,9 @@ def handles(kind: str):
 # О ком команда бывает и после того, как человек ушёл.
 GONE_TOO = ("pay", "cancel_money", "hours", "recalc_zero", "mark_paid", "return", "write_off",
             "person_back")
+# Кого или что эти команды стирают или отключают, должно быть названо словами: «нашла в записях» мало.
+SAID_ONLY = ("job_delete", "field_delete", "voice_delete", "item_delete", "person_off", "telegram_off",
+             "invite_cancel")
 # Экран → чей номер ему нужен.
 SCREEN_OF = {"job": "job", "person": "person", "invite": "person", "payments": "person",
              "client": "client", "client_report": "client", "item": "item"}
@@ -133,6 +139,7 @@ class Planner:
                  answers: dict[str, Any], skip: Iterable[int | str] = ()):
         self.db, self.actor, self.lang = db, actor, actor.lang
         self.draft, self.answers, self.skip = draft, answers, set(skip)
+        self.phrase = text
         self.key = key                      # ключ фразы: из него ключи отправки
         self.said = names.words(text, lower=False)
         self.meant: set[int] = set()  # кого человек выбрал в ответах
@@ -189,6 +196,11 @@ class Planner:
                             busy.add(there)
             return len(FIRST), after
 
+        # Вопрос о тёзках раньше остального: после ответа модель спросят заново, и всё сказанное
+        # про команды пришлось бы отвечать второй раз.
+        self._asked_about()
+        if self.questions:
+            return {"status": "ask", "questions": self.questions, "steps": [], "resend": True}
         order = sorted(range(len(self.draft.commands)), key=turn)
         for i in order:
             c = self.draft.commands[i]
@@ -215,12 +227,8 @@ class Planner:
                 if c.type in FIRST and c.ref not in self.made:
                     self.lost[c.ref] = c.name or ""
         self.gone = {x.ref: x for x in self._left() if x.ref in self.meant}
-        if not self.draft.commands:
-            self._asked_about()
         if self.questions:
-            # На вопрос без команд отвечает модель: после «кто это?» её надо спросить снова.
-            return {"status": "ask", "questions": self.questions, "steps": [],
-                    "resend": not self.draft.commands}
+            return {"status": "ask", "questions": self.questions, "steps": [], "resend": False}
         status = "check" if any(s.calls for s in self.steps) else "nothing" if self.steps \
             else "answer" if self.draft.answer else "unclear"
         extra = self._unheeded() if self.steps else ""
@@ -228,10 +236,15 @@ class Planner:
                 "warn": self.t("cmd_note_heard", heard=extra) if extra else ""}
 
     def _asked_about(self) -> None:
-        """В вопросе имя подходит двоим — спросить, о ком он, а не отвечать про другого."""
+        """В вопросе имя подходит двоим — спросить, о ком он, а не отвечать про другого.
+
+        Отвечает на него модель: после «кто это?» её спрашивают снова (resend).
+        """
         answer = self.draft.answer
         for u in self.draft.unknown:
-            if u.options or answer is None:
+            if u.ref in self._mentioned(u.kind) or self.draft.sure.get(u.kind):
+                continue  # о ней спросит её команда, или человек уже выбрал
+            if u.options or answer is None and not self.draft.commands:
                 try:
                     self.one(u.kind, u.ref, -1)
                 except (Wait, Stop):
@@ -241,11 +254,12 @@ class Planner:
         self.gone = {x.ref: x for x in self._left()}
         for kind in ("person", "client"):
             named = {a.id for a in answer.about if a.kind == kind}
+            meant = named | self._mentioned(kind)
             scores = self._scores(kind, self.heard)
             for ref in named & set(scores) - set(self.draft.sure.get(kind, ())):
                 if not scores[ref]:
                     continue  # этого имени во фразе нет: его нашла модель («кому больше всех?»)
-                doubt = [o for o in names.rivals(ref, scores) or [] if o not in named
+                doubt = [o for o in names.rivals(ref, scores) or [] if o not in meant
                          and not self._told_apart(kind, ref, o, self.heard)
                          # Тёзка, который больше не работает, — только если его слышно полнее.
                          and (o not in self.gone or ref in self.gone
@@ -651,6 +665,7 @@ class Planner:
                 out |= {getattr(c, "person", None), getattr(c, "giver", None)}
             else:
                 out.add(getattr(c, kind, None))
+                out |= {*getattr(c, "fields", ())} if kind == "field" else set()
         if kind == "job":  # «какая работа?» — ответили: эта работа во фразе тоже названа
             out |= {self.job_ref(i) for i in range(len(self.draft.commands))}
         return out - {None}
@@ -702,7 +717,8 @@ class Planner:
         scores = self._scores(kind, phrase)
         heard = scores[ref] > 0
         # «Всем, кому должны больше ста»: имени во фразе нет и не будет, его дали записи.
-        if not heard and ref in self.draft.found.get(kind, ()):
+        if not heard and ref in self.draft.found.get(kind, ()) and i >= 0 \
+                and self.draft.commands[i].type not in SAID_ONLY and not self._someone_else(kind, scores):
             self.looked_up = True
             return self.all(kind)[ref]
         others = names.rivals(ref, scores) or []
@@ -733,6 +749,26 @@ class Planner:
             self._told_apart(kind, ref, o, phrase) for o in others) else ""
         return self.choose(f"s.{kind}.{ref}", i, kind, self.t(f"cmd_q_{kind}_heard", heard=word)
                            if word else ask, [ref, *others])
+
+    def _someone_else(self, kind: str, scores: dict[int, float]) -> bool:
+        """Во фразе назван кто-то другой: «дай Кариму…», а модель «нашла в записях» Фатиму."""
+        others = {x: s for x, s in scores.items() if s and x not in self._mentioned(kind)}
+        if any(s >= SURE for s in others.values()):
+            return True
+        if kind != "person":
+            return False
+        # Слово с большой буквы не в начале: на чужое имя похоже больше, чем на всё остальное, или
+        # ни на что не похоже. С маленькой так сверять нельзя: «больше» звучит почти как «Босс».
+        staff = self.all("person")
+        known = [x.name for k in ("job", "item", "client", "field") for x in self.all(k).values()]
+        known += [staff[x].name for x in self._mentioned("person") if x in staff]
+        known += [x.name for x in self._left()] + [c.name or "" for c in self.draft.commands if c.type in FIRST]
+        for word in NAME.findall(self.phrase):
+            heard = names.words(word)
+            rest = max((names.said(n, heard) for n in known), default=0)
+            if not rest or any(names.said(staff[x].name, heard) > rest for x in others):
+                return True
+        return False
 
     def people(self, c, i: int, pool: Callable[[], Iterable[Thing]] | None = None) -> list[Thing]:
         """Люди команды без повторов; everyone — pool() (по умолчанию все работники)."""

@@ -6,7 +6,7 @@
      * ======================================================== */
     const CMD_MAX_S = 30;     // то же в app/services/speech.py
     const CMD_RATE = 16000;
-    const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
+    const CMD_WAIT_MS = 120000; // распознать (до 50 с) и понять (до 65 с): сервер сдаётся раньше телефона
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
     const CMD_BARS = 21;      // столбиков в волне
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
@@ -546,7 +546,11 @@
             const go = cmdLive(c) && cmdNext(c);
             if (cmdLive(c)) closeSheet(true);
             toast(t('cmdWritten'), 'success');
-            if (go) { cmdGo(go); return; }
+            if (go) {
+                await cmdRefresh(); // под окном уже записанное
+                cmdGo(go);
+                return;
+            }
         } else if (cmdLive(c)) {
             c.phase = 'written';
             cmdRender(c);

@@ -6,8 +6,9 @@
 """
 import json
 import re
+from calendar import monthrange
 from collections.abc import Callable, Iterable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from app.bot.i18n import fmt_money, t_plain
@@ -19,14 +20,30 @@ _NUMBER = re.compile(r"\d+(?:[.,:\u00a0\u202f ]?\d+)*")
 _ID = re.compile(r"(^|[_ ])id$", re.IGNORECASE)
 _DAY = re.compile(r"\d{4}-\d\d-\d\d")
 _STAMP = re.compile(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d)")
-# «21 декабря», «с 21 по 27 грудня 2026», «del 21 al 27 de diciembre», «с 21 по 27»
-_MONTH = (r"(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|"
-          r"січн|лют|берез|квітн|трав|черв|лип|серп|верес|жовт|листопад|груд|"
-          r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)")
+_MONTHS = [re.compile(x, re.IGNORECASE) for x in (  # по порядку; целым словом: «червоний» — не червень
+    r"январ[ьяе]|січ(?:ень|ня|ні)|enero", r"феврал[ьяе]|лют(?:ий|ого|ому)|febrero",
+    r"март[ае]?|берез(?:ень|ня|ні)|marzo", r"апрел[ьяе]|квіт(?:ень|ня|ні)|abril",
+    r"ма[йяе]|трав(?:ень|ня|ні)|mayo", r"июн[ьяе]|черв(?:ень|ня|ні)|junio",
+    r"июл[ьяе]|лип(?:ень|ня|ні)|julio", r"август[ае]?|серп(?:ень|ня|ні)|agosto",
+    r"сентябр[ьяе]|верес(?:ень|ня|ні)|septiembre", r"октябр[ьяе]|жовт(?:ень|ня|ні)|octubre",
+    r"ноябр[ьяе]|листопад[аі]?|noviembre", r"декабр[ьяе]|груд(?:ень|ня|ні)|diciembre")]
+# «21 декабря», «с 21 по 27 грудня 2026», «del 21 al 27 de diciembre»
 _DATED = re.compile(
-    r"(?P<days>\b\d{1,2}(?:(?:\s*[,–—-]\s*|\s+(?:и|по|до|та|і|й|y|al|a)\s+)\d{1,2})*)\s+(?:de\s+)?" + _MONTH
-    + r"\w*(?:\s+(?:de\s+)?\d{4})?|\b(?:с|з|від|del)\s+(?P<range>\d{1,2}\s+(?:по|до|al)\s+\d{1,2})\b",
-    re.IGNORECASE)
+    r"\b(?P<days>\d{1,2}(?:(?:\s*[,–—-]\s*|\s+(?:и|по|до|та|і|й|y|al|a)\s+)\d{1,2})*)\s+(?:de\s+)?(?P<month>"
+    + "|".join(x.pattern for x in _MONTHS) + r")\b(?:\s+(?:de\s+)?(?P<year>\d{4}))?", re.IGNORECASE)
+# «с 21 по 27» без месяца; «с 18 до 20 €» — это ставка
+_RANGE = re.compile(r"\b(?:с|з|del)\s+(\d{1,2})\s+(?:по|al)\s+(\d{1,2})\b(?![.,]\d|\s*(?:€|%|[a-zа-яіїєґ]))",
+                    re.IGNORECASE)
+_THOUSANDS = re.compile(r"\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*(?:[.,]\d{1,2})?")
+_MONTH_OF = re.compile(r"(\d{4})-(\d\d)(?!\d)")
+# «Вы должны 50» о том, кому переплатили на 50, — неправда: минус в ответе должен быть слышен.
+_LESS = re.compile(r"[-−]\s*\d|перепла|больше|лишн|меньше|минус|долж\w+ (?:вам|нам)|аванс|зайв|більше|менше|мінус|"
+                   r"вин\w+ (?:вам|нам)|de más|menos|adelant|le debe a usted", re.IGNORECASE)
+_LITERAL = {Decimal(1), Decimal(2), Decimal(100)}  # «половина», проценты
+# «Записала часы» рядом с командами: ничего ещё не записано, человек только увидит шаги.
+CLAIMS = re.compile(r"\s*(?:готово|(?:записал|создал|добавил|удалил|отметил|назначил|видалил|додал|створил|"
+                    r"позначил|призначил)а?|записываю|записую|добавляю|додаю|listo|hecho|apunto|anoto|añado|"
+                    r"(?:he )?(?:apuntado|anotado|añadido|creado|eliminado|borrado|registrado))\b", re.IGNORECASE)
 _LISTED = re.compile(r"^\d+: ", re.MULTILINE)  # номер записи в списках prompt
 _EURO = re.compile(r"(\d)[.,](\d{1,2})(?=[\u00a0\u202f ]?€)")
 _MONEY = re.compile(r",\s*€")  # «Долг, €»; «Часов по 0 €» — это часы
@@ -72,8 +89,9 @@ class Looks:
 def _values(token: str) -> set[Decimal]:
     """Что может значить запись: «1 234,50», испанское «1.234», «12.5»."""
     plain = re.sub(r"[\u00a0\u202f ]", "", token)
-    forms = {plain.replace(",", "."), plain.replace(".", "").replace(",", "."),
-             plain.replace(",", "")}
+    forms = {plain.replace(",", ".")}
+    if m := _THOUSANDS.fullmatch(plain):
+        forms.add(plain.replace(m[1], "").replace(",", "."))
     out = set()
     for x in forms:
         try:
@@ -96,19 +114,29 @@ class _Known:
 
     def __init__(self, looks: Iterable[dict], texts: Iterable[str], today: date):
         self.numbers, self.days = {Decimal(today.year)}, {today}
+        self.below: set[Decimal] = set()  # в данных это число с минусом
         self.long: list[str] = []  # телефоны: в ответе цифры бывают разбиты иначе
+        for text in texts:
+            self._text(_LISTED.sub("", text))
         for got in looks:
-            self.numbers.add(Decimal(len(got["rows"])))
             self._dates(got["sql"])
+            if self._made_up(got["sql"]):
+                continue
+            self.numbers.add(Decimal(len(got["rows"])))
             for at, name in enumerate(got["columns"]):
                 self._text(name)
                 for x in (row[at] for row in got["rows"]):
                     if isinstance(x, str):
                         self._text(x)
                     elif x is not None and not _ID.search(name):
-                        self.numbers.add(abs(Decimal(str(x))))
-        for text in texts:
-            self._text(_LISTED.sub("", text))
+                        x = Decimal(str(x))
+                        (self.below if x < 0 else self.numbers).add(abs(x))
+
+    def _made_up(self, sql: str) -> bool:
+        """«SELECT 500» — число дала сама модель, а не данные. Счёт над уже найденным — можно."""
+        said = {v for token in _NUMBER.findall(sql) for v in _values(token)}
+        return not re.search(r"\bfrom\b", sql, re.IGNORECASE) \
+            and not said <= self.numbers | self.below | _LITERAL
 
     def _dates(self, text: str) -> str:
         """Запомнить дни и вернуть текст без них."""
@@ -116,16 +144,24 @@ class _Known:
             if _real(x):
                 self.days.add(date.fromisoformat(x))
                 self.long.append(x.replace("-", ""))
+        for year, month in _MONTH_OF.findall(text):  # «за декабрь» — это с 1 по 31
+            if 1 <= int(month) <= 12 and int(year) > 1970:
+                first = date(int(year), int(month), 1)
+                self.days |= {first, first + timedelta(days=monthrange(first.year, first.month)[1] - 1)}
         return _DAY.sub(" ", text)
 
     def undated(self, text: str) -> str:
         """Ответ без дней, которые в данных есть: «с 21 по 27 декабря»."""
-        known = {d.day for d in self.days}
+        days = {d.day for d in self.days}
 
-        def out(m: re.Match) -> str:
-            days = [int(g) for g in _groups(m["days"] or m["range"])]
-            return " " if set(days) <= known else m[0]
-        return _DATED.sub(out, text)
+        def dated(m: re.Match) -> str:
+            *early, last = (int(g) for g in _groups(m["days"]))
+            month = next(n for n, x in enumerate(_MONTHS, 1) if x.fullmatch(m["month"]))
+            there = any((d.day, d.month) == (last, month) and m["year"] in (None, str(d.year))
+                        for d in self.days)
+            return " " if there and set(early) <= days else m[0]
+        text = _DATED.sub(dated, text)
+        return _RANGE.sub(lambda m: " " if {int(m[1]), int(m[2])} <= days else m[0], text)
 
     def _text(self, text: str) -> None:
         text = self._dates(text)
@@ -160,6 +196,8 @@ class _Known:
 def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: date) -> list[str]:
     """Числа ответа, которых в данных нет."""
     known = _Known(looks, texts, today)
+    if _LESS.search(answer):
+        known.numbers |= known.below
     out = []
     for token in _NUMBER.findall(known.undated(answer)):
         # Пробел склеивает и разные числа: «в 2026 12 человек».
