@@ -1583,3 +1583,13 @@ def test_the_one_who_left_next_to_his_namesake_is_a_warning(client, w):
     commands = [_advance(haddad, amount=100), _advance(haddad)]
     assert "Уали" in check(client, w, "Рашиду Уали сто, Рашиду Хаддаду пятьдесят", commands)["warn"]
     assert not check(client, w, "Рашиду Хаддаду сто и ещё пятьдесят", commands)["warn"]
+
+
+def test_ordinary_word_is_not_the_one_who_left(client, w):
+    db = SessionLocal()
+    db.add_all([User(name="Vera", is_active=False), User(name="Rosa", is_active=False)])
+    db.commit()
+    db.close()
+    ahmed = w["p"]["Ahmed Benali"]
+    for text in ("Ахмеду Бенали вчера аванс пятьдесят", "Ahmed Benali cincuenta euros a mano"):
+        assert not check(client, w, text, [_advance(ahmed)])["warn"], text

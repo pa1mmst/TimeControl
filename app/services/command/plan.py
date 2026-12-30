@@ -521,7 +521,8 @@ class Planner:
             if x.ref not in there and names.together(x.name, self.heard, self.stops, crew):
                 likes = names.by_word(x.name, self.heard, best=True)
                 found |= {at: self.said[at] for at, like in enumerate(likes)
-                          if like and known[at] < like - names.MARGIN}
+                          if known[at] < like - names.MARGIN
+                          and names.clear(self.heard[at], like, weakest)}
         return ", ".join(f"«{found[at]}»" for at in sorted(found))
 
     def _word_of(self, kind: str, ref: int) -> str:
