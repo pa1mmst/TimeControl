@@ -43,15 +43,19 @@ NAME = re.compile(r"(?<=[\w,;:] )(?!Telegram|WhatsApp)[A-ZÁÉÍÓÚÑА-ЯЁІ�
 # «Всем, кто вчера работал»: людей назвали не именами, и найти их модель должна была сама.
 # «Все» — только с запятой («все, у кого…»): «выплати Кариму все» — это «всё».
 GROUP = re.compile(
-    r"\b(?:всем|всех|все(?=,)|каждо\w*|тем|тех|тому|той|кто|кого|кому|чь[яеию]\w*|остальн\w*|друг\w*|обоим|обеим|"
-    r"сам(?:ому|ой|ого)|люд\w*|ребят\w*|рабоч\w*|работник\w*|бригад\w*|команд\w*|ем[ую]|его|ей|е[её]|им|их|"
+    r"\b(?:всем|всех|все(?=,? (?:кто|у кого|кому))|каждо\w*|тем|тех|тому|той|кто|кого|кому|остальн\w*|обоим|обеим|"
+    r"сам(?:ому|ой|ого)|люд\w*|ребят\w*|рабоч\w*|работник\w*|работавш\w*|бригад\w*|"
     r"усі|всі|усім|всім|усіх|всіх|кожн\w*|тим|тих|тій|хто|кого|решт\w*|інш\w*|обом|робітник\w*|працівник\w*|"
-    r"йому|його|їй|її|їм|їх|"
     r"tod[oa]s|cada|quien\w*|(?:al?|los|las|el|la) que|demás|rest[oa]\w*|otr[oa]s|ambos|gente|trabajador\w*|equipo|"
     r"cuadrilla)\b", re.IGNORECASE)
 # «Отмени последний аванс»: запись назвали не именем.
 RECORD = re.compile(r"\b(?:последн|вчера|сегодня|недел|останн|вчора|учора|сьогодн|тижн|últim|ayer|hoy|seman)",
                     re.IGNORECASE)
+# «Кроме Ахмеда», «с Ахмедом», «на Рождество», «в Валенсии»: это не тот, кому.
+NOT_TO = re.compile(
+    r"\b(?i:кроме|крім|окрім|excepto|salvo|menos)\b[^,.;:!?]*|"
+    r"\b(?i:с|со|без|у|на|в|во|через|за|от|з|із|зі|від|con|sin|en|por|desde|del?)\s+\w+"
+    r"(?:\s+[A-ZÁÉÍÓÚÑА-ЯЁІЇЄҐ]\w+)*")
 MONEY = ("advance", "pay", "cancel_money")
 SURE = 0.8  # похожесть, с которой слово и с маленькой буквы — точно имя: «юсафу» — Youssef
 MAX_NAME = 100  # длиннее — не имя: сравнивать по звуку незачем
@@ -771,8 +775,10 @@ class Planner:
 
     def _someone_else(self, kind: str, scores: dict[int, float]) -> bool:
         """Во фразе назван кто-то другой: «дай Кариму…», а модель «нашла в записях» Фатиму."""
-        if kind == "person" and GROUP.search(self.phrase):
-            return False  # «всем, кто работал с Ахмедом», «всем, кроме Ахмеда»: имя здесь не получатель
+        phrase = self.phrase
+        if kind == "person" and GROUP.search(phrase):
+            phrase = re.sub(r"\s+", " ", NOT_TO.sub(", ", phrase))
+            scores = self._scores(kind, names.words(phrase))
         others = {x: s for x, s in scores.items() if s and x not in self._mentioned(kind)}
         if any(s >= SURE for s in others.values()):
             return True
@@ -784,7 +790,7 @@ class Planner:
         known = [x.name for k in ("job", "item", "client", "field") for x in self.all(k).values()]
         known += [staff[x].name for x in self._mentioned("person") if x in staff]
         known += [x.name for x in self._left()] + [c.name or "" for c in self.draft.commands if c.type in FIRST]
-        for word in NAME.findall(self.phrase):
+        for word in NAME.findall(phrase):
             heard = names.words(word)
             rest = max((names.said(n, heard) for n in known), default=0)
             if not rest or any(names.said(staff[x].name, heard) > rest for x in others):

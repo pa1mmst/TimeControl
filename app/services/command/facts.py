@@ -41,25 +41,37 @@ _MONTH_OF = re.compile(r"(\d{4})-(\d\d)(?!\d)")
 # «Вы должны 50» о том, кому переплатили на 50, — неправда: минус в ответе должен быть слышен.
 _LESS = re.compile(r"[-−]\s*\d|перепла|больше|лишн|меньше|минус|долж\w+ (?:вам|нам)|аванс|зайв|більше|менше|мінус|"
                    r"вин\w+ (?:вам|нам)|de más|más de lo|menos|adelant|le debe a usted|debe\w* .*a la (?:granja|finca)|"
-                   r"negativ|отрицат|від.ємн|разниц|різниц|diferencia|сниз|упал|зниз|впал|baj[óa]", re.IGNORECASE)
+                   r"negativ|отрицат|від.ємн|разниц|різниц|diferencia|сниз|\bупал|зниз|\bвпал|\bbaj(?:ó|a|ado|aron)\b", re.IGNORECASE)
 _LITERAL = {Decimal(1), Decimal(2), Decimal(100)}  # «половина», проценты
 # «Записала часы»: сама модель не пишет ничего, а команды человек ещё не подтвердил.
 _CLAIMS = re.compile(
-    r"\s*(?:готово|сделано|зроблено|(?:записыва|добавля|удаля|созда|отмеча|назнача|отменя|запису|дода|видаля|"
-    r"створю|познача|признача|скасову)ю|запишу|добавлю|удалю|создам|listo|hecho|(?:lo |la |los |las |le )?"
-    r"(?:apunto|anoto|añado|registro|elimino|borro|creo el|creo la))\b", re.IGNORECASE)
-# А это бывает и правдой: «Кто удалил работу?» — «Удалил Павел».
-_WROTE = re.compile(
-    r"\s*(?:записал|создал|добавил|удалил|отметил|назначил|отменил|выдал|видалил|додал|створил|позначил|призначил|"
-    r"скасував|скасувал|видав|видал)[аи]?\b|\s*he (?:apuntado|anotado|añadido|creado|eliminado|borrado|registrado)\b", re.IGNORECASE)
+    r"\s*(?:(?:да|так|хорошо|добре|ок|sí|vale|ok)[,.!]? )?(?:"
+    r"(?:записыва|добавля|удаля|созда|отмеча|назнача|отменя|запису|дода|видаля|створю|познача|признача|скасову)ю|"
+    r"запишу|добавлю|удалю|создам|готово[.!]?$|"
+    r"(?:записал|внес|вн[её]с|создал|добавил|удалил|убрал|отметил|назначил|поставил|отменил|выдал|выплатил|изменил|"
+    r"исправил|сохранил|отправил|видалил|прибрал|додал|дода|створи|познач|признач|постави|скасува|видав|видал|"
+    r"виплати|змін|збере)(?:а|ил|ила|в|ла|ив)?|"
+    r"(?:lo |la |los |las |le )?(?:apunto|anoto|añado|elimino|borro|creo (?:el|la))|"
+    r"(?:he )?(?:registré|apunté|anoté|añadí|creé|eliminé|borré|pagué|cambié|puse|"
+    r"he (?:apuntado|anotado|añadido|creado|eliminado|borrado|registrado|pagado|cambiado|puesto)))(?!\w)", re.IGNORECASE)
 _WRITTEN = re.compile(
-    r"\b(?:запис|добавл|удал|созд|отмеч|назнач|отмен|выд|дода|видал|створ|познач|признач|скасова)"
-    r"(?:ан|[её]н|н)(?:[аоы]|[ео]?)\b|\b(?:apuntad|anotad|añadid|cread|eliminad|borrad|registrad)[oa]s?\b",
-    re.IGNORECASE)
+    r"^\s*(?:готово|сделано|зроблено|listo|hecho)\b|(?<!\bне )(?<!\bno )\b(?:"
+    r"(?:запис|добавл|удал|созд|отмеч|назнач|отмен|выд|измен|сохран|исправл|внес|выплач|поставл|дода|видал|створ|познач|"
+    r"признач|скасова|змін|збереж|внес|виплач|поставл)(?:ан|[её]н|н)(?:[аоы]|[ео]?)|"
+    r"(?:apuntad|anotad|añadid|cread|eliminad|borrad|registrad|guardad|pagad|cambiad)[oa]s?)\b", re.IGNORECASE)
 _ASKED = re.compile(
-    r"[?¿]|\b(?:кто|кого|кому|что|чего|когда|сколько|почему|где|как\w*|покажи|скажи|есть ли|"
-    r"хто|кого|що|коли|скільки|чому|де|як\w*|чи|скажи|"
-    r"qui[eé]n\w*|qu[eé]|cu[aá]nd?t?[oa]s?|por qu[eé]|d[oó]nde|c[oó]mo|cu[aá]l\w*|dime|enseña)\b", re.IGNORECASE)
+    r"[?¿]|\b(?:кто|кого|кому|что|чего|когда|сколько|почему|где|как\w*|покажи|скажи|расскажи|назови|посмотри|есть ли|"
+    r"последн\w*|список|истори\w*|"
+    r"хто|кого|що|коли|скільки|чому|де|як\w*|чи|розкажи|назви|подивись|останн\w*|історі\w*|"
+    r"qui[eé]n\w*|qu[eé]|cu[aá]nd?t?[oa]s?|por qu[eé]|d[oó]nde|c[oó]mo|cu[aá]l\w*|dime|enseña|cuéntame|muéstra\w*|"
+    r"[uú]ltim[oa]s?|lista|historial)\b", re.IGNORECASE)
+# «Запиши, что Ахмед отработал 8 часов» — не вопрос.
+_ORDER = re.compile(
+    r"\s*(?:пожалуйста,? |будь ласка,? |por favor,? )?(?:запиши|внеси|дай|выдай|выплати|заплати|поставь|убери|удали|"
+    r"отмени|добавь|создай|отметь|измени|исправь|подними|назначь|верни|спиши|пригласи|"
+    r"видай|виплати|постав|прибери|видали|скасуй|додай|створи|познач|зміни|підніми|признач|поверни|запроси|"
+    r"anota|apunta|pon|paga|págal[ea]\w*|da|dale|quita|borra|elimina|añade|crea|cambia|sube|invita|anula|registra)\b",
+    re.IGNORECASE)
 _COMMENT = re.compile(r"/\*.*?\*/|--[^\n]*", re.DOTALL)
 _TYPED = re.compile(r"\bselect\s+(?:distinct\s+)?(\d[\d.]*)(?=\s*(?:,|\bas\b|\bfrom\b|$))|"
                     r",\s*(\d[\d.]*)(?=\s*(?:\bas\b|\bfrom\b))", re.IGNORECASE)
@@ -146,7 +158,7 @@ class _Known:
             self.numbers.add(Decimal(len(got["rows"])))
             for at, name in enumerate(got["columns"]):
                 cells = {row[at] for row in got["rows"]}
-                if typed and len(cells) == 1 and str(next(iter(cells))) in {str(x) for x in typed}:
+                if len(cells) == 1 and isinstance(x := next(iter(cells)), int | float) and Decimal(str(x)) in typed:
                     continue
                 self._text(name)
                 for x in (row[at] for row in got["rows"]):
@@ -224,10 +236,20 @@ class _Known:
             (int(day), int(month)) == (d.day, d.month) for d in self.days)
 
 
-def claims(text: str, phrase: str, *, looked: bool) -> bool:
-    """Ответ уверяет, что уже записал. looked — ответ о данных: «Выдано 300 €» там правда."""
-    return bool(_CLAIMS.match(text) or not _ASKED.search(phrase) and (
-        _WROTE.match(text) or not looked and _WRITTEN.search(text)))
+def ordered(phrase: str) -> bool:
+    """Просьба сделать, а не вопрос."""
+    return "?" not in phrase and _ORDER.match(phrase) is not None
+
+
+def claims(text: str, phrase: str, *, looked: bool, beside: bool) -> bool:
+    """Ответ уверяет, что уже записал. looked — смотрел данные; beside — рядом есть команды.
+
+    «Удалил Павел», «Выдано 300 €» бывают и правдой: на вопрос — всегда, на «авансы за неделю» —
+    если модель смотрела данные.
+    """
+    if _ASKED.search(phrase) and (beside or not ordered(phrase)):
+        return False
+    return bool(_CLAIMS.match(text) or (beside or not looked or ordered(phrase)) and _WRITTEN.search(text))
 
 
 def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: date) -> list[str]:

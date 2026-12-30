@@ -325,10 +325,14 @@ class Snapshot:
     def ask(self, sql: str) -> dict:
         """{columns, rows, more}; деньги и часы — до сотых. Ошибка — BadQuery."""
         if not self.logged and "changes" in sql.lower():
-            self.logged = True
+            # Срок прошлого запроса давно вышел: с ним SQLite оборвал бы загрузку на полпути.
+            self.con.set_progress_handler(None, 0)
             self.con.set_authorizer(None)
-            self._fill("changes", _changes(self.db, self.lang))
-            self.con.set_authorizer(self._may)
+            try:
+                self._fill("changes", _changes(self.db, self.lang))
+            finally:
+                self.con.set_authorizer(self._may)
+            self.logged = True
         self.until = time.monotonic() + MAX_SECONDS
         self.con.set_progress_handler(lambda: time.monotonic() > self.until, 1_000)
         more, rows, size = False, [], 0

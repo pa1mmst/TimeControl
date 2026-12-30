@@ -56,7 +56,8 @@ class Talk:
         return None
 
     def _claims(self, draft: d.Draft, phrase: str) -> bool:
-        return facts.claims(draft.answer.text, phrase, looked=bool(self.looks.done) and not draft.commands)
+        return facts.claims(draft.answer.text, phrase, looked=bool(self.looks.done),
+                            beside=bool(draft.commands))
 
     def _strangers(self, draft: d.Draft) -> list[str]:
         return facts.strangers(draft.answer.text, self.looks.done, self.known, self.today)
@@ -90,4 +91,6 @@ class Talk:
         if wrong:
             # Модель дважды назвала число, которого в данных нет: показываем только данные.
             text = t_plain(self.lang, "cmd_answer_rows" if table else "cmd_answer_none")
+        if not draft.commands and facts.ordered(self.text):
+            text += "\n" + t_plain(self.lang, "cmd_answer_unwritten")  # что бы модель ни сказала
         return {"text": text, "table": table}

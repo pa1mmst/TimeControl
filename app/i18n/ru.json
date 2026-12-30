@@ -495,6 +495,7 @@
   "cmd_more": "и ещё {n}",
   "cmd_more_many": "показаны не все",
   "cmd_answer_rows": "Вот что записано в приложении:",
+  "cmd_answer_unwritten": "Ничего не записано.",
   "cmd_answer_none": "Точно ответить не получилось. Спросите по-другому.",
   "cmd_v_advance": "аванс",
   "cmd_v_payout": "выплата",

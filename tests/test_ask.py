@@ -469,6 +469,9 @@ def test_ordinary_words_are_not_somebody_else(w, talk, text):
     ("всем, кто работал на Рождество, аванс двадцать", "check"),
     ("тем, кто был в Валенсии, аванс двадцать через Bizum", "check"),
     ("a todos los que trabajaron en Navidad veinte euros", "check"),
+    ("всем, кто вчера работал с Ахмедом Бенали, аванс двадцать", "check"),
+    ("Ахмеду аванс двадцать, ему нужно", "ask"), ("Выплати Кариму все, что должны", "ask"),
+    ("Dale a Karim veinte, el que vino ayer", "ask"), ("дай Ахмеду двадцать, тому, кто вчера работал", "ask"),
     ("Кариму аванс двадцать", "ask"), ("дай кариму аванс двадцать", "ask"),
     ("Привет. Кариму аванс двадцать", "ask"), ("выплати Кариму все", "ask"), ("un anticipo a Karim", "ask"),
 ])
@@ -488,12 +491,45 @@ def test_no_commands_nothing_is_written(talk, claim):
     assert got["status"] == "unclear" and not got.get("answer")
 
 
+@pytest.mark.parametrize("phrase, claim", [
+    ("запиши что Ахмед вчера отработал 8 часов", "Записала Ahmed Benali 8 часов."),
+    ("поставь Ахмеда на полив", "Поставила Ahmed Benali на полив."),
+    ("выплати Ахмеду 50", "Да, выплатила Ahmed Benali 50 €."), ("удали полив", "Работа удалена."),
+    ("измени ставку Ахмеду", "Ставка изменена."), ("анулюй аванс Ахмеду", "Скасувала аванс."),
+    ("anota que Ahmed trabajó 8 horas", "Registré 8 horas."), ("anota 8 horas a Ahmed", "He apuntado 8 horas."),
+])
+def test_order_without_commands_is_never_done(talk, phrase, claim):
+    lying = say({"answer": {"text": claim}})
+    got, _ = talk([ask_db("SELECT 8, 50 FROM people"), lying, lying], phrase)
+    assert got["status"] == "unclear" and not got.get("answer")
+
+
+def test_order_that_became_an_answer_says_nothing_is_written(talk):
+    got, _ = talk([ask_db("SELECT id FROM people"), say({"answer": {"text": "Всё сохранила у себя."}})],
+                  "запиши Ахмеду премию")
+    assert got["answer"]["text"].endswith("\nНичего не записано.")
+
+
+def test_change_log_is_read_whole_after_a_pause(snap, monkeypatch):
+    """Срок прошлого запроса истёк, пока думала модель: загрузку журнала он обрывать не должен."""
+    rows = [(TODAY, "Boss", "что", str(n)) for n in range(400)]
+    monkeypatch.setattr(data, "_changes", lambda *_: rows)
+    snap.ask("SELECT 1 FROM people")
+    snap.until = 0
+    assert snap.ask("SELECT count(*) FROM changes")["rows"] == [[400]]
+    with pytest.raises(BadQuery):
+        snap.ask("DELETE FROM changes")
+
+
 @pytest.mark.parametrize("phrase, true", [
     ("кто удалил запись", "Удалил запись Boss."), ("когда записан последний аванс", "Аванс записан вчера."),
-    ("авансы за неделю", "Авансов за неделю не выдано."),
+    ("авансы за неделю", "Авансов за неделю не выдано."), ("авансы за неделю", "Выдано 7 авансов."),
+    ("что сделано за неделю", "Сделано: Обрезка и Полив."), ("авансы за неделю", "Выдали 7 авансов."),
+    ("последние изменения", "Добавили телефон Ahmed Benali."), ("¿qué está hecho?", "Hecho: Poda y riego."),
+    ("запиши или нет, какие работы готовы?", "Готово 7 работ."), ("кто сегодня", "Записано 7 человек."),
 ])
 def test_past_deeds_may_be_told(w, talk, phrase, true):
-    got, _ = talk([ask_db("SELECT 1 FROM people"), say({"answer": {"text": true}})], phrase)
+    got, _ = talk([ask_db("SELECT count(*) + 0 AS n FROM people"), say({"answer": {"text": true}})], phrase)
     assert got["status"] == "answer" and got["answer"]["text"] == true
 
 

@@ -17,17 +17,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"unclear\":false}",
-  "s": 5.1,
+  "s": 4.5,
   "seen": {
    "looks": [],
-   "usd": 0.00022544999999999998,
-   "ms": 1225,
+   "usd": 0.00022157499999999998,
+   "ms": 1244,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6575,
-    "output_tokens": 149
+    "output_tokens": 141
    }
   }
  },
@@ -50,18 +50,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unclear\":false}",
-  "s": 4.9,
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}]}",
+  "s": 4.8,
   "seen": {
    "looks": [],
-   "usd": 0.000230355,
-   "ms": 1422,
+   "usd": 0.00023860500000000002,
+   "ms": 1400,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 677,
     "cache_read_input_tokens": 6578,
-    "output_tokens": 159
+    "output_tokens": 176
    }
   }
  },
@@ -82,18 +82,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13],\"amount\":25,\"day\":\"2026-12-29\"}]}",
-  "s": 5.5,
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13],\"amount\":25,\"day\":\"2026-12-29\"}],\"unclear\":false}",
+  "s": 4.3,
   "seen": {
    "looks": [],
-   "usd": 0.000270125,
-   "ms": 1663,
+   "usd": 0.000266125,
+   "ms": 3496,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
-    "cache_read_input_tokens": 6580,
-    "output_tokens": 238
+    "cache_creation_input_tokens": 725,
+    "cache_read_input_tokens": 6080,
+    "output_tokens": 229
    }
   }
  },
@@ -114,18 +114,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}],\"unclear\":false}",
-  "s": 4.5,
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}]}",
+  "s": 4.9,
   "seen": {
    "looks": [],
-   "usd": 0.00025494,
-   "ms": 2895,
+   "usd": 0.000229565,
+   "ms": 1317,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 728,
-    "cache_read_input_tokens": 6074,
-    "output_tokens": 206
+    "cache_creation_input_tokens": 681,
+    "cache_read_input_tokens": 6574,
+    "output_tokens": 157
    }
   }
  },
@@ -146,18 +146,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}],\"unknown\":[],\"unclear\":false}",
-  "s": 4.7,
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}]}",
+  "s": 5.3,
   "seen": {
    "looks": [],
-   "usd": 0.000268555,
-   "ms": 1719,
+   "usd": 0.000274555,
+   "ms": 2999,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6573,
-    "output_tokens": 235
+    "output_tokens": 247
    }
   }
  },
@@ -182,18 +182,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"pay\",\"everyone\":true,\"all\":true,\"week\":\"2026-12-30\"}],\"unknown\":[],\"found\":{},\"unclear\":false}",
-  "s": 5.8,
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"everyone\":true,\"all\":true,\"week\":\"2026-12-28\"}]}",
+  "s": 6.3,
   "seen": {
    "looks": [],
-   "usd": 0.00033692,
-   "ms": 3664,
+   "usd": 0.00035492,
+   "ms": 3908,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 676,
+    "cache_creation_input_tokens": 684,
     "cache_read_input_tokens": 6572,
-    "output_tokens": 373
+    "output_tokens": 407
    }
   }
  },
@@ -217,17 +217,17 @@
   ],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2]}],\"unclear\":false}",
-  "s": 4.4,
+  "s": 4.5,
   "seen": {
    "looks": [],
-   "usd": 0.0002824,
-   "ms": 2654,
+   "usd": 0.00022615,
+   "ms": 2047,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 724,
-    "cache_read_input_tokens": 6070,
-    "output_tokens": 262
+    "cache_creation_input_tokens": 682,
+    "cache_read_input_tokens": 6570,
+    "output_tokens": 150
    }
   }
  },
@@ -251,17 +251,17 @@
   ],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Мельнику\",\"options\":[10,11]}]}",
-  "s": 4.7,
+  "s": 4.5,
   "seen": {
    "looks": [],
-   "usd": 0.000335795,
-   "ms": 3655,
+   "usd": 0.00028592,
+   "ms": 3819,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 927,
-    "cache_read_input_tokens": 5872,
-    "output_tokens": 322
+    "cache_creation_input_tokens": 724,
+    "cache_read_input_tokens": 6072,
+    "output_tokens": 269
    }
   }
  },
@@ -274,33 +274,66 @@
    "cancel Тарас Шевчук 40"
   ],
   "status": "check",
-  "answer": null,
-  "open": null,
+  "answer": {
+   "text": "Вчерашний аванс Тарасу Шевчуку — 40 €. Отменю его, как только вы подтвердите.",
+   "table": {
+    "head": "",
+    "rows": [
+     {
+      "name": "Кто",
+      "value": "Тарас Шевчук",
+      "was": "",
+      "note": "",
+      "big": false,
+      "off": false
+     },
+     {
+      "name": "Аванс",
+      "value": "40,00 €",
+      "was": "",
+      "note": "",
+      "big": false,
+      "off": false
+     }
+    ],
+    "more": ""
+   }
+  },
+  "open": {
+   "screen": "payments",
+   "id": 4,
+   "name": "Тарас Шевчук",
+   "day": null,
+   "until": null
+  },
   "calls": [
    "cancel Тарас Шевчук 40"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"unclear\":false}",
-  "s": 7.0,
+  "raw": "{\"answer\":{\"text\":\"Вчерашний аванс Тарасу Шевчуку — 40 €. Отменю его, как только вы подтвердите.\",\"about\":[{\"kind\":\"person\",\"id\":4}],\"show\":2,\"open\":{\"screen\":\"payments\",\"id\":4}},\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"unclear\":false}",
+  "s": 6.5,
   "seen": {
    "looks": [
     {
-     "sql": "SELECT id, kind, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND day = '2026-12-29' AND cancelled = 0",
+     "sql": "SELECT id, kind, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND day = '2026-12-29' AND kind = 'advance' AND cancelled = 0",
      "got": "{\"lookup\":1,\"columns\":[\"id\",\"kind\",\"person_id\",\"person\",\"amount\",\"day\",\"for_week\",\"comment\",\"cancelled\"],\"rows\":[[1,\"advance\",4,\"Тарас Шевчук\",40,\"2026-12-29\",null,null,0]],\"more\":false,\"count\":1}"
+    },
+    {
+     "sql": "SELECT person AS \"Кто\", amount AS \"Аванс, €\" FROM given WHERE id = 1",
+     "got": "{\"lookup\":2,\"columns\":[\"Кто\",\"Аванс, €\"],\"rows\":[[\"Тарас Шевчук\",40]],\"more\":false,\"count\":1}"
     }
    ],
-   "usd": 0.0007251699999999999,
-   "ms": 11119,
-   "fixed": true,
+   "usd": 0.00065664,
+   "ms": 5767,
+   "fixed": false,
    "tokens": {
     "input_tokens": 6,
-    "cache_creation_input_tokens": 1408,
-    "cache_read_input_tokens": 21407,
-    "output_tokens": 669
-   },
-   "wrong": "Nothing is written yet, and the screen shows the commands itself. Send the same JSON with no answer. If the phrase also asked about something written earlier, keep that answer."
+    "cache_creation_input_tokens": 1298,
+    "cache_read_input_tokens": 21379,
+    "output_tokens": 560
+   }
   }
  },
  {
@@ -320,18 +353,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Карим Хаддад\",\"phone\":\"612345678\",\"rate\":9}],\"unknown\":[],\"unclear\":false}",
-  "s": 3.7,
+  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Карим Хаддад\",\"phone\":\"612345678\",\"rate\":9}],\"unclear\":false}",
+  "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.00026111,
-   "ms": 1576,
+   "usd": 0.00024873500000000004,
+   "ms": 1640,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 682,
+    "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6616,
-    "output_tokens": 219
+    "output_tokens": 195
    }
   }
  },
@@ -352,18 +385,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Богдан Лысенко\",\"rate\":10.5}],\"unclear\":false}",
-  "s": 3.5,
+  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Богдан Лысенко\",\"rate\":10.5}]}",
+  "s": 3.8,
   "seen": {
    "looks": [],
-   "usd": 0.000248395,
-   "ms": 1470,
+   "usd": 0.00023677,
+   "ms": 1332,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 678,
     "cache_read_input_tokens": 6582,
-    "output_tokens": 195
+    "output_tokens": 172
    }
   }
  },
@@ -384,18 +417,23 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}],\"unclear\":false}",
-  "s": 3.8,
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}],\"found\":{\"person\":[15]}}",
+  "s": 5.2,
   "seen": {
-   "looks": [],
-   "usd": 0.00025497,
-   "ms": 2862,
+   "looks": [
+    {
+     "sql": "SELECT id, name, rate_now, works_now, is_manager FROM people WHERE name LIKE '%Rashid%' OR name LIKE '%Rachid%' OR name LIKE '%Рашид%' OR name LIKE '%Rasheed%'",
+     "got": "{\"lookup\":1,\"columns\":[\"id\",\"name\",\"rate_now\",\"works_now\",\"is_manager\"],\"rows\":[[15,\"Rachid Ouali\",10,1,0]],\"more\":false,\"count\":1}"
+    }
+   ],
+   "usd": 0.00044892500000000003,
+   "ms": 4709,
    "fixed": false,
    "tokens": {
-    "input_tokens": 2,
-    "cache_creation_input_tokens": 684,
-    "cache_read_input_tokens": 6577,
-    "output_tokens": 207
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 989,
+    "cache_read_input_tokens": 13840,
+    "output_tokens": 373
    }
   }
  },
@@ -416,23 +454,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":16,\"phone\":\"612345678\"}],\"found\":{\"person\":[16]}}",
-  "s": 5.1,
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":16,\"phone\":\"612345678\"}]}",
+  "s": 4.2,
   "seen": {
-   "looks": [
-    {
-     "sql": "SELECT id, name, phone, works_now FROM people WHERE name LIKE '%Ігор%' OR name LIKE '%Igor%' OR name LIKE '%Игор%'",
-     "got": "{\"lookup\":1,\"columns\":[\"id\",\"name\",\"phone\",\"works_now\"],\"rows\":[[16,\"Ігор Ткаченко\",null,1]],\"more\":false,\"count\":1}"
-    }
-   ],
-   "usd": 0.000463655,
-   "ms": 3959,
+   "looks": [],
+   "usd": 0.000291725,
+   "ms": 3065,
    "fixed": false,
    "tokens": {
-    "input_tokens": 4,
-    "cache_creation_input_tokens": 1101,
-    "cache_read_input_tokens": 13863,
-    "output_tokens": 374
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 685,
+    "cache_read_input_tokens": 6590,
+    "output_tokens": 280
    }
   }
  },
@@ -457,14 +490,14 @@
   "s": 3.7,
   "seen": {
    "looks": [],
-   "usd": 0.000245775,
-   "ms": 3264,
+   "usd": 0.0002229,
+   "ms": 1407,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6570,
-    "output_tokens": 190
+    "output_tokens": 144
    }
   }
  },
@@ -485,18 +518,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mora\"}],\"unclear\":false}",
-  "s": 3.9,
+  "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mora\"}]}",
+  "s": 3.7,
   "seen": {
    "looks": [],
-   "usd": 0.000269555,
-   "ms": 2479,
+   "usd": 0.00026418,
+   "ms": 2267,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6573,
-    "output_tokens": 237
+    "output_tokens": 226
    }
   }
  },
@@ -518,17 +551,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Монте Альто\",\"note\":\"сразу за мостом направо\"}],\"unclear\":false}",
-  "s": 3.5,
+  "s": 3.0,
   "seen": {
    "looks": [],
-   "usd": 0.00026655,
-   "ms": 2947,
+   "usd": 0.000274675,
+   "ms": 2848,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 684,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6585,
-    "output_tokens": 230
+    "output_tokens": 247
    }
   }
  },
@@ -549,18 +582,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"field_edit\",\"field\":4,\"note\":\"после заправки налево и до конца\"}]}",
-  "s": 4.3,
+  "raw": "{\"commands\":[{\"type\":\"field_edit\",\"field\":4,\"note\":\"после заправки налево и до конца\"}],\"unknown\":[],\"found\":{},\"unclear\":false}",
+  "s": 3.5,
   "seen": {
    "looks": [],
-   "usd": 0.00028865499999999997,
-   "ms": 2570,
+   "usd": 0.00026415499999999997,
+   "ms": 2373,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6583,
-    "output_tokens": 275
+    "output_tokens": 226
    }
   }
  },
@@ -582,17 +615,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}]}",
-  "s": 3.9,
+  "s": 3.7,
   "seen": {
    "looks": [],
-   "usd": 0.00024534,
-   "ms": 2524,
+   "usd": 0.00026059000000000005,
+   "ms": 2230,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6564,
-    "output_tokens": 189
+    "output_tokens": 219
    }
   }
  },
@@ -609,24 +642,24 @@
   "answer": null,
   "open": null,
   "calls": [
-   "assign Ahmed Benali сбор хурмы @ La Loma M",
-   "assign Juan García сбор хурмы @ La Loma M"
+   "assign Ahmed Benali Сбор хурмы @ La Loma M",
+   "assign Juan García Сбор хурмы @ La Loma M"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"сбор хурмы\",\"field\":2,\"client\":1,\"day\":\"2026-12-31\"}],\"unknown\":[],\"found\":{},\"unclear\":false}",
-  "s": 5.5,
+  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"Сбор хурмы\",\"field\":2,\"client\":1,\"day\":\"2026-12-31\"}],\"unclear\":false}",
+  "s": 5.3,
   "seen": {
    "looks": [],
-   "usd": 0.00037659000000000005,
-   "ms": 4278,
+   "usd": 0.00040871500000000003,
+   "ms": 4108,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 684,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6589,
-    "output_tokens": 450
+    "output_tokens": 515
    }
   }
  },
@@ -648,17 +681,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"restock\",\"item\":1,\"qty\":10}]}",
-  "s": 4.0,
+  "s": 3.7,
   "seen": {
    "looks": [],
-   "usd": 0.00022738999999999998,
-   "ms": 2110,
+   "usd": 0.00024814,
+   "ms": 2246,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 684,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6569,
-    "output_tokens": 152
+    "output_tokens": 194
    }
   }
  },
@@ -679,18 +712,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Бензопила\",\"qty\":2}],\"unclear\":false}",
-  "s": 4.2,
+  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Бензопила\",\"qty\":2}]}",
+  "s": 3.9,
   "seen": {
    "looks": [],
-   "usd": 0.00024796000000000003,
-   "ms": 1535,
+   "usd": 0.00027021000000000006,
+   "ms": 1653,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6576,
-    "output_tokens": 194
+    "output_tokens": 238
    }
   }
  },
@@ -711,18 +744,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"write_off\",\"item\":3,\"qty\":1,\"person\":15}]}",
-  "s": 4.6,
+  "raw": "{\"commands\":[{\"type\":\"write_off\",\"item\":3,\"qty\":1,\"person\":15}],\"unclear\":false}",
+  "s": 4.0,
   "seen": {
    "looks": [],
-   "usd": 0.000277295,
-   "ms": 3434,
+   "usd": 0.00029154500000000004,
+   "ms": 1615,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6572,
-    "output_tokens": 253
+    "output_tokens": 281
    }
   }
  },
@@ -752,17 +785,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":1,\"hours\":8}],\"unclear\":false}",
-  "s": 4.3,
+  "s": 4.5,
   "seen": {
    "looks": [],
-   "usd": 0.00025168,
-   "ms": 1674,
+   "usd": 0.00030455500000000003,
+   "ms": 3427,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 682,
+    "cache_creation_input_tokens": 685,
     "cache_read_input_tokens": 6573,
-    "output_tokens": 201
+    "output_tokens": 306
    }
   }
  },
@@ -783,8 +816,8 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"job\":2,\"day\":\"2026-12-29\",\"hours\":6}]}",
-  "s": 5.9,
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"job\":2,\"day\":\"2026-12-29\",\"hours\":6}],\"found\":{\"person\":[7]},\"unclear\":false}",
+  "s": 6.5,
   "seen": {
    "looks": [
     {
@@ -796,14 +829,14 @@
      "got": "{\"lookup\":2,\"columns\":[\"person_id\",\"person\",\"day\",\"job_id\",\"job\",\"field\",\"hours\"],\"rows\":[],\"more\":false,\"count\":0}"
     }
    ],
-   "usd": 0.000574155,
-   "ms": 5361,
+   "usd": 0.000647965,
+   "ms": 5957,
    "fixed": false,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 1235,
-    "cache_read_input_tokens": 13838,
-    "output_tokens": 562
+    "cache_creation_input_tokens": 1301,
+    "cache_read_input_tokens": 13844,
+    "output_tokens": 693
    }
   }
  },
@@ -816,31 +849,44 @@
    "hours Тарас Шевчук Мандарины 0 T"
   ],
   "status": "check",
-  "answer": null,
-  "open": null,
+  "answer": {
+   "text": "Тарас Шевчук сегодня стоял на работе «Мандарины», но часы ещё не записаны. Записать ему 0 часов за сегодня?",
+   "table": null
+  },
+  "open": {
+   "screen": "person",
+   "id": 4,
+   "name": "Тарас Шевчук",
+   "day": null,
+   "until": null
+  },
   "calls": [
    "hours Тарас Шевчук Мандарины 0 T"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"job\":1,\"day\":\"2026-12-30\",\"hours\":0}],\"found\":{\"person\":[4],\"job\":[1]}}",
-  "s": 5.3,
+  "raw": "{\"answer\":{\"text\":\"Тарас Шевчук сегодня стоял на работе «Мандарины», но часы ещё не записаны. Записать ему 0 часов за сегодня?\",\"about\":[{\"kind\":\"person\",\"id\":4}],\"show\":1,\"open\":{\"screen\":\"person\",\"id\":4,\"day\":\"2026-12-30\"}},\"commands\":[{\"type\":\"hours\",\"people\":[4],\"job\":1,\"day\":\"2026-12-30\",\"hours\":0}],\"found\":{\"person\":[4]},\"unclear\":false}",
+  "s": 6.2,
   "seen": {
    "looks": [
     {
-     "sql": "SELECT person_id, person, day, job_id, job, field, hours FROM placed WHERE person_id = 4 AND day = '2026-12-30'",
+     "sql": "SELECT person_id, person, day, job_id, job, field, hours FROM placed WHERE person_id = 4 AND day BETWEEN '2026-12-28' AND '2026-12-31'",
      "got": "{\"lookup\":1,\"columns\":[\"person_id\",\"person\",\"day\",\"job_id\",\"job\",\"field\",\"hours\"],\"rows\":[[4,\"Тарас Шевчук\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null]],\"more\":false,\"count\":1}"
+    },
+    {
+     "sql": "SELECT person_id, person, day, job_id, job, hours FROM hours WHERE person_id = 4 AND day = '2026-12-30'",
+     "got": "{\"lookup\":2,\"columns\":[\"person_id\",\"person\",\"day\",\"job_id\",\"job\",\"hours\"],\"rows\":[],\"more\":false,\"count\":0}"
     }
    ],
-   "usd": 0.000454425,
-   "ms": 4363,
+   "usd": 0.00059189,
+   "ms": 4855,
    "fixed": false,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 1091,
-    "cache_read_input_tokens": 13815,
-    "output_tokens": 359
+    "cache_creation_input_tokens": 1234,
+    "cache_read_input_tokens": 13824,
+    "output_tokens": 598
    }
   }
  },
@@ -861,18 +907,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"week_start\",\"weekday\":5}],\"unclear\":false}",
-  "s": 3.9,
+  "raw": "{\"commands\":[{\"type\":\"week_start\",\"weekday\":5}],\"unknown\":[],\"unclear\":false}",
+  "s": 3.6,
   "seen": {
    "looks": [],
-   "usd": 0.000248265,
-   "ms": 2870,
+   "usd": 0.00022226499999999997,
+   "ms": 2619,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 683,
+    "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6569,
-    "output_tokens": 194
+    "output_tokens": 143
    }
   }
  },
@@ -888,7 +934,7 @@
   ],
   "status": "answer",
   "answer": {
-   "text": "Погоду приложение не отслеживает, поэтому завтрашнюю погоду я не знаю. Посмотрите прогноз в погодном сервисе.",
+   "text": "Погоду на завтра приложение не знает: оно хранит только учёт часов, денег и работ. Посмотрите прогноз в погодном сервисе.",
    "table": null
   },
   "open": null,
@@ -896,18 +942,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"answer\":{\"text\":\"Погоду приложение не отслеживает, поэтому завтрашнюю погоду я не знаю. Посмотрите прогноз в погодном сервисе.\"},\"unclear\":false}",
-  "s": 4.5,
+  "raw": "{\"answer\":{\"text\":\"Погоду на завтра приложение не знает: оно хранит только учёт часов, денег и работ. Посмотрите прогноз в погодном сервисе.\"},\"unclear\":false}",
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.00039184500000000004,
-   "ms": 5689,
+   "usd": 0.00037867500000000003,
+   "ms": 5034,
    "fixed": true,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 947,
-    "cache_read_input_tokens": 13807,
-    "output_tokens": 270
+    "cache_creation_input_tokens": 933,
+    "cache_read_input_tokens": 13815,
+    "output_tokens": 247
    },
    "wrong": "You answered without look. If the answer states anything about the app's data, look it up now. If it is only about what the app cannot do or where to do it, send the same JSON again."
   }
@@ -929,18 +975,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"answer\":{},\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"manager\":true}],\"unclear\":false}",
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"manager\":true}],\"unclear\":false}",
   "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.000253025,
-   "ms": 3266,
+   "usd": 0.000245775,
+   "ms": 1602,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
+    "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6570,
-    "output_tokens": 204
+    "output_tokens": 190
    }
   }
  },
@@ -962,17 +1008,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"unclear\":false}",
-  "s": 3.8,
+  "s": 3.6,
   "seen": {
    "looks": [],
-   "usd": 0.00022264500000000002,
-   "ms": 1323,
+   "usd": 0.00022252,
+   "ms": 1135,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 677,
+    "cache_creation_input_tokens": 684,
     "cache_read_input_tokens": 6582,
-    "output_tokens": 144
+    "output_tokens": 142
    }
   }
  },
@@ -996,15 +1042,15 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unclear\":false}",
-  "s": 3.8,
+  "s": 4.0,
   "seen": {
    "looks": [],
-   "usd": 0.00023129000000000002,
-   "ms": 1296,
+   "usd": 0.00023104,
+   "ms": 3185,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 682,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6584,
     "output_tokens": 160
    }
@@ -1028,17 +1074,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}]}",
-  "s": 4.1,
+  "s": 4.0,
   "seen": {
    "looks": [],
-   "usd": 0.00024299,
-   "ms": 1576,
+   "usd": 0.00026361500000000003,
+   "ms": 3580,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 184
+    "output_tokens": 225
    }
   }
  },
@@ -1060,17 +1106,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}],\"unclear\":false}",
-  "s": 3.4,
+  "s": 3.3,
   "seen": {
    "looks": [],
-   "usd": 0.00028849,
-   "ms": 1889,
+   "usd": 0.00029299,
+   "ms": 3302,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 676,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 275
+    "output_tokens": 285
    }
   }
  },
@@ -1094,17 +1140,17 @@
   ],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13]}],\"unclear\":false}",
-  "s": 4.0,
+  "s": 3.9,
   "seen": {
    "looks": [],
-   "usd": 0.000249065,
-   "ms": 2743,
+   "usd": 0.00024644,
+   "ms": 2259,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 677,
+    "cache_creation_input_tokens": 684,
     "cache_read_input_tokens": 6574,
-    "output_tokens": 197
+    "output_tokens": 190
    }
   }
  },
@@ -1117,33 +1163,74 @@
    "cancel Тарас Шевчук 40"
   ],
   "status": "check",
-  "answer": null,
-  "open": null,
+  "answer": {
+   "text": "Вчорашній аванс Тарасу Шевчуку на 40 € знайдено. Скасувати його можна після вашого підтвердження.",
+   "table": {
+    "head": "",
+    "rows": [
+     {
+      "name": "Хто",
+      "value": "Тарас Шевчук",
+      "was": "",
+      "note": "",
+      "big": false,
+      "off": false
+     },
+     {
+      "name": "Сума",
+      "value": "40,00 €",
+      "was": "",
+      "note": "",
+      "big": false,
+      "off": false
+     },
+     {
+      "name": "День",
+      "value": "29 груд.",
+      "was": "",
+      "note": "",
+      "big": false,
+      "off": false
+     }
+    ],
+    "more": ""
+   }
+  },
+  "open": {
+   "screen": "payments",
+   "id": 4,
+   "name": "Тарас Шевчук",
+   "day": null,
+   "until": null
+  },
   "calls": [
    "cancel Тарас Шевчук 40"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"found\":{\"person\":[4]},\"unclear\":false}",
+  "raw": "{\"answer\":{\"text\":\"Вчорашній аванс Тарасу Шевчуку на 40 € знайдено. Скасувати його можна після вашого підтвердження.\",\"about\":[{\"kind\":\"person\",\"id\":4}],\"show\":2,\"open\":{\"screen\":\"payments\",\"id\":4}},\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"found\":{\"person\":[4]},\"unclear\":false}",
   "s": 6.8,
   "seen": {
    "looks": [
     {
-     "sql": "SELECT id, kind, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND kind = 'advance' AND day = '2026-12-29' AND cancelled = 0",
-     "got": "{\"lookup\":1,\"columns\":[\"id\",\"kind\",\"person_id\",\"person\",\"amount\",\"day\",\"for_week\",\"comment\",\"cancelled\"],\"rows\":[[1,\"advance\",4,\"Тарас Шевчук\",40,\"2026-12-29\",null,null,0]],\"more\":false,\"count\":1}"
+     "sql": "SELECT kind, id, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND day = '2026-12-29' AND kind = 'advance' AND cancelled = 0",
+     "got": "{\"lookup\":1,\"columns\":[\"kind\",\"id\",\"person_id\",\"person\",\"amount\",\"day\",\"for_week\",\"comment\",\"cancelled\"],\"rows\":[[\"advance\",1,4,\"Тарас Шевчук\",40,\"2026-12-29\",null,null,0]],\"more\":false,\"count\":1}"
+    },
+    {
+     "sql": "SELECT person AS 'Хто', amount AS 'Сума, €', day AS 'День' FROM given WHERE person_id = 4 AND day = '2026-12-29' AND kind = 'advance' AND cancelled = 0",
+     "got": "{\"lookup\":2,\"columns\":[\"Хто\",\"Сума, €\",\"День\"],\"rows\":[[\"Тарас Шевчук\",40,\"2026-12-29\"]],\"more\":false,\"count\":1}"
     }
    ],
-   "usd": 0.000648845,
-   "ms": 10563,
-   "fixed": true,
+   "usd": 0.00064456,
+   "ms": 6214,
+   "fixed": false,
    "tokens": {
     "input_tokens": 6,
-    "cache_creation_input_tokens": 1349,
-    "cache_read_input_tokens": 21412,
-    "output_tokens": 531
-   },
-   "wrong": "Nothing is written yet, and the screen shows the commands itself. Send the same JSON with no answer. If the phrase also asked about something written earlier, keep that answer."
+    "cache_creation_input_tokens": 1270,
+    "cache_read_input_tokens": 21471,
+    "output_tokens": 541
+   }
   }
  },
  {
@@ -1164,17 +1251,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Петро Савчук\",\"phone\":\"612345678\",\"rate\":9}],\"unclear\":false}",
-  "s": 4.5,
+  "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.00028844,
-   "ms": 3567,
+   "usd": 0.00028019,
+   "ms": 3333,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 678,
     "cache_read_input_tokens": 6624,
-    "output_tokens": 274
+    "output_tokens": 258
    }
   }
  },
@@ -1195,18 +1282,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}],\"unclear\":false}",
-  "s": 5.0,
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}]}",
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.000311425,
-   "ms": 4071,
+   "usd": 0.000261425,
+   "ms": 3765,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 683,
     "cache_read_input_tokens": 6585,
-    "output_tokens": 320
+    "output_tokens": 220
    }
   }
  },
@@ -1228,17 +1315,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"person_off\",\"person\":14}],\"unclear\":false}",
-  "s": 4.3,
+  "s": 3.8,
   "seen": {
    "looks": [],
-   "usd": 0.000248345,
-   "ms": 1620,
+   "usd": 0.00024397,
+   "ms": 1472,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 684,
     "cache_read_input_tokens": 6577,
-    "output_tokens": 195
+    "output_tokens": 185
    }
   }
  },
@@ -1260,24 +1347,24 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mora\"}]}",
-  "s": 4.6,
+  "s": 3.5,
   "seen": {
    "looks": [],
-   "usd": 0.000300615,
-   "ms": 3735,
+   "usd": 0.00023849,
+   "ms": 1376,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
+    "cache_creation_input_tokens": 684,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 299
+    "output_tokens": 174
    }
   }
  },
  {
   "id": "uk11",
   "lang": "uk",
-  "verdict": "ok",
+  "verdict": "typo",
   "text": "У Педро нове поле, називається Монте Альто, одразу за мостом праворуч.",
   "want": [
    "field Pedro Ruiz / Монте Альто / одразу за мостом праворуч"
@@ -1286,23 +1373,23 @@
   "answer": null,
   "open": null,
   "calls": [
-   "field Pedro Ruiz / Монте Альто / одразу за мостом праворуч"
+   "field Pedro Ruiz / Monte Alto / одразу за мостом праворуч"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Монте Альто\",\"note\":\"одразу за мостом праворуч\"}]}",
-  "s": 4.5,
+  "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Monte Alto\",\"note\":\"одразу за мостом праворуч\"}]}",
+  "s": 5.1,
   "seen": {
    "looks": [],
-   "usd": 0.00028213,
-   "ms": 1657,
+   "usd": 0.00039713,
+   "ms": 4338,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6593,
-    "output_tokens": 262
+    "output_tokens": 492
    }
   }
  },
@@ -1323,18 +1410,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}],\"unclear\":false}",
-  "s": 4.1,
+  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}]}",
+  "s": 3.4,
   "seen": {
    "looks": [],
-   "usd": 0.00026828500000000005,
-   "ms": 2762,
+   "usd": 0.000273785,
+   "ms": 2374,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 683,
     "cache_read_input_tokens": 6571,
-    "output_tokens": 235
+    "output_tokens": 245
    }
   }
  },
@@ -1358,17 +1445,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"збір хурми\",\"field\":2,\"client\":1,\"day\":\"2026-12-31\"}],\"unclear\":false}",
-  "s": 5.5,
+  "s": 4.7,
   "seen": {
    "looks": [],
-   "usd": 0.000392025,
-   "ms": 4410,
+   "usd": 0.000376025,
+   "ms": 4113,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 683,
+    "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6595,
-    "output_tokens": 481
+    "output_tokens": 450
    }
   }
  },
@@ -1390,17 +1477,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"restock\",\"item\":1,\"qty\":10}]}",
-  "s": 4.1,
+  "s": 3.0,
   "seen": {
    "looks": [],
-   "usd": 0.00021732499999999998,
-   "ms": 2126,
+   "usd": 0.00022119999999999998,
+   "ms": 2052,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 675,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6575,
-    "output_tokens": 134
+    "output_tokens": 140
    }
   }
  },
@@ -1421,18 +1508,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Бензопила\",\"qty\":2}]}",
-  "s": 3.9,
+  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Бензопила\",\"qty\":2}],\"unclear\":false}",
+  "s": 3.5,
   "seen": {
    "looks": [],
-   "usd": 0.00022239500000000001,
-   "ms": 1306,
+   "usd": 0.000259395,
+   "ms": 1430,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6582,
-    "output_tokens": 143
+    "output_tokens": 217
    }
   }
  },
@@ -1461,18 +1548,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":1,\"hours\":8}],\"unclear\":false}",
-  "s": 4.8,
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":1,\"hours\":8}]}",
+  "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.00030099,
-   "ms": 3955,
+   "usd": 0.000311115,
+   "ms": 3879,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 300
+    "output_tokens": 320
    }
   }
  },
@@ -1493,18 +1580,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"day\":\"2026-12-29\",\"hours\":6}],\"unclear\":false}",
-  "s": 5.6,
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"day\":\"2026-12-29\",\"hours\":6}]}",
+  "s": 4.5,
   "seen": {
    "looks": [],
-   "usd": 0.00031292500000000003,
-   "ms": 4126,
+   "usd": 0.000327425,
+   "ms": 3992,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6585,
-    "output_tokens": 324
+    "output_tokens": 353
    }
   }
  },
@@ -1528,17 +1615,17 @@
   ],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Мельнику\",\"options\":[10,11]}],\"unclear\":false}",
-  "s": 4.7,
+  "s": 3.8,
   "seen": {
    "looks": [],
-   "usd": 0.00030360500000000003,
-   "ms": 3471,
+   "usd": 0.00029498,
+   "ms": 3569,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 677,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6578,
-    "output_tokens": 306
+    "output_tokens": 288
    }
   }
  },
@@ -1559,8 +1646,8 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"job\":1,\"hours\":0}],\"unclear\":false}",
-  "s": 6.2,
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"job\":1,\"day\":\"2026-12-30\",\"hours\":0}],\"found\":{\"person\":[4],\"job\":[1]}}",
+  "s": 5.9,
   "seen": {
    "looks": [
     {
@@ -1568,14 +1655,14 @@
      "got": "{\"lookup\":1,\"columns\":[\"person_id\",\"person\",\"day\",\"job_id\",\"job\",\"field\",\"hours\"],\"rows\":[[4,\"Тарас Шевчук\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null]],\"more\":false,\"count\":1}"
     }
    ],
-   "usd": 0.00048606,
-   "ms": 4899,
+   "usd": 0.00042052999999999996,
+   "ms": 4353,
    "fixed": false,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 1166,
-    "cache_read_input_tokens": 13841,
-    "output_tokens": 403
+    "cache_creation_input_tokens": 1042,
+    "cache_read_input_tokens": 13838,
+    "output_tokens": 303
    }
   }
  },
@@ -1591,7 +1678,7 @@
   ],
   "status": "answer",
   "answer": {
-   "text": "Прогноз погоди застосунок не зберігає, тож сказати, яка завтра буде погода, не можу. Перевірте її в будь-якому сервісі прогнозу.",
+   "text": "Застосунок не записує погоду, тож про завтрашню погоду я нічого сказати не можу. Перевірте прогноз в іншому застосунку або на сайті погоди.",
    "table": null
   },
   "open": null,
@@ -1599,20 +1686,20 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"answer\":{\"text\":\"Прогноз погоди застосунок не зберігає, тож сказати, яка завтра буде погода, не можу. Перевірте її в будь-якому сервісі прогнозу.\"},\"unclear\":false}",
-  "s": 5.6,
+  "raw": "{\"answer\":{\"text\":\"Застосунок не записує погоду, тож про завтрашню погоду я нічого сказати не можу. Перевірте прогноз в іншому застосунку або на сайті погоди.\"}}",
+  "s": 5.0,
   "seen": {
    "looks": [],
-   "usd": 0.00041770000000000007,
-   "ms": 6474,
+   "usd": 0.00044028499999999995,
+   "ms": 6101,
    "fixed": true,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 984,
-    "cache_read_input_tokens": 13830,
-    "output_tokens": 312
+    "cache_creation_input_tokens": 1029,
+    "cache_read_input_tokens": 13826,
+    "output_tokens": 346
    },
-   "wrong": "answer.text must be only in Ukrainian. These words are not: погоды, поэтому, её. Send the whole JSON again."
+   "wrong": "You answered without look. If the answer states anything about the app's data, look it up now. If it is only about what the app cannot do or where to do it, send the same JSON again."
   }
  },
  {
@@ -1632,18 +1719,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"found\":{},\"unclear\":false}",
-  "s": 4.0,
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"found\":{\"person\":[2]}}",
+  "s": 3.4,
   "seen": {
    "looks": [],
-   "usd": 0.000229135,
-   "ms": 2088,
+   "usd": 0.00021751,
+   "ms": 1746,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6581,
-    "output_tokens": 156
+    "output_tokens": 133
    }
   }
  },
@@ -1667,17 +1754,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unclear\":false}",
-  "s": 4.2,
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.000229455,
-   "ms": 1600,
+   "usd": 0.00022607999999999998,
+   "ms": 1434,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 676,
     "cache_read_input_tokens": 6588,
-    "output_tokens": 157
+    "output_tokens": 151
    }
   }
  },
@@ -1698,18 +1785,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}],\"unclear\":false}",
-  "s": 4.9,
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}]}",
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.00026524000000000003,
-   "ms": 3556,
+   "usd": 0.00022149000000000002,
+   "ms": 2872,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 682,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 228
+    "output_tokens": 141
    }
   }
  },
@@ -1731,17 +1818,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}]}",
-  "s": 5.4,
+  "s": 5.1,
   "seen": {
    "looks": [],
-   "usd": 0.00034422,
-   "ms": 3923,
+   "usd": 0.00029822000000000003,
+   "ms": 3198,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6577,
-    "output_tokens": 386
+    "output_tokens": 294
    }
   }
  },
@@ -1764,18 +1851,18 @@
    "¿Cuánto dinero?"
   ],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13]}],\"unclear\":false}",
-  "s": 4.7,
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13]}]}",
+  "s": 4.3,
   "seen": {
    "looks": [],
-   "usd": 0.000244065,
-   "ms": 2837,
+   "usd": 0.000229065,
+   "ms": 2751,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 677,
+    "cache_creation_input_tokens": 685,
     "cache_read_input_tokens": 6574,
-    "output_tokens": 187
+    "output_tokens": 155
    }
   }
  },
@@ -1796,23 +1883,23 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"found\":{\"person\":[4]}}",
-  "s": 6.3,
+  "raw": "```json\n{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"amount\":40,\"day\":\"2026-12-29\"}],\"unclear\":false}\n```",
+  "s": 7.2,
   "seen": {
    "looks": [
     {
-     "sql": "SELECT kind, id, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND day = '2026-12-29' AND kind = 'advance' AND cancelled = 0",
+     "sql": "SELECT kind, id, person_id, person, amount, day, for_week, comment, cancelled FROM given WHERE person_id = 4 AND day = '2026-12-29' AND cancelled = 0",
      "got": "{\"lookup\":1,\"columns\":[\"kind\",\"id\",\"person_id\",\"person\",\"amount\",\"day\",\"for_week\",\"comment\",\"cancelled\"],\"rows\":[[\"advance\",1,4,\"Тарас Шевчук\",40,\"2026-12-29\",null,null,0]],\"more\":false,\"count\":1}"
     }
    ],
-   "usd": 0.000465115,
-   "ms": 4612,
+   "usd": 0.000571195,
+   "ms": 6089,
    "fixed": false,
    "tokens": {
     "input_tokens": 4,
     "cache_creation_input_tokens": 1003,
-    "cache_read_input_tokens": 13834,
-    "output_tokens": 402
+    "cache_read_input_tokens": 13842,
+    "output_tokens": 614
    }
   }
  },
@@ -1834,17 +1921,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Pablo Serrano\",\"phone\":\"612345678\",\"rate\":9}],\"unclear\":false}",
-  "s": 5.0,
+  "s": 5.1,
   "seen": {
    "looks": [],
-   "usd": 0.00025115,
-   "ms": 3073,
+   "usd": 0.00032889999999999997,
+   "ms": 4144,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 678,
+    "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6620,
-    "output_tokens": 200
+    "output_tokens": 355
    }
   }
  },
@@ -1866,17 +1953,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}]}",
-  "s": 4.7,
+  "s": 4.0,
   "seen": {
    "looks": [],
-   "usd": 0.00021274,
-   "ms": 1257,
+   "usd": 0.000222615,
+   "ms": 1225,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 682,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6579,
-    "output_tokens": 123
+    "output_tokens": 143
    }
   }
  },
@@ -1898,17 +1985,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"person_off\",\"person\":14}],\"unclear\":false}",
-  "s": 5.1,
+  "s": 4.8,
   "seen": {
    "looks": [],
-   "usd": 0.00023697,
-   "ms": 3008,
+   "usd": 0.00032047000000000005,
+   "ms": 3647,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 680,
     "cache_read_input_tokens": 6577,
-    "output_tokens": 172
+    "output_tokens": 339
    }
   }
  },
@@ -1930,17 +2017,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mora\"}]}",
-  "s": 4.6,
+  "s": 3.3,
   "seen": {
    "looks": [],
-   "usd": 0.00021896,
-   "ms": 2155,
+   "usd": 0.000210585,
+   "ms": 1956,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 676,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6576,
-    "output_tokens": 137
+    "output_tokens": 119
    }
   }
  },
@@ -1962,17 +2049,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Monte Alto\",\"note\":\"pasado el puente a la derecha\"}],\"unclear\":false}",
-  "s": 4.9,
+  "s": 3.9,
   "seen": {
    "looks": [],
-   "usd": 0.000339045,
-   "ms": 3430,
+   "usd": 0.00028904500000000004,
+   "ms": 2954,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 683,
     "cache_read_input_tokens": 6597,
-    "output_tokens": 376
+    "output_tokens": 275
    }
   }
  },
@@ -1985,7 +2072,10 @@
    "done Полив"
   ],
   "status": "check",
-  "answer": null,
+  "answer": {
+   "text": "Trabajo de Las Palmas marcado como terminado.",
+   "table": null
+  },
   "open": null,
   "calls": [
    "done Полив"
@@ -1993,18 +2083,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}]}",
-  "s": 4.5,
+  "raw": "{\"answer\":{\"text\":\"Trabajo de Las Palmas marcado como terminado.\"},\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}],\"unclear\":false}",
+  "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.000247845,
-   "ms": 3217,
+   "usd": 0.000269595,
+   "ms": 3398,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6577,
-    "output_tokens": 194
+    "output_tokens": 237
    }
   }
  },
@@ -2021,24 +2111,24 @@
   "answer": null,
   "open": null,
   "calls": [
-   "assign Ahmed Benali Recoger caquis @ La Loma M",
-   "assign Juan García Recoger caquis @ La Loma M"
+   "assign Ahmed Benali recoger caquis @ La Loma M",
+   "assign Juan García recoger caquis @ La Loma M"
   ],
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"Recoger caquis\",\"field\":2,\"client\":1,\"day\":\"2026-12-31\"}]}",
-  "s": 5.6,
+  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"recoger caquis\",\"field\":2,\"client\":1,\"day\":\"2026-12-31\"}],\"unclear\":false}",
+  "s": 5.2,
   "seen": {
    "looks": [],
-   "usd": 0.00040119499999999997,
-   "ms": 3703,
+   "usd": 0.00036582,
+   "ms": 3850,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 681,
+    "cache_creation_input_tokens": 682,
     "cache_read_input_tokens": 6587,
-    "output_tokens": 500
+    "output_tokens": 429
    }
   }
  },
@@ -2060,17 +2150,17 @@
   ],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"restock\",\"item\":1,\"qty\":10}]}",
-  "s": 3.3,
+  "s": 3.9,
   "seen": {
    "looks": [],
-   "usd": 0.000225885,
-   "ms": 2219,
+   "usd": 0.00024213499999999998,
+   "ms": 2709,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
+    "cache_creation_input_tokens": 677,
     "cache_read_input_tokens": 6581,
-    "output_tokens": 150
+    "output_tokens": 183
    }
   }
  },
@@ -2092,17 +2182,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Motosierra\",\"qty\":2}],\"unclear\":false}",
-  "s": 3.3,
+  "s": 3.9,
   "seen": {
    "looks": [],
-   "usd": 0.0002375,
-   "ms": 2155,
+   "usd": 0.000274625,
+   "ms": 2146,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 680,
+    "cache_creation_input_tokens": 681,
     "cache_read_input_tokens": 6580,
-    "output_tokens": 173
+    "output_tokens": 247
    }
   }
  },
@@ -2131,27 +2221,27 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[2,3,4,5,6],\"job\":1,\"hours\":8}],\"found\":{\"person\":[2,3,4,5,6],\"job\":[1]},\"unclear\":false}",
-  "s": 6.1,
+  "raw": "```json\n{\"commands\":[{\"type\":\"hours\",\"people\":[2,3,4,5,6],\"job\":1,\"hours\":8}],\"found\":{\"person\":[2,3,4,5,6]},\"unclear\":false}\n```",
+  "s": 6.2,
   "seen": {
    "looks": [
     {
-     "sql": "SELECT person_id, person, job_id, job, field, day, hours FROM placed WHERE field = 'Huerta Norte' AND day = '2026-12-30'",
-     "got": "{\"lookup\":1,\"columns\":[\"person_id\",\"person\",\"job_id\",\"job\",\"field\",\"day\",\"hours\"],\"rows\":[[2,\"Ahmed Benali\",1,\"Мандарины\",\"Huerta Norte\",\"2026-12-30\",null],[3,\"Juan García\",1,\"Мандарины\",\"Huerta Norte\",\"2026-12-30\",null],[4,\"Тарас Шевчук\",1,\"Мандарины\",\"Huerta Norte\",\"2026-12-30\",null],[5,\"Олена Коваленко\",1,\"Мандарины\",\"Huerta Norte\",\"2026-12-30\",null],[6,\"Mohamed El Idrissi\",1,\"Мандарины\",\"Huerta Norte\",\"2026-12-30\",null]],\"more\":false,\"count\":5}"
+     "sql": "SELECT person_id, person, day, job_id, job, field, hours FROM placed WHERE field = 'Huerta Norte' AND day = '2026-12-30'",
+     "got": "{\"lookup\":1,\"columns\":[\"person_id\",\"person\",\"day\",\"job_id\",\"job\",\"field\",\"hours\"],\"rows\":[[2,\"Ahmed Benali\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null],[3,\"Juan García\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null],[4,\"Тарас Шевчук\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null],[5,\"Олена Коваленко\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null],[6,\"Mohamed El Idrissi\",\"2026-12-30\",1,\"Мандарины\",\"Huerta Norte\",null]],\"more\":false,\"count\":5}"
     },
     {
-     "sql": "SELECT 1",
-     "got": "{\"lookup\":2,\"columns\":[\"1\"],\"rows\":[[1]],\"more\":false,\"count\":1}"
+     "sql": "SELECT id, title, field, status FROM jobs WHERE fields LIKE '%Huerta Norte%'",
+     "got": "SQL error: no such column: field"
     }
    ],
-   "usd": 0.0006485550000000001,
-   "ms": 6006,
+   "usd": 0.0006241749999999999,
+   "ms": 5279,
    "fixed": false,
    "tokens": {
-    "input_tokens": 6,
-    "cache_creation_input_tokens": 1337,
-    "cache_read_input_tokens": 21633,
-    "output_tokens": 529
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1371,
+    "cache_read_input_tokens": 13840,
+    "output_tokens": 628
    }
   }
  },
@@ -2173,17 +2263,17 @@
   "questions": [],
   "then": null,
   "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"day\":\"2026-12-29\",\"hours\":6}]}",
-  "s": 3.8,
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.000279665,
-   "ms": 2825,
+   "usd": 0.00032191500000000004,
+   "ms": 3379,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
-    "cache_creation_input_tokens": 685,
+    "cache_creation_input_tokens": 683,
     "cache_read_input_tokens": 6584,
-    "output_tokens": 256
+    "output_tokens": 341
    }
   }
  },
@@ -2206,18 +2296,23 @@
    "He oído «José». ¿Quién es?"
   ],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"José\",\"options\":[8,9]}]}",
-  "s": 3.9,
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30,\"day\":\"2026-12-30\"}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"José\",\"options\":[8,9]}],\"unclear\":false}",
+  "s": 4.8,
   "seen": {
-   "looks": [],
-   "usd": 0.000304825,
-   "ms": 2967,
+   "looks": [
+    {
+     "sql": "SELECT id, name, works_now FROM people WHERE name LIKE '%José%' OR name LIKE '%Jose%'",
+     "got": "{\"lookup\":1,\"columns\":[\"id\",\"name\",\"works_now\"],\"rows\":[[8,\"José Martínez\",1],[9,\"José Luis Fernández\",1]],\"more\":false,\"count\":2}"
+    }
+   ],
+   "usd": 0.00044875,
+   "ms": 2529,
    "fixed": false,
    "tokens": {
-    "input_tokens": 2,
-    "cache_creation_input_tokens": 679,
-    "cache_read_input_tokens": 6575,
-    "output_tokens": 308
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1052,
+    "cache_read_input_tokens": 13835,
+    "output_tokens": 357
    }
   }
  },
@@ -2238,18 +2333,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"hours\":0}],\"unclear\":false}",
-  "s": 4.1,
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"day\":\"2026-12-30\",\"hours\":0}]}",
+  "s": 4.4,
   "seen": {
    "looks": [],
-   "usd": 0.000311795,
-   "ms": 3659,
+   "usd": 0.000343295,
+   "ms": 3146,
    "fixed": false,
    "tokens": {
     "input_tokens": 2,
     "cache_creation_input_tokens": 679,
     "cache_read_input_tokens": 6572,
-    "output_tokens": 322
+    "output_tokens": 385
    }
   }
  },
@@ -2265,7 +2360,7 @@
   ],
   "status": "answer",
   "answer": {
-   "text": "La aplicación no guarda el tiempo ni la previsión meteorológica. Para saber cómo estará mañana, mire una app del tiempo o un servicio meteorológico.",
+   "text": "Esta aplicación no guarda el tiempo ni las previsiones meteorológicas, así que no puedo decirle cómo estará mañana. Para eso necesitará consultar una app del tiempo o un servicio meteorológico.",
    "table": null
   },
   "open": null,
@@ -2273,18 +2368,18 @@
   "stops": [],
   "questions": [],
   "then": null,
-  "raw": "{\"answer\":{\"text\":\"La aplicación no guarda el tiempo ni la previsión meteorológica. Para saber cómo estará mañana, mire una app del tiempo o un servicio meteorológico.\"},\"unclear\":false}",
-  "s": 4.7,
+  "raw": "{\"answer\":{\"text\":\"Esta aplicación no guarda el tiempo ni las previsiones meteorológicas, así que no puedo decirle cómo estará mañana. Para eso necesitará consultar una app del tiempo o un servicio meteorológico.\"},\"unclear\":false}",
+  "s": 4.1,
   "seen": {
    "looks": [],
-   "usd": 0.00040695000000000005,
-   "ms": 6309,
+   "usd": 0.00039925999999999997,
+   "ms": 4774,
    "fixed": true,
    "tokens": {
     "input_tokens": 4,
-    "cache_creation_input_tokens": 970,
-    "cache_read_input_tokens": 13830,
-    "output_tokens": 294
+    "cache_creation_input_tokens": 948,
+    "cache_read_input_tokens": 13836,
+    "output_tokens": 284
    },
    "wrong": "You answered without look. If the answer states anything about the app's data, look it up now. If it is only about what the app cannot do or where to do it, send the same JSON again."
   }

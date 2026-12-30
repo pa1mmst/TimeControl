@@ -495,6 +495,7 @@
   "cmd_more": "y {n} más",
   "cmd_more_many": "no se muestran todos",
   "cmd_answer_rows": "Esto es lo que hay registrado:",
+  "cmd_answer_unwritten": "No se ha guardado nada.",
   "cmd_answer_none": "No se ha podido responder con exactitud. Pregúntelo de otra forma.",
   "cmd_v_advance": "adelanto",
   "cmd_v_payout": "pago",
