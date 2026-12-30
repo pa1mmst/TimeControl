@@ -31,13 +31,17 @@ _ORDERS = frozenset("""
 сделай сделайте оголоси оголосіть напишіть повідом повідомте надішли зроби зробіть
 anuncia di dile diles decid escribe escríbele escríbeles avisa avísale avísales manda haz
 """.split())  # noqa: SIM905 — так список читается
-_ADDRESS = frozenset("""
-всем всех людям ребятам работникам рабочим объявление сообщение
-всім усім хлопцям робітникам оголошення повідомлення
-a al todos todas los las la el gente trabajadores un anuncio aviso mensaje
-""".split())  # noqa: SIM905
-# Эти слова стоят и после имени: «скажи Хуану, что …», «на сборе, пожалуйста».
+# После них сообщение начинается и без запятой: «объяви всем что …».
 _LINK = frozenset("что пожалуйста що будь ласка que por favor".split())  # noqa: SIM905
+# «объявление на воротах не срывать» — тут это предмет, а не обращение: нужна запятая.
+_NOTICES = frozenset("объявление сообщение оголошення повідомлення anuncio aviso mensaje".split())  # noqa: SIM905
+_ADDRESS = frozenset("""
+всем всех людям ребятам работникам рабочим
+всім усім хлопцям робітникам
+a al todos todas los las la el gente trabajadores un
+""".split()) | _LINK | _NOTICES  # noqa: SIM905
+# До имени это «кому», внутри имени («Recogida de naranjas») — часть имени.
+_PREPOSITIONS = frozenset("на для по a de del".split())  # noqa: SIM905
 # Только когда пишут людям работы: «работы завтра не будет», «по одному не заходить» — текст.
 _JOB_ADDRESS = frozenset("""
 на для по бригаде бригады людей работе работы бригаді бригади роботі роботу de del cuadrilla trabajo
@@ -63,35 +67,50 @@ def _checked(text: str, phrase: str, called: str, job: bool) -> str:
     same = cut >= 0 and all(w == s or w.isdigit() and _CARDINALS.get(s) == str(int(w))
                             for s, w in zip(said[cut:], written, strict=True))
     same = same and _COMPOUND.findall(text) == _COMPOUND.findall(phrase)
-    same = same and _addressed(said[:cut], _plain(called), job)
-    # «на поле 3, берите»: номер из названия отрезан вместе с обращением, только если после
-    # него запятая или двоеточие — иначе это может быть «3 ящика».
-    if not text or same and not (cut and said[cut - 1].isdigit() and cut not in names.breaks(phrase)):
-        return text
-    return phrase.strip()
+    same = same and _addressed(said[:cut], _plain(called), job, cut in names.breaks(phrase))
+    return text if same or not text else phrase.strip()
 
 
-def _addressed(head: list[str], name: list[str], job: bool) -> bool:
+def _addressed(head: list[str], name: list[str], job: bool, stop: bool) -> bool:
     """Всё отрезанное — обращение: приказ, «кому» и имя работы или человека в любом падеже.
-    Имя сказано подряд и один раз, после него только приказ и «что»: в «людям на поливе полив
-    отменяется» и «на сборе: по одному не заходить» дальше уже текст."""
+    Имя сказано подряд и один раз, после него «на», «по», «работы» — уже текст.
+
+    Где обращение кончается, не всегда понятно («на сборе мандарины не трогать» при работе
+    «Сбор мандаринов», «на поле три ящика не брать»). Тогда после отрезанного нужна запятая
+    или двоеточие (stop) — или «что»."""
     free = list(name)
-    named = closed = False
+    named = closed = unsure = False
     orders = 0
     for word in head:
-        hit = None if closed else next((n for n in free if names._alike(n, word)), None)
+        hit = None
+        if not closed and (named or word not in _PREPOSITIONS):
+            hit = next((n for n in free if _same(n, word)), None)
         if hit:
             free.remove(hit)
             named = True
+            unsure = unsure or names._sound(hit) != names._sound(word)
             continue
         closed = named
         if word in _ORDERS:
             orders += 1
-        elif not (word in _LINK
-                  or not named and (word in _ADDRESS or job and word in _JOB_ADDRESS)):
+        elif word in _ADDRESS or job and not named and word in _JOB_ADDRESS:
+            unsure = unsure or named and word not in _LINK
+        else:
             return False
     # «на», «по», «работы» без имени работы — не обращение, а начало сообщения.
-    return orders <= 1 and (named or not any(w in _JOB_ADDRESS for w in head))
+    if orders > 1 or not named and any(w in _JOB_ADDRESS for w in head):
+        return False
+    unsure = unsure or bool(_NOTICES.intersection(head)) or any(
+        w.isdigit() or w in _CARDINALS for w in head[-1:])
+    return not unsure or stop or head[-1] in _LINK
+
+
+def _same(name: str, word: str) -> bool:
+    """Слово из названия. Номер — только цифрой или числом словом: «семена» — не «7»."""
+    if name.isdigit():
+        number = str(int(name))
+        return word == number or _CARDINALS.get(word) == number
+    return names._alike(name, word) > 0
 
 
 def _plain(text: str) -> list[str]:
