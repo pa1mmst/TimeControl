@@ -791,13 +791,13 @@
             "cmdExamples": "Например:",
             "cmdExample1": "«Всем на обрезке по восемь часов»",
             "cmdExample2": "«Ахмеду аванс пятьдесят евро»",
-            "cmdExample3": "«Новое поле у Педро, сразу за мостом»",
+            "cmdExample3": "«Сколько я должен Ахмеду?»",
             "cmdReady": "Готово",
             "cmdType": "Написать текстом",
             "cmdThinking": "Сейчас разберусь…",
             "cmdHeard": "Вы сказали: «{text}»",
             "cmdEdit": "Исправить",
-            "cmdEditTitle": "Что записать",
+            "cmdEditTitle": "Что спросить или записать",
             "cmdUnclear": "Не получилось понять",
             "cmdFailed": "Не получилось",
             "cmdAgain": "Сказать ещё раз",
@@ -832,7 +832,15 @@
             "cmdNeedsFirst": "сначала должно записаться то, что выше",
             "cmdKept": "часы тем временем изменили у: {names}",
             "cmdNoMic": "Телефон не дал микрофон. Разрешите его для Telegram в настройках телефона или напишите текстом.",
-            "cmdNoRecord": "Записать звук здесь не получилось. Напишите текстом."
+            "cmdNoRecord": "Записать звук здесь не получилось. Напишите текстом.",
+            "cmdAskMore": "Спросить ещё",
+            "cmdDelete": "Удалить?",
+            "cmdGone": "Исчезнет насовсем, вернуть нельзя",
+            "cmdYesDelete": "Да, удалить",
+            "cmdYesBoth": "Да, записать и удалить",
+            "cmdGo": "Открыть: {what}",
+            "cmdGo.invite": "приглашение для {name}",
+            "cmdGo.client_report": "отчёт для {name}"
         },
         "uk": {
             "givenForWeek": "за {r}",
@@ -1541,13 +1549,13 @@
             "cmdExamples": "Наприклад:",
             "cmdExample1": "«Усім на обрізці по вісім годин»",
             "cmdExample2": "«Ахмеду аванс п’ятдесят євро»",
-            "cmdExample3": "«Нове поле в Педро, одразу за мостом»",
+            "cmdExample3": "«Скільки я винен Ахмеду?»",
             "cmdReady": "Готово",
             "cmdType": "Написати текстом",
             "cmdThinking": "Зараз розберуся…",
             "cmdHeard": "Ви сказали: «{text}»",
             "cmdEdit": "Виправити",
-            "cmdEditTitle": "Що записати",
+            "cmdEditTitle": "Що запитати або записати",
             "cmdUnclear": "Не вдалося зрозуміти",
             "cmdFailed": "Не вдалося",
             "cmdAgain": "Сказати ще раз",
@@ -1582,7 +1590,15 @@
             "cmdNeedsFirst": "спочатку має записатися те, що вище",
             "cmdKept": "години тим часом змінили в: {names}",
             "cmdNoMic": "Телефон не дав доступу до мікрофона. Дозвольте його для Telegram у налаштуваннях телефону або напишіть текстом.",
-            "cmdNoRecord": "Записати звук тут не вдалося. Напишіть текстом."
+            "cmdNoRecord": "Записати звук тут не вдалося. Напишіть текстом.",
+            "cmdAskMore": "Запитати ще",
+            "cmdDelete": "Видалити?",
+            "cmdGone": "Зникне назавжди, повернути не можна",
+            "cmdYesDelete": "Так, видалити",
+            "cmdYesBoth": "Так, записати і видалити",
+            "cmdGo": "Відкрити: {what}",
+            "cmdGo.invite": "запрошення для {name}",
+            "cmdGo.client_report": "звіт для {name}"
         },
         "es": {
             "givenForWeek": "de {r}",
@@ -2291,13 +2307,13 @@
             "cmdExamples": "Por ejemplo:",
             "cmdExample1": "«Todos en la poda, ocho horas»",
             "cmdExample2": "«A Ahmed, un adelanto de cincuenta euros»",
-            "cmdExample3": "«Un campo nuevo de Pedro, justo pasado el puente»",
+            "cmdExample3": "«¿Cuánto le debo a Ahmed?»",
             "cmdReady": "Listo",
             "cmdType": "Escribirlo",
             "cmdThinking": "Un momento…",
             "cmdHeard": "Ha dicho: «{text}»",
             "cmdEdit": "Corregir",
-            "cmdEditTitle": "Qué registrar",
+            "cmdEditTitle": "Qué preguntar o registrar",
             "cmdUnclear": "No se ha entendido",
             "cmdFailed": "No ha funcionado",
             "cmdAgain": "Decirlo otra vez",
@@ -2332,7 +2348,15 @@
             "cmdNeedsFirst": "primero tiene que registrarse lo de arriba",
             "cmdKept": "mientras tanto han cambiado las horas de: {names}",
             "cmdNoMic": "El teléfono no ha dado acceso al micrófono. Permítalo a Telegram en los ajustes del teléfono o escríbalo.",
-            "cmdNoRecord": "Aquí no se pudo grabar el sonido. Escríbalo."
+            "cmdNoRecord": "Aquí no se pudo grabar el sonido. Escríbalo.",
+            "cmdAskMore": "Preguntar otra cosa",
+            "cmdDelete": "¿Eliminar?",
+            "cmdGone": "Desaparecerá para siempre, no se puede recuperar",
+            "cmdYesDelete": "Sí, eliminar",
+            "cmdYesBoth": "Sí, registrar y eliminar",
+            "cmdGo": "Abrir: {what}",
+            "cmdGo.invite": "invitación para {name}",
+            "cmdGo.client_report": "informe para {name}"
         }
     };
 
@@ -5545,11 +5569,11 @@
     /* ========================================================
      * 14. ДЕНЬГИ РУКОВОДИТЕЛЯ: вкладки (Выплаты | Отчёты)
      * ======================================================== */
-    async function loadReports() {
+    async function loadReports(tab) {
         showScreen('reports');
-        state.reportsTab = 'payouts';
+        state.reportsTab = tab || 'payouts';
         document.querySelectorAll('#reportsSegment .segment__btn').forEach((b) => {
-            b.classList.toggle('is-active', b.getAttribute('data-reports-tab') === 'payouts');
+            b.classList.toggle('is-active', b.getAttribute('data-reports-tab') === state.reportsTab);
         });
         renderReportsBody();
     }
@@ -7787,13 +7811,14 @@
         else if (action === 'voice-del') voiceDelete(button, locId);
     }
     /* ========================================================
-     * 16b. ГОЛОС (доска #78): микрофон в нижней панели (#navMic), руководитель говорит фразу, сервер отвечает вопросом
-     *      или списком того, что изменится; пишется только после «Да, записать» — теми же
-     *      запросами, что у ручного ввода. Кнопки нет, пока на сервере не настроено.
+     * 16b. ГОЛОС (доска #78): микрофон в нижней панели (#navMic), руководитель спрашивает или говорит, что сделать.
+     *      Сервер отвечает словами и строками из данных (доска #81), вопросом «кто это?» или списком
+     *      того, что изменится; пишется только после «Да, записать» — теми же запросами, что у
+     *      ручного ввода. Кнопки нет, пока на сервере не настроено.
      * ======================================================== */
     const CMD_MAX_S = 30;     // то же в app/services/speech.py
     const CMD_RATE = 16000;
-    const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
+    const CMD_WAIT_MS = 120000; // распознать (до 50 с) и понять (до 65 с): сервер сдаётся раньше телефона
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
     const CMD_BARS = 21;      // столбиков в волне
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
@@ -7900,7 +7925,7 @@
         if (!cmdLive(c)) return;
         const html = { asking: cmdListenHtml, recording: cmdListenHtml, thinking: cmdThinkHtml, ask: cmdAskHtml,
             check: cmdCheckHtml, writing: cmdCheckHtml, written: cmdCheckHtml, nothing: cmdCheckHtml,
-            unclear: cmdFailHtml, failed: cmdFailHtml, edit: cmdEditHtml }[c.phase];
+            answer: cmdAnswerHtml, unclear: cmdFailHtml, failed: cmdFailHtml, edit: cmdEditHtml }[c.phase];
         c.box.innerHTML = html(c);
         const input = c.box.querySelector('[data-cmd-focus]');
         if (input) input.focus();
@@ -7940,6 +7965,82 @@
             '<textarea rows="4" maxlength="1000" data-cmd-value data-cmd-focus data-testid="cmd-text">' +
             escapeHtml(c.typed || (c.plan ? c.plan.text : '')) + '</textarea><div class="sheet__actions">' +
             cmdBtn('btn--primary', 'text', t('cmdReady')) + '</div></form>' + sheetExitHtml();
+    }
+
+    /* --- Ответ на вопрос (доска #81) --- */
+    // Словами ответила модель; строки под ответом — прямо из данных приложения.
+    function cmdSaidHtml(a) {
+        if (!a) return '';
+        const from = a.table;
+        return '<p class="cmd-answer" role="status" data-testid="cmd-answer">' + escapeHtml(a.text) + '</p>' +
+            (from ? '<div class="cmd-step" data-testid="cmd-from">' +
+                (from.head ? '<p class="cmd-note">' + escapeHtml(from.head) + '</p>' : '') +
+                from.rows.map(cmdRowHtml).join('') +
+                (from.more ? '<p class="cmd-note">' + escapeHtml(from.more) + '</p>' : '') + '</div>' : '');
+    }
+
+    function cmdAnswerHtml(c) {
+        const go = c.plan.open;
+        return cmdHeardHtml(c) + cmdSaidHtml(c.plan.answer) + '<div class="sheet__actions">' +
+            (go ? cmdBtn('btn--primary', 'go', t('cmdGo', { what: cmdGoName(go) })) : '') +
+            cmdBtn(go ? 'btn--outline' : 'btn--primary', 'speak', t('cmdAskMore')) + '</div>' + sheetExitHtml('close');
+    }
+
+    function cmdGoName(o) {
+        switch (o.screen) {
+            case 'today': return t('todayTitle');
+            case 'day': return fmtDay(o.day);
+            case 'jobs': return t('navTasks');
+            case 'money': return t('navMoney');
+            case 'people': return t('teamTabPeople');
+            case 'invite': return t('cmdGo.invite', { name: o.name });
+            case 'clients': return t('clientsTitle');
+            case 'client_report': return t('cmdGo.client_report', { name: o.name });
+            case 'inventory': return t('teamTabInventory');
+            case 'payments': return t('givenTitle') + (o.name ? ', ' + o.name : '');
+            case 'reports': return t('reportsTitle');
+            case 'changes': return t('tabChanges');
+            default: return o.name; // человек, работа, заказчик, вещь
+        }
+    }
+
+    // Экран под ответом: те же входы, что у кнопок приложения.
+    async function cmdGo(o) {
+        closeSheet(true);
+        // Пока экран читался, ушли на другой — окно поверх него не открываем.
+        const over = (view, open) => { if (state.view === view && !$('#sheetRoot').innerHTML) open(); };
+        switch (o.screen) {
+            case 'today': return loadManagerDash();
+            case 'day':
+                await loadManagerDash();
+                return state.view === 'manager-dash' && state.day ? dayRun(() => openDayOn(o.day)) : null;
+            case 'jobs': state.tasksSeg = 'active'; return loadTasks();
+            case 'job': return openMatrix(o.id);
+            case 'money':
+                state.payQuery = '';
+                state.payPlace = null;
+                state.payMonth = null;
+                state.payWeek = o.day || null;
+                return loadMoney();
+            case 'person': return openUserSummary(o.id, o.day);
+            case 'people': return loadTeam('people');
+            case 'invite':
+                await loadTeam('people');
+                return over('team', () => openInviteSheet(o.id, o.name));
+            case 'clients': return loadTeam('clients');
+            case 'client':
+                await loadClients();
+                return over('team', () => openClientSheet(o.id));
+            case 'client_report': return openClientReport({ id: o.id, name: o.name }, { start: o.day, end: o.until });
+            case 'inventory': return loadTeam('inventory');
+            case 'item':
+                await loadInventory();
+                return over('team', () => openItemSheet(o.id));
+            case 'payments': return openGivenSheet(o.id, o.name);
+            case 'reports': return loadReports();
+            case 'changes': return loadReports('changes');
+            default: return null;
+        }
     }
 
     /* --- Вопрос: имя или число не ясны --- */
@@ -8053,24 +8154,30 @@
                 (next ? s.notes.slice(1) : s.notes).map((n) => '<p class="cmd-note">' + escapeHtml(n) + '</p>').join('') +
                 '</div>' + drop + '</div>' + cmdStateHtml(c, s) + '</div>';
         }
-        return '<div class="cmd-step" data-testid="cmd-step" data-type="' + escapeHtml(s.type) + '"><div class="cmd-step__head"><h4>' +
-            escapeHtml(s.title) + '</h4>' + drop + '</div>' + where +
+        // Удаление видно сразу: красным, крупно, что исчезнет, и что вернуть нельзя.
+        return '<div class="cmd-step' + (s.gone ? ' cmd-step--gone' : '') + '" data-testid="cmd-step" data-type="' +
+            escapeHtml(s.type) + '"><div class="cmd-step__head"><h4>' + escapeHtml(s.title) + '</h4>' + drop + '</div>' + where +
+            (s.gone ? '<p class="cmd-gone" data-testid="cmd-gone">' + escapeHtml(t('cmdGone')) + '</p>' : '') +
             (s.stop ? '<p class="warn-text" data-testid="cmd-wont">' + escapeHtml(t('cmdWontWrite', { why: s.stop })) + '</p>' : '') +
             s.rows.map(cmdRowHtml).join('') +
             s.notes.map((n) => '<p class="cmd-note">' + escapeHtml(n) + '</p>').join('') + cmdStateHtml(c, s) + '</div>';
     }
 
     function cmdCheckHtml(c) {
-        const title = { check: t('cmdCheck'), nothing: t('cmdNothing'), writing: t('cmdWriting'), written: c.past ? t('cmdPast') : t('cmdPartly') }[c.phase];
+        const real = c.plan.steps.filter((s) => s.calls.length);
+        const gone = real.filter((s) => s.gone).length;
+        const only = !!gone && gone === real.length; // в этой фразе только удаление
+        const title = { check: only ? t('cmdDelete') : t('cmdCheck'), nothing: t('cmdNothing'), writing: t('cmdWriting'), written: c.past ? t('cmdPast') : t('cmdPartly') }[c.phase];
         let buttons = '';
         if (c.phase === 'check') {
-            buttons = cmdBtn('btn--primary', 'yes', t('cmdYes')) + cmdBtn('btn--outline', 'speak', t('cmdNo'));
+            buttons = cmdBtn(gone ? 'btn--danger' : 'btn--primary', 'yes',
+                only ? t('cmdYesDelete') : gone ? t('cmdYesBoth') : t('cmdYes')) + cmdBtn('btn--outline', 'speak', t('cmdNo'));
         } else if (c.phase === 'nothing') {
             buttons = cmdBtn('btn--primary', 'speak', t('cmdAgain'));
         } else if (c.phase === 'written') {
             buttons = c.lost ? cmdBtn('btn--primary', 'yes', t('cmdFinish')) + cmdBtn('btn--outline', 'forget', t('cmdForget')) : '';
         }
-        return (c.phase === 'check' || c.phase === 'nothing' ? cmdHeardHtml(c) : '') +
+        return (c.phase === 'check' || c.phase === 'nothing' ? cmdHeardHtml(c) + cmdSaidHtml(c.plan.answer) : '') +
             '<h3 class="sheet__title" data-testid="cmd-title">' + escapeHtml(title) + '</h3>' +
             (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml((c.past ? t('cmdPastAt', { when: new Date(c.at).toLocaleString(state.lang,
                 { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) + ' ' : '') + t('cmdLostHint')) + '</p>' : '') +
@@ -8096,12 +8203,14 @@
             cmdRecheck(c, null, /^\d+$/.test(what) ? parseInt(what, 10) : what);
         }
         else if (act === 'yes') cmdWrite(c);
+        else if (act === 'go') cmdGo(c.plan.open);
         else if (act === 'forget') { cmdForget(c); closeSheet(true); }
     }
 
     function cmdPick(c, b) {
         const q = c.plan.questions[0];
         const o = q.options.find((x) => String(x.id) === b.getAttribute('data-cmd-pick'));
+        if (c.plan.resend) { cmdMeant(c, q.of, o.id); return; }
         if (q.kind !== 'many') { cmdRecheck(c, o.id); return; }
         c.picked = c.picked || [];
         const at = c.picked.indexOf(o.id);
@@ -8119,11 +8228,19 @@
 
     function cmdText(c) {
         const text = c.box.querySelector('[data-cmd-value]').value.trim();
-        if (!text) return;
-        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan, typed: text };
+        if (text) cmdParse(c, text, []);
+    }
+
+    // Вопрос был о тёзках: отвечает на него модель, поэтому фраза уходит снова, уже с тем, кого выбрали.
+    function cmdMeant(c, kind, id) {
+        cmdParse(c, c.plan.text, (c.meant || []).concat({ kind: kind, id: id }));
+    }
+
+    function cmdParse(c, text, meant) {
+        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan, typed: text, meant: meant };
         state._sheetClose = () => cmdClosed(next);
         cmdAsk(next, () => api.request('/command/parse',
-            { method: 'POST', body: { text: text }, quiet: true, timeout: CMD_WAIT_MS }));
+            { method: 'POST', body: { text: text, meant: meant }, quiet: true, timeout: CMD_WAIT_MS }));
     }
 
     /* --- Запросы: понять фразу, проверить ответ --- */
@@ -8170,6 +8287,7 @@
             c.skip = skip;
             if (!cmdLive(c)) return;
             // Тот же вопрос снова — ответ не подошёл (буквы вместо числа, короткий номер).
+            plan.answer = c.plan.answer; // проверка идёт без модели: сказанное ею остаётся
             c.bad = !!(asked && plan.questions[0] && plan.questions[0].id === asked.id);
             cmdShow(c, plan);
         } catch (err) {
@@ -8239,8 +8357,14 @@
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
         if (whole) {
+            const go = cmdLive(c) && cmdNext(c);
             if (cmdLive(c)) closeSheet(true);
             toast(t('cmdWritten'), 'success');
+            if (go) {
+                await cmdRefresh(); // под окном уже записанное
+                cmdGo(go);
+                return;
+            }
         } else if (cmdLive(c)) {
             c.phase = 'written';
             cmdRender(c);
@@ -8249,6 +8373,15 @@
         }
         await cmdRefresh();
         if (!whole && !c.lost) cmdOffer();
+    }
+
+    // Просили ещё и пригласить или отправить отчёт: это делают руками, поэтому после записи
+    // открываем нужное окно. Остальные экраны сами не открываются.
+    function cmdNext(c) {
+        const o = c.plan.open;
+        if (!o || ['invite', 'client_report'].indexOf(o.screen) === -1) return null;
+        const id = cmdFill(o.id, c.made);
+        return typeof id === 'number' ? Object.assign({}, o, { id: id }) : null;
     }
 
     // Записали с любого экрана — на нём видно записанное. «Часы за работу» и «Отчёты» сами по себе

@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.limits import MAX_RATE, check_rate_date
 from app.models import User, WorkEntry
-from app.services import rates
+from app.services import client_report, fields, invites, rates
 from app.services.command import draft as d
 from app.services.command.plan import Planner, Step, Thing, handles, same_text
 from app.services.inventory import held_by
@@ -51,6 +51,9 @@ def client_edit(p: Planner, c: d.ClientEdit, i: int) -> None:
     if c.note:
         s.row(p.t("cmd_note"), c.note, was="" if who.new else who.row.notes or "")
         body["notes"] = c.note
+    elif c.clear and not who.new and who.row.notes:
+        s.row(p.t("cmd_note"), p.t("cmd_none"), was=who.row.notes)
+        body["notes"] = None
     if not body:
         raise p.stop("cmd_no_change")
     s.call("PATCH", f"/api/clients/{who.ref}", body)
@@ -92,9 +95,60 @@ def field_edit(p: Planner, c: d.FieldEdit, i: int) -> None:
             raise p.stop("cmd_no_change")
         s.row(p.t("cmd_way"), c.note, was=field.row.note or "")
         body["note"] = c.note
+    if c.address:
+        s.row(p.t("cmd_address"), c.address, was="" if field.new else field.row.address or "")
+        body["address"] = c.address
+    for key, label in (("note", "cmd_way"), ("address", "cmd_address")):
+        was = None if field.new else getattr(field.row, key)
+        if key in c.clear and key not in body and was:
+            s.row(p.t(label), p.t("cmd_none"), was=was)
+            body[key] = None
     if not body:
         raise p.stop("cmd_no_change")
     s.call("PATCH", f"/api/clients/{field.owner.ref}/locations/{field.ref}", body)
+
+
+@handles("field_delete")
+def field_delete(p: Planner, c: d.FieldDelete, i: int) -> None:
+    field = p.one("field", c.field, i)
+    if field.new:
+        raise p.stop("cmd_no_change")
+    if not fields.can_delete(p.db, field.ref):
+        raise p.stop("err_location_has_hours")
+    use = fields.field_use(p.db, field.ref)
+    s = p.step(i)
+    s.gone = True
+    s.row(field.name, note=field.sub, big=True)
+    if use["jobs"]:
+        s.notes.append(p.t("cmd_note_field_jobs", jobs=", ".join(use["jobs"])))
+    if use["people_today"]:
+        s.notes.append(p.t("cmd_note_field_people", n=use["people_today"]))
+    s.call("DELETE", f"/api/clients/{field.owner.ref}/locations/{field.ref}?seen={use['seen']}")
+
+
+@handles("voice_delete")
+def voice_delete(p: Planner, c: d.VoiceDelete, i: int) -> None:
+    field = p.one("field", c.field, i)
+    voice = None if field.new else field.row.voice
+    if voice is None:
+        raise p.stop("cmd_no_voice", name=field.name)
+    s = p.step(i)
+    s.gone = True
+    s.row(field.name, p.t("cmd_seconds", n=voice.seconds), note=field.sub, big=True)
+    s.call("DELETE", f"/api/voice/{field.ref}?rev={voice.rev}")
+
+
+@handles("es_name")
+def es_name(p: Planner, c: d.EsName, i: int) -> None:
+    kind = next((k for k in ("job", "field", "client") if getattr(c, k) is not None), "job")
+    thing = p.one(kind, getattr(c, kind), i)
+    if not client_report.needs_name(thing.name):
+        raise p.stop("cmd_no_es", name=thing.name)
+    es = p.text(i, "es", c.es, p.t("cmd_q_es", name=thing.name))
+    s = p.step(i)
+    s.row(thing.name, es, big=True)
+    s.notes.append(p.t("cmd_note_es"))
+    s.call("PUT", "/api/reports/es-names", {"source": thing.name, "es": es[:200]})
 
 
 # ---------- люди ----------
@@ -257,3 +311,43 @@ def person_off(p: Planner, c: d.PersonOff, i: int) -> None:
         s.notes.append(p.t("cmd_note_holds", items=", ".join(
             f"{h['name']} ×{h['qty']}" for h in held)))
     s.call("DELETE", f"/api/users/{who.ref}")
+
+
+@handles("person_back")
+def person_back(p: Planner, c: d.PersonBack, i: int) -> None:
+    gone = p.gone
+    if c.person is None or not gone:
+        who = p.choose(f"c{i}.person", i, "person", p.t("cmd_q_person"), among=gone.values())
+    else:
+        who = p.one("person", c.person, i, narrow=lambda ids: [x for x in ids if x in gone])
+    if who.ref not in gone:
+        raise p.stop("cmd_no_works", name=who.name)
+    s = p.step(i)
+    s.row(who.name, big=True)
+    if who.row.is_manager:
+        s.notes.append(p.t("cmd_note_manager"))
+    s.call("PATCH", f"/api/users/{who.ref}", {"is_active": True})
+
+
+@handles("invite_cancel")
+def invite_cancel(p: Planner, c: d.InviteCancel, i: int) -> None:
+    who = p.one("person", c.person, i)
+    if who.new or invites.states(p.db, [who.row])[who.ref] not in ("invited", "expired"):
+        raise p.stop("cmd_no_invite", name=who.name)
+    s = p.step(i)
+    s.row(who.name, big=True)
+    s.notes.append(p.t("cmd_note_invite_off"))
+    s.call("DELETE", f"/api/users/{who.ref}/invite")
+
+
+@handles("telegram_off")
+def telegram_off(p: Planner, c: d.TelegramOff, i: int) -> None:
+    who = p.one("person", c.person, i)
+    if who.ref == p.actor.id:
+        raise p.stop("err_tg_off_self")
+    if who.new or who.row.tg_id is None:
+        raise p.stop("cmd_no_tg", name=who.name)
+    s = p.step(i)
+    s.row(who.name, big=True)
+    s.notes.append(p.t("cmd_note_tg_off"))
+    s.call("DELETE", f"/api/users/{who.ref}/telegram")

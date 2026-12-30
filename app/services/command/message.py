@@ -15,6 +15,9 @@ def announce(p: Planner, c: d.Announce, i: int) -> None:
     # Вместе с записью часов или денег не разобрать: у них своё «Да», у объявления своё.
     if len([x for k, x in enumerate(p.draft.commands) if k not in p.skip]) > 1:
         raise p.stop("cmd_announce_alone")
+    # «Сколько я должен Ахмеду и напиши ему…»: окно объявления закрыло бы ответ на вопрос.
+    if p.draft.answer and not _ORDERS.intersection(names.words(p.phrase)[:2]):
+        raise p.stop("cmd_announce_alone")
     to = c.to or ("person" if c.person is not None else "job" if c.job is not None else None)
     task_id = p.one("job", c.job, i).ref if to == "job" else None
     user_id = p.one("person", c.person, i).ref if to == "person" else None

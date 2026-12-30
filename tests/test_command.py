@@ -24,7 +24,6 @@ from app.models import (
     Client,
     DayAssignment,
     InventoryHolding,
-    InventoryItem,
     Location,
     Payout,
     Task,
@@ -37,45 +36,10 @@ from app.services import rates, speech
 from app.services.command import draft as drafts
 from app.services.command import model, names, prompt
 from app.tz import today_local
-from tests.conftest import init_for, seed_manager
+from tests.conftest import init_for
 
 TODAY = today_local()
 YESTERDAY = TODAY - timedelta(days=1)
-
-
-@pytest.fixture
-def w(fake_telegram):
-    """Каждому тесту — свои данные."""
-    from app.db import Base, engine
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    boss = seed_manager()
-    db = SessionLocal()
-    people = {n: User(name=n, hourly_rate=Decimal(10), phone=p) for n, p in {
-        "Ahmed Benali": "+34611000001", "Juan García": "+34611000002",
-        "Андрій Мельник": "+380671112233", "Сергій Мельник": None, "Fatima Zahra": None}.items()}
-    gone = User(name="Rachid Ouali", is_active=False, phone="+34699888777")
-    cl, other = Client(name="Pedro Ruiz"), Client(name="Lucía Vega")
-    db.add_all([*people.values(), gone, cl, other])
-    db.flush()
-    fields = {n: Location(name=n, client_id=c.id) for n, c in {
-        "Huerta Norte": cl, "La Loma": cl, "El Pinar": other}.items()}
-    db.add_all(fields.values())
-    items = {n: InventoryItem(name=n, stock=q) for n, q in {"Секатор": 5, "Перчатки": 10}.items()}
-    db.add_all(items.values())
-    db.flush()
-    jobs = {}
-    for title, field in {"Обрезка": "Huerta Norte", "Полив": "La Loma", "Прополка": "El Pinar"}.items():
-        jobs[title] = Task(title=title, client_id=fields[field].client_id, created_by=boss["id"],
-                           status=TaskStatus.active, date_start=TODAY - timedelta(days=5),
-                           locations=[fields[field]])
-    db.add_all(jobs.values())
-    db.commit()
-    out = {"boss": boss, "gone": gone.id, "clients": {"pedro": cl.id, "lucia": other.id}}
-    for kind, rows in {"p": people, "f": fields, "i": items, "j": jobs}.items():
-        out[kind] = {name: row.id for name, row in rows.items()}
-    db.close()
-    return out
 
 
 def check(client, w, text, commands, *, unknown=(), answers=None, skip=(), status=200):
@@ -683,32 +647,18 @@ def test_bad_model_answers_are_refused_whole():
         assert drafts.read(bad) is None, bad
 
 
-def test_no_phones_money_or_hours_go_to_anthropic(client, w, monkeypatch):
+def test_every_phrase_carries_only_names(client, w):
+    """Часы, деньги и телефоны модель спрашивает сама (tests/test_ask.py): фразе они не нужны."""
     worked(w, "Обрезка", 7.25, "Ahmed Benali", day=YESTERDAY)
     db = SessionLocal()
-    boss = db.get(User, w["boss"]["id"])
     db.get(User, w["p"]["Ahmed Benali"]).hourly_rate = Decimal("13.37")
-    db.get(Client, w["clients"]["pedro"]).notes = "секретная пометка"
     db.get(Location, w["f"]["Huerta Norte"]).note = "ключ под камнем"
-    db.add(Advance(user_id=w["p"]["Ahmed Benali"], amount=Decimal("71.93"), date=YESTERDAY,
-                   created_by=boss.id))
-    db.add(InventoryHolding(item_id=w["i"]["Секатор"], user_id=w["p"]["Ahmed Benali"], qty=41))
     db.commit()
-    text = prompt.system(db, TODAY, 0)
+    text = "".join(prompt.system(db, TODAY, 0))
     db.close()
     assert "Ahmed Benali" in text and "Huerta Norte" in text and TODAY.isoformat() in text
-    for secret in ("611000001", "671112233", "13.37", "71.93", "7.25", "96.93", "41",
-                   "секретная", "под камнем", "Rachid"):
-        assert secret not in text.replace(TODAY.isoformat(), ""), secret
-
-
-@pytest.fixture
-def voice_on(tmp_path, monkeypatch):
-    for name in ("asr", speech.VAD, *speech.MODELS.values()):
-        (tmp_path / name).write_bytes(b"x")
-    (tmp_path / "anthropic.key").write_text("test-key\n", encoding="utf-8")
-    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
-    return tmp_path
+    for extra in ("611000001", "13.37", "7.25", "под камнем"):
+        assert extra not in text, extra
 
 
 def _wav(seconds=1.0, rate=16000):
@@ -740,7 +690,7 @@ def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
         seen.update(args=args, stdin=kw["input"])
         return Done
     monkeypatch.setattr(speech.subprocess, "run", asr)
-    monkeypatch.setattr(model, "propose", lambda system, phrase: json.dumps(
+    monkeypatch.setattr(model, "propose", lambda system, phrase, **kw: json.dumps(
         {"commands": [{"type": "advance", "people": [w["p"]["Ahmed Benali"]]}]}))
     r = client.post("/api/command/listen", content=_wav(), headers=h | {"Content-Type": "audio/wav"})
     assert r.status_code == 200, r.text
@@ -748,7 +698,7 @@ def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
     # Имена — подсказка распознавалке, но не в списке процессов.
     assert b"Ahmed Benali" in seen["stdin"] and "Ahmed" not in " ".join(seen["args"])
 
-    monkeypatch.setattr(model, "propose", lambda system, phrase: "не понимаю")
+    monkeypatch.setattr(model, "propose", lambda system, phrase, **kw: "не понимаю")
     r = client.post("/api/command/parse", json={"text": "бу-бу"}, headers=h)
     assert r.json()["status"] == "unclear"
 

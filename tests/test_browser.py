@@ -2008,6 +2008,36 @@ def test_cmd78_look(app, lang):
     app.run("cmd78_look")
 
 
+# ---------- Доска #81: вопросы и любые действия голосом (tests/browser/ask81.js) ----------
+
+def test_ask81_answer(app):
+    app.run("ask81_answer")
+
+
+def test_ask81_screens(app):
+    app.run("ask81_screens")
+
+
+def test_ask81_who(app):
+    app.run("ask81_who")
+
+
+def test_ask81_delete(app):
+    app.run("ask81_delete")
+    assert app.query("SELECT name FROM inventory_items") == []
+
+
+def test_ask81_invite(app):
+    app.run("ask81_invite")
+    assert len(app.query("SELECT id FROM users WHERE name = 'Карим Хаддад'")) == 1
+
+
+@pytest.mark.parametrize("lang", ["ru", "uk", "es"])
+def test_ask81_look(app, lang):
+    app.execute("UPDATE users SET lang = ? WHERE id = ?", lang, app.seed["manager"]["id"])
+    app.run("ask81_look")
+
+
 # ---------- Доска #82: объявления и «как проехать» на языке человека (tests/browser/announce82.js) ----------
 
 _NOTE = "Въезд со стороны канала, после белого дома налево."
@@ -2057,4 +2087,3 @@ def test_announce82_worker(app):
     app.execute("UPDATE locations SET note = ? WHERE name = 'Поле 1 (север)'", _NOTE)
     _translated(app, _NOTE, es="La entrada está junto al canal, después de la casa blanca a la izquierda.")
     app.run("announce82_worker")
-

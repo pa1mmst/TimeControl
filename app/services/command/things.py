@@ -59,9 +59,30 @@ def item_edit(p: Planner, c: d.ItemEdit, i: int) -> None:
     if c.note:
         s.row(p.t("cmd_note"), c.note, was=item.row.notes or "")
         body["notes"] = c.note
+    elif c.clear and item.row.notes:
+        s.row(p.t("cmd_note"), p.t("cmd_none"), was=item.row.notes)
+        body["notes"] = None
     if not body:
         raise p.stop("cmd_no_change")
     s.call("PATCH", f"/api/inventory/{item.ref}", body)
+
+
+@handles("item_delete")
+def item_delete(p: Planner, c: d.ItemDelete, i: int) -> None:
+    item = p.one("item", c.item, i)
+    if item.new:
+        raise p.stop("cmd_no_change")
+    held = item.row.holdings
+    s = p.step(i)
+    s.gone = True
+    s.row(item.name, _pcs(p, item.row.stock + sum(h.qty for h in held)), big=True)
+    if held:
+        # Как на экране: сначала всё на склад. Выдадут ещё, пока думали, — сервер не удалит.
+        s.notes.append(p.t("cmd_note_item_held", names=", ".join(
+            f"{h.user.name} ×{h.qty}" for h in held)))
+        s.call("POST", f"/api/inventory/{item.ref}/return",
+               {"all": True, "request_id": p.sent(i)})
+    s.call("DELETE", f"/api/inventory/{item.ref}")
 
 
 @handles("give")
