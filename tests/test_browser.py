@@ -1949,6 +1949,12 @@ def test_cmd78_advance(app):
     assert _new_advances(app) == [(app.seed["worker"]["id"], 50.0)]
 
 
+def test_cmd78_hours(app):
+    before = app.query("SELECT COUNT(*) FROM work_entries")
+    app.run("cmd78_hours")
+    assert app.query("SELECT COUNT(*) FROM work_entries") == before
+
+
 def test_cmd78_chain(app):
     app.run("cmd78_chain")
     assert app.query("SELECT l.name, l.note, c.name FROM locations l JOIN clients c ON c.id = l.client_id"

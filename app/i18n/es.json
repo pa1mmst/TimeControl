@@ -363,7 +363,7 @@
   "cmd_status": "Trabajo",
   "cmd_done": "terminado",
   "cmd_open": "abierto de nuevo",
-  "cmd_q_people": "¿A quién?",
+  "cmd_q_people": "¿De quién se trata?",
   "cmd_q_person": "¿Quién es?",
   "cmd_q_person_heard": "He oído «{heard}». ¿Quién es?",
   "cmd_q_job": "¿Qué trabajo?",
@@ -449,6 +449,6 @@
   "err_command_busy": "Se está procesando otra frase. Pruebe en medio minuto.",
   "err_command_voice": "No se ha podido procesar la grabación. Dígalo otra vez o regístrelo a mano.",
   "err_command_model": "El asistente no ha respondido. Pruebe otra vez o regístrelo a mano.",
-  "err_command_limit": "Ya hay demasiadas órdenes de voz por hoy. Regístrelo a mano.",
+  "err_command_limit": "Por hoy ya hay demasiados registros por voz. Regístrelo a mano.",
   "err_command_silence": "No se oye nada. Dígalo otra vez, más cerca del teléfono."
 }

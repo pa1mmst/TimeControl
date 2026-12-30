@@ -1752,6 +1752,9 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 [data-cmd-box] { overflow-wrap: anywhere; } /* длинное имя не раздвигает окно */
 .cmd-time { margin: 8px 0 16px; font-size: var(--fs-sum); font-weight: 800; line-height: 1.1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cmd-time.is-on { color: var(--text); }
+/* Высота столбика — громкость: меняется только transform */
+.cmd-wave { display: flex; align-items: center; justify-content: center; gap: 6px; height: 64px; margin: 0 0 16px; }
+.cmd-wave i { flex: none; width: 6px; height: 100%; border-radius: 3px; background: var(--tap-ink); transform: scaleY(.08); transition: transform .09s linear; }
 .cmd-examples { margin: 6px 0 0; padding: 0 0 0 20px; }
 .cmd-examples li { margin-bottom: 6px; }
 .cmd-think { display: flex; justify-content: center; padding: 32px 0; }
@@ -1765,6 +1768,11 @@ button.cal__row--on { background: var(--sel); box-shadow: var(--sel-edge); }
 .cmd-step__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cmd-step h4 { margin: 0; font-size: var(--fs-name); font-weight: 800; }
 .cmd-step p { margin: 6px 0 0; }
+/* Второе о той же работе: продолжение карточки, без повтора заголовка */
+.cmd-step--more { margin-top: 0; padding-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
+.cmd-step:has(+ .cmd-step--more) { padding-bottom: 10px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.cmd-step--more > .cmd-row:first-child { border-top: 1px solid var(--line); }
+.cmd-step__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cmd-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 8px 0; }
 .cmd-row + .cmd-row { border-top: 1px solid var(--border); }
 .cmd-row__name { min-width: 0; font-size: var(--fs-name); font-weight: 700; }

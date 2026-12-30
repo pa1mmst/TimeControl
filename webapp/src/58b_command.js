@@ -7,6 +7,7 @@
     const CMD_RATE = 16000;
     const CMD_WAIT_MS = 100000; // распознать и понять фразу: сервер ждёт до 90 с
     const CMD_FEW = 7;        // столько вариантов видно сразу, без «Найти…»
+    const CMD_BARS = 21;      // столбиков в волне
     const MIC_ICON = btnIcon('<rect x="9" y="3" width="6" height="11" rx="3"/>' +
         '<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>');
     // Открытое окно: {phase, box, rec, wav, plan, answers, skip, ...}. Новая фраза — новый объект,
@@ -127,6 +128,7 @@
         const on = c.phase === 'recording';
         return '<h3 class="sheet__title">' + escapeHtml(on ? t('cmdSpeak') : t('cmdMicWait')) + '</h3>' +
             '<p class="cmd-time' + (on ? ' is-on' : '') + '" data-cmd-time data-testid="cmd-time">' + voiceClock(0) + '</p>' +
+            '<div class="cmd-wave" data-cmd-wave aria-hidden="true">' + '<i></i>'.repeat(CMD_BARS) + '</div>' +
             '<p class="muted">' + escapeHtml(t('cmdExamples')) + '</p><ul class="cmd-examples">' +
             [t('cmdExample1'), t('cmdExample2'), t('cmdExample3')].map((x) => '<li>' + escapeHtml(x) + '</li>').join('') +
             '</ul><div class="sheet__actions">' +
@@ -241,7 +243,13 @@
             rest.map((x) => line((x.who ? x.who + ': ' : '') + (x.state === 'sent' ? t('cmdStepLost') : t('cmdStepLater')), true)).join('');
     }
 
-    function cmdStepHtml(c, s) {
+    // Та же работа и то же дело, что в шаге выше («всем по восемь, Тарас не вышел»): одна карточка.
+    function cmdSameCard(a, b) {
+        return !!a && !!a.job && !a.stop && !b.stop && a.type === b.type && a.job === b.job && a.sub === b.sub &&
+            a.notes[0] === b.notes[0]; // первая пометка — день
+    }
+
+    function cmdStepHtml(c, s, i) {
         // Убрать можно, пока ничего не записано и осталось что-то ещё.
         const drop = c.phase === 'check' && c.plan.steps.length > 1
             ? '<button type="button" class="btn btn-small" data-cmd="drop" data-step="' + escapeHtml(String(s.cmd)) + '" data-testid="cmd-drop">' +
@@ -249,6 +257,18 @@
         const where = s.job ? '<p class="with-mark">' + jobMark(s.job) + '<span><b>' + escapeHtml(s.job) + '</b>' +
             (s.sub ? '<br>' + escapeHtml(s.sub) : '') + '</span></p>'
             : s.sub ? '<p><b>' + escapeHtml(s.sub) + '</b></p>' : '';
+        const steps = c.plan.steps;
+        const more = cmdSameCard(steps[i - 1], s);
+        const next = !!steps[i + 1] && cmdSameCard(s, steps[i + 1]);
+        if (more || next) {
+            // «Убрать» под своими людьми, а не в заголовке: там оно значило бы всю карточку.
+            // День у общей карточки один раз, внизу.
+            return '<div class="cmd-step' + (more ? ' cmd-step--more' : '') + '" data-testid="cmd-step" data-type="' +
+                escapeHtml(s.type) + '">' + (more ? '' : '<h4>' + escapeHtml(s.title) + '</h4>' + where) +
+                s.rows.map(cmdRowHtml).join('') + '<div class="cmd-step__foot"><div>' +
+                (next ? s.notes.slice(1) : s.notes).map((n) => '<p class="cmd-note">' + escapeHtml(n) + '</p>').join('') +
+                '</div>' + drop + '</div>' + cmdStateHtml(c, s) + '</div>';
+        }
         return '<div class="cmd-step" data-testid="cmd-step" data-type="' + escapeHtml(s.type) + '"><div class="cmd-step__head"><h4>' +
             escapeHtml(s.title) + '</h4>' + drop + '</div>' + where +
             (s.stop ? '<p class="warn-text" data-testid="cmd-wont">' + escapeHtml(t('cmdWontWrite', { why: s.stop })) + '</p>' : '') +
@@ -271,7 +291,7 @@
             (c.phase === 'written' && c.lost ? '<p class="muted">' + escapeHtml((c.past ? t('cmdPastAt', { when: new Date(c.at).toLocaleString(state.lang,
                 { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) + ' ' : '') + t('cmdLostHint')) + '</p>' : '') +
             ((c.phase === 'check' || c.phase === 'nothing') && c.plan.warn ? '<p class="form-error" data-testid="cmd-warn">' + escapeHtml(c.plan.warn) + '</p>' : '') +
-            c.plan.steps.map((s) => cmdStepHtml(c, s)).join('') +
+            c.plan.steps.map((s, i) => cmdStepHtml(c, s, i)).join('') +
             '<div class="sheet__actions">' + buttons + '</div>' +
             sheetExitHtml(c.phase === 'check' ? 'cancel' : 'close');
     }
@@ -445,8 +465,34 @@
     }
 
     /* --- Запись звука --- */
+    // Волна от самого голоса: молчит волна — телефон не слышит. Без неё запись идёт как обычно.
+    function cmdWave(c) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!Context || calm) return;
+        try {
+            c.sound = new Context();
+            const ear = c.sound.createAnalyser();
+            ear.fftSize = 1024;
+            c.sound.createMediaStreamSource(c.stream).connect(ear);
+            if (c.sound.state === 'suspended') c.sound.resume().catch(() => {});
+            const wave = new Uint8Array(ear.fftSize);
+            const levels = new Array(CMD_BARS).fill(0);
+            const bars = c.box.querySelectorAll('[data-cmd-wave] i');
+            c.waver = setInterval(() => {
+                ear.getByteTimeDomainData(wave);
+                const loud = Math.sqrt(wave.reduce((sum, v) => sum + (v - 128) * (v - 128), 0) / wave.length) / 128;
+                levels.shift();
+                levels.push(Math.min(1, Math.sqrt(loud) * 1.8)); // корень: видно и тихий голос
+                bars.forEach((bar, i) => { bar.style.transform = 'scaleY(' + Math.max(0.08, levels[i]).toFixed(2) + ')'; });
+            }, 70);
+        } catch (err) { /* звук записывает MediaRecorder, волна — только показать */ }
+    }
+
     function cmdMicOff(c) {
         clearInterval(c.timer);
+        clearInterval(c.waver);
+        if (c.sound && c.sound.state !== 'closed') c.sound.close().catch(() => {});
         if (c.recorder && c.recorder.state !== 'inactive') c.recorder.stop();
         if (c.stream) c.stream.getTracks().forEach((track) => track.stop());
         c.stream = null;
@@ -481,6 +527,7 @@
         c.chunks = chunks;
         c.phase = 'recording';
         cmdRender(c);
+        cmdWave(c);
         const started = Date.now();
         c.timer = setInterval(() => {
             const seconds = (Date.now() - started) / 1000;

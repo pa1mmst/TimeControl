@@ -86,6 +86,34 @@ module.exports = (SEED) => {
       expect(posts.length === 1, 'запросов не один: ' + posts);
     },
 
+    // Пока говорят, волна движется. Двое сказаны о той же работе по-разному: карточка одна, день один,
+    // а убрать можно каждую запись отдельно.
+    async cmd78_hours(data) {
+      const { page } = await manager({ text: 'Петру на сборе урожая восемь, Олегу семь',
+        commands: [{ type: 'hours', people: [SEED.worker.id], job: SEED.task_harvest, hours: 8 },
+          { type: 'hours', people: [SEED.worker2.id], job: SEED.task_harvest, hours: 7 }] }, {}, []);
+      await page.click(id('open'));
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-cmd-wave] i')]
+        .some((b) => parseFloat((b.style.transform.match(/[\d.]+/) || [0])[0]) > 0.2), null, { timeout: 8000 });
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-wave.png' });
+      await page.waitForTimeout(800); // короче половины секунды не примут
+      await page.click(id('stop'));
+      await title(page, 'Записать?');
+      const sheet = await text(page, id('sheet'));
+      const count = (what) => sheet.split(what).length - 1;
+      expect(count('сегодня, ') === 1 && await page.locator(id('step') + ' h4').count() === 1,
+        'заголовок или день повторяются: ' + sheet);
+      expect(await page.locator(id('drop')).count() === 2, 'убрать можно не каждую запись');
+      if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-hours.png' });
+      await page.locator(id('drop')).nth(1).click();
+      await page.waitForFunction((s) => document.querySelectorAll(s).length === 1, id('step'), { timeout: 6000 });
+      data.left = await text(page, id('step'));
+      expect(/Пётр Сидоров/.test(data.left) && !/Олег/.test(data.left) && /сегодня, /.test(data.left),
+        'убралось не то: ' + data.left);
+      // закрыли без «Да»: ничего не записано, микрофон отпущен
+      await page.click('.sheet [data-action="close-sheet"]');
+    },
+
     // Несколько команд одной фразой: новый заказчик, его поле, работа; лишнее убрали.
     async cmd78_chain(data) {
       const { page } = await manager({ text: 'новый заказчик Хавьер, поле Монте, Пётр туда на обрезку, Олегу аванс двадцать',
