@@ -106,10 +106,10 @@ def _addressed(head: list[str], name: list[str], job: bool, stop: bool) -> bool:
 
 
 def _same(name: str, word: str) -> bool:
-    """Слово из названия. Номер — только цифрой или числом словом: «семена» — не «7»."""
+    """Слово из названия. «На третьем поле» — это «Поле 3»; похожее на номер слово («семена»)
+    звучит не как цифра, и `_addressed` отрежет его только перед запятой."""
     if name.isdigit():
-        number = str(int(name))
-        return word == number or _CARDINALS.get(word) == number
+        return names.digit(word) == str(int(name))
     return names._alike(name, word) > 0
 
 

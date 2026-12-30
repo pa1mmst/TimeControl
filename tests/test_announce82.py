@@ -309,6 +309,7 @@ def test_the_job_or_person_in_the_address_may_be_cut(client, w):
     ("Recogida de naranjas", "di a la cuadrilla de recogida de naranjas: traed guantes",
      "traed guantes", True),
     ("Бригада", "скажи бригаде: берите перчатки", "берите перчатки", True),
+    ("Поле 3", "напиши людям на третьем поле, берите перчатки", "берите перчатки", True),
 ])
 def test_only_the_address_of_a_job_message_is_cut(client, w, job, heard, written, kept):
     i = w["j"]["Полив" if job == "Полив" else "Сбор"]
