@@ -183,7 +183,7 @@
     }
 
     // WAV моно 16 бит из того, что записал телефон.
-    async function voiceWav(blob) {
+    async function voiceWav(blob, maxRate, maxSeconds) {
         const Context = window.AudioContext || window.webkitAudioContext;
         const context = new Context();
         let audio;
@@ -194,9 +194,9 @@
             context.close();
         }
         const input = audio.getChannelData(0);
-        const rate = Math.min(VOICE_RATE, audio.sampleRate);
+        const rate = Math.min(maxRate, audio.sampleRate);
         const step = audio.sampleRate / rate;
-        const length = Math.min(Math.floor(input.length / step), VOICE_MAX_S * rate);
+        const length = Math.min(Math.floor(input.length / step), maxSeconds * rate);
         const view = new DataView(new ArrayBuffer(44 + length * 2));
         const word = (at, text) => {
             for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
@@ -224,7 +224,7 @@
         voiceRelease(r);
         let wav = null;
         try {
-            wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }));
+            wav = await voiceWav(new Blob(r.chunks, { type: r.recorder.mimeType }), VOICE_RATE, VOICE_MAX_S);
         } catch (err) { /* телефон не смог прочитать свою же запись */ }
         if (voiceRec !== r) return false;
         if (!wav || wav.seconds < 1) {

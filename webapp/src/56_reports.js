@@ -18,6 +18,13 @@
         else renderManagerSummary(body);
     }
 
+    // Перечитать открытую вкладку за те же даты (доска #78).
+    async function refreshReports() {
+        if ($('#payData')) await refreshPayPreview();
+        else if ($('#repData')) await refreshManagerSummary();
+        else if (state.reportsTab === 'changes') renderReportsBody();
+    }
+
     function periodPickerHtml(start, end) {
         return '<div class="form-row">' +
             '<label class="form-field"><span class="form-label">' + escapeHtml(t('payStart')) + '</span>' +

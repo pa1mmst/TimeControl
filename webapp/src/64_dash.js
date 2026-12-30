@@ -154,6 +154,7 @@
 
     async function loadManagerDash() {
         state.dayPast = null;
+        cmdLoad();
         showScreen('loading');
         try {
             await dayRefresh();
@@ -451,6 +452,22 @@
         state.dayPick = { taskId: taskId, here: here.length, picked: new Set(here.length ? here : was) };
         renderDayPeople();
         showScreen('day-people');
+    }
+
+    // Кто сегодня поставлен на работу открытого экрана «Кто едет?».
+    function dayPickPlaced() {
+        const job = state.day.today.jobs.find((j) => j.task_id === state.dayPick.taskId);
+        return ((job && job.people) || []).filter((p) => p.placed).map((p) => p.user_id);
+    }
+
+    // День перечитан под открытыми галочками: кого тем временем поставили или сняли (голосом, с другого
+    // телефона), меняем и здесь — «Назначить» шлёт весь список и вернул бы как было. Остальное не трогаем.
+    function dayPickSync(was) {
+        const pick = state.dayPick;
+        const now = dayPickPlaced();
+        now.filter((id) => was.indexOf(id) === -1).forEach((id) => pick.picked.add(id));
+        was.filter((id) => now.indexOf(id) === -1).forEach((id) => pick.picked.delete(id));
+        pick.here = now.length;
     }
 
     // С экрана задания: день мог поменять другой руководитель, поэтому сначала перечитать.

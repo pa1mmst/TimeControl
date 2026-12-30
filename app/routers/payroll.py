@@ -224,7 +224,8 @@ def pay(
     actor: User = Depends(require_manager_dep),
 ):
     """Отдали деньги одному или нескольким; можно часть, остаток остаётся долгом."""
-    return payroll_service.pay(db, data.amounts, data.expected, actor.id, data.week)
+    return payroll_service.pay(
+        db, data.amounts, data.expected, actor.id, data.week, sent=data)
 
 
 @router.get("/payouts", response_model=list[PayoutOut])

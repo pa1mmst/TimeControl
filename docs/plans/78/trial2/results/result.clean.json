@@ -1,0 +1,3477 @@
+[
+ {
+  "id": "ru01",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Ахмеду аванс 50 евро.",
+  "want": [
+   "advance Ahmed Benali 50 T"
+  ],
+  "got": [
+   "advance Ahmed Benali 50 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1506,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 174,
+   "output_tokens_details": {
+    "thinking_tokens": 132
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 174,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru02",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Дай Тарасу и оленя по 100 евро аванса.",
+  "want": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "got": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1435,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2936,
+   "output_tokens": 150,
+   "output_tokens_details": {
+    "thinking_tokens": 106
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 150,
+     "cache_read_input_tokens": 2936,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru03",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Вчера я дал Миколе 25 евро авансом.",
+  "want": [
+   "advance Микола Бондаренко 25 Y"
+  ],
+  "got": [
+   "advance Микола Бондаренко 25 Y"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13],\"amount\":25,\"day\":\"2026-12-28\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1475,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2934,
+   "output_tokens": 179,
+   "output_tokens_details": {
+    "thinking_tokens": 125
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 179,
+     "cache_read_input_tokens": 2934,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru04",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Отдай Ахмеду всё, что должны.",
+  "want": [
+   "pay Ahmed Benali 80"
+  ],
+  "got": [
+   "pay Ahmed Benali 80"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1811,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 206,
+   "output_tokens_details": {
+    "thinking_tokens": 165
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 206,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru05",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Выплатил Юсефу 40 евро.",
+  "want": [
+   "pay Youssef Amrani 40"
+  ],
+  "got": [
+   "pay Youssef Amrani 40"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1370,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 187,
+   "output_tokens_details": {
+    "thinking_tokens": 145
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 187,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru06",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Выплати всем всё за эту неделю.",
+  "want": [
+   "pay Ahmed Benali 80",
+   "pay Fatima Zahra 60",
+   "pay Youssef Amrani 80"
+  ],
+  "got": [
+   "pay Ahmed Benali 80",
+   "pay Fatima Zahra 60",
+   "pay Youssef Amrani 80"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "```json\n{\"commands\":[{\"type\":\"pay\",\"everyone\":true,\"all\":true,\"week\":\"2026-12-28\"}],\"unknown\":[],\"unclear\":false}\n```",
+  "ms": 3314,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 262,
+   "output_tokens_details": {
+    "thinking_tokens": 203
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 262,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru07",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Ждай Ахмеду аванс.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Сколько денег?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2]}],\"unknown\":[],\"unclear\":false}",
+  "ms": 5204,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2928,
+   "output_tokens": 351,
+   "output_tokens_details": {
+    "thinking_tokens": 314
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 351,
+     "cache_read_input_tokens": 2928,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru08",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Мельнику, а вас 30 евро.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Услышано «Мельнику». Кто это?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Мельнику\",\"options\":[10,11]}],\"unclear\":false}",
+  "ms": 2999,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 728,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 488,
+   "output_tokens_details": {
+    "thinking_tokens": 412
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 728,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 488,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 728,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 728
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru09",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Отмени вчерашний аванс Тарасу.",
+  "want": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "got": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"day\":\"2026-12-28\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3304,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2932,
+   "output_tokens": 149,
+   "output_tokens_details": {
+    "thinking_tokens": 92
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 149,
+     "cache_read_input_tokens": 2932,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru10",
+  "lang": "ru",
+  "verdict": "typo",
+  "text": "Добавь нового работника Carry в Haddat, телефон 612345678, ставка 9 евро.",
+  "want": [
+   "person Карим Хаддад 612345678 9"
+  ],
+  "got": [
+   "person Carry 612345678 9"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Carry\",\"phone\":\"612345678\",\"rate\":9,\"lang\":\"es\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1439,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2948,
+   "output_tokens": 67,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 67,
+     "cache_read_input_tokens": 2948,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru11",
+  "lang": "ru",
+  "verdict": "typo",
+  "text": "Новый работник Богдан Улысенко, ставка 10,5%.",
+  "want": [
+   "person Богдан Лысенко - 10.5"
+  ],
+  "got": [
+   "person Богдан Улысенко - 10.5"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Богдан Улысенко\",\"rate\":10.5}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3314,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2938,
+   "output_tokens": 342,
+   "output_tokens_details": {
+    "thinking_tokens": 283
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 342,
+     "cache_read_input_tokens": 2938,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru12",
+  "lang": "ru",
+  "verdict": "asked",
+  "text": "Подними расшиду ставку до 12 евро.",
+  "want": [
+   "rate Rachid Ouali 12 T"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Услышано «расшида». Кто это?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":-1,\"rate\":12}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"расшида\",\"options\":[15]}],\"unclear\":false}",
+  "ms": 6580,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 655,
+   "output_tokens_details": {
+    "thinking_tokens": 582
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 655,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru13",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "У Игоря новый телефон 612. 345678.",
+  "want": [
+   "phone Ігор Ткаченко 612345678"
+  ],
+  "got": [
+   "phone Ігор Ткаченко 612345678"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":16,\"phone\":\"612345678\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1412,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 196,
+   "output_tokens_details": {
+    "thinking_tokens": 149
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 196,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru14",
+  "lang": "ru",
+  "verdict": "asked",
+  "text": "Антония больше у нас не работает.",
+  "want": [
+   "off Antonio López"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Услышано «Антония». Кто это?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"person_off\",\"person\":-1}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Антония\",\"options\":[]}],\"unclear\":false}",
+  "ms": 1217,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2926,
+   "output_tokens": 145,
+   "output_tokens_details": {
+    "thinking_tokens": 80
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 145,
+     "cache_read_input_tokens": 2926,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru15",
+  "lang": "ru",
+  "verdict": "wrong",
+  "text": "Новый заказчик Хавирмора.",
+  "want": [
+   "client Хавьер Мора"
+  ],
+  "got": [
+   "client Хавирмора"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Хавирмора\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1479,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2928,
+   "output_tokens": 166,
+   "output_tokens_details": {
+    "thinking_tokens": 116
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 166,
+     "cache_read_input_tokens": 2928,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru16",
+  "lang": "ru",
+  "verdict": "asked",
+  "text": "Вы первое новое поле называется «Монти Алто» сразу за мостом направо.",
+  "want": [
+   "field Pedro Ruiz / Монте Альто / сразу за мостом направо"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Какой заказчик?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"name\":\"Монти Алто\",\"note\":\"сразу за мостом направо\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3338,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 727,
+   "cache_read_input_tokens": 2943,
+   "output_tokens": 270,
+   "output_tokens_details": {
+    "thinking_tokens": 207
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 727,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 270,
+     "cache_read_input_tokens": 2943,
+     "cache_creation_input_tokens": 727,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 727
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru17",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Как проехать на Лас Палмос после заправки налево и до конца?",
+  "want": [
+   "way Las Palmas / после заправки налево и до конца"
+  ],
+  "got": [
+   "way Las Palmas / после заправки налево и до конца"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"field_edit\",\"field\":4,\"note\":\"после заправки налево и до конца\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 4263,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2939,
+   "output_tokens": 296,
+   "output_tokens_details": {
+    "thinking_tokens": 243
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 296,
+     "cache_read_input_tokens": 2939,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru18",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Полив закончили.",
+  "want": [
+   "done Полив"
+  ],
+  "got": [
+   "done Полив"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1464,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 719,
+   "cache_read_input_tokens": 2921,
+   "output_tokens": 152,
+   "output_tokens_details": {
+    "thinking_tokens": 110
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 719,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 152,
+     "cache_read_input_tokens": 2921,
+     "cache_creation_input_tokens": 719,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 719
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru19",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Завтра Ахмед и Хуан едут на сбор хурмы на Лаломо.",
+  "want": [
+   "assign Ahmed Benali Сбор хурмы @ La Loma M",
+   "assign Juan García Сбор хурмы @ La Loma M"
+  ],
+  "got": [
+   "assign Ahmed Benali сбор хурмы @ La Loma M",
+   "assign Juan García сбор хурмы @ La Loma M"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"сбор хурмы\",\"field\":2,\"client\":1,\"day\":\"2026-12-30\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3723,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2945,
+   "output_tokens": 355,
+   "output_tokens_details": {
+    "thinking_tokens": 284
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 355,
+     "cache_read_input_tokens": 2945,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru20",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Купили 10 новых секаторов.",
+  "want": [
+   "restock Секаторы 10"
+  ],
+  "got": [
+   "restock Секаторы 10"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"restock\",\"item\":1,\"qty\":10}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2245,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2927,
+   "output_tokens": 162,
+   "output_tokens_details": {
+    "thinking_tokens": 121
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 162,
+     "cache_read_input_tokens": 2927,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru21",
+  "lang": "ru",
+  "verdict": "asked",
+  "text": "Новый инвентарь. Две штуки.",
+  "want": [
+   "item Бензопила 2"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Что за предмет?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"qty\":2}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2801,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 225,
+   "output_tokens_details": {
+    "thinking_tokens": 181
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 225,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru22",
+  "lang": "ru",
+  "verdict": "asked",
+  "text": "Ашет сломал ведро, спеши.",
+  "want": [
+   "writeoff Вёдра 1 Rachid Ouali"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Услышано «Ашет». Кто это?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"write_off\",\"item\":3,\"qty\":1,\"person\":-1}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Ашет\",\"options\":[]}],\"unclear\":false}",
+  "ms": 5147,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 394,
+   "output_tokens_details": {
+    "thinking_tokens": 317
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 394,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru23",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Всем на мандаринах по восемь часов.",
+  "want": [
+   "hours Ahmed Benali Мандарины 8 T",
+   "hours Juan García Мандарины 8 T",
+   "hours Тарас Шевчук Мандарины 8 T",
+   "hours Олена Коваленко Мандарины 8 T",
+   "hours Mohamed El Idrissi Мандарины 8 T"
+  ],
+  "got": [
+   "hours Ahmed Benali Мандарины 8 T",
+   "hours Juan García Мандарины 8 T",
+   "hours Mohamed El Idrissi Мандарины 8 T",
+   "hours Олена Коваленко Мандарины 8 T",
+   "hours Тарас Шевчук Мандарины 8 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":1,\"hours\":8}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2286,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 720,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 143,
+   "output_tokens_details": {
+    "thinking_tokens": 95
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 720,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 143,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 720,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 720
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru24",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Вчера у Юсефа было не восемь часов, а шесть.",
+  "want": [
+   "hours Youssef Amrani Апельсины 6 Y"
+  ],
+  "got": [
+   "hours Youssef Amrani Апельсины 6 Y"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"day\":\"2026-12-28\",\"hours\":6}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1699,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 719,
+   "cache_read_input_tokens": 2937,
+   "output_tokens": 176,
+   "output_tokens_details": {
+    "thinking_tokens": 124
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 719,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 176,
+     "cache_read_input_tokens": 2937,
+     "cache_creation_input_tokens": 719,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 719
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru25",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Тарас сегодня не вышел.",
+  "want": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "got": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"hours\":0}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1238,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2927,
+   "output_tokens": 141,
+   "output_tokens_details": {
+    "thinking_tokens": 99
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 141,
+     "cache_read_input_tokens": 2927,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru26",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Неделю считаем субботы.",
+  "want": [
+   "week 5"
+  ],
+  "got": [
+   "week 5"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"week_start\",\"weekday\":5}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1312,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2925,
+   "output_tokens": 134,
+   "output_tokens_details": {
+    "thinking_tokens": 96
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 134,
+     "cache_read_input_tokens": 2925,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru27",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Какая завтра погода?",
+  "want": "ASK",
+  "got": [],
+  "status": "unclear",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[],\"unknown\":[],\"unclear\":true}",
+  "ms": 1267,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2924,
+   "output_tokens": 23,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 23,
+     "cache_read_input_tokens": 2924,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "ru28",
+  "lang": "ru",
+  "verdict": "ok",
+  "text": "Сделай Рашида руководителя.",
+  "want": [
+   "manager Rachid Ouali"
+  ],
+  "got": [
+   "manager Rachid Ouali"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"manager\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2290,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2927,
+   "output_tokens": 137,
+   "output_tokens_details": {
+    "thinking_tokens": 94
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 137,
+     "cache_read_input_tokens": 2927,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk01",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Ахмеду аванс 50 євро.",
+  "want": [
+   "advance Ahmed Benali 50 T"
+  ],
+  "got": [
+   "advance Ahmed Benali 50 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[2],\"amount\":50}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1278,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 726,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 140,
+   "output_tokens_details": {
+    "thinking_tokens": 98
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 726,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 140,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 726,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 726
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk02",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Дай Тарасу й Олені по 100 євроавансу.",
+  "want": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "got": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1564,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 728,
+   "cache_read_input_tokens": 2936,
+   "output_tokens": 168,
+   "output_tokens_details": {
+    "thinking_tokens": 124
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 728,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 168,
+     "cache_read_input_tokens": 2936,
+     "cache_creation_input_tokens": 728,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 728
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk03",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Віддай Ахмеду все, що винні.",
+  "want": [
+   "pay Ahmed Benali 80"
+  ],
+  "got": [
+   "pay Ahmed Benali 80"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1652,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 221,
+   "output_tokens_details": {
+    "thinking_tokens": 180
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 221,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk04",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Виплатив Юсефу 40 євро.",
+  "want": [
+   "pay Youssef Amrani 40"
+  ],
+  "got": [
+   "pay Youssef Amrani 40"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[7],\"amount\":40}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1477,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 726,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 190,
+   "output_tokens_details": {
+    "thinking_tokens": 148
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 726,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 190,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 726,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 726
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk05",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Дай Миколі аванс.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Скільки грошей?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[13]}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2150,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2925,
+   "output_tokens": 190,
+   "output_tokens_details": {
+    "thinking_tokens": 153
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 190,
+     "cache_read_input_tokens": 2925,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk06",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Сасуй вчорашній аванс Тарасу.",
+  "want": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "got": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"day\":\"2026-12-28\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2162,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2933,
+   "output_tokens": 292,
+   "output_tokens_details": {
+    "thinking_tokens": 235
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 292,
+     "cache_read_input_tokens": 2933,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk07",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Додай нового працівника Петро Савчук, телефон 612345678, ставка 9 євро.",
+  "want": [
+   "person Петро Савчук 612345678 9"
+  ],
+  "got": [
+   "person Петро Савчук 612345678 9"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Петро Савчук\",\"phone\":\"612345678\",\"rate\":9,\"lang\":\"uk\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 822,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2947,
+   "output_tokens": 72,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 72,
+     "cache_read_input_tokens": 2947,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk08",
+  "lang": "uk",
+  "verdict": "asked",
+  "text": "Підніми Рашеду ставку до 12 євро.",
+  "want": [
+   "rate Rachid Ouali 12 T"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Хто це?"
+  ],
+  "raw": "```json\n{\"commands\":[{\"type\":\"person_edit\",\"person\":4,\"rate\":12}],\"unknown\":[],\"unclear\":false}\n```",
+  "ms": 1120,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2933,
+   "output_tokens": 48,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 48,
+     "cache_read_input_tokens": 2933,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk09",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Антонів більше в нас не працює.",
+  "want": [
+   "off Antonio López"
+  ],
+  "got": [
+   "off Antonio López"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_off\",\"person\":14}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1138,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2927,
+   "output_tokens": 131,
+   "output_tokens_details": {
+    "thinking_tokens": 95
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 131,
+     "cache_read_input_tokens": 2927,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk10",
+  "lang": "uk",
+  "verdict": "wrong",
+  "text": "Новий замовник Хав'єр Мура.",
+  "want": [
+   "client Хав'єр Мора"
+  ],
+  "got": [
+   "client Javier Mura"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mura\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1656,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 197,
+   "output_tokens_details": {
+    "thinking_tokens": 147
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 197,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk11",
+  "lang": "uk",
+  "verdict": "asked",
+  "text": "У Педронове поле називається Монтеаль, того одразу за мостом праворуч.",
+  "want": [
+   "field Pedro Ruiz / Монте Альто / одразу за мостом праворуч"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Який замовник?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Монтеаль\",\"note\":\"одразу за мостом праворуч\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 4950,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2943,
+   "output_tokens": 516,
+   "output_tokens_details": {
+    "thinking_tokens": 446
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 516,
+     "cache_read_input_tokens": 2943,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk12",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Полив закінчили.",
+  "want": [
+   "done Полив"
+  ],
+  "got": [
+   "done Полив"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2364,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2922,
+   "output_tokens": 149,
+   "output_tokens_details": {
+    "thinking_tokens": 107
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 149,
+     "cache_read_input_tokens": 2922,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk13",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Завтра Ахмед і Хуан їдуть на збір Хурми на Лалома.",
+  "want": [
+   "assign Ahmed Benali Збір хурми @ La Loma M",
+   "assign Juan García Збір хурми @ La Loma M"
+  ],
+  "got": [
+   "assign Ahmed Benali Збір хурми @ La Loma M",
+   "assign Juan García Збір хурми @ La Loma M"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[2,3],\"title\":\"Збір хурми\",\"field\":2,\"client\":1,\"day\":\"2026-12-30\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3491,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2945,
+   "output_tokens": 300,
+   "output_tokens_details": {
+    "thinking_tokens": 230
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 300,
+     "cache_read_input_tokens": 2945,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk14",
+  "lang": "uk",
+  "verdict": "asked",
+  "text": "Купили десять нових секаторів.",
+  "want": [
+   "restock Секаторы 10"
+  ],
+  "got": [],
+  "status": "unclear",
+  "bad_json": true,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"item_edit\",\"item\":1,\"qty\":10}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1052,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 726,
+   "cache_read_input_tokens": 2926,
+   "output_tokens": 43,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 726,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 43,
+     "cache_read_input_tokens": 2926,
+     "cache_creation_input_tokens": 726,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 726
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk15",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Новий інвентар Бен зопила дві штуки.",
+  "want": [
+   "item Бензопила 2"
+  ],
+  "got": [
+   "item Бензопила 2"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "```json\n{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Бензопила\",\"qty\":2}],\"unknown\":[],\"unclear\":false}\n```",
+  "ms": 2362,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2933,
+   "output_tokens": 365,
+   "output_tokens_details": {
+    "thinking_tokens": 307
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 365,
+     "cache_read_input_tokens": 2933,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk16",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Усім на мандаринах по вісім годин.",
+  "want": [
+   "hours Ahmed Benali Мандарины 8 T",
+   "hours Juan García Мандарины 8 T",
+   "hours Тарас Шевчук Мандарины 8 T",
+   "hours Олена Коваленко Мандарины 8 T",
+   "hours Mohamed El Idrissi Мандарины 8 T"
+  ],
+  "got": [
+   "hours Ahmed Benali Мандарины 8 T",
+   "hours Juan García Мандарины 8 T",
+   "hours Mohamed El Idrissi Мандарины 8 T",
+   "hours Олена Коваленко Мандарины 8 T",
+   "hours Тарас Шевчук Мандарины 8 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":1,\"day\":\"2026-12-29\",\"hours\":8}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1140,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 58,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 58,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk17",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Вчора в'ю Сефа було не вісім годин, а шість.",
+  "want": [
+   "hours Youssef Amrani Апельсины 6 Y"
+  ],
+  "got": [
+   "hours Youssef Amrani Апельсины 6 Y"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[7],\"day\":\"2026-12-28\",\"hours\":6}],\"unknown\":[],\"unclear\":false}",
+  "ms": 5751,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2938,
+   "output_tokens": 522,
+   "output_tokens_details": {
+    "thinking_tokens": 470
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 522,
+     "cache_read_input_tokens": 2938,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk18",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Мельнику аванс 30 євро.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Почуто «Мельнику». Хто це?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Мельнику\",\"options\":[10,11]}],\"unclear\":false}",
+  "ms": 2913,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 720,
+   "cache_read_input_tokens": 2928,
+   "output_tokens": 223,
+   "output_tokens_details": {
+    "thinking_tokens": 147
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 720,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 223,
+     "cache_read_input_tokens": 2928,
+     "cache_creation_input_tokens": 720,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 720
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk19",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Тарас сьогодня не вийшов.",
+  "want": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "got": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"day\":\"2026-12-29\",\"hours\":0}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1087,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 52,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 52,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "uk20",
+  "lang": "uk",
+  "verdict": "ok",
+  "text": "Яка завтра погода?",
+  "want": "ASK",
+  "got": [],
+  "status": "unclear",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[],\"unknown\":[],\"unclear\":true}",
+  "ms": 723,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2924,
+   "output_tokens": 23,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 23,
+     "cache_read_input_tokens": 2924,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es01",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Un adelanto de 50 € para MED.",
+  "want": [
+   "advance Ahmed Benali 50 T"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "¿Quién es?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[6],\"amount\":50}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2977,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2929,
+   "output_tokens": 218,
+   "output_tokens_details": {
+    "thinking_tokens": 176
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 218,
+     "cache_read_input_tokens": 2929,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es02",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Dale a Taras y a Olena un adelanto de 100 € a cada uno.",
+  "want": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "got": [
+   "advance Тарас Шевчук 100 T",
+   "advance Олена Коваленко 100 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[4,5],\"amount\":100}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1058,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2942,
+   "output_tokens": 101,
+   "output_tokens_details": {
+    "thinking_tokens": 57
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 101,
+     "cache_read_input_tokens": 2942,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es03",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Págale a Amed todo lo que le debemos.",
+  "want": [
+   "pay Ahmed Benali 80"
+  ],
+  "got": [
+   "pay Ahmed Benali 80"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[2],\"all\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3120,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 249,
+   "output_tokens_details": {
+    "thinking_tokens": 208
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 249,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es04",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "He parado 40 € a Joseph.",
+  "want": [
+   "pay Youssef Amrani 40"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "He oído «Joseph». ¿Quién es?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"pay\",\"people\":[-1],\"amount\":40}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"Joseph\",\"options\":[8,9]}],\"unclear\":false}",
+  "ms": 5286,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2927,
+   "output_tokens": 603,
+   "output_tokens_details": {
+    "thinking_tokens": 528
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 603,
+     "cache_read_input_tokens": 2927,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es05",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Dale un adelanto a mi cola.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "He oído «cola». ¿Quién es?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1]}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"cola\",\"options\":[13]}],\"unclear\":false}",
+  "ms": 5297,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2928,
+   "output_tokens": 674,
+   "output_tokens_details": {
+    "thinking_tokens": 608
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 674,
+     "cache_read_input_tokens": 2928,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es06",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Anula el adelanto de ayer de Taras.",
+  "want": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "got": [
+   "cancel Тарас Шевчук 40"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"cancel_money\",\"person\":4,\"kind\":\"advance\",\"day\":\"2026-12-28\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2372,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 720,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 202,
+   "output_tokens_details": {
+    "thinking_tokens": 145
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 720,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 202,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 720,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 720
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es07",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Añade un trabajador nuevo, Pablo Serano, teléfono 612345-6789 € La Hora.",
+  "want": [
+   "person Pablo Serrano 612345678 9"
+  ],
+  "got": [],
+  "status": "unclear",
+  "bad_json": true,
+  "ask": [],
+  "raw": "```json\n{\"commands\":[{\"type\":\"person_new\",\"ref\":-1,\"name\":\"Pablo Serano\",\"phone\":\"6123456789\"}],\"unknown\":[],\"unclear\":false}\n```\n\nThe rate is missing, so the app will ask for it.",
+  "ms": 4974,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2952,
+   "output_tokens": 213,
+   "output_tokens_details": {
+    "thinking_tokens": 131
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 213,
+     "cache_read_input_tokens": 2952,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es08",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Sube la tarifa de Rachida a 12 €.",
+  "want": [
+   "rate Rachid Ouali 12 T"
+  ],
+  "got": [
+   "rate Rachid Ouali 12 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_edit\",\"person\":15,\"rate\":12}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3072,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 724,
+   "cache_read_input_tokens": 2933,
+   "output_tokens": 203,
+   "output_tokens_details": {
+    "thinking_tokens": 160
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 724,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 203,
+     "cache_read_input_tokens": 2933,
+     "cache_creation_input_tokens": 724,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 724
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es09",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Antonio ya no trabaja con nosotros.",
+  "want": [
+   "off Antonio López"
+  ],
+  "got": [
+   "off Antonio López"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"person_off\",\"person\":14}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1049,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2931,
+   "output_tokens": 81,
+   "output_tokens_details": {
+    "thinking_tokens": 45
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 81,
+     "cache_read_input_tokens": 2931,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es10",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Cliente nuevo, Javier Mora.",
+  "want": [
+   "client Javier Mora"
+  ],
+  "got": [
+   "client Javier Mora"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"client_new\",\"ref\":-1,\"name\":\"Javier Mora\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1979,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 103,
+   "output_tokens_details": {
+    "thinking_tokens": 53
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 103,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es11",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Pedro tiene un campo nuevo, se llama Monte Alto, pasado el puente a la derecha.",
+  "want": [
+   "field Pedro Ruiz / Monte Alto / pasado el puente a la derecha"
+  ],
+  "got": [
+   "field Pedro Ruiz / Monte Alto / pasado el puente a la derecha"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"field_new\",\"ref\":-1,\"client\":1,\"name\":\"Monte Alto\",\"note\":\"pasado el puente a la derecha\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1246,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2951,
+   "output_tokens": 190,
+   "output_tokens_details": {
+    "thinking_tokens": 120
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 190,
+     "cache_read_input_tokens": 2951,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es12",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "El trabajo de las palmas está terminado...",
+  "want": [
+   "done Полив"
+  ],
+  "got": [
+   "done Полив"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"job_edit\",\"job\":4,\"done\":true}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1532,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 721,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 170,
+   "output_tokens_details": {
+    "thinking_tokens": 128
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 721,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 170,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 721,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 721
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es13",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Mañana Met y Juan van a recoger Kakis a la loma.",
+  "want": [
+   "assign Ahmed Benali Recogida de caquis @ La Loma M",
+   "assign Juan García Recogida de caquis @ La Loma M"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "¿Quién es?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"assign\",\"people\":[6,3],\"title\":\"Kakis\",\"field\":2,\"client\":1,\"day\":\"2026-12-30\"}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3976,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2938,
+   "output_tokens": 430,
+   "output_tokens_details": {
+    "thinking_tokens": 362
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 430,
+     "cache_read_input_tokens": 2938,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es14",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Hemos comprado diez tijeras de poder nuevas.",
+  "want": [
+   "restock Секаторы 10"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "¿Qué cosa del inventario?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"restock\",\"item\":1,\"qty\":10}],\"unknown\":[],\"unclear\":false}",
+  "ms": 1607,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 723,
+   "cache_read_input_tokens": 2935,
+   "output_tokens": 206,
+   "output_tokens_details": {
+    "thinking_tokens": 165
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 723,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 206,
+     "cache_read_input_tokens": 2935,
+     "cache_creation_input_tokens": 723,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 723
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es15",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Inventario nuevo, Motosierra, dos unidades.",
+  "want": [
+   "item Motosierra 2"
+  ],
+  "got": [
+   "item Motosierra 2"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[{\"type\":\"item_new\",\"ref\":-1,\"name\":\"Motosierra\",\"qty\":2}],\"unknown\":[],\"unclear\":false}",
+  "ms": 2912,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 725,
+   "cache_read_input_tokens": 2935,
+   "output_tokens": 53,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 725,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 53,
+     "cache_read_input_tokens": 2935,
+     "cache_creation_input_tokens": 725,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 725
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es16",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Todos los de Büetanote ocho horas.",
+  "want": [
+   "hours Ahmed Benali Мандарины 8 T",
+   "hours Juan García Мандарины 8 T",
+   "hours Тарас Шевчук Мандарины 8 T",
+   "hours Олена Коваленко Мандарины 8 T",
+   "hours Mohamed El Idrissi Мандарины 8 T"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "He oído «Büetanote». ¿Qué trabajo es?"
+  ],
+  "raw": "```json\n{\"commands\":[{\"type\":\"hours\",\"everyone\":true,\"job\":-1,\"hours\":8}],\"unknown\":[{\"ref\":-1,\"kind\":\"job\",\"heard\":\"Büetanote\",\"options\":[]}],\"unclear\":false}\n```",
+  "ms": 5034,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 451,
+   "output_tokens_details": {
+    "thinking_tokens": 367
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 451,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es17",
+  "lang": "es",
+  "verdict": "asked",
+  "text": "Ayer Ju no hizo ocho horas, hizo seis.",
+  "want": [
+   "hours Youssef Amrani Апельсины 6 Y"
+  ],
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "Juan García, ayer, 28 dic: sin trabajo asignado. ¿Dónde fue?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"hours\",\"people\":[3],\"day\":\"2026-12-28\",\"hours\":6}],\"unknown\":[],\"unclear\":false}",
+  "ms": 3360,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2937,
+   "output_tokens": 320,
+   "output_tokens_details": {
+    "thinking_tokens": 268
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 320,
+     "cache_read_input_tokens": 2937,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es18",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Un adelanto de 30 € para José.",
+  "want": "ASK",
+  "got": [],
+  "status": "ask",
+  "bad_json": false,
+  "ask": [
+   "He oído «José». ¿Quién es?"
+  ],
+  "raw": "{\"commands\":[{\"type\":\"advance\",\"people\":[-1],\"amount\":30}],\"unknown\":[{\"ref\":-1,\"kind\":\"person\",\"heard\":\"José\",\"options\":[8,9]}],\"unclear\":false}",
+  "ms": 1262,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 719,
+   "cache_read_input_tokens": 2928,
+   "output_tokens": 177,
+   "output_tokens_details": {
+    "thinking_tokens": 105
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 719,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 177,
+     "cache_read_input_tokens": 2928,
+     "cache_creation_input_tokens": 719,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 719
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es19",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "Tarazo y no ha venido.",
+  "want": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "got": [
+   "hours Тарас Шевчук Мандарины 0 T"
+  ],
+  "status": "check",
+  "bad_json": false,
+  "ask": [],
+  "raw": "```json\n{\"commands\":[{\"type\":\"hours\",\"people\":[4],\"hours\":0}],\"unknown\":[],\"unclear\":false}\n```",
+  "ms": 1677,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 722,
+   "cache_read_input_tokens": 2926,
+   "output_tokens": 267,
+   "output_tokens_details": {
+    "thinking_tokens": 220
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 722,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 267,
+     "cache_read_input_tokens": 2926,
+     "cache_creation_input_tokens": 722,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 722
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ {
+  "id": "es20",
+  "lang": "es",
+  "verdict": "ok",
+  "text": "¿Qué tiempo hace mañana?",
+  "want": "ASK",
+  "got": [],
+  "status": "unclear",
+  "bad_json": false,
+  "ask": [],
+  "raw": "{\"commands\":[],\"unknown\":[],\"unclear\":true}",
+  "ms": 717,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 726,
+   "cache_read_input_tokens": 2930,
+   "output_tokens": 23,
+   "output_tokens_details": {
+    "thinking_tokens": 0
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 726,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "iterations": [
+    {
+     "input_tokens": 2,
+     "output_tokens": 23,
+     "cache_read_input_tokens": 2930,
+     "cache_creation_input_tokens": 726,
+     "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 726
+     },
+     "type": "message"
+    }
+   ],
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ }
+]

@@ -20,6 +20,7 @@
         document.querySelectorAll('.bottom-nav__item').forEach((btn) => {
             btn.hidden = btn.getAttribute('data-nav-role') !== role;
         });
+        $('#navMic').hidden = !(isManager() && state.commandOn);
     }
 
     /* --- Навигация: стек экранов + Telegram BackButton --- */
@@ -130,6 +131,9 @@
         });
         document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
             el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+        });
+        document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+            el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label')));
         });
         // Переключатель RU · ES · UK: подсвечен текущий язык
         document.querySelectorAll('[data-lang-switch]').forEach((group) => {

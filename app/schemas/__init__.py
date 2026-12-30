@@ -87,6 +87,7 @@ class UserUpdate(BaseModel):
     lang: Annotated[Lang | None, AfterValidator(_required)] = None
     hourly_rate: Annotated[Decimal | None, AfterValidator(_rate)] = None
     rate_from: date | None = None  # с какого дня новая ставка; не прислали — с сегодняшнего
+    shown_on: date | None = None  # в какой день показали «ставка на все дни» (доска #78)
     is_manager: Annotated[bool | None, AfterValidator(_required)] = None
     is_active: Annotated[bool | None, AfterValidator(_required)] = None
 
@@ -461,7 +462,7 @@ class OwedOut(BaseModel):
 Money = Annotated[Decimal, Field(max_digits=12, decimal_places=2)]
 
 
-class PayrollPay(BaseModel):
+class PayrollPay(Sendable):
     """«Выплатить»: сколько отдали каждому и сколько ему должны были на экране."""
     amounts: dict[int, Money]
     expected: dict[int, Money]

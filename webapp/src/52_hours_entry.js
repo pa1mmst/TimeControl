@@ -20,25 +20,41 @@
         $('#heTaskTitle').textContent = '...';
 
         try {
-            const [task, entries, users, dayEntries] = await Promise.all([
-                api.request('/tasks/' + entry_id(taskId)),
-                api.taskEntries(taskId),
-                api.getUsersAll(),
-                heDayEntries(heDay).catch(() => null)
-            ]);
-            state.heCtx = {
-                task: task, entries: entries, onlyUser: opts.userId || null, dayEntries: dayEntries,
-                // доска #45: отключённым часы пишутся только за дни до отключения
-                users: new Map(users.map((u) => [u.id, u])),
-                // доска #44: кому часы запишутся по 0 €
-                noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
-            };
-            $('#heTaskTitle').innerHTML = jobHeadHtml(task.title);
+            state.heCtx = Object.assign({ onlyUser: opts.userId || null }, await heFetch(taskId, heDay));
+            $('#heTaskTitle').innerHTML = jobHeadHtml(state.heCtx.task.title);
             renderHoursEntry();
         } catch (err) {
             $('#heError').textContent = err.message;
             $('#heError').hidden = false;
         }
+    }
+
+    async function heFetch(taskId, date) {
+        const [task, entries, users, dayEntries] = await Promise.all([
+            api.request('/tasks/' + entry_id(taskId)),
+            api.taskEntries(taskId),
+            api.getUsersAll(),
+            heDayEntries(date).catch(() => null)
+        ]);
+        return {
+            task: task, entries: entries, dayEntries: dayEntries,
+            // доска #45: отключённым часы пишутся только за дни до отключения
+            users: new Map(users.map((u) => [u.id, u])),
+            // доска #44: кому часы запишутся по 0 €
+            noRate: new Set(users.filter((u) => !num(u.hourly_rate)).map((u) => u.id))
+        };
+    }
+
+    // Свежие записи под набранным (доска #78). Не прочиталось — остаётся как было.
+    async function heRefresh() {
+        const ctx = state.heCtx;
+        if (!ctx || ctx.saving) return;
+        try {
+            const fresh = await heFetch(ctx.task.id, $('#heDate').value);
+            if (state.heCtx !== ctx || ctx.saving) return;
+            Object.assign(ctx, fresh);
+            renderHoursEntry();
+        } catch (err) { /* «Сохранить» всё равно сверит записи с сервером */ }
     }
 
     function heDateLabel() {

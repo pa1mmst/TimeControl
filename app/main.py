@@ -21,6 +21,7 @@ from app.headers import security_headers
 from app.routers import (
     aggregates,
     clients,
+    command,
     day,
     geo,
     inventory,
@@ -75,6 +76,7 @@ app.include_router(reports.router)
 app.include_router(inventory.router)
 app.include_router(bot_router)
 app.include_router(aggregates.router)  # агрегатные read-only эндпоинты Mini App v4
+app.include_router(command.router)  # голосом вместо ручного ввода (#78)
 app.include_router(day.router)  # день руководителя: расстановка утром, часы вечером (#16)
 
 # ---- Telegram Mini App (статика) ----

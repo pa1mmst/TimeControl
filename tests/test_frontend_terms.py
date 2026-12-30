@@ -20,7 +20,7 @@ BOT_RU = json.loads((ROOT / "app" / "i18n" / "ru.json").read_text(encoding="utf-
 # Старое слово -> каким должно быть (для сообщения об ошибке).
 OLD_TERMS = {
     r"[Сс]отрудник": "Люди (список), роль: Работник",
-    r"\bКоманда\b": "Люди",
+    r"\bКоманд(а|е|у|ы|ой)\b": "Люди",
     r"[Нн]ачислен": "Заработано",
     r"\bФОТ\b": "Заработано / К выплате",
     r"[Мм]не причитается": "К выплате",
@@ -40,14 +40,15 @@ OLD_TERMS = {
 
 # То же для украинского и испанского (доска #19: «Поле» — uk «поле», es «campo»).
 OLD_TERMS_OTHER = {
-    "uk": {r"[Дд]ілянк": "поле", r"[Лл]окаці": "поле", r"[Зз]авдан": "робота", r"[Вв]ідда(л|т|н|в)": "виплатити"},
-    "es": {r"[Pp]arcela": "campo", r"[Uu]bicaci": "campo", r"\b[Tt]areas?\b": "trabajo"},
+    "uk": {r"[Дд]ілянк": "поле", r"[Лл]окаці": "поле", r"[Зз]авдан": "робота", r"[Вв]ідда(л|т|н|в)": "виплатити",
+           r"\bКоманд(а|і|у|и|ою)\b": "Люди"},
+    "es": {r"[Pp]arcela": "campo", r"[Uu]bicaci": "campo", r"\b[Tt]areas?\b": "trabajo", r"\bEquipo\b": "Personas"},
 }
 
 
 def _used_ru_texts() -> dict[str, str]:
     used = set(re.findall(r"\bt\('([A-Za-z0-9_.]+)'", SRC))
-    used |= set(re.findall(r'data-i18n(?:-placeholder)?="([A-Za-z0-9_.]+)"', SRC + INDEX))
+    used |= set(re.findall(r'data-i18n(?:-placeholder|-label)?="([A-Za-z0-9_.]+)"', SRC + INDEX))
     dynamic_prefixes = set(re.findall(r"\bt\('([A-Za-z0-9_]+\.)'\s*\+", SRC))
     texts = {k: v for k, v in APP_RU.items()
              if k in used or any(k.startswith(p) for p in dynamic_prefixes)}

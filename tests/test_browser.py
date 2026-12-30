@@ -1931,3 +1931,77 @@ def test_r79_narrow(app, lang):
     app.execute("UPDATE users SET lang=? WHERE id=?", lang, app.seed["manager"]["id"])
     app.seed["lang"] = lang
     app.run("r79_narrow")
+
+
+# ---------- Доска #78: руководитель говорит, приложение заполняет (tests/browser/cmd78.js) ----------
+
+def _new_advances(app):
+    return app.query("SELECT user_id, CAST(amount AS REAL) FROM advances"
+                     " WHERE comment IS NOT 'seed' ORDER BY id")
+
+
+def test_cmd78_absent(app):
+    app.run("cmd78_absent")
+
+
+def test_cmd78_everywhere(app):
+    app.run("cmd78_everywhere")
+
+
+def test_cmd78_hours_screen(app):
+    app.run("cmd78_hours_screen")
+
+
+def test_cmd78_team(app):
+    app.run("cmd78_team")
+
+
+def test_cmd78_over(app):
+    app.run("cmd78_over")
+
+
+def test_cmd78_loading(app):
+    app.run("cmd78_loading")
+
+
+def test_cmd78_advance(app):
+    app.run("cmd78_advance")
+    assert _new_advances(app) == [(app.seed["worker"]["id"], 50.0)]
+
+
+def test_cmd78_hours(app):
+    before = app.query("SELECT COUNT(*) FROM work_entries")
+    app.run("cmd78_hours")
+    assert app.query("SELECT COUNT(*) FROM work_entries") == before
+
+
+def test_cmd78_chain(app):
+    app.run("cmd78_chain")
+    assert app.query("SELECT l.name, l.note, c.name FROM locations l JOIN clients c ON c.id = l.client_id"
+                     " WHERE l.name = 'Монте Альто'") == [
+        ("Монте Альто", "за мостом направо", "Хавьер Мора")]
+    assert app.query("SELECT d.user_id, t.title FROM day_assignments d JOIN tasks t ON t.id = d.task_id"
+                     " WHERE t.title = 'Обрезка'") == [(app.seed["worker"]["id"], "Обрезка")]
+    assert _new_advances(app) == []
+
+
+def test_cmd78_lost(app):
+    app.run("cmd78_lost")
+    assert _new_advances(app) == [(app.seed[who]["id"], n) for who, n in (
+        ("worker", 10.0), ("worker2", 20.0), ("worker3", 30.0))]
+
+
+def test_cmd78_partly(app):
+    app.run("cmd78_partly")
+    assert _new_advances(app) == [(app.seed["worker"]["id"], 10.0)]
+
+
+def test_cmd78_offline(app):
+    app.run("cmd78_offline")
+    assert _new_advances(app) == []
+
+
+@pytest.mark.parametrize("lang", ["ru", "uk", "es"])
+def test_cmd78_look(app, lang):
+    app.execute("UPDATE users SET lang = ? WHERE id = ?", lang, app.seed["manager"]["id"])
+    app.run("cmd78_look")

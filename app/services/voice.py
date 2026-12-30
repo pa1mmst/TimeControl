@@ -28,7 +28,7 @@ def seconds_of(data: bytes) -> int:
             ok = (audio.getnchannels() == 1 and audio.getsampwidth() == 2
                   and MIN_RATE <= rate <= MAX_RATE
                   and len(audio.readframes(frames)) == frames * 2)  # не обрезано в пути
-    except (wave.Error, EOFError):
+    except (wave.Error, EOFError, RuntimeError):  # RuntimeError — испорченный размер внутри файла
         ok = False
     if not ok:
         raise AppError(422, "err_voice_bad")

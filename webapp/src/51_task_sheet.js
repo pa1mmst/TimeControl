@@ -279,7 +279,7 @@
                 closeSheet();
                 state.tasks = null;
                 if (state.view === 'matrix') await openMatrix(task.id);
-                else await openTaskSheet(task.id);
+                else if (!cmdOnTop()) await openTaskSheet(task.id); // пока сохраняли, начали говорить
             } catch (err) {
                 submit.disabled = false;
                 errEl.textContent = err.message;

@@ -29,7 +29,7 @@ from app.services import payroll as payroll_service
 from app.services.access import lock_access
 from app.services.audit import log_change
 from app.services.ended import left_days
-from app.tz import TZ
+from app.tz import TZ, today_local
 
 router = APIRouter(
     prefix="/api/users",
@@ -136,6 +136,8 @@ def _update_user(db: Session, user_id: int, data: UserUpdate, actor: User) -> Us
         raise AppError(404, "err_worker_not_found")
     # exclude_unset: трогаем только присланные поля
     changes = data.model_dump(exclude_unset=True)
+    if changes.pop("shown_on", None) not in (None, today_local()):
+        raise AppError(409, "err_new_day")
     takes_access = changes.get("is_active") is False or changes.get("is_manager") is False
     if takes_access:
         lock_access(db, actor)

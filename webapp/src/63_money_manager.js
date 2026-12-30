@@ -487,6 +487,7 @@
     async function openAdvanceSheet() {
         if (!state.users) {
             try { state.users = await api.getUsers(); } catch (err) { toast(err.message, 'error'); return; }
+            if (cmdOnTop()) return;
         }
         const users = (state.users || []).filter((u) => u.is_active);
         // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.

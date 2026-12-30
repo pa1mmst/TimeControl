@@ -76,6 +76,7 @@
                 await openRateLink();
                 // доска #46: часы, не отправленные в прошлый раз
                 if (await outboxSync()) await refreshShown();
+                cmdOffer(); // доска #78: то же для записи голосом
             }
         } catch (err) {
             renderError(err.message || t('network.error'));

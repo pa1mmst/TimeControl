@@ -6,7 +6,7 @@
         if (tg && tg.BackButton) {
             tg.BackButton.onClick(() => {
                 if (fieldMap) askCloseFieldMap();
-                else if ($('#sheetRoot').innerHTML) closeSheet();
+                else if ($('#sheetRoot').innerHTML) closeSheet(true);
                 else navBack();
             });
         }
@@ -79,6 +79,7 @@
                 else if (action === 'app-close') closeApp();
                 else if (action.indexOf('day-') === 0) onDayAction(action, btn);
                 else if (action.indexOf('voice-') === 0) onVoiceAction(action, btn);
+                else if (action === 'cmd-open') cmdOpen();
                 else if (action === 'enter-hours') openJobHours(parseInt(id, 10));
                 else if (action === 'more-hours') showMoreHours();
                 else if (action === 'open-map') {
@@ -98,7 +99,7 @@
                 else if (action === 'tasks-more') showMoreDone(btn);
                 else if (action === 'finish-task-yes') doFinishTask(parseInt(id, 10));
                 else if (action === 'edit-task') editTaskSheet(parseInt(id, 10));
-                else if (action === 'close-sheet') closeSheet();
+                else if (action === 'close-sheet') closeSheet(true);
                 else if (action === 'pay-preview') refreshPayPreview();
                 else if (action === 'rep-person') openRepPerson(parseInt(btn.getAttribute('data-user'), 10));
                 else if (action === 'rep-client') {
