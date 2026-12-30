@@ -752,7 +752,7 @@ def test_listen_from_sound_to_question(client, w, voice_on, monkeypatch):
 
 
 @pytest.mark.parametrize("data,status", [
-    (b"not a wav", 422), (_wav(0.1), 422), (_wav(1, 12000), 422), (_wav(40), 413)])
+    (b"not a wav", 422), (_wav()[:16] + b"\xff\xff\xff\x7f" + _wav()[20:], 422), (_wav(0.1), 422), (_wav(1, 12000), 422), (_wav(40), 413)])
 def test_bad_sound_is_refused(client, w, voice_on, data, status):
     r = client.post("/api/command/listen", content=data,
                     headers=init_for(w["boss"]) | {"Content-Type": "audio/wav"})
@@ -1164,3 +1164,117 @@ def test_every_job_dropped_after_a_person_who_cannot_be_added(client, w):
     text = "новому Ивану, Ахмеду и Хуану по пять"
     drop = [s["cmd"] for s in check(client, w, text, cmd)["steps"] if s["calls"]]
     assert len(drop) == 2 and check(client, w, text, cmd, skip=drop)["status"] == "nothing"
+
+
+# ---------- последнее ревью перед выкладкой ----------
+
+@pytest.mark.parametrize("people,text", [
+    (["Karim Benali", "Ahmed Benali", "Ahmed Tazi"], "Кариму Бенали, Ахмеду аванс по сто"),
+    (["Karim Benali", "Ahmed Benali", "Ahmed Tazi"], "Кариму Бенали Ахмеду аванс по сто"),
+    (["Juan Fernández", "José Luis Fernández", "José Martínez"], "Хуану Фернандесу и Хосе аванс по сто"),
+])
+def test_surname_of_the_one_before_does_not_choose_between_namesakes(client, w, people, text):
+    db = SessionLocal()
+    db.query(User).filter(User.name.in_(["Ahmed Benali", "Juan García"])).update({"is_active": False})
+    db.commit()
+    db.close()
+    first, wrong, right = _person(*people)
+    plan = check(client, w, text, [_advance(first, wrong)])
+    assert plan["status"] == "ask" and len(plan["questions"]) == 1, plan["steps"]
+    assert {wrong, right} <= {o["id"] for o in plan["questions"][0]["options"][:3]}
+    plan = check(client, w, text, [_advance(first, wrong)], answers={plan["questions"][0]["id"]: right})
+    assert set(rows(plan)) == {people[0], people[2]}
+
+
+@pytest.mark.parametrize("text", [
+    "Кариму Тази, Ахмеду Бенали аванс по сто", "Кариму Тази и Ахмеду Бенали по сто",
+    "Ахмеду Бенали, Кариму Тази аванс по сто"])
+def test_full_names_in_a_row_are_not_questioned(client, w, text):
+    karim, _ = _person("Karim Tazi", "Ahmed Tazi")
+    plan = check(client, w, text, [_advance(karim, w["p"]["Ahmed Benali"])])
+    assert plan["status"] == "check", plan["questions"]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_the_same_people_without_one(client, w, order):
+    place(w, "Полив", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    job = w["j"]["Полив"]
+    plan = check(client, w, "На поливе те же, что вчера, только без Ахмеда", [
+        {"type": "repeat", "job": job},
+        {"type": "unassign", "people": [w["p"]["Ahmed Benali"]], "job": job}][::order])
+    run(client, w, plan)
+    db = SessionLocal()
+    there = {a.user_id for a in db.query(DayAssignment).filter_by(work_date=TODAY, task_id=job)}
+    db.close()
+    assert there == {w["p"]["Juan García"]}
+
+
+def _owed_to_the_one_who_left(w):
+    db = SessionLocal()
+    db.add(WorkEntry(work_date=YESTERDAY, user_id=w["gone"], task_id=w["j"]["Обрезка"], hours=8,
+                     rate_snapshot=10, entered_by=w["boss"]["id"]))
+    db.commit()
+    db.close()
+
+
+def test_the_one_who_left_is_paid_and_not_his_namesake(client, w):
+    _owed_to_the_one_who_left(w)
+    haddad, = _person("Rachid Haddad")
+    db = SessionLocal()
+    db.add(WorkEntry(work_date=YESTERDAY, user_id=haddad, task_id=w["j"]["Обрезка"], hours=2,
+                     rate_snapshot=10, entered_by=w["boss"]["id"]))
+    db.commit()
+    db.close()
+    # модель об ушедших не знает и берёт тёзку
+    phrase, pay = "Выплати Рашиду Уали всё", [{"type": "pay", "people": [haddad], "all": True}]
+    q = check(client, w, phrase, pay)["questions"][0]
+    assert w["gone"] in [o["id"] for o in q["options"][:2]]
+    plan = check(client, w, phrase, pay, answers={q["id"]: w["gone"]})
+    assert rows(plan)["Rachid Ouali"]["value"].startswith("80") and plan["warn"] == ""
+    run(client, w, plan)
+    db = SessionLocal()
+    assert [(p.user_id, p.net) for p in db.query(Payout)] == [(w["gone"], 80)]
+    db.close()
+    # выплату, записанную по ошибке, можно и отменить
+    cancel = check(client, w, "Отмени выплату Рашиду Уали", [{"type": "cancel_money", "person": -1}],
+                   unknown=[{"ref": -1, "kind": "person", "heard": "Рашиду Уали", "options": []}])
+    assert cancel["questions"][0]["options"][0]["id"] == w["gone"]
+
+
+def test_the_one_who_left_does_not_get_in_the_way(client, w):
+    _owed_to_the_one_who_left(w)
+    haddad, = _person("Rachid Haddad")
+    for command in (_advance(haddad), {"type": "hours", "people": [haddad], "job": w["j"]["Полив"], "hours": 8}):
+        assert check(client, w, "Рашиду на поливе", [command])["status"] == "check"
+    plan = check(client, w, "Всем аванс по десять", [{"type": "advance", "everyone": True, "amount": 10}])
+    assert "Rachid Ouali" not in rows(plan)
+
+
+def test_long_phrase_about_many_people_is_quick(client, w):
+    said = [f"{a} {b}" for a in ("Karim", "Youssef", "Omar", "Hassan", "Antonio")
+            for b in ("Haddad", "Amrani", "Moreno", "Ouali")]
+    ids = _person(*said)
+    started = time.monotonic()
+    plan = check(client, w, ", ".join(f"{name} аванс {n + 10}" for n, name in enumerate(said)),
+                 [_advance(x, amount=n + 10) for n, x in enumerate(ids)])
+    assert time.monotonic() - started < 3
+    assert plan["status"] == "check", plan["questions"]
+
+
+def test_reply_that_is_not_from_the_model_is_a_clear_refusal(client, w, voice_on, monkeypatch):
+    class Page:
+        def __init__(self, **kw):
+            self.messages = self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def create(self, **kw):
+            return "<html>proxy</html>"
+    monkeypatch.setattr(anthropic, "Anthropic", Page)
+    r = client.post("/api/command/parse", json={"text": "x"}, headers=init_for(w["boss"]))
+    assert r.status_code == 503
+    assert drafts.read("[" * 200_000) is None

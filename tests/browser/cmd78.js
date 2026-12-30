@@ -124,6 +124,59 @@ module.exports = (SEED) => {
       expect(await page.inputValue(row('worker')) === '6', 'набранное пропало');
     },
 
+    // Человек, записанный голосом с «Заказчиков», виден и находится на «Людях».
+    async cmd78_team() {
+      const { page } = await manager({ text: 'новый работник Хуан Лопес, ставка девять',
+        commands: [{ type: 'person_new', ref: -1, name: 'Хуан Лопес', phone: '+34612345678', rate: 9 }] }, {}, []);
+      await page.click('[data-nav-target="team"]');
+      await page.click('#teamSegment [data-team-tab="clients"]');
+      await page.waitForSelector('#clientsList [data-client-id]');
+      await type(page, 'x');
+      await title(page, 'Записать?');
+      await page.click(id('yes'));
+      await page.waitForSelector(id('sheet'), { state: 'detached', timeout: 6000 });
+      await page.waitForFunction(() => document.getElementById('teamList').textContent.includes('Хуан Лопес'), null, { timeout: 6000 });
+      await page.click('#teamSegment [data-team-tab="people"]');
+      expect((await text(page, '#teamList')).includes('Хуан Лопес'), 'нового человека нет');
+    },
+
+    // «Выдать аванс» ещё ждёт сеть, а уже говорят: его окно не ложится поверх голоса. Окно, которое
+    // всё же легло, отпускает микрофон. Набранное не пропадает, если фразу не разобрали.
+    async cmd78_over(data) {
+      const net = {};
+      const { page } = await manager({}, net, []);
+      await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.mics = [];
+        navigator.mediaDevices.getUserMedia = async (x) => { const s = await get(x); window.mics.push(s); return s; };
+      });
+      const live = () => page.evaluate(() => window.mics.some((s) => s.getTracks().some((x) => x.readyState === 'live')));
+      let free;
+      const wait = new Promise((resolve) => { free = resolve; });
+      await page.route('**/api/users', async (r) => { await wait; await r.continue(); });
+      await page.click('[data-nav-target="money"]');
+      await page.click('[data-action="pay-advance-open"]');
+      await page.click(id('open'));
+      await page.waitForSelector(id('stop') + ':not([disabled])', { timeout: 6000 });
+      const got = page.waitForResponse('**/api/users');
+      free();
+      await got;
+      await page.waitForTimeout(300);
+      expect(await page.isVisible(id('stop')) && await live(), 'окно аванса легло поверх голоса');
+      // любое другое окно
+      await page.evaluate(() => document.querySelector('[data-action="given-open"]').click());
+      await page.waitForSelector(id('stop'), { state: 'detached', timeout: 6000 });
+      expect(!await live(), 'микрофон остался включён');
+      await page.click('.sheet [data-action="close-sheet"]');
+
+      net.off = true;
+      await type(page, 'Петру аванс десять');
+      await page.waitForSelector(id('error'), { timeout: 8000 });
+      await page.click(id('edit'));
+      data.typed = await page.inputValue(id('text'));
+      expect(data.typed === 'Петру аванс десять', 'набранное пропало: ' + data.typed);
+    },
+
     // «Сегодня» ещё грузится, а микрофон уже нажали: догрузившийся экран окна не закрывает.
     async cmd78_loading() {
       const { page } = await manager({}, {}, []);

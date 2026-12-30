@@ -118,7 +118,7 @@
         }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         // Окно голоса закрывает нижнюю панель: экран меняется под ним, только когда догрузился.
-        if (!(cmd && cmd.box.isConnected)) closeSheet();
+        if (!cmdOnTop()) closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);

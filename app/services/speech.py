@@ -48,7 +48,7 @@ def _pcm(data: bytes) -> bytes:
             pcm = audio.readframes(frames)
             ok = (audio.getnchannels() == 1 and audio.getsampwidth() == 2
                   and audio.getframerate() == RATE and len(pcm) == frames * 2)
-    except (wave.Error, EOFError):
+    except (wave.Error, EOFError, RuntimeError):  # RuntimeError — испорченный размер внутри файла
         ok = False
     if not ok:
         raise AppError(422, "err_voice_bad")

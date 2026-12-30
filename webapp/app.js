@@ -979,7 +979,7 @@
             "voiceSaved": "Голосове збережено",
             "voiceDeleted": "Голосове видалено",
             "voiceShort": "Запис занадто короткий.",
-            "voiceNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
+            "voiceNoMic": "Телефон не дав доступу до мікрофона. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
             "voiceUnsupported": "Записати тут не вдалося. Напишіть, як проїхати, текстом.",
             "locNoteAdd": "Написати, як проїхати",
             "locNoteEdit": "Змінити «як проїхати»",
@@ -1525,7 +1525,7 @@
             "cmdStepFailed": "Не записано: {why}",
             "cmdNeedsFirst": "спочатку має записатися те, що вище",
             "cmdKept": "години тим часом змінили в: {names}",
-            "cmdNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть текстом.",
+            "cmdNoMic": "Телефон не дав доступу до мікрофона. Дозвольте його для Telegram у налаштуваннях телефону або напишіть текстом.",
             "cmdNoRecord": "Записати звук тут не вдалося. Напишіть текстом."
         },
         "es": {
@@ -1701,7 +1701,7 @@
             "voiceSaved": "Audio guardado",
             "voiceDeleted": "Audio borrado",
             "voiceShort": "La grabación es demasiado corta.",
-            "voiceNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
+            "voiceNoMic": "El teléfono no ha dado acceso al micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
             "voiceUnsupported": "Aquí no se pudo grabar. Escriba cómo llegar.",
             "locNoteAdd": "Escribir cómo llegar",
             "locNoteEdit": "Cambiar «cómo llegar»",
@@ -2221,7 +2221,7 @@
             "cmdFind": "Buscar…",
             "cmdNoOne": "Nada parecido",
             "cmdBadValue": "No es válido. Compruébelo y escríbalo otra vez",
-            "cmdSkip": "Esto no registrarlo",
+            "cmdSkip": "No registrar esto",
             "cmdDrop": "Quitar",
             "cmdCheck": "¿Registrar?",
             "cmdNothing": "No hay nada que registrar",
@@ -2247,7 +2247,7 @@
             "cmdStepFailed": "Sin registrar: {why}",
             "cmdNeedsFirst": "primero tiene que registrarse lo de arriba",
             "cmdKept": "mientras tanto han cambiado las horas de: {names}",
-            "cmdNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escríbalo.",
+            "cmdNoMic": "El teléfono no ha dado acceso al micrófono. Permítalo a Telegram en los ajustes del teléfono o escríbalo.",
             "cmdNoRecord": "Aquí no se pudo grabar el sonido. Escríbalo."
         }
     };
@@ -2976,14 +2976,15 @@
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') loadDayNewFields(); // поля тоже могли измениться
+                else if (view === 'day-new') renderDayNew();
                 else renderDayPeople();
                 return;
             }
             // Открытую шторку и формы с набранным не перерисовываем.
             if (sheetOpen()) return;
-            state.users = null;
-            state.clients = null;
+            // Во вкладке «Люди» прежние списки остаются, пока не придут свежие: на соседнем сегменте
+            // и в поиске иначе «Пока никого нет».
+            if (view !== 'team') state.users = state.clients = null;
             state.tasks = null;
             // Место на экране сохраняем: эти загрузки прокручивают к началу.
             const y = window.scrollY;
@@ -2993,9 +2994,10 @@
             if (view === 'tasks') { await loadTasks(); backTo(); }
             else if (view === 'money') { await refreshMoneyTable(); backTo(); }
             else if (view === 'team') {
+                // Людей — на любом сегменте: при переключении на «Люди» они не перечитываются.
+                await fetchPeople();
                 if (state.teamTab === 'clients') { state.clients = await api.getClients(); renderClients(); }
                 else if (state.teamTab === 'inventory') await refreshInventory();
-                else await fetchPeople();
             } else if (view === 'matrix') {
                 await openMatrix(state.matrixTaskId);
                 backTo();
@@ -3037,6 +3039,7 @@
      * ======================================================== */
     function openSheet(html, onClose) {
         const root = $('#sheetRoot');
+        if (cmdOnTop()) cmdClosed(cmd); // окно, которого ждали, легло поверх голоса: микрофон отпускаем
         root.innerHTML =
             '<div class="sheet__backdrop"></div>' +
             '<div class="sheet" role="dialog">' +
@@ -3477,7 +3480,7 @@
         }
         closeFieldMap(); // карта поля лежит поверх шторки и уходит вместе с ней
         // Окно голоса закрывает нижнюю панель: экран меняется под ним, только когда догрузился.
-        if (!(cmd && cmd.box.isConnected)) closeSheet();
+        if (!cmdOnTop()) closeSheet();
         renderScreenDates(); // приложение могли не закрывать с прошлого дня
         state.view = name;
         window.scrollTo(0, 0);
@@ -4073,7 +4076,7 @@
         try {
             await api.updateTask(taskId, { status: 'active' });
             toast(t('taskReopened'), 'success');
-            closeSheet();
+            if (!cmdOnTop()) closeSheet();
             state.tasks = null;
             if (state.view === 'matrix') await openMatrix(taskId);
             else if (state.view === 'tasks') await loadTasks();
@@ -7504,6 +7507,9 @@
     let cmdMem = null;         // localStorage недоступен — помним, пока открыто приложение
     let cmdSending = false;    // запись идёт (окно могли закрыть)
 
+    // Открыто окно голоса. Поздний ответ на прежнее нажатие его не закрывает и не заслоняет.
+    function cmdOnTop() { return !!(cmd && cmd.box && cmd.box.isConnected); }
+
     function cmdStored() { return cmdMem || storeLoad(CMD_KEY, {}); }
     function cmdStore(all) { cmdMem = storeSave(CMD_KEY, all) ? null : all; }
     function cmdKeep(c) {
@@ -7634,7 +7640,7 @@
     function cmdEditHtml(c) {
         return '<form class="form" data-cmd-form><h3 class="sheet__title">' + escapeHtml(t('cmdEditTitle')) + '</h3>' +
             '<textarea rows="4" maxlength="1000" data-cmd-value data-cmd-focus data-testid="cmd-text">' +
-            escapeHtml(c.plan ? c.plan.text : '') + '</textarea><div class="sheet__actions">' +
+            escapeHtml(c.typed || (c.plan ? c.plan.text : '')) + '</textarea><div class="sheet__actions">' +
             cmdBtn('btn--primary', 'text', t('cmdReady')) + '</div></form>' + sheetExitHtml();
     }
 
@@ -7816,7 +7822,7 @@
     function cmdText(c) {
         const text = c.box.querySelector('[data-cmd-value]').value.trim();
         if (!text) return;
-        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan };
+        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan, typed: text };
         state._sheetClose = () => cmdClosed(next);
         cmdAsk(next, () => api.request('/command/parse',
             { method: 'POST', body: { text: text }, quiet: true, timeout: CMD_WAIT_MS }));
@@ -7842,6 +7848,7 @@
 
     function cmdShow(c, plan) {
         c.plan = plan;
+        c.typed = '';
         c.picked = null;
         c.phase = plan.status;
         cmdRender(c);
@@ -7927,8 +7934,7 @@
         const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
         // Списки других экранов перечитаются. Под открытым экраном список остаётся, пока не придёт
         // свежий: связь могла пропасть, и без него экран показал бы пустоту.
-        if (state.view !== 'team') state.users = null;
-        if (state.view !== 'team' && state.view !== 'day-new') state.clients = null;
+        if (state.view !== 'team') state.users = state.clients = null;
         if (state.view !== 'tasks') state.tasks = null;
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
@@ -7950,7 +7956,10 @@
     async function cmdRefresh() {
         await refreshShown();
         if ($('#sheetRoot').innerHTML) return;
-        if (state.view === 'hours-entry') await heRefresh();
+        if (state.view === 'day-new') {
+            state.clients = null; // пока поля читаются, «Новое поле» не нажать: ответ затёр бы его
+            await loadDayNewFields();
+        } else if (state.view === 'hours-entry') await heRefresh();
         else if (state.view === 'reports') await refreshReports();
     }
 
@@ -9621,11 +9630,11 @@
         const view = state.view;
         try {
             await api.pay(body);
-            if (!sheet) closeSheet();
+            if (!sheet && !cmdOnTop()) closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
             // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
-            if (!sheet) closeSheet();
+            if (!sheet && !cmdOnTop()) closeSheet();
             toast(err.message, 'error');
         }
         // Заплатили из карточки человека — перечитывается она, иначе «Деньги».
@@ -9956,6 +9965,7 @@
     async function openAdvanceSheet() {
         if (!state.users) {
             try { state.users = await api.getUsers(); } catch (err) { toast(err.message, 'error'); return; }
+            if (cmdOnTop()) return;
         }
         const users = (state.users || []).filter((u) => u.is_active);
         // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.
@@ -11396,7 +11406,7 @@
             // часть вернуть, передать, списать — шторка «у одного человека» из инвентаря
             const itemId = parseInt(btn.getAttribute('data-id'), 10);
             try { state.inventory = await api.getInventory(); } catch (err) { toast(err.message, 'error'); return; }
-            openHoldingSheet(itemId, s.id);
+            if (!cmdOnTop()) openHoldingSheet(itemId, s.id);
             return;
         }
         // остальное идёт на сервер: двойное касание не шлёт второй запрос и второй вопрос

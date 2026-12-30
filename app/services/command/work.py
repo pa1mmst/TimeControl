@@ -250,8 +250,10 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
     s = p.step(i, job=job)
     s.notes.append(p.day_name(day))
     for w in named:
-        jobs = [j for j in p.jobs_of(w.ref, day)
-                if p.board(day).get(j.ref, {}).get("people", {}).get(w.ref, {}).get("placed")]
+        # Поставили этой же фразой («те же, только без Ахмеда») — тоже есть откуда снять.
+        now = {j.ref for when, ref, j in p.placed if (when, ref) == (day, w.ref)}
+        jobs = [j for j in p.jobs_of(w.ref, day) if j.ref in now
+                or p.board(day).get(j.ref, {}).get("people", {}).get(w.ref, {}).get("placed")]
         if job is not None:
             jobs = [j for j in jobs if j.ref == job.ref]
         elif len(jobs) > 1 and not c.everyone:

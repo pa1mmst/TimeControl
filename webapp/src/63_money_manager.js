@@ -152,11 +152,11 @@
         const view = state.view;
         try {
             await api.pay(body);
-            if (!sheet) closeSheet();
+            if (!sheet && !cmdOnTop()) closeSheet();
             toast(t('payMarked'), 'success');
         } catch (err) {
             // Сумма изменилась или уже выплатили с другого телефона — показать свежее.
-            if (!sheet) closeSheet();
+            if (!sheet && !cmdOnTop()) closeSheet();
             toast(err.message, 'error');
         }
         // Заплатили из карточки человека — перечитывается она, иначе «Деньги».
@@ -487,6 +487,7 @@
     async function openAdvanceSheet() {
         if (!state.users) {
             try { state.users = await api.getUsers(); } catch (err) { toast(err.message, 'error'); return; }
+            if (cmdOnTop()) return;
         }
         const users = (state.users || []).filter((u) => u.is_active);
         // Кому — без выбора по умолчанию: раньше молча стоял первый по алфавиту.

@@ -448,14 +448,15 @@
                 if (state.view !== view || (sheetOpen() && !newDay)) return;
                 if (view === 'manager-dash') renderManagerDash();
                 else if (view === 'day-hours') renderDayHours();
-                else if (view === 'day-new') loadDayNewFields(); // поля тоже могли измениться
+                else if (view === 'day-new') renderDayNew();
                 else renderDayPeople();
                 return;
             }
             // Открытую шторку и формы с набранным не перерисовываем.
             if (sheetOpen()) return;
-            state.users = null;
-            state.clients = null;
+            // Во вкладке «Люди» прежние списки остаются, пока не придут свежие: на соседнем сегменте
+            // и в поиске иначе «Пока никого нет».
+            if (view !== 'team') state.users = state.clients = null;
             state.tasks = null;
             // Место на экране сохраняем: эти загрузки прокручивают к началу.
             const y = window.scrollY;
@@ -465,9 +466,10 @@
             if (view === 'tasks') { await loadTasks(); backTo(); }
             else if (view === 'money') { await refreshMoneyTable(); backTo(); }
             else if (view === 'team') {
+                // Людей — на любом сегменте: при переключении на «Люди» они не перечитываются.
+                await fetchPeople();
                 if (state.teamTab === 'clients') { state.clients = await api.getClients(); renderClients(); }
                 else if (state.teamTab === 'inventory') await refreshInventory();
-                else await fetchPeople();
             } else if (view === 'matrix') {
                 await openMatrix(state.matrixTaskId);
                 backTo();

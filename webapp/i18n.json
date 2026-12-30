@@ -894,7 +894,7 @@
     "voiceSaved": "Голосове збережено",
     "voiceDeleted": "Голосове видалено",
     "voiceShort": "Запис занадто короткий.",
-    "voiceNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
+    "voiceNoMic": "Телефон не дав доступу до мікрофона. Дозвольте його для Telegram у налаштуваннях телефону або напишіть, як проїхати, текстом.",
     "voiceUnsupported": "Записати тут не вдалося. Напишіть, як проїхати, текстом.",
     "locNoteAdd": "Написати, як проїхати",
     "locNoteEdit": "Змінити «як проїхати»",
@@ -1440,7 +1440,7 @@
     "cmdStepFailed": "Не записано: {why}",
     "cmdNeedsFirst": "спочатку має записатися те, що вище",
     "cmdKept": "години тим часом змінили в: {names}",
-    "cmdNoMic": "Телефон не дав мікрофон. Дозвольте його для Telegram у налаштуваннях телефону або напишіть текстом.",
+    "cmdNoMic": "Телефон не дав доступу до мікрофона. Дозвольте його для Telegram у налаштуваннях телефону або напишіть текстом.",
     "cmdNoRecord": "Записати звук тут не вдалося. Напишіть текстом."
   },
   "es": {
@@ -1616,7 +1616,7 @@
     "voiceSaved": "Audio guardado",
     "voiceDeleted": "Audio borrado",
     "voiceShort": "La grabación es demasiado corta.",
-    "voiceNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
+    "voiceNoMic": "El teléfono no ha dado acceso al micrófono. Permítalo a Telegram en los ajustes del teléfono o escriba cómo llegar.",
     "voiceUnsupported": "Aquí no se pudo grabar. Escriba cómo llegar.",
     "locNoteAdd": "Escribir cómo llegar",
     "locNoteEdit": "Cambiar «cómo llegar»",
@@ -2136,7 +2136,7 @@
     "cmdFind": "Buscar…",
     "cmdNoOne": "Nada parecido",
     "cmdBadValue": "No es válido. Compruébelo y escríbalo otra vez",
-    "cmdSkip": "Esto no registrarlo",
+    "cmdSkip": "No registrar esto",
     "cmdDrop": "Quitar",
     "cmdCheck": "¿Registrar?",
     "cmdNothing": "No hay nada que registrar",
@@ -2162,7 +2162,7 @@
     "cmdStepFailed": "Sin registrar: {why}",
     "cmdNeedsFirst": "primero tiene que registrarse lo de arriba",
     "cmdKept": "mientras tanto han cambiado las horas de: {names}",
-    "cmdNoMic": "El teléfono no dio el micrófono. Permítalo a Telegram en los ajustes del teléfono o escríbalo.",
+    "cmdNoMic": "El teléfono no ha dado acceso al micrófono. Permítalo a Telegram en los ajustes del teléfono o escríbalo.",
     "cmdNoRecord": "Aquí no se pudo grabar el sonido. Escríbalo."
   }
 }

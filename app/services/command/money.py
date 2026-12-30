@@ -71,6 +71,10 @@ def pay(p: Planner, c: d.Pay, i: int) -> None:
         s.notes.append(p.t("cmd_week", d=week))
     amounts: dict[str, str] = {}
     total = Decimal(0)
+    today: Counter = Counter()
+    for g in payroll.given_history(p.db, None, 1000)["items"]:
+        if g["kind"] == "payout" and g["date"] == p.today and not g["cancelled_at"]:
+            today[g["user_id"]] += g["amount"]
     for w in people:
         limit = limits[w.ref]
         give = limit if amount is None else amount
@@ -80,9 +84,7 @@ def pay(p: Planner, c: d.Pay, i: int) -> None:
             s.row(w.name, p.euro(give), note=p.t("cmd_note_over_debt", sum=p.euro(limit)), off=True)
         else:
             left = owed[w.ref] - give
-            paid = sum((g["amount"] for g in payroll.given_history(p.db, w.ref, 100)["items"]
-                        if g["kind"] == "payout" and g["date"] == p.today
-                        and not g["cancelled_at"]), payroll.ZERO)
+            paid = today[w.ref]
             s.row(w.name, p.euro(give), big=True, note="; ".join(filter(None, [
                 paid and p.t("cmd_note_paid_today", sum=p.euro(paid)),
                 left > 0 and p.t("cmd_note_left_debt", sum=p.euro(left))])))

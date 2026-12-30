@@ -3,6 +3,7 @@
      * ======================================================== */
     function openSheet(html, onClose) {
         const root = $('#sheetRoot');
+        if (cmdOnTop()) cmdClosed(cmd); // окно, которого ждали, легло поверх голоса: микрофон отпускаем
         root.innerHTML =
             '<div class="sheet__backdrop"></div>' +
             '<div class="sheet" role="dialog">' +

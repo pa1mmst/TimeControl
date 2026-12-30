@@ -19,7 +19,7 @@ LANGS = ("ru", "uk", "es")
 
 def _literal_keys() -> set[str]:
     used = set(re.findall(r"\bt\('([A-Za-z0-9_.]+)'", SRC))
-    used |= set(re.findall(r'data-i18n(?:-placeholder)?="([A-Za-z0-9_.]+)"', SRC + INDEX))
+    used |= set(re.findall(r'data-i18n(?:-placeholder|-label)?="([A-Za-z0-9_.]+)"', SRC + INDEX))
     # t('status.' + s) — динамический ключ, литерально виден только префикс.
     return {k for k in used if not k.endswith(".")}
 
@@ -48,7 +48,7 @@ def test_dynamic_prefixes_have_keys():
 
 def test_no_unused_keys():
     """Лишних ключей нет: каждый ключ словаря код запрашивает — литералом t('ключ'),
-    через data-i18n / data-i18n-placeholder или динамическим префиксом t('status.' + x).
+    через data-i18n / data-i18n-placeholder / data-i18n-label или динамическим префиксом t('status.' + x).
     Ключ, переданный в t() через переменную, тест не видит — пишите t('ключ') литералом.
     """
     used = _literal_keys()

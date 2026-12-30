@@ -22,9 +22,11 @@ from app.bot.i18n import fmt_money, t_plain
 from app.errors import AppError
 from app.models import Client, InventoryItem, Task, TaskStatus, User
 from app.services import day as day_service
+from app.services import payroll
 from app.services.command import draft as d
 from app.services.command import names
 from app.services.command.prompt import known_jobs
+from app.services.ended import left_days
 from app.tz import today_local
 
 MAX_TEXT = 1000
@@ -109,6 +111,7 @@ class Planner:
         self.said = names.words(text, lower=False)
         self.meant: set[int] = set()  # кого человек выбрал в ответах
         self.heard = names.words(text)
+        self.stops = names.breaks(text)
         self.today = today_local()
         self.steps: list[Step] = []
         self.questions: list[dict] = []
@@ -123,13 +126,21 @@ class Planner:
         self.money: set[int | str] = set()  # у кого эта фраза меняет счёт
         self.lost: dict[int, str] = {}      # новое, которое завести нельзя: номер -> имя
         self.without: list[str] = []        # кого из-за этого в команде не будет
+        self._left_rows: list[Thing] | None = None
+        self.gone: dict[int, Thing] = {}    # кто больше не работает, но для этой команды годится
 
     # ---------- итог ----------
 
     def run(self) -> dict:
-        def turn(i: int) -> tuple[int, int]:
-            kind = self.draft.commands[i].type
-            return (FIRST.index(kind) if kind in FIRST else len(FIRST)), i
+        def turn(i: int) -> tuple[int, float]:
+            c = self.draft.commands[i]
+            if c.type in FIRST:
+                return FIRST.index(c.type), i
+            # «Без Ахмеда, а остальные те же»: сначала поставить всех, потом снять.
+            after = [k for k, x in enumerate(self.draft.commands[i:], i)
+                     if (c.type, x.type) == ("unassign", "repeat")
+                     and (None in (c.job, x.job) or c.job == x.job)]
+            return len(FIRST), after[0] + 0.5 if after else i
 
         order = sorted(range(len(self.draft.commands)), key=turn)
         for i in order:
@@ -138,7 +149,9 @@ class Planner:
                 continue
             before = len(self.steps)
             self.without = []
+            self.gone = {}
             try:
+                self.gone = self._gone_for(c)
                 HANDLERS[c.type](self, c, i)
                 if self.without and len(self.steps) > before:
                     self.steps[before].notes.append(
@@ -151,6 +164,7 @@ class Planner:
                 self.steps.append(Step(i, c.type, self.t(f"cmd_do_{c.type}"), stop=text))
                 if c.type in FIRST and c.ref not in self.made:
                     self.lost[c.ref] = c.name or ""
+        self.gone = {x.ref: x for x in self._left() if x.ref in self.meant}
         if self.questions:
             return {"status": "ask", "questions": self.questions, "steps": []}
         status = "check" if any(s.calls for s in self.steps) else (
@@ -253,7 +267,33 @@ class Planner:
     def all(self, kind: str) -> dict[int, Thing]:
         if kind not in self.lists:
             self.lists[kind] = {x.ref: x for x in getattr(self, f"_all_{kind}")()}
+        if kind == "person" and self.gone:
+            return self.lists[kind] | self.gone
         return self.lists[kind]
+
+    def _left(self) -> list[Thing]:
+        """Кто больше не работает. Модель о них не знает: услышит имя сам этот код."""
+        if self._left_rows is None:
+            users = self.db.scalars(select(User).where(User.is_active.is_(False)))
+            self._left_rows = [Thing(u.id, u.name, self.t("cmd_note_left"), u)
+                               for u in sorted(users, key=lambda u: u.name.lower())]
+        return self._left_rows
+
+    def _gone_for(self, c) -> dict[int, Thing]:
+        """Ушедшие, о ком эта команда может быть, — те же, кого показывает ручной ввод: кому
+        должны, чью выплату отменить, кому дописать часы за дни, когда ещё работал."""
+        left = self._left() if c.type in ("pay", "cancel_money", "hours") else []
+        if left and c.type == "pay":
+            owed = payroll.owed_by_user(self.db, self.today)
+            left = [x for x in left if x.ref in owed and owed[x.ref]["net"] > 0]
+        elif left and c.type == "cancel_money":
+            paid = {g["user_id"] for g in payroll.given_history(self.db, None, 10_000)["items"]
+                    if not g["cancelled_at"]}
+            left = [x for x in left if x.ref in paid]
+        elif left:
+            until = left_days(self.db, [x.row for x in left])
+            left = [x for x in left if x.ref in until and (c.day or self.today) <= until[x.ref]]
+        return {x.ref: x for x in left}
 
     def _all_person(self):
         users = self.db.scalars(select(User).where(User.is_active.is_(True)))
@@ -290,14 +330,23 @@ class Planner:
         return [loc.name for loc in job.row.locations if loc.id not in moved_to] \
             or [job.row.client.name]
 
-    def _scores(self, kind: str) -> dict[int, float]:
+    def _heard_for(self, ref: int) -> list[str]:
+        """Фраза для проверки этого человека: без слов, которыми назвали других в ней же."""
+        others = [self.all("person")[r].name for r in self._mentioned("person")
+                  if r != ref and r in self.all("person")]
+        others += [u.heard[:MAX_NAME] for u in self.draft.unknown if u.kind == "person"]
+        others += [c.name[:MAX_NAME] for c in self.draft.commands
+                   if isinstance(c, d.PersonNew) and c.name]
+        return names.without_taken(self.all("person")[ref].name, others, self.heard, self.stops)
+
+    def _scores(self, kind: str, heard: list[str]) -> dict[int, float]:
         def score(x: Thing) -> float:
-            mine = names.said(x.name, self.heard)
+            mine = names.said(x.name, heard)
             return mine if kind != "job" else mine + max(
                 names.said(p, self.heard) for p in self._places(x))
         return {ref: score(x) for ref, x in self.all(kind).items()}
 
-    def _told_apart(self, kind: str, ref: int, other: int) -> bool:
+    def _told_apart(self, kind: str, ref: int, other: int, heard: list[str]) -> bool:
         """Во фразе есть место, где слышно именно ref, а не other: other, если и слышен, то отдельно.
 
         «Четыре часа на обрезке и четыре на поливе» — это не сомнение между двумя работами,
@@ -306,7 +355,7 @@ class Planner:
         Кариму» — это «Бенали» Ахмеда, а не Карима.
         """
         def better(mine: str, theirs: str) -> bool:
-            a, b = names.places(mine, self.heard), names.places(theirs, self.heard)
+            a, b = names.places(mine, heard), names.places(theirs, heard)
             top = max(a, default=0.0)
             return top > 0 and all(x > y + names.MARGIN for x, y in zip(a, b, strict=True)
                                    if x >= top - names.MARGIN)
@@ -437,13 +486,14 @@ class Planner:
         if ref is None or ref not in self.all(kind):
             # Номер в имени вопроса: два непонятных имени в одной команде — два вопроса.
             return self.choose(f"c{i}.{name or kind}" + (f".{ref}" if ref else ""), i, kind, ask)
-        scores = self._scores(kind)
+        phrase = self._heard_for(ref) if kind == "person" else self.heard
+        scores = self._scores(kind, phrase)
         heard = scores[ref] > 0
         others = names.rivals(ref, scores) or []
         named = self._mentioned(kind)  # их слышно по праву, если слышно отдельно
         others = [o for o in others if not (
             (o in named or heard and self._apart(kind, o))
-            and (not heard or self._told_apart(kind, ref, o)))]
+            and (not heard or self._told_apart(kind, ref, o, phrase)))]
         if heard and not others:
             return self.all(kind)[ref]
         if kind == "job":  # законченная работа не соперник идущей
@@ -461,7 +511,7 @@ class Planner:
             return self.all(kind)[only[0]]
         # Слово называем, когда сомнение в нём самом, а не в том, что рядом слышно ещё кого-то.
         word = self._word_of(kind, ref) if heard and not any(
-            self._told_apart(kind, ref, o) for o in others) else ""
+            self._told_apart(kind, ref, o, phrase) for o in others) else ""
         return self.choose(f"s.{kind}.{ref}", i, kind, self.t(f"cmd_q_{kind}_heard", heard=word)
                            if word else ask, [ref, *others])
 
@@ -483,7 +533,8 @@ class Planner:
         только по имени."""
         gone = {self.one("person", c.person, i).ref for i, c in enumerate(self.draft.commands)
                 if isinstance(c, d.PersonOff) and i not in self.skip}
-        old = [x for x in self.all("person").values() if not x.row.is_manager and x.ref not in gone]
+        old = [x for x in self.all("person").values() if x.row.is_active and not x.row.is_manager
+               and x.ref not in gone]
         return old + [x for kind, x in self.made.values() if kind == "person"]
 
     def add(self, kind: str, ref: int, thing: Thing) -> None:

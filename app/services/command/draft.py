@@ -230,7 +230,7 @@ def read(raw: str) -> Draft | None:
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip())
     try:
         draft = _draft.validate_python(json.loads(text, parse_float=Decimal))
-    except (ValueError, ValidationError):
+    except (ValueError, ValidationError, RecursionError):
         return None
     # Отрицательный номер значит ровно одно: иначе человек ответил бы не на тот вопрос.
     refs = [u.ref for u in draft.unknown]

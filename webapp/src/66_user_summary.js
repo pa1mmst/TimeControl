@@ -243,7 +243,7 @@
             // часть вернуть, передать, списать — шторка «у одного человека» из инвентаря
             const itemId = parseInt(btn.getAttribute('data-id'), 10);
             try { state.inventory = await api.getInventory(); } catch (err) { toast(err.message, 'error'); return; }
-            openHoldingSheet(itemId, s.id);
+            if (!cmdOnTop()) openHoldingSheet(itemId, s.id);
             return;
         }
         // остальное идёт на сервер: двойное касание не шлёт второй запрос и второй вопрос

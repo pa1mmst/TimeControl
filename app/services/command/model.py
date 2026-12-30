@@ -64,12 +64,12 @@ def propose(system: str, phrase: str) -> str:
                 model=MODEL, max_tokens=MAX_TOKENS, system=system,
                 output_config={"effort": "low"},
                 messages=[{"role": "user", "content": prompt.phrase(phrase)}])
-    except anthropic.AnthropicError as err:
-        # Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
+        if answer.stop_reason != "end_turn":
+            log.warning("voice: model stopped: %s", answer.stop_reason)
+            return ""
+        return "".join(b.text for b in answer.content if b.type == "text")
+    except (anthropic.AnthropicError, ValueError, AttributeError, TypeError) as err:
+        # Ответ 200, но не от модели (страница прокси), — тоже «не получилось». Вид ошибки и номер — без текста: в нём могла бы оказаться фраза.
         log.error("voice: model failed: %s %s", type(err).__name__,
                   getattr(err, "status_code", ""))
         raise AppError(503, "err_command_model") from None
-    if answer.stop_reason != "end_turn":
-        log.warning("voice: model stopped: %s", answer.stop_reason)
-        return ""
-    return "".join(b.text for b in answer.content if b.type == "text")

@@ -7,7 +7,6 @@
 """
 import re
 import unicodedata
-from collections.abc import Iterator
 from difflib import SequenceMatcher
 from functools import lru_cache
 
@@ -91,7 +90,15 @@ def said(name: str, heard: list[str]) -> float:
     return max(places(name, heard), default=0.0)
 
 
-def _hits(name: str, heard: list[str]) -> Iterator[list[tuple[tuple[int, ...], float]]]:
+Hit = tuple[tuple[tuple[int, ...], float], ...]  # по словам имени: где услышано и насколько
+
+
+def _hits(name: str, heard: list[str]) -> tuple[Hit, ...]:
+    return _find(name, tuple(heard))
+
+
+@lru_cache(4096)  # одну фразу сверяют со всей бригадой много раз: без этого — секунды
+def _find(name: str, heard: tuple[str, ...]) -> tuple[Hit, ...]:
     """Окна фразы, где слышно имя: какие слова на него похожи и насколько.
 
     Слова имени ищутся рядом: «Ахмед Бенали и Карим» — это не «Карим Бенали». Номер в
@@ -101,6 +108,7 @@ def _hits(name: str, heard: list[str]) -> Iterator[list[tuple[tuple[int, ...], f
     spoken = [(w, (i,)) for i, w in enumerate(heard) if w not in _ARTICLES] or \
         [(w, (i,)) for i, w in enumerate(heard)]
     n = len(tokens)
+    out: list[Hit] = []
     for k in range(len(spoken) if tokens else 0):
         windows = [spoken[k:k + n]]
         # «ах мед»: распознавалка иногда рвёт незнакомое имя на два слова
@@ -118,7 +126,8 @@ def _hits(name: str, heard: list[str]) -> Iterator[list[tuple[tuple[int, ...], f
             if any(not like for tok, (like, _) in zip(tokens, best, strict=True) if tok.isdigit()):
                 continue
             if any(like for like, _ in best):
-                yield [(at, like) for like, at in best if like]
+                out.append(tuple((at, like) for like, at in best if like))
+    return tuple(out)
 
 
 def places(name: str, heard: list[str]) -> list[float]:
@@ -152,6 +161,42 @@ def by_word(name: str, heard: list[str], *, best: bool = False) -> list[float]:
                 for i in at:
                     found[i] = max(found[i], like)
     return found
+
+
+def breaks(text: str) -> set[int]:
+    """Перед какими словами фразы стоит запятая или точка."""
+    parts = re.split(r"[,;:.!?]+", text)
+    ends = [len(words(part)) for part in parts]
+    return {sum(ends[:i]) for i in range(1, len(ends))}
+
+
+def without_taken(name: str, others: list[str], heard: list[str], stops: set[int]) -> list[str]:
+    """Фраза, в которой нет слов из чужого имени: в «Кариму Бенали, Ахмеду» фамилия — Карима.
+
+    Слово спорное, если входит и в это имя, и в другое, и оба сложены из нескольких слов. Оно у
+    того, кто сказан подряд, без запятой или «и» посередине, потом — у кого имя раньше фамилии,
+    потом — кого слышно полнее. Равны — ни у кого: лишний вопрос дешевле чужих денег.
+    """
+    def best(who: str) -> list[tuple[set[int], tuple[bool, bool, float]]]:
+        found = []
+        for hit in _hits(who, heard):
+            at = [i for where, _ in hit for i in where]
+            inside = range(min(at) + 1, max(at) + 1)
+            whole = not any(i in stops or heard[i] in AND for i in inside)
+            found.append((set(at), (whole, at == sorted(at), sum(like for _, like in hit))))
+        top = max((rank[2] for _, rank in found), default=0.0)
+        return [(at, rank) for at, rank in found if len(at) > 1 and rank[2] >= top - MARGIN]
+
+    def beats(theirs: tuple[bool, bool, float], mine: tuple[bool, bool, float]) -> bool:
+        if theirs[:2] != mine[:2]:
+            return theirs[:2] > mine[:2]
+        return theirs[2] >= mine[2] - MARGIN
+
+    mine = best(name)
+    rest = [hit for other in others for hit in best(other)]
+    taken = {i for at, rank in mine for i in at if all(
+        any(i in there and beats(theirs, r) for there, theirs in rest) for a, r in mine if i in a)}
+    return ["" if i in taken else word for i, word in enumerate(heard)]
 
 
 def rivals(chosen: int, scores: dict[int, float]) -> list[int] | None:

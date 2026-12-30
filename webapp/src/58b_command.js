@@ -17,6 +17,9 @@
     let cmdMem = null;         // localStorage недоступен — помним, пока открыто приложение
     let cmdSending = false;    // запись идёт (окно могли закрыть)
 
+    // Открыто окно голоса. Поздний ответ на прежнее нажатие его не закрывает и не заслоняет.
+    function cmdOnTop() { return !!(cmd && cmd.box && cmd.box.isConnected); }
+
     function cmdStored() { return cmdMem || storeLoad(CMD_KEY, {}); }
     function cmdStore(all) { cmdMem = storeSave(CMD_KEY, all) ? null : all; }
     function cmdKeep(c) {
@@ -147,7 +150,7 @@
     function cmdEditHtml(c) {
         return '<form class="form" data-cmd-form><h3 class="sheet__title">' + escapeHtml(t('cmdEditTitle')) + '</h3>' +
             '<textarea rows="4" maxlength="1000" data-cmd-value data-cmd-focus data-testid="cmd-text">' +
-            escapeHtml(c.plan ? c.plan.text : '') + '</textarea><div class="sheet__actions">' +
+            escapeHtml(c.typed || (c.plan ? c.plan.text : '')) + '</textarea><div class="sheet__actions">' +
             cmdBtn('btn--primary', 'text', t('cmdReady')) + '</div></form>' + sheetExitHtml();
     }
 
@@ -329,7 +332,7 @@
     function cmdText(c) {
         const text = c.box.querySelector('[data-cmd-value]').value.trim();
         if (!text) return;
-        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan };
+        const next = cmd = { phase: 'thinking', answers: {}, skip: [], box: c.box, plan: c.plan, typed: text };
         state._sheetClose = () => cmdClosed(next);
         cmdAsk(next, () => api.request('/command/parse',
             { method: 'POST', body: { text: text }, quiet: true, timeout: CMD_WAIT_MS }));
@@ -355,6 +358,7 @@
 
     function cmdShow(c, plan) {
         c.plan = plan;
+        c.typed = '';
         c.picked = null;
         c.phase = plan.status;
         cmdRender(c);
@@ -440,8 +444,7 @@
         const whole = c.plan.steps.every((s) => s.calls.every((x) => x.state === 'done' && !(x.kept || []).length));
         // Списки других экранов перечитаются. Под открытым экраном список остаётся, пока не придёт
         // свежий: связь могла пропасть, и без него экран показал бы пустоту.
-        if (state.view !== 'team') state.users = null;
-        if (state.view !== 'team' && state.view !== 'day-new') state.clients = null;
+        if (state.view !== 'team') state.users = state.clients = null;
         if (state.view !== 'tasks') state.tasks = null;
         // Окно закрыли, а кому-то отказано: запись остаётся, пока отказ не увидят.
         if (whole || (!c.lost && cmdLive(c))) cmdForget(c);
@@ -463,7 +466,10 @@
     async function cmdRefresh() {
         await refreshShown();
         if ($('#sheetRoot').innerHTML) return;
-        if (state.view === 'hours-entry') await heRefresh();
+        if (state.view === 'day-new') {
+            state.clients = null; // пока поля читаются, «Новое поле» не нажать: ответ затёр бы его
+            await loadDayNewFields();
+        } else if (state.view === 'hours-entry') await heRefresh();
         else if (state.view === 'reports') await refreshReports();
     }
 

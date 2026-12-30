@@ -1952,6 +1952,14 @@ def test_cmd78_hours_screen(app):
     app.run("cmd78_hours_screen")
 
 
+def test_cmd78_team(app):
+    app.run("cmd78_team")
+
+
+def test_cmd78_over(app):
+    app.run("cmd78_over")
+
+
 def test_cmd78_loading(app):
     app.run("cmd78_loading")
 
