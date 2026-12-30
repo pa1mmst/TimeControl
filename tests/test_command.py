@@ -24,7 +24,6 @@ from app.models import (
     Client,
     DayAssignment,
     InventoryHolding,
-    InventoryItem,
     Location,
     Payout,
     Task,
@@ -37,45 +36,10 @@ from app.services import rates, speech
 from app.services.command import draft as drafts
 from app.services.command import model, names, prompt
 from app.tz import today_local
-from tests.conftest import init_for, seed_manager
+from tests.conftest import init_for
 
 TODAY = today_local()
 YESTERDAY = TODAY - timedelta(days=1)
-
-
-@pytest.fixture
-def w(fake_telegram):
-    """Каждому тесту — свои данные."""
-    from app.db import Base, engine
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
-    boss = seed_manager()
-    db = SessionLocal()
-    people = {n: User(name=n, hourly_rate=Decimal(10), phone=p) for n, p in {
-        "Ahmed Benali": "+34611000001", "Juan García": "+34611000002",
-        "Андрій Мельник": "+380671112233", "Сергій Мельник": None, "Fatima Zahra": None}.items()}
-    gone = User(name="Rachid Ouali", is_active=False, phone="+34699888777")
-    cl, other = Client(name="Pedro Ruiz"), Client(name="Lucía Vega")
-    db.add_all([*people.values(), gone, cl, other])
-    db.flush()
-    fields = {n: Location(name=n, client_id=c.id) for n, c in {
-        "Huerta Norte": cl, "La Loma": cl, "El Pinar": other}.items()}
-    db.add_all(fields.values())
-    items = {n: InventoryItem(name=n, stock=q) for n, q in {"Секатор": 5, "Перчатки": 10}.items()}
-    db.add_all(items.values())
-    db.flush()
-    jobs = {}
-    for title, field in {"Обрезка": "Huerta Norte", "Полив": "La Loma", "Прополка": "El Pinar"}.items():
-        jobs[title] = Task(title=title, client_id=fields[field].client_id, created_by=boss["id"],
-                           status=TaskStatus.active, date_start=TODAY - timedelta(days=5),
-                           locations=[fields[field]])
-    db.add_all(jobs.values())
-    db.commit()
-    out = {"boss": boss, "gone": gone.id, "clients": {"pedro": cl.id, "lucia": other.id}}
-    for kind, rows in {"p": people, "f": fields, "i": items, "j": jobs}.items():
-        out[kind] = {name: row.id for name, row in rows.items()}
-    db.close()
-    return out
 
 
 def check(client, w, text, commands, *, unknown=(), answers=None, skip=(), status=200):
@@ -695,15 +659,6 @@ def test_every_phrase_carries_only_names(client, w):
     assert "Ahmed Benali" in text and "Huerta Norte" in text and TODAY.isoformat() in text
     for extra in ("611000001", "13.37", "7.25", "под камнем"):
         assert extra not in text, extra
-
-
-@pytest.fixture
-def voice_on(tmp_path, monkeypatch):
-    for name in ("asr", speech.VAD, *speech.MODELS.values()):
-        (tmp_path / name).write_bytes(b"x")
-    (tmp_path / "anthropic.key").write_text("test-key\n", encoding="utf-8")
-    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
-    return tmp_path
 
 
 def _wav(seconds=1.0, rate=16000):

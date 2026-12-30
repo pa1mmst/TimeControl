@@ -68,11 +68,13 @@ TABLES: dict[str, tuple[str, str]] = {
                "who was put on which job each day (past, today, future); hours NULL = not written yet"),
     "missing_hours": ("person_id, person, day, job_id, job",
                       "was put on a job up to today and the hours are still not written"),
-    "debts": ("person_id, person, owed, hours_at_zero_rate, sum_at_zero_rate",
+    "debts": ("person_id, person, owed",
               ("what the farm owes each person NOW, advances and payments already taken off. "
               "People who left are owed too: never drop them from a total. "
-              "Negative = the person was given more than earned. hours_at_zero_rate are not in "
-              "owed until recalculated: mention them only if above 0")),
+              "Negative = the person was given more than earned")),
+    "zero_rate": ("person_id, person, hours, amount",
+                  ("only people with hours written at 0 €; not in owed until recalculated. "
+                   "amount = what they come to at the person's rate, NULL = no rate")),
     "weeks": (("person_id, person, week_start, week_end, hours, earned, advances, left_to_pay, state, "
               "paid_on"),
               ("pay weeks of each person, only weeks with records. state: due | paid | settled "
@@ -205,9 +207,9 @@ def _rows(db: Session, today: date) -> Iterable[tuple[str, Iterable[tuple]]]:
     owed = payroll.owed_by_user(db, today)
     zero = payroll.zero_rate_hours(db)
     yield "debts", [(
-        u.id, u.name, owed[u.id]["net"] if u.id in owed else Decimal(0),
-        zero[u.id]["hours"] if u.id in zero else 0, zero[u.id]["amount"] if u.id in zero else 0)
+        u.id, u.name, owed[u.id]["net"] if u.id in owed else Decimal(0))
         for u in users if u.is_active or u.id in owed]
+    yield "zero_rate", [(i, name.get(i), z["hours"], z["amount"]) for i, z in zero.items()]
     yield "weeks", _weeks(payroll.weekly_by_user(db, today, ws), name)
 
     comments = dict(db.execute(select(Advance.id, Advance.comment)).tuples().all())

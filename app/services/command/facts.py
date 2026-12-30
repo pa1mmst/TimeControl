@@ -19,6 +19,15 @@ _NUMBER = re.compile(r"\d+(?:[.,:\u00a0\u202f ]?\d+)*")
 _ID = re.compile(r"(^|[_ ])id$", re.IGNORECASE)
 _DAY = re.compile(r"\d{4}-\d\d-\d\d")
 _STAMP = re.compile(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d)")
+# «21 декабря», «с 21 по 27 грудня 2026», «del 21 al 27 de diciembre», «с 21 по 27»
+_MONTH = (r"(?:январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|"
+          r"січн|лют|берез|квітн|трав|черв|лип|серп|верес|жовт|листопад|груд|"
+          r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)")
+_DATED = re.compile(
+    r"(?P<days>\b\d{1,2}(?:(?:\s*[,–—-]\s*|\s+(?:и|по|до|та|і|й|y|al|a)\s+)\d{1,2})*)\s+(?:de\s+)?" + _MONTH
+    + r"\w*(?:\s+(?:de\s+)?\d{4})?|\b(?:с|з|від|del)\s+(?P<range>\d{1,2}\s+(?:по|до|al)\s+\d{1,2})\b",
+    re.IGNORECASE)
+_LISTED = re.compile(r"^\d+: ", re.MULTILINE)  # номер записи в списках prompt
 _EURO = re.compile(r"(\d)[.,](\d{1,2})(?=[\u00a0\u202f ]?€)")
 _MONEY = re.compile(r",\s*€")  # «Долг, €»; «Часов по 0 €» — это часы
 _RAW = {x.strip() for cols, _ in TABLES.values() for x in cols.split(",")}
@@ -79,25 +88,47 @@ def _groups(text: str) -> list[str]:
 
 
 class _Known:
-    """Числа, которые в ответе законны: из данных, из вопроса, из даты и условий запроса."""
+    """Числа, которые в ответе законны: из данных, из вопроса, из имён («Поле 7»).
+
+    Номера записей и дни — не числа ответа: иначе «4 человека» подтвердило бы любое 4 декабря.
+    День законен только как день (_DATED).
+    """
 
     def __init__(self, looks: Iterable[dict], texts: Iterable[str], today: date):
-        self.numbers = {Decimal(today.year), Decimal(today.month), Decimal(today.day)}
+        self.numbers, self.days = {Decimal(today.year)}, {today}
         self.long: list[str] = []  # телефоны: в ответе цифры бывают разбиты иначе
         for got in looks:
             self.numbers.add(Decimal(len(got["rows"])))
-            self._text(got["sql"])
-            for name in got["columns"]:
+            self._dates(got["sql"])
+            for at, name in enumerate(got["columns"]):
                 self._text(name)
-            for x in (x for row in got["rows"] for x in row):
-                if isinstance(x, int | float):
-                    self.numbers.add(abs(Decimal(str(x))))
-                elif isinstance(x, str):
-                    self._text(x)
+                for x in (row[at] for row in got["rows"]):
+                    if isinstance(x, str):
+                        self._text(x)
+                    elif x is not None and not _ID.search(name):
+                        self.numbers.add(abs(Decimal(str(x))))
         for text in texts:
-            self._text(text)
+            self._text(_LISTED.sub("", text))
+
+    def _dates(self, text: str) -> str:
+        """Запомнить дни и вернуть текст без них."""
+        for x in _DAY.findall(text):
+            if _real(x):
+                self.days.add(date.fromisoformat(x))
+                self.long.append(x.replace("-", ""))
+        return _DAY.sub(" ", text)
+
+    def undated(self, text: str) -> str:
+        """Ответ без дней, которые в данных есть: «с 21 по 27 декабря»."""
+        known = {d.day for d in self.days}
+
+        def out(m: re.Match) -> str:
+            days = [int(g) for g in _groups(m["days"] or m["range"])]
+            return " " if set(days) <= known else m[0]
+        return _DATED.sub(out, text)
 
     def _text(self, text: str) -> None:
+        text = self._dates(text)
         for token in _NUMBER.findall(text):
             self.numbers |= _values(token)
         self.numbers |= {Decimal(g) for g in _groups(text)}
@@ -110,6 +141,8 @@ class _Known:
         digits = "".join(parts)
         if len(digits) >= 7 and any(digits in x for x in self.long):
             return True
+        if len(parts) == 3 and "." in token and self._day(parts[:2]):
+            return True
         # «23.12.2026», «14:05», «8, 9» — каждое число само по себе. «1 234» — нет: это одно.
         split = re.search(r"[.:,]", token) and not re.fullmatch(
             r"\d{1,3}([.,\u00a0\u202f ]\d{3})+", token)
@@ -121,14 +154,14 @@ class _Known:
         """«23.12» — день из данных, а не сумма."""
         day, month = parts
         return len(month) == 2 and any(
-            f"{int(month):02}{int(day):02}" in x for x in self.long if len(x) >= 8)
+            (int(day), int(month)) == (d.day, d.month) for d in self.days)
 
 
 def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: date) -> list[str]:
     """Числа ответа, которых в данных нет."""
     known = _Known(looks, texts, today)
     out = []
-    for token in _NUMBER.findall(answer):
+    for token in _NUMBER.findall(known.undated(answer)):
         # Пробел склеивает и разные числа: «в 2026 12 человек».
         if known.has(token) or (" " in token and all(known.has(p) for p in token.split(" "))
                                 and not re.fullmatch(r"\d{1,3}( \d{3})+([.,]\d+)?", token)):
@@ -140,7 +173,9 @@ def strangers(answer: str, looks: Iterable[dict], texts: Iterable[str], today: d
 _LATIN = re.compile(r"\b[a-z]{3,}\b")
 _CYRILLIC = re.compile(r"\b[а-яёіїєґ]{3,}\b")
 _LETTERS = {Lang.ru: re.compile(r"\b\w*[іїєґ]\w*\b", re.IGNORECASE),
-            Lang.uk: re.compile(r"\b\w*[ыэёъ]\w*\b", re.IGNORECASE)}
+            Lang.uk: re.compile(  # буквы, которых в украинском нет, и частые русские слова ответа
+                r"\b(?:\w*[ыэёъ]\w*|часа|часов|отработал\w*|(?:январ|феврал|апрел|июн|июл|сентябр|октябр|"
+                r"ноябр|декабр)\w*)\b", re.IGNORECASE)}
 
 
 def foreign(answer: str, looks: Iterable[dict], texts: Iterable[str], lang: Lang) -> list[str]:

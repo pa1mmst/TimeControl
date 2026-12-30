@@ -37,7 +37,7 @@ PARALLEL = 8
 sys.stdout.reconfigure(encoding="utf-8")
 
 
-def talk(boss, text, lang):
+def talk(boss, text, lang, meant=()):
     db = SessionLocal()
     seen: dict = {}
     began = time.monotonic()
@@ -45,7 +45,7 @@ def talk(boss, text, lang):
         actor = db.get(User, boss)
         db.expunge(actor)
         actor.lang = Lang(lang)
-        t = ask.Talk(db, actor, today_local(), text)
+        t = ask.Talk(db, actor, today_local(), text, list(meant))
         keep = {}
 
         def go(system, phrase, **kw):
@@ -53,6 +53,11 @@ def talk(boss, text, lang):
             return keep["raw"]
         draft, answer = run_talk(t, go)
         got = plan.Planner(db, actor, draft, text=text, key="0" * 16, answers={}).run()
+        if got.get("resend") and not meant:  # «кто это?» — человек выбирает первого, фраза идёт снова
+            q = got["questions"][0]
+            o = q["options"][0]
+            then = talk(boss, text, lang, [(q["of"], o["id"], o["label"])])
+            got |= {"then": [then["status"], then["answer"] and then["answer"]["text"]]}
         return got | {"answer": answer, "draft": draft, "raw": keep["raw"], "seen": seen,
                       "s": round(time.monotonic() - began, 1)}
     except Exception as err:  # noqa: BLE001 — одна фраза не должна уронить пробу
@@ -150,7 +155,7 @@ def main():
         out.append({"id": cid, "lang": lang, "verdict": v, "text": text, "want": [str(w) for w in want],
                     "status": g["status"], "answer": g["answer"], "open": g.get("open"), "calls": eff,
                     "stops": [s["stop"] for s in g["steps"] if s["stop"]],
-                    "questions": [q["text"] for q in g["questions"]], "raw": g["raw"], "s": g["s"],
+                    "questions": [q["text"] for q in g["questions"]], "then": g.get("then"), "raw": g["raw"], "s": g["s"],
                     "seen": g["seen"]})
     db.close()
     (HERE / "results").mkdir(exist_ok=True)
