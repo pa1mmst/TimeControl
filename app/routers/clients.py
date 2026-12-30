@@ -21,7 +21,7 @@ from app.schemas import (
     LocationOut,
     LocationUpdate,
 )
-from app.services import once
+from app.services import once, translate
 from app.services.access import lock_writes
 from app.services.audit import log_change
 from app.services.fields import field_use, release_field
@@ -133,6 +133,7 @@ def create_location(
         done.repeated = True
         return done
     db.refresh(loc)
+    translate.later(loc.note)
     return loc
 
 
@@ -159,6 +160,7 @@ def update_location(
     if not loc or loc.client_id != client_id:
         raise AppError(404, "err_location_not_found")
     pending = _watch_places(db, actor, location_id)
+    was_note = loc.note
     for field, value in data.model_dump(exclude_unset=True).items():
         old = getattr(loc, field)
         if str(old) != str(value):
@@ -170,6 +172,8 @@ def update_location(
     db.commit()
     pending.queue()
     db.refresh(loc)
+    if loc.note != was_note:
+        translate.later(loc.note)
     return loc
 
 

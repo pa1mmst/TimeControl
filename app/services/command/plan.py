@@ -129,6 +129,7 @@ class Planner:
         self.without: list[str] = []        # кого из-за этого в команде не будет
         self._left_rows: list[Thing] | None = None
         self.gone: dict[int, Thing] = {}    # кто больше не работает, но для этой команды годится
+        self.message: dict | None = None    # объявление: открыть окно «Написать людям» (#82)
 
     # ---------- итог ----------
 
@@ -187,6 +188,8 @@ class Planner:
         self.gone = {x.ref: x for x in self._left() if x.ref in self.meant}
         if self.questions:
             return {"status": "ask", "questions": self.questions, "steps": []}
+        if self.message:  # здесь ничего не пишется: людям шлёт окно «Написать людям»
+            return {"status": "announce", "questions": [], "steps": [], "announce": self.message}
         status = "check" if any(s.calls for s in self.steps) else (
             "nothing" if self.steps else "unclear")
         extra = self._unheeded() if self.steps else ""
@@ -669,4 +672,4 @@ class Planner:
 
 
 # Обработчики записывают себя в HANDLERS при загрузке; им самим нужен этот файл.
-from app.services.command import money, people, things, work  # noqa: F401
+from app.services.command import message, money, people, things, work  # noqa: F401

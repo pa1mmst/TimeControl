@@ -194,6 +194,14 @@ class CancelMoney(_Strict):
     day: date | None = None
 
 
+class Announce(_Strict):
+    type: Literal["announce"]
+    to: Literal["all", "job", "person"] | None = None
+    job: Ref | None = None
+    person: Ref | None = None
+    text: Text | None = None      # само объявление словами руководителя
+
+
 class WeekStart(_Strict):
     type: Literal["week_start"]
     weekday: Annotated[int, Field(strict=True, ge=0, le=6)]
@@ -202,7 +210,7 @@ class WeekStart(_Strict):
 Command = Annotated[
     Hours | Assign | Unassign | Repeat | JobEdit | ClientNew | ClientEdit | FieldNew | FieldEdit
     | PersonNew | PersonEdit | PersonOff | ItemNew | ItemEdit | Give | Return | Restock
-    | WriteOff | Advance | Pay | CancelMoney | WeekStart,
+    | WriteOff | Advance | Pay | CancelMoney | WeekStart | Announce,
     Field(discriminator="type")]
 
 Kind = Literal["person", "job", "item", "client", "field"]

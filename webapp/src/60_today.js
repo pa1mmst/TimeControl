@@ -152,7 +152,12 @@
                     // «Как проехать»: голосовое, текст или оба — что есть (доска #55).
                     (loc.voice || loc.note ? fact(t('todayHowTo'),
                         (loc.voice ? voicePlayHtml(loc.id, loc.voice, t('voiceListen')) : '') +
-                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '')) : '');
+                        (loc.note ? '<div class="wk-howto">' + escapeHtml(loc.note) + '</div>' : '') +
+                        // Пометку перевели (доска #82): как написал руководитель — по нажатию.
+                        (loc.note_original ? '<button type="button" class="btn btn-small" data-action="note-original" ' +
+                            'aria-expanded="false" data-testid="note-original">' + escapeHtml(t('showOriginal')) +
+                            '</button><div class="wk-howto" data-testid="note-original-text" hidden>' +
+                            escapeHtml(loc.note_original) + '</div>' : '')) : '');
             }).join('');
             return wkJobCard(tk.title,
                 // Часы, которые руководитель записал за сегодня (доска #30).
@@ -163,6 +168,13 @@
                     : '') +
                 fields);
         }).join('');
+    }
+
+    function toggleOriginal(btn) {
+        const text = btn.nextElementSibling;
+        text.hidden = !text.hidden;
+        btn.textContent = text.hidden ? t('showOriginal') : t('hideOriginal');
+        btn.setAttribute('aria-expanded', String(!text.hidden));
     }
 
     // «сб, 19 декабря»

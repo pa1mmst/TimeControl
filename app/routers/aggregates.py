@@ -34,7 +34,7 @@ from app.models import (
 from app.services import inventory as inventory_svc
 from app.services import invites as invites_svc
 from app.services import payroll as payroll_service
-from app.services import rates
+from app.services import rates, translate
 from app.services.ended import done_day, left_days, live_task
 from app.services.fields import field_names, map_link, place
 from app.tz import today_local
@@ -174,6 +174,12 @@ def today_tasks(db: Session, me: User, today: date) -> list[Task]:
     return [by_id[tid] for tid in ids]
 
 
+def _note(note: str | None, done: dict[str, str]) -> dict:
+    """Пометка для работника; переведена — рядом то, как написал руководитель."""
+    shown = done.get(note, note)
+    return {"note": shown} if shown == note else {"note": shown, "note_original": note}
+
+
 @router.get("/api/me/today")
 def me_today(
     db: Session = Depends(get_db),
@@ -184,6 +190,8 @@ def me_today(
     task_ids = [t.id for t in tasks]
     hours_map = _hours_per_user_day(db, task_ids, today)
     reporters = _reporter_ids_by_task(task_ids, db)
+    # «Как проехать» — на языке человека, только из кэша (доска #82): модель здесь не ждут.
+    notes = translate.lookup_many(db, [loc.note for t in tasks for loc in t.locations], me.lang)
 
     # Коллег и их часы работнику не отдаём (доска #27, владелец: «работнику не нужна
     # эта информация»; чужие данные он не видит). Заказчика, адрес и культуру тоже не
@@ -195,7 +203,7 @@ def me_today(
             "title": t.title,
             "location_names": [loc.name for loc in t.locations],
             "locations": [
-                {"id": loc.id, "name": loc.name, "note": loc.note, "map_url": map_link(loc),
+                {"id": loc.id, "name": loc.name, **_note(loc.note, notes), "map_url": map_link(loc),
                  "voice": {"rev": loc.voice.rev, "seconds": loc.voice.seconds}
                  if loc.voice else None}
                 for loc in t.locations

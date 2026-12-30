@@ -1,0 +1,121 @@
+"""Перевод текстов руководителя (доска #82): числа и названия остаются, платим один раз.
+
+Модель здесь не настоящая: тест подменяет model.ask и видит, что ей ушло.
+"""
+import json
+import re
+
+import anthropic
+import pytest
+
+from app.db import Base, SessionLocal, engine
+from app.errors import AppError
+from app.models import Client, Location, Task, TaskStatus, Translation, User
+from app.services import translate
+from app.services.command import model
+from tests.conftest import seed_manager
+
+
+@pytest.fixture
+def key(tmp_path, monkeypatch):
+    """Ключ на месте: перевод включён."""
+    (tmp_path / "anthropic.key").write_text("test-key\n", encoding="utf-8")
+    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
+    return tmp_path
+
+
+class Model:
+    """Отвечает на любом языке самой же фразой с метками: change портит ответ."""
+
+    def __init__(self):
+        self.asked, self.change = [], lambda lang, text: f"{lang}: {text}"
+
+    def __call__(self, system, content, max_tokens=0):
+        self.asked.append(content)
+        langs = re.findall(r"\b(ru|uk|es) \(", content)
+        text = content.split('"""\n')[1].split('\n"""')[0]
+        return json.dumps({lang: self.change(lang, text) for lang in langs}, ensure_ascii=False)
+
+
+@pytest.fixture
+def fake(key, monkeypatch):
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    boss = seed_manager()
+    with SessionLocal() as db:
+        db.add_all([User(name="Иван Петренко"), User(name="Ahmed Benali"), User(name="Мария")])
+        client_ = Client(name="Pedro Ruiz")
+        db.add(client_)
+        db.flush()
+        place = Location(name="Huerta 3", client_id=client_.id)
+        db.add(place)
+        db.add(Task(title="Обрезка", client_id=client_.id, created_by=boss["id"],
+                    status=TaskStatus.active, locations=[place]))
+        db.commit()
+    double = Model()
+    monkeypatch.setattr(model, "ask", double)
+    return double
+
+
+def test_numbers_and_names_never_reach_the_model_and_come_back_unchanged(fake):
+    text = ("Завтра в 7:30 на Huerta 3, Обрезка у Pedro Ruiz. Ивану и Марии взять 2,5 кг, "
+            "звонить Ahmed Benali +34 600 123 456 или 611 222 333.")
+    out = translate.translate(text)
+    sent = fake.asked[0]
+    for secret in ("7:30", "Huerta", "Обрезка", "Pedro", "Ивану", "Марии", "2,5", "Ahmed",
+                   "Benali", "600", "611"):
+        assert secret not in sent, secret
+    assert set(out) == {"ru", "uk", "es"}
+    assert out["es"] == f"es: {text}"  # всё на своих местах
+
+
+def test_a_work_name_written_as_an_ordinary_word_is_translated(fake):
+    translate.translate("сегодня обрезка веток")
+    assert "обрезка веток" in fake.asked[0]
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda t: t.replace("⟨1⟩", ""),            # потеряла метку
+    lambda t: t + " ⟨1⟩",                      # удвоила
+    lambda t: t.replace("⟨1⟩", "⟨5⟩"),         # подменила
+    lambda t: t.replace("⟨1⟩", "8"),           # вписала своё число
+    lambda t: t + " 9",                        # добавила число
+    lambda t: "",
+])
+def test_broken_translation_is_not_used_and_not_remembered(fake, spoil):
+    fake.change = lambda lang, t: spoil(t) if lang == "es" else f"{lang}: {t}"
+    out = translate.translate("Завтра в 7 у канала")
+    assert "es" not in out and out["uk"] == "uk: Завтра в 7 у канала"
+    with SessionLocal() as db:
+        assert translate.lookup(db, "Завтра в 7 у канала", "es") is None
+    fake.change = lambda lang, t: f"{lang}: {t}"
+    assert translate.translate("Завтра в 7 у канала")["es"] == "es: Завтра в 7 у канала"
+    assert "uk (" not in fake.asked[-1]  # удачный перевод второй раз не заказываем
+
+
+def test_the_same_text_is_paid_once(fake):
+    first = translate.translate("Возьмите перчатки")
+    assert translate.translate("Возьмите перчатки", ["es"]) == {"es": first["es"]}
+    assert translate.translate("  Возьмите перчатки  ") == first
+    assert len(fake.asked) == 1
+
+
+@pytest.mark.parametrize("answer", ["", "не понимаю", "[1]", '{"es": 5}'])
+def test_an_answer_that_is_not_a_translation_gives_nothing(fake, monkeypatch, answer):
+    monkeypatch.setattr(model, "ask", lambda *a, **k: answer)
+    assert translate.translate("Возьмите перчатки") == {}
+
+
+def test_model_failure_is_reported_and_no_key_means_no_call(fake, monkeypatch, tmp_path):
+    def broken(**kw):
+        raise anthropic.AnthropicError("сеть")
+    monkeypatch.undo()  # настоящий model.ask, но без сети
+    (tmp_path / "anthropic.key").write_text("test-key\n", encoding="utf-8")
+    monkeypatch.setenv("VOICE_DIR", str(tmp_path))
+    monkeypatch.setattr(anthropic, "Anthropic", broken)
+    with pytest.raises(AppError):
+        translate.translate("Возьмите перчатки")
+    (tmp_path / "anthropic.key").unlink()
+    assert translate.translate("Возьмите перчатки") == {}
+    with SessionLocal() as db:
+        assert db.query(Translation).count() == 0

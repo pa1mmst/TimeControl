@@ -357,6 +357,8 @@
     }
 
     function cmdShow(c, plan) {
+        // Объявление (доска #82): дальше окно «Написать людям», отправляет только его кнопка.
+        if (plan.status === 'announce') { openAnnounce(plan.announce); return; }
         c.plan = plan;
         c.typed = '';
         c.picked = null;

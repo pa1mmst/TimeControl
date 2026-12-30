@@ -13,6 +13,10 @@
 правки затихли (QUIET), flush_due() сравнивает это с тем, что в базе сейчас:
 стало так же — писать не о чем.
 
+Пометка «как проехать» и причина правки часов уходят на языке человека (доска #82): перевод
+заказывается до того, как очередь занята, а текст берётся из кэша. Нет перевода — уходит
+оригинал, и руководителю говорят об этом раз в день.
+
 Здесь ничего не поднимает исключений наружу после commit: сбой очереди или
 Telegram не мешает записи часов и денег.
 
@@ -34,12 +38,14 @@ from sqlalchemy.orm import Session
 from app.bot.i18n import fmt_money, t
 from app.bot.telegram import deliver, mini_app_url, send_message
 from app.db import SessionLocal
+from app.errors import AppError
 from app.models import (
     Advance,
     DayAssignment,
     Location,
     Payout,
     PayoutStatus,
+    SentOriginal,
     Setting,
     Task,
     TaskAssignment,
@@ -49,6 +55,8 @@ from app.models import (
     WorkEntry,
     WorkerNotice,
 )
+from app.services import translate
+from app.services.command import model
 from app.services.fields import map_link
 from app.tz import TZ, today_local
 
@@ -85,6 +93,11 @@ REMIND_AT = _evening(os.getenv("REMIND_AT"))
 
 def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+def original_button(lang, row_id: int) -> dict:
+    """«Оригинал» под переведённым сообщением (доска #82): app/bot/router._handle_original."""
+    return {"text": t(lang, "original_btn"), "callback_data": f"orig:{row_id}"}
 
 
 def open_app_keyboard(lang, url: str | None) -> dict | None:
@@ -229,21 +242,43 @@ def _worth_going(db: Session, user_id: int, day: date, known: bool, job: dict) -
         WorkEntry.work_date == day, WorkEntry.hours > 0)).first()
 
 
-def _places(lang, job: dict) -> list[str]:
+class _Reader:
+    """Тексты руководителя на языке получателя (доска #82): только из кэша перевода.
+    originals — что было переведено (для кнопки «Оригинал»), missing — перевода не нашлось."""
+
+    def __init__(self, db: Session, lang):
+        self.db, self.lang = db, lang
+        self.originals: list[str] = []
+        self.missing = False
+
+    def __call__(self, text: str, label: str = "") -> str:
+        done = translate.lookup(self.db, text, self.lang)
+        if done is None:
+            self.missing = self.missing or model.available()  # без ключа перевода и не ждём
+            return text
+        if done != text:
+            original = f"{label}:\n{text}" if label else text
+            if original not in self.originals:
+                self.originals.append(original)
+        return done
+
+
+def _places(read: _Reader, job: dict) -> list[str]:
+    lang = read.lang
     lines = []
     for name, note, link in job["places"]:
-        details = "\n" + html.escape(note, quote=False) if note else ""
+        details = "\n" + html.escape(read(note, name), quote=False) if note else ""
         if link:  # словами: в ссылке поиска может быть адрес, которого работник не видит
             details += f'\n<a href="{html.escape(link)}">{t(lang, "notif_map")}</a>'
         lines.append(t(lang, "notif_location", name=name) + details)
     return lines
 
 
-def _job_text(lang, key: str, job: dict, **params) -> str:
-    return "\n".join([t(lang, key, job=job["title"], **params), *_places(lang, job)])
+def _job_text(read: _Reader, key: str, job: dict, **params) -> str:
+    return "\n".join([t(read.lang, key, job=job["title"], **params), *_places(read, job)])
 
 
-def _place_blocks(db: Session, user: User, day: date, was: list[dict],
+def _place_blocks(db: Session, user: User, read: _Reader, day: date, was: list[dict],
                   now: list[dict]) -> tuple[list[str], set[int]]:
     """Куда ехать в этот день: все его поля сразу (доска #57), и куда уже не нужно: новое
     поле прибавляется к прежним, поэтому о снятом говорим отдельно. Рядом — работы, о
@@ -252,7 +287,7 @@ def _place_blocks(db: Session, user: User, day: date, was: list[dict],
     going = [job for job in now if _worth_going(db, user.id, day, job["task"] in old, job)]
     if all(old.get(job["task"]) == job for job in going):
         going = []  # об этих полях уже сказано
-    blocks = [_job_text(user.lang, "notif_place", job, date=day) for job in going]
+    blocks = [_job_text(read, "notif_place", job, date=day) for job in going]
     left = {job["title"] for job in now}
     for job in was:
         if any(job["task"] == other["task"] for other in now):
@@ -264,14 +299,16 @@ def _place_blocks(db: Session, user: User, day: date, was: list[dict],
     return blocks, {job["task"] for job in going}
 
 
-def _hours_text(lang, day: date, was: str | None, now: str | None, note: str | None) -> str:
+def _hours_text(read: _Reader, day: date, was: str | None, now: str | None,
+                note: str | None) -> str:
+    lang = read.lang
     hours = Decimal(now or 0)
     if was is None:
         return t(lang, "notif_hours", date=day, hours=hours) if hours else ""
     if hours == Decimal(was):
         return ""
     text = t(lang, "notif_hours_changed", date=day, hours=hours, old=Decimal(was))
-    return text + ("\n" + t(lang, "notif_reason", reason=note) if note else "")
+    return text + ("\n" + t(lang, "notif_reason", reason=read(note)) if note else "")
 
 
 def _money_lines(db: Session, lang, rows: list[tuple[str, str, str | None, str | None]]) -> list[str]:
@@ -299,7 +336,7 @@ def _money_lines(db: Session, lang, rows: list[tuple[str, str, str | None, str |
     return lines
 
 
-def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
+def _compose(db: Session, user: User, rows: list[WorkerNotice], read: _Reader) -> list[str]:
     """Тексты сообщений человеку (обычно один) или пусто, если всё осталось как было."""
     lang, today = user.lang, today_local()
     changed = []
@@ -316,7 +353,7 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
         day = date.fromisoformat(row.ref)
         if day < today:
             continue  # ехать уже незачем
-        texts, told = _place_blocks(db, user, day, _day_jobs(row.was), _day_jobs(now))
+        texts, told = _place_blocks(db, user, read, day, _day_jobs(row.was), _day_jobs(now))
         blocks += texts
         placed_jobs |= told
     for row, now in changed:
@@ -326,8 +363,8 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
                 continue
             start = date.fromisoformat(job["start"]) if job["start"] else None
             key = "notif_new_task_from" if start and start > today else "notif_new_task"
-            blocks.append(_job_text(lang, key, job, date=start))
-    hours = [_hours_text(lang, date.fromisoformat(row.ref), row.was, now, row.note)
+            blocks.append(_job_text(read, key, job, date=start))
+    hours = [_hours_text(read, date.fromisoformat(row.ref), row.was, now, row.note)
              for row, now in changed if row.kind == "hours"]
     money = _money_lines(db, lang, [(row.kind, row.ref, row.was, now)
                                     for row, now in changed
@@ -347,7 +384,8 @@ def _compose(db: Session, user: User, rows: list[WorkerNotice]) -> list[str]:
     return messages
 
 
-def _flush_user(user_id: int, now: datetime) -> None:
+def _flush_user(user_id: int, now: datetime) -> bool:
+    """True — человеку ушёл текст без перевода."""
     with SessionLocal() as db:
         # Пустой UPDATE занимает запись до чтения: два отправителя не возьмут одно и то же,
         # а правка, пришедшая сейчас, дождётся и встанет в очередь заново.
@@ -355,15 +393,76 @@ def _flush_user(user_id: int, now: datetime) -> None:
         rows = db.execute(select(WorkerNotice).where(
             WorkerNotice.user_id == user_id, WorkerNotice.due_at <= now)).scalars().all()
         if not rows:
-            return
+            return False
         db.execute(delete(WorkerNotice).where(WorkerNotice.id.in_([r.id for r in rows])))
         user = db.get(User, user_id)
-        chat_id, lang, texts = None, None, []
+        chat_id, lang, texts, original, missing = None, None, [], None, False
         if user is not None and user.is_active and user.tg_id is not None:  # уволенным не пишем
-            chat_id, lang, texts = user.tg_id, user.lang, _compose(db, user, rows)
+            chat_id, lang, read = user.tg_id, user.lang, _Reader(db, user.lang)
+            texts = _compose(db, user, rows, read)
+            missing = read.missing
+            if texts and read.originals:
+                original = SentOriginal(recipients=str(user.id), text="\n\n".join(read.originals))
+                db.add(original)
+                db.flush()
+                original = original.id
         db.commit()
+    for n, text in enumerate(texts):
+        keyboard = open_app_keyboard(lang, mini_app_url())
+        if original and n == len(texts) - 1:  # кнопка «Оригинал» — под последним
+            keyboard = {"inline_keyboard": [*(keyboard or {}).get("inline_keyboard", []),
+                                            [original_button(lang, original)]]}
+        send_message(chat_id, text, reply_markup=keyboard)
+    return missing
+
+
+def _translate_due(now: datetime) -> None:
+    """Заказать переводы для того, что сейчас будет отправлено, — пока очередь не занята:
+    модель отвечает секунды, а запись часов ждать её не должна."""
+    if not model.available():
+        return
+    texts: dict[str, None] = {}
+    with SessionLocal() as db:
+        rows = db.execute(select(WorkerNotice).join(User, User.id == WorkerNotice.user_id).where(
+            WorkerNotice.due_at <= now, User.is_active.is_(True), User.tg_id.is_not(None),
+        )).scalars().all()
+        for row in rows:
+            state = _state(db, row.user_id, row.kind, row.ref)
+            if state == row.was:
+                continue
+            if row.note:
+                texts[row.note] = None
+            if row.kind in ("place", "task"):
+                for job in _day_jobs(state):
+                    texts.update({note: None for _, note, _ in job["places"] if note})
     for text in texts:
-        send_message(chat_id, text, reply_markup=open_app_keyboard(lang, mini_app_url()))
+        try:
+            translate.translate(text)
+        except AppError:  # модель не отвечает: остальные не мучаем, уйдут оригиналы
+            return
+
+
+# Кому из руководителей и в какой день уже сказали, что перевод не получился.
+UNTRANSLATED_KEY = "translate_told:"
+
+
+def _tell_untranslated() -> None:
+    """Одно короткое сообщение руководителю в день, сколько бы людей ни получили оригинал."""
+    day = today_local().isoformat()
+    with SessionLocal() as db:
+        done = set(db.execute(select(Setting.key).where(
+            Setting.key.startswith(UNTRANSLATED_KEY, autoescape=True),
+            Setting.value == day)).scalars())
+        todo = [(u.id, u.tg_id, u.lang) for u in db.execute(select(User).where(
+            User.is_manager.is_(True), User.is_active.is_(True), User.tg_id.is_not(None),
+        )).scalars() if f"{UNTRANSLATED_KEY}{u.id}" not in done]
+        for user_id, _, _ in todo:
+            row = insert(Setting).values(key=f"{UNTRANSLATED_KEY}{user_id}", value=day)
+            db.execute(row.on_conflict_do_update(
+                index_elements=["key"], set_={"value": row.excluded.value}))
+        db.commit()
+    for _, chat_id, lang in todo:
+        send_message(chat_id, t(lang, "translate_failed"))
 
 
 def flush_due(now: datetime | None = None) -> None:
@@ -372,11 +471,23 @@ def flush_due(now: datetime | None = None) -> None:
     with SessionLocal() as db:
         users = db.execute(select(WorkerNotice.user_id).distinct()
                            .where(WorkerNotice.due_at <= now)).scalars().all()
+    if not users:
+        return
+    try:
+        _translate_due(now)
+    except Exception:
+        log.exception("переводы для сообщений не получены")
+    missing = False
     for user_id in users:
         try:
-            _flush_user(user_id, now)
+            missing = _flush_user(user_id, now) or missing
         except Exception:
             log.exception("сообщение работнику %s не отправлено", user_id)
+    if missing:
+        try:
+            _tell_untranslated()
+        except Exception:
+            log.exception("руководителю не сказано, что перевода нет")
 
 
 # ---------- вечером: итог дня (доска #80) ----------

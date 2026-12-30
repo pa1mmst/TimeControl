@@ -924,6 +924,10 @@ button.app-bar { background: var(--tap); box-shadow: var(--tap-edge); }
 .btn--outline { background: var(--tap); box-shadow: var(--tap-edge); color: var(--tap-ink); }
 .btn__icon { width: 26px; height: 26px; flex: none; }
 .day-top { margin-top: 0; }
+.day-say { margin-top: 8px; }
+/* «Написать людям» (#82) */
+.ann-which { margin-top: 12px; }
+.cmd-step .ann-msg { white-space: pre-line; overflow-wrap: anywhere; font-size: var(--fs-name); }
 .day-empty { margin-top: 20px; text-align: center; padding: 28px var(--pad); }
 .day-job, .day-off, .day-past, .day-empty, .day-pick { margin-bottom: 8px; }
 .day-empty__title { font-size: var(--fs-head); font-weight: 800; }
