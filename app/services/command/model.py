@@ -63,7 +63,9 @@ def _refused(err: Exception) -> str:
     said = str(getattr(err, "body", "")).lower()
     if status == 402 or "credit balance" in said or "usage limits" in said or "spend_limit" in said:
         return "err_command_paid"
-    if status in (401, 403, 404) or status == 400 and "workspace" in said:
+    # 403 бывает и от прокси, 404 — про модель: ключ тут ни при чём.
+    if status == 401 or "permission_error" in said or "has been disabled" in said \
+            or status in (400, 404) and "workspace" in said:
         return "err_command_key"
     return "err_command_model"
 
@@ -92,4 +94,5 @@ def propose(system: str, phrase: str) -> str:
         code = _refused(err)
         log.error("voice: model failed: %s %s %s", type(err).__name__,
                   getattr(err, "status_code", ""), code)
-        raise AppError(503, code) from None
+        # 424 — повторять бесполезно: приложение не предложит «Повторить».
+        raise AppError(503 if code == "err_command_model" else 424, code) from None

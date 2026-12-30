@@ -782,6 +782,9 @@ def test_daily_limit_and_model_failure_leave_a_clear_answer(client, w, voice_on,
     (400, "invalid_request_error", "Your credit balance is too low", "err_command_paid"),
     (429, "rate_limit_error", "You have reached your API usage limits: x", "err_command_paid"),
     (400, "invalid_request_error", "messages: too long", "err_command_model"),
+    (400, "invalid_request_error", "This organization has been disabled.", "err_command_key"),
+    (403, "forbidden", "Request not allowed", "err_command_model"),
+    (404, "not_found_error", "model: x", "err_command_model"),
     (529, "overloaded_error", "busy now", "err_command_model"),
 ])
 def test_bad_key_and_empty_account_are_named(client, w, voice_on, monkeypatch, caplog,
@@ -797,7 +800,9 @@ def test_bad_key_and_empty_account_are_named(client, w, voice_on, monkeypatch, c
         **kw, http_client=httpx2.Client(transport=httpx2.MockTransport(answer))))
     h = init_for(w["boss"])
     r = client.post("/api/command/parse", json={"text": "Ахмеду восемь"}, headers=h)
-    assert r.status_code == 503 and r.json()["detail"] in {
+    # 424: приложение не предложит «Повторить»
+    assert r.status_code == (503 if code == "err_command_model" else 424)
+    assert r.json()["detail"] in {
         json.loads(f.read_text(encoding="utf-8"))[code] for f in Path("app/i18n").glob("*.json")}
     assert set(sent) == {None}
     assert code in caplog.text and "test-key" not in caplog.text and said not in caplog.text
@@ -1379,3 +1384,88 @@ def test_same_person_by_number_and_by_words_is_asked_once(client, w):
         {"type": "hours", "people": [-1], "job": w["j"]["Полив"], "hours": 8}],
         unknown=[{"ref": -1, "kind": "person", "heard": "Ахмеду Бенали", "options": []}])
     assert [q["id"] for q in plan["questions"]] == ["r-1"]
+
+
+def test_answer_about_a_job_is_not_a_person(client, w):
+    """Модель дала один номер и человеку, и работе: ответ про работу — не ответ «кто это»."""
+    ahmed, juan = w["p"]["Ahmed Benali"], w["p"]["Juan García"]
+    cmds = [_advance(-1), {"type": "hours", "people": [ahmed], "job": -1, "hours": 8}]
+    unknown = [{"ref": -1, "kind": "job", "heard": "поливе", "options": []}]
+    plan = check(client, w, "Хуяну аванс сто, Ахмеду восемь на поливе", cmds, unknown=unknown,
+                 answers={"c0.person.-1": juan, "r-1": ahmed})
+    paid = [c["body"]["user_id"] for s in plan["steps"] for c in s["calls"] if "advances" in c["path"]]
+    assert paid == [juan]
+
+
+@pytest.mark.parametrize("between", ["assign", "hours", "skipped"])
+def test_taken_off_stays_off_whatever_is_said_about_the_others(client, w, between):
+    ahmed, juan, serg = (w["p"][n] for n in ("Ahmed Benali", "Juan García", "Сергій Мельник"))
+    prune = w["j"]["Обрезка"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    middle = {"type": "assign", "people": [serg], "job": prune}
+    if between == "hours":
+        place(w, "Обрезка", "Сергій Мельник")
+        middle = {"type": "hours", "people": [serg], "job": prune, "hours": 6}
+    if between == "skipped":
+        middle = {"type": "hours", "everyone": True, "hours": 8}
+    calls = _dry(client, w, "Без Ахмеда, Сергея Мельника на обрезку, остальные те же, всем по восемь", {
+        "type": "unassign", "people": [ahmed]}, middle, {"type": "repeat", "job": prune}, {
+        "type": "hours", "everyone": True, "hours": 8}, skip=[1] if between == "skipped" else [])
+    worked = [who for path, _, who in calls if path == "person-hours"]
+    assert ("unassign", prune, ahmed) in calls and ahmed not in worked and juan in worked
+
+
+def test_taken_off_every_job_that_is_repeated(client, w):
+    ahmed, prune, water = w["p"]["Ahmed Benali"], w["j"]["Обрезка"], w["j"]["Полив"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    place(w, "Полив", "Ahmed Benali", "Fatima Zahra", day=YESTERDAY)
+    plan = check(client, w, "Без Ахмеда, на обрезке и на поливе те же", [
+        {"type": "unassign", "people": [ahmed]}, {"type": "repeat", "job": prune},
+        {"type": "repeat", "job": water}])
+    # Снять после обоих; с какой из двух — вопрос, а не молчание.
+    assert [s["cmd"] for s in plan["steps"]] in ([], [1, 2, 0])
+    assert plan["status"] == "ask" and "Ahmed" in plan["questions"][0]["text"]
+
+
+def test_two_namesakes_with_two_sums_are_not_one_person(client, w):
+    db = SessionLocal()
+    db.add_all([User(name=n) for n in ("Мария Иванова", "Мария Петренко")])
+    db.commit()
+    ivan = db.query(User).filter_by(name="Мария Иванова").one().id
+    db.close()
+    plan = check(client, w, "Марии десять и Марии Ивановой тридцать", [
+        {"type": "advance", "people": [ivan], "amount": 10},
+        {"type": "advance", "people": [-3], "amount": 30}],
+        unknown=[{"ref": -3, "kind": "person", "heard": "Марии Ивановой", "options": []}],
+        answers={"r-3": ivan})
+    assert plan["status"] == "ask" and plan["questions"][0]["id"] == f"s.person.{ivan}"
+
+
+def test_full_name_of_the_one_who_left_is_not_the_namesake(client, w):
+    db = SessionLocal()
+    db.add_all([User(name="Rachid Haddad"), User(name="Rachid Ouali", is_active=False)])
+    db.commit()
+    haddad = db.query(User).filter_by(name="Rachid Haddad").one().id
+    db.close()
+    plan = check(client, w, "Рашиду Уали аванс сто", [_advance(haddad)])
+    assert plan["status"] == "ask" and "Rachid Ouali" in plan["questions"][0]["text"]
+    assert check(client, w, "Рашиду Хаддаду аванс сто", [_advance(haddad)])["status"] == "check"
+    assert check(client, w, "Рашиду Уали аванс сто", [_advance(haddad)],
+                 answers={f"s.person.{haddad}": haddad})["status"] == "check"
+
+
+def test_everyone_except_the_one_who_left(client, w):
+    """Ушедшего среди «всех» и так нет: «кроме него» не повод отказать остальным."""
+    _owed_to_the_one_who_left(w)
+    gone, (haddad,) = w["gone"], _person("Rachid Haddad")
+    plan = check(client, w, "Рашиду выплати всё, всем кроме него аванс по пятьдесят", [
+        {"type": "pay", "people": [-1], "all": True},
+        {"type": "advance", "everyone": True, "except": [-1], "amount": 50}],
+        unknown=[{"ref": -1, "kind": "person", "heard": "Рашиду", "options": []}],
+        answers={"r-1": gone})
+    paid = [c["body"].get("user_id") for s in plan["steps"] for c in s["calls"]]
+    assert plan["status"] == "check" and haddad in paid and gone not in paid
+
+
+def test_one_word_is_not_both_first_name_and_surname():
+    assert names.said("María Marín", ["марин"]) == names.said("Carmen Marín", ["марин"])

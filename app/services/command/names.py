@@ -125,8 +125,10 @@ def _find(name: str, heard: tuple[str, ...]) -> tuple[Hit, ...]:
                         key=lambda x: (x[0], -x[1][0])) for tok in tokens]
             if any(not like for tok, (like, _) in zip(tokens, best, strict=True) if tok.isdigit()):
                 continue
-            if any(like for like, _ in best):
-                out.append(tuple((at, like) for like, at in best if like))
+            # Одно сказанное слово — одно слово имени: «Марин» — это не «María Marín» дважды.
+            hit = {at: max(like for like, there in best if there == at) for like, at in best if like}
+            if hit:
+                out.append(tuple(hit.items()))
     return tuple(out)
 
 
@@ -167,6 +169,19 @@ def whole(name: str, text: str) -> bool:
     """В тексте слышно каждое слово имени."""
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
     return any(len(hit) == len(tokens) for hit in _hits(name, words(text)))
+
+
+def once(name: str, heard: list[str]) -> bool:
+    """Ни одно слово имени не сказано дважды: «Марии десять и Марии Ивановой тридцать» — двое."""
+    return all(sum(_alike(tok, w) > 0 for w in heard) <= 1 for tok in words(name)
+               if tok not in _ARTICLES)
+
+
+def better(mine: str, theirs: str, heard: list[str]) -> bool:
+    """Там, где mine слышно лучше всего, theirs слышно хуже — везде, а не где-нибудь."""
+    a, b = places(mine, heard), places(theirs, heard)
+    top = max(a, default=0.0)
+    return top > 0 and all(x > y + MARGIN for x, y in zip(a, b, strict=True) if x >= top - MARGIN)
 
 
 def breaks(text: str) -> set[int]:

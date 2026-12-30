@@ -302,7 +302,8 @@ def repeat(p: Planner, c: d.Repeat, i: int) -> None:
         if not all(r["off"] for r in s.rows):
             s.call("POST", "/api/day/copy", {"work_date": day.isoformat(), "task_id": job.ref})
             for u in people:
-                if u.is_active:
+                # Кого эта же фраза поставила сюда сама, тот не «такой же, как вчера».
+                if u.is_active and (day, u.id, job) not in p.placed:
                     p.place(day, u.id, job)
                     p.copied.add((day, u.id, job.ref))
 
