@@ -121,14 +121,17 @@ def _find(name: str, heard: tuple[str, ...]) -> tuple[Hit, ...]:
                     _alike(tok, w) for tok in tokens for w in (one, two)):
                 windows.append([*wide[:j], (one + two, at + then), *wide[j + 2:]])
         for window in windows:
-            best = [max(((_alike(tok, w), at) for w, at in window),
-                        key=lambda x: (x[0], -x[1][0])) for tok in tokens]
-            if any(not like for tok, (like, _) in zip(tokens, best, strict=True) if tok.isdigit()):
-                continue
             # Одно сказанное слово — одно слово имени: «Марин» — это не «María Marín» дважды.
-            hit = {at: max(like for like, there in best if there == at) for like, at in best if like}
-            if hit:
-                out.append(tuple(hit.items()))
+            pairs = sorted(((-_alike(tok, w), at, t) for t, tok in enumerate(tokens)
+                            for w, at in window))
+            hit: dict[int, tuple[tuple[int, ...], float]] = {}
+            used: set[tuple[int, ...]] = set()
+            for like, at, t in pairs:
+                if like and t not in hit and at not in used:
+                    hit[t] = (at, -like)
+                    used.add(at)
+            if hit and all(t in hit for t, tok in enumerate(tokens) if tok.isdigit()):
+                out.append(tuple(hit[t] for t in sorted(hit)))
     return tuple(out)
 
 
@@ -169,6 +172,17 @@ def whole(name: str, text: str) -> bool:
     """В тексте слышно каждое слово имени."""
     tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
     return any(len(hit) == len(tokens) for hit in _hits(name, words(text)))
+
+
+def together(name: str, heard: list[str], stops: set[int]) -> bool:
+    """Имя слышно целиком и подряд: без запятой и «и» посередине."""
+    tokens = [w for w in words(name) if w not in _ARTICLES] or words(name)
+    for hit in _hits(name, heard):
+        at = [i for where, _ in hit for i in where]
+        if len(hit) == len(tokens) and not any(
+                i in stops or heard[i] in AND for i in range(min(at) + 1, max(at) + 1)):
+            return True
+    return False
 
 
 def once(name: str, heard: list[str]) -> bool:

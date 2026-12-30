@@ -1422,9 +1422,31 @@ def test_taken_off_every_job_that_is_repeated(client, w):
     plan = check(client, w, "Без Ахмеда, на обрезке и на поливе те же", [
         {"type": "unassign", "people": [ahmed]}, {"type": "repeat", "job": prune},
         {"type": "repeat", "job": water}])
-    # Снять после обоих; с какой из двух — вопрос, а не молчание.
-    assert [s["cmd"] for s in plan["steps"]] in ([], [1, 2, 0])
-    assert plan["status"] == "ask" and "Ahmed" in plan["questions"][0]["text"]
+    assert [s["cmd"] for s in plan["steps"]] == ["1", "2", "0"] or \
+        [s["cmd"] for s in plan["steps"]] == [1, 2, 0]
+    assert [c["body"]["task_id"] for c in plan["steps"][2]["calls"]] == [prune, water]
+
+
+def test_taken_off_here_with_hours_elsewhere(client, w):
+    """Часы на другой работе — не повод оставить человека там, откуда его сняли."""
+    ahmed, prune, water = w["p"]["Ahmed Benali"], w["j"]["Обрезка"], w["j"]["Полив"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    calls = _dry(client, w, "Без Ахмеда, ему на поливе восемь, на обрезке те же, всем на обрезке по восемь", {
+        "type": "unassign", "people": [ahmed]}, {
+        "type": "hours", "people": [ahmed], "job": water, "hours": 8}, {
+        "type": "repeat", "job": prune}, {"type": "hours", "everyone": True, "job": prune, "hours": 8})
+    assert ("person-hours", water, ahmed) in calls and ("unassign", prune, ahmed) in calls
+    assert ("person-hours", prune, ahmed) not in calls
+
+
+def test_taken_off_the_job_chosen_in_the_answer(client, w):
+    ahmed, prune = w["p"]["Ahmed Benali"], w["j"]["Обрезка"]
+    place(w, "Обрезка", "Ahmed Benali", "Juan García", day=YESTERDAY)
+    calls = _dry(client, w, "Ахмеда с абрески сними, остальные те же", {
+        "type": "unassign", "people": [ahmed], "job": -1}, {"type": "repeat", "job": prune},
+        unknown=[{"ref": -1, "kind": "job", "heard": "абрески", "options": []}],
+        answers={"r-1": prune, f"s.job.{prune}": prune})
+    assert calls[-1] == ("unassign", prune, ahmed)
 
 
 def test_two_namesakes_with_two_sums_are_not_one_person(client, w):
@@ -1465,6 +1487,46 @@ def test_everyone_except_the_one_who_left(client, w):
         answers={"r-1": gone})
     paid = [c["body"].get("user_id") for s in plan["steps"] for c in s["calls"]]
     assert plan["status"] == "check" and haddad in paid and gone not in paid
+
+
+def test_everyone_gets_hours_except_the_one_who_left(client, w):
+    _owed_to_the_one_who_left(w)
+    _person("Rachid Haddad")
+    place(w, "Обрезка", "Ahmed Benali")
+    calls = _dry(client, w, "Рашиду выплати всё, всем кроме него по восемь", {
+        "type": "pay", "people": [-1], "all": True}, {
+        "type": "hours", "everyone": True, "except": [-1], "hours": 8},
+        unknown=[{"ref": -1, "kind": "person", "heard": "Рашиду", "options": []}],
+        answers={"r-1": w["gone"]})
+    assert calls[-1] == ("person-hours", w["j"]["Обрезка"], w["p"]["Ahmed Benali"])
+
+
+def test_who_can_only_be_paid_is_offered_whatever_comes_first(client, w):
+    """Про одного спрашивают две команды сразу: в списке — все, кто годится хоть одной."""
+    _owed_to_the_one_who_left(w)
+    haddad, = _person("Rachid Haddad")
+    plan = check(client, w, "Рашиду Уали дай аванс и выплати всё", [
+        _advance(haddad), {"type": "pay", "people": [haddad], "all": True}])
+    (q,) = plan["questions"]
+    assert w["gone"] in [o["id"] for o in q["options"][:q["likely"]]]
+
+
+def test_surname_of_the_next_one_is_not_the_one_who_left(client, w):
+    ahmed, (tazi,) = w["p"]["Ahmed Benali"], _person("Karim Tazi")
+    db = SessionLocal()
+    db.add(User(name="Karim Benali", is_active=False))
+    db.commit()
+    db.close()
+    for text in ("Ахмеду Бенали, Кариму по пятьдесят", "Ахмед Бенали. Карим по пятьдесят",
+                 "Ахмеду Бенали и Кариму по пятьдесят", "Кариму, Ахмеду Бенали по пятьдесят"):
+        assert check(client, w, text, [_advance(ahmed, tazi)])["status"] == "check", text
+    for text in ("Кариму Бенали пятьдесят", "Ахмеду Бенали, Кариму Бенали по пятьдесят"):
+        people = [ahmed, tazi] if "Ахмеду" in text else [tazi]
+        assert check(client, w, text, [_advance(*people)])["status"] == "ask", text
+
+
+def test_name_of_two_like_words_needs_two_spoken():
+    assert names.said("Hassan Hassan", ["хасану", "хасану"]) > 1.5
 
 
 def test_one_word_is_not_both_first_name_and_surname():

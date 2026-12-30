@@ -88,11 +88,11 @@ def _where(p: Planner, i: int, w: Thing, day: date, named: list[Thing]) -> Thing
 
 def _everyone(p: Planner, c: d.Hours, i: int, day: date, job: Thing | None):
     """«Всем»: кто в этот день на работах, без названных в той же фразе отдельно."""
-    apart = {p.one("person", r, i).ref for r in c.but}
+    apart = p.but(c, i)
     for k, other in enumerate(p.draft.commands):
         if k != i and k not in p.skip and isinstance(other, d.Hours) and not other.everyone \
                 and (other.day or p.today) == day \
-                and (None in (c.job, other.job) or c.job == other.job):
+                and (None in (c.job, other.job) or p.job_ref(i) == p.job_ref(k)):
             apart |= {p.one("person", r, k).ref for r in other.people if r not in p.lost}
     board = p.board(day)
     new = {ref for when, ref, _ in p.placed if when == day}
@@ -258,6 +258,8 @@ def unassign(p: Planner, c: d.Unassign, i: int) -> None:
                 or p.board(day).get(j.ref, {}).get("people", {}).get(w.ref, {}).get("placed")]
         if job is not None:
             jobs = [j for j in jobs if j.ref == job.ref]
+        elif not c.everyone and any(j.ref in now for j in jobs):
+            jobs = [j for j in jobs if j.ref in now]  # «те же, только без него» — со всех этих работ
         elif len(jobs) > 1 and not c.everyone:
             jobs = [p.choose(f"c{i}.job.{w.ref}", i, "job",
                              p.t("cmd_q_job_which", name=w.name), among=jobs)]

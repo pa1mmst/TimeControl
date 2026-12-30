@@ -138,19 +138,24 @@ class Planner:
             if c.type in FIRST:
                 return FIRST.index(c.type), i
             # «Без Ахмеда, а остальные те же»: сначала поставить всех, потом снять. Но если до «тех же»
-            # этим людям пишут часы или ставят их обратно, порядок остаётся, как сказано.
-            after = i
+            # этим людям пишут часы там же или ставят их обратно, порядок остаётся, как сказано.
+            after, job, busy = i, self.job_ref(i), set()
             if c.type == "unassign" and not c.everyone:
                 for k, x in enumerate(self.draft.commands[i + 1:], i + 1):
                     if k in self.skip or x.type not in ("hours", "assign", "repeat") \
                             or (x.day or self.today) != (c.day or self.today):
                         continue
-                    same = c.job == x.job or x.type != "assign" and None in (c.job, x.job)
+                    there = self.job_ref(k)
                     if x.type == "repeat":
-                        after = k + 0.5 if same else after
-                    elif same and (self._who(c.people) & self._who(x.people) or x.everyone
-                                   and not self._who(c.people) <= self._who(x.but)):
-                        break
+                        if (there is None or there not in busy) and (
+                                job == there or None in (job, there)):
+                            after = k + 0.5
+                    elif self._who(c.people) & self._who(x.people) or x.everyone \
+                            and not self._who(c.people) <= self._who(x.but):
+                        if x.type == "hours" and there is None or x.type == "assign" and job == there:
+                            break
+                        if x.type == "hours":
+                            busy.add(there)
             return len(FIRST), after
 
         order = sorted(range(len(self.draft.commands)), key=turn)
@@ -216,8 +221,12 @@ class Planner:
     # ---------- вопросы ----------
 
     def ask(self, qid: str, i: int, kind: str, text: str, **more) -> Wait:
-        if all(q["id"] != qid for q in self.questions):
+        asked = next((q for q in self.questions if q["id"] == qid), None)
+        if asked is None:
             self.questions.append({"id": qid, "cmd": i, "kind": kind, "text": text, **more})
+        elif len(more.get("options", ())) > len(asked.get("options", ())):
+            # Об одном и том же спросили две команды, и второй годится ещё кто-то: предложить и его.
+            asked.update(options=more["options"], likely=more["likely"])
         return Wait()
 
     def _options(self, found: Iterable[Thing]) -> list[dict]:
@@ -348,6 +357,14 @@ class Planner:
         got = self.answers.get(f"r{ref}" if ref < 0 else f"s.person.{ref}")
         return got if isinstance(got, int) else None
 
+    def job_ref(self, i: int) -> int | None:
+        """Работа команды с учётом ответа: «какая работа?» — «Обрезка» — это уже Обрезка."""
+        ref = getattr(self.draft.commands[i], "job", None)
+        if ref is None:
+            return None
+        got = (self.answers.get(q) for q in (f"r{ref}", f"s.job.{ref}", f"c{i}.job.{ref}"))
+        return next((x for x in got if isinstance(x, int)), ref)
+
     def _who(self, refs: Iterable[int]) -> set[int]:
         return {self._answered(r) or r for r in refs}
 
@@ -365,6 +382,11 @@ class Planner:
     def _heard_for(self, ref: int) -> list[str]:
         """Фраза для проверки этого человека: без слов, которыми назвали других в ней же."""
         mine = self.all("person")[ref].name
+        return names.without_taken(mine, self._others(ref), self.heard, self.stops)
+
+    def _others(self, ref: int) -> list[str]:
+        """Кого ещё назвали в этой фразе."""
+        mine = self.all("person")[ref].name
         # Кого выбрал человек, тот и назван, а не тот, кого взяла модель.
         picked = self._who(r for r in self._mentioned("person") if r != ref)
         everyone = self.all("person") | {x.ref: x for x in self._left()}
@@ -375,7 +397,7 @@ class Planner:
                    and not (once and names.whole(mine, u.heard))]
         others += [c.name[:MAX_NAME] for c in self.draft.commands
                    if isinstance(c, d.PersonNew) and c.name]
-        return names.without_taken(mine, others, self.heard, self.stops)
+        return others
 
     def _scores(self, kind: str, heard: list[str]) -> dict[int, float]:
         def score(x: Thing) -> float:
@@ -399,11 +421,17 @@ class Planner:
     def _left_heard(self, ref: int, score: float, heard: list[str]) -> Thing | None:
         """Ушедший, которого в этом месте фразы слышно полнее, чем ref: «Рашиду Уали», а модель о
         нём не знает и взяла Рашида Хаддада."""
-        mine = self.all("person")[ref].name
-        return next((x for x in self._left() if x.ref not in self.gone
-                     and names.said(x.name, heard) > score + names.MARGIN
-                     and (names.whole(x.name, " ".join(heard)) if not score
-                          else not names.better(mine, x.name, heard))), None)
+        mine, others = self.all("person")[ref].name, None
+        for x in self._left():
+            if x.ref in self.gone or names.said(x.name, heard) <= score + names.MARGIN \
+                    or score and names.better(mine, x.name, heard):
+                continue
+            # «Ахмеду Бенали, Кариму» — это не «Карим Бенали»: слова другого человека не в счёт.
+            others = self._others(ref) if others is None else others
+            if names.together(x.name, names.without_taken(x.name, others, self.heard, self.stops),
+                              self.stops):
+                return x
+        return None
 
     def _explained(self, there: Iterable[int]) -> list[float]:
         """По словам фразы: насколько слово похоже на то, что в командах уже есть.
@@ -570,7 +598,7 @@ class Planner:
     def people(self, c, i: int, pool: Callable[[], Iterable[Thing]] | None = None) -> list[Thing]:
         """Люди команды без повторов; everyone — pool() (по умолчанию все работники)."""
         if c.everyone:
-            out = {x.ref for x in (self.one("person", r, i) for r in c.but if not self._left_picked(r))}
+            out = self.but(c, i)
             found = pool() if pool else self.workers()
             return [x for x in found if x.ref not in out]
         if not c.people:
@@ -579,6 +607,10 @@ class Planner:
         self.without = [self.lost[r] for r in c.people if r in self.lost]
         refs = [r for r in c.people if r not in self.lost] or c.people
         return list({x.ref: x for x in (self.one("person", r, i) for r in refs)}.values())
+
+    def but(self, c, i: int) -> set[int | str]:
+        """«Все, кроме…»; ушедшего среди «всех» и так нет."""
+        return {self.one("person", r, i).ref for r in c.but if not self._left_picked(r)}
 
     def workers(self) -> list[Thing]:
         """«Все»: работники и новые из этой фразы, без тех, кто в ней же уходит; руководителей —
